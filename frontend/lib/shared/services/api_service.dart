@@ -1,19 +1,12 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
+import '../../core/config/app_config.dart';
 
 class ApiService {
   static String get baseUrl {
-    // For web, use 127.0.0.1 explicitly to avoid browser DNS resolution issues
-    // Some browsers block localhost but allow 127.0.0.1
-    if (kIsWeb) {
-      // Use 127.0.0.1 for web - more reliable in browser environments
-      return 'http://127.0.0.1:8000/api/v1';
-    } else {
-      // For mobile/desktop, you might want to use 10.0.2.2 for Android emulator
-      // or the actual IP address of your development machine
-      return 'http://localhost:8000/api/v1';
-    }
+    // Use the configured base URL from AppConfig
+    // This will automatically use Railway URL if useRailway is true
+    return AppConfig.baseUrl;
   }
 
   Future<Map<String, dynamic>> createProfile({
@@ -53,11 +46,11 @@ class ApiService {
         }
       }
     } on http.ClientException catch (e) {
-      throw Exception('Connection error: Unable to reach the server at http://localhost:8000. Make sure the backend is running. Error: ${e.message}');
+      throw Exception('Connection error: Unable to reach the server at ${AppConfig.baseUrl}. Make sure the backend is running. Error: ${e.message}');
     } catch (e) {
       if (e.toString().contains('SocketException') || 
           e.toString().contains('Connection refused')) {
-        throw Exception('Connection refused: The backend server at http://localhost:8000 is not reachable. Please ensure the backend is running.');
+        throw Exception('Connection refused: The backend server at ${AppConfig.baseUrl} is not reachable. Please ensure the backend is running.');
       }
       throw Exception('Network error: $e');
     }
@@ -90,11 +83,11 @@ class ApiService {
         }
       }
     } on http.ClientException catch (e) {
-      throw Exception('Connection error: Unable to reach the server at http://localhost:8000. Make sure the backend is running. Error: ${e.message}');
+      throw Exception('Connection error: Unable to reach the server at ${AppConfig.baseUrl}. Make sure the backend is running. Error: ${e.message}');
     } catch (e) {
       if (e.toString().contains('SocketException') || 
           e.toString().contains('Connection refused')) {
-        throw Exception('Connection refused: The backend server at http://localhost:8000 is not reachable. Please ensure the backend is running.');
+        throw Exception('Connection refused: The backend server at ${AppConfig.baseUrl} is not reachable. Please ensure the backend is running.');
       }
       throw Exception('Network error: $e');
     }
@@ -138,11 +131,11 @@ class ApiService {
         }
       }
     } on http.ClientException catch (e) {
-      throw Exception('Connection error: Unable to reach the server at http://localhost:8000. Make sure the backend is running. Error: ${e.message}');
+      throw Exception('Connection error: Unable to reach the server at ${AppConfig.baseUrl}. Make sure the backend is running. Error: ${e.message}');
     } catch (e) {
       if (e.toString().contains('SocketException') || 
           e.toString().contains('Connection refused')) {
-        throw Exception('Connection refused: The backend server at http://localhost:8000 is not reachable. Please ensure the backend is running.');
+        throw Exception('Connection refused: The backend server at ${AppConfig.baseUrl} is not reachable. Please ensure the backend is running.');
       }
       throw Exception('Network error: $e');
     }
@@ -169,11 +162,11 @@ class ApiService {
         }
       }
     } on http.ClientException catch (e) {
-      throw Exception('Connection error: Unable to reach the server at http://localhost:8000. Make sure the backend is running. Error: ${e.message}');
+      throw Exception('Connection error: Unable to reach the server at ${AppConfig.baseUrl}. Make sure the backend is running. Error: ${e.message}');
     } catch (e) {
       if (e.toString().contains('SocketException') || 
           e.toString().contains('Connection refused')) {
-        throw Exception('Connection refused: The backend server at http://localhost:8000 is not reachable. Please ensure the backend is running.');
+        throw Exception('Connection refused: The backend server at ${AppConfig.baseUrl} is not reachable. Please ensure the backend is running.');
       }
       throw Exception('Network error: $e');
     }
@@ -199,11 +192,11 @@ class ApiService {
         }
       }
     } on http.ClientException catch (e) {
-      throw Exception('Connection error: Unable to reach the server at http://localhost:8000. Make sure the backend is running. Error: ${e.message}');
+      throw Exception('Connection error: Unable to reach the server at ${AppConfig.baseUrl}. Make sure the backend is running. Error: ${e.message}');
     } catch (e) {
       if (e.toString().contains('SocketException') || 
           e.toString().contains('Connection refused')) {
-        throw Exception('Connection refused: The backend server at http://localhost:8000 is not reachable. Please ensure the backend is running.');
+        throw Exception('Connection refused: The backend server at ${AppConfig.baseUrl} is not reachable. Please ensure the backend is running.');
       }
       throw Exception('Network error: $e');
     }
@@ -248,11 +241,11 @@ class ApiService {
         }
       }
     } on http.ClientException catch (e) {
-      throw Exception('Connection error: Unable to reach the server at http://localhost:8000. Make sure the backend is running. Error: ${e.message}');
+      throw Exception('Connection error: Unable to reach the server at ${AppConfig.baseUrl}. Make sure the backend is running. Error: ${e.message}');
     } catch (e) {
       if (e.toString().contains('SocketException') || 
           e.toString().contains('Connection refused')) {
-        throw Exception('Connection refused: The backend server at http://localhost:8000 is not reachable. Please ensure the backend is running.');
+        throw Exception('Connection refused: The backend server at ${AppConfig.baseUrl} is not reachable. Please ensure the backend is running.');
       }
       throw Exception('Network error: $e');
     }
@@ -276,11 +269,42 @@ class ApiService {
         }
       }
     } on http.ClientException catch (e) {
-      throw Exception('Connection error: Unable to reach the server at http://localhost:8000. Make sure the backend is running. Error: ${e.message}');
+      throw Exception('Connection error: Unable to reach the server at ${AppConfig.baseUrl}. Make sure the backend is running. Error: ${e.message}');
     } catch (e) {
       if (e.toString().contains('SocketException') || 
           e.toString().contains('Connection refused')) {
-        throw Exception('Connection refused: The backend server at http://localhost:8000 is not reachable. Please ensure the backend is running.');
+        throw Exception('Connection refused: The backend server at ${AppConfig.baseUrl} is not reachable. Please ensure the backend is running.');
+      }
+      throw Exception('Network error: $e');
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getAllRoutes() async {
+    try {
+      final url = '$baseUrl/routes';
+      
+      final response = await http.get(
+        Uri.parse(url),
+        headers: {'Content-Type': 'application/json'},
+      );
+      
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        return data.map((item) => item as Map<String, dynamic>).toList();
+      } else {
+        try {
+          final error = jsonDecode(response.body);
+          throw Exception(error['detail'] ?? 'Failed to fetch routes');
+        } catch (_) {
+          throw Exception('Failed to fetch routes. Status: ${response.statusCode}');
+        }
+      }
+    } on http.ClientException catch (e) {
+      throw Exception('Connection error: Unable to reach the server at ${AppConfig.baseUrl}. Make sure the backend is running. Error: ${e.message}');
+    } catch (e) {
+      if (e.toString().contains('SocketException') || 
+          e.toString().contains('Connection refused')) {
+        throw Exception('Connection refused: The backend server at ${AppConfig.baseUrl} is not reachable. Please ensure the backend is running.');
       }
       throw Exception('Network error: $e');
     }

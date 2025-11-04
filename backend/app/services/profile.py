@@ -42,10 +42,23 @@ def get_profile_by_email(db: Session, email: str) -> Profile | None:
 
 def authenticate_profile(db: Session, email: str, password: str) -> Profile | None:
     """Authenticate a profile with email and password"""
-    profile = get_profile_by_email(db, email)
-    if not profile:
-        return None
-    if not verify_password(password, profile.hashed_password):
-        return None
-    return profile
+    try:
+        profile = get_profile_by_email(db, email)
+        if not profile:
+            return None
+        # Check if profile has a valid hashed_password
+        if not profile.hashed_password:
+            return None
+        try:
+            if not verify_password(password, profile.hashed_password):
+                return None
+        except Exception:
+            # If password verification fails (e.g., invalid hash format),
+            # treat it as authentication failure rather than raising an error
+            return None
+        return profile
+    except Exception as e:
+        # For database errors or other critical issues, re-raise
+        # This will be caught by the endpoint handler
+        raise Exception(f"Authentication error: {str(e)}")
 

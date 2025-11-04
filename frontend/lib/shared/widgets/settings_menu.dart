@@ -83,28 +83,45 @@ class _SettingsMenuState extends State<SettingsMenu> {
               builder: (context, _) {
                 if (!mounted) return const SizedBox.shrink();
                 
-                final currentDarkMode = widget.themeService.isDarkMode;
-                final currentTextColor = currentDarkMode ? Colors.white : Colors.black87;
+                final currentThemeMode = widget.themeService.themeMode;
+                final currentTextColor = widget.themeService.isDarkMode ? Colors.white : Colors.black87;
                 
-                return Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Dark Mode',
+                      'Theme',
                       style: TextStyle(
                         color: currentTextColor,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    Switch(
-                      value: currentDarkMode,
-                      onChanged: (value) {
-                        if (mounted) {
-                          widget.themeService.setDarkMode(value);
-                        }
-                      },
-                      activeThumbColor: AppTheme.darkGreen,
-                    ),
+                    const SizedBox(height: 8),
+                    ...ThemeMode.values.map((mode) {
+                      return RadioListTile<ThemeMode>(
+                        title: Text(
+                          mode == ThemeMode.system
+                              ? 'System'
+                              : mode == ThemeMode.light
+                                  ? 'Light'
+                                  : 'Dark',
+                          style: TextStyle(
+                            color: currentTextColor,
+                            fontSize: 14,
+                          ),
+                        ),
+                        value: mode,
+                        groupValue: currentThemeMode,
+                        onChanged: (ThemeMode? value) {
+                          if (value != null && mounted) {
+                            widget.themeService.setThemeMode(value);
+                          }
+                        },
+                        activeColor: AppTheme.darkGreen,
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                      );
+                    }).toList(),
                   ],
                 );
               },
