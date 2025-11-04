@@ -1,0 +1,117 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+from app.core.dependencies import get_db
+from app.schemas.guide import Guide, GuideCreate, GuideUpdate, GuideWithAuthor, AuthorInfo
+from app.schemas.guide_profile import GuideProfileCreate
+from app.services.guide import create_guide, create_guide_profile, get_guide, get_guide_with_author, get_all_guides_with_authors, update_guide, delete_guide
+from uuid import UUID
+from typing import List
+
+router = APIRouter()
+
+
+@router.post("/guides", response_model=Guide, status_code=201)
+def create_guide_endpoint(
+    guide: GuideCreate,
+    profile_id: UUID,
+    db: Session = Depends(get_db)
+):
+    """Create a new guide and associate it with a profile"""
+    # Create the guide
+    created_guide = create_guide(db=db, guide=guide)
+    
+    # Create the guide_profile association
+    guide_profile_create = GuideProfileCreate(
+        guide_id=created_guide.id,
+        profile_id=profile_id
+    )
+    create_guide_profile(db=db, guide_profile=guide_profile_create)
+    
+    return created_guide
+
+
+@router.get("/guides", response_model=List[GuideWithAuthor])
+def get_all_guides_endpoint(
+    db: Session = Depends(get_db)
+):
+    """Get all guides with their authors (no authentication required)"""
+    guides = get_all_guides_with_authors(db=db)
+    
+    # Transform to GuideWithAuthor format
+    result = []
+    for guide in guides:
+        author = None
+        # Get the first profile as author (since it's many-to-many, we take the first one)
+        if guide.profiles and len(guide.profiles) > 0:
+            profile = guide.profiles[0].profile
+            author = AuthorInfo(
+                id=profile.id,
+                name=profile.name,
+                image_url=profile.image_url
+            )
+        
+        guide_with_author = GuideWithAuthor(
+            id=guide.id,
+            title=guide.title,
+            summary=guide.summary,
+            text=guide.text,
+            author=author
+        )
+        result.append(guide_with_author)
+    
+    return result
+
+
+@router.get("/guides/{guide_id}", response_model=GuideWithAuthor)
+def get_guide_endpoint(
+    guide_id: UUID,
+    db: Session = Depends(get_db)
+):
+    """Get a guide by ID with author information"""
+    guide = get_guide_with_author(db=db, guide_id=guide_id)
+    if not guide:
+        raise HTTPException(status_code=404, detail="Guide not found")
+    
+    # Transform to GuideWithAuthor format
+    author = None
+    if guide.profiles and len(guide.profiles) > 0:
+        profile = guide.profiles[0].profile
+        author = AuthorInfo(
+            id=profile.id,
+            name=profile.name,
+            image_url=profile.image_url
+        )
+    
+    return GuideWithAuthor(
+        id=guide.id,
+        title=guide.title,
+        summary=guide.summary,
+        text=guide.text,
+        author=author
+    )
+
+
+@router.put("/guides/{guide_id}", response_model=Guide)
+def update_guide_endpoint(
+    guide_id: UUID,
+    guide_update: GuideUpdate,
+    db: Session = Depends(get_db)
+):
+    """Update a guide by ID"""
+    updated_guide = update_guide(db=db, guide_id=guide_id, guide_update=guide_update)
+    if not updated_guide:
+        raise HTTPException(status_code=404, detail="Guide not found")
+    return updated_guide
+
+
+@router.delete("/guides/{guide_id}", status_code=204)
+def delete_guide_endpoint(
+    guide_id: UUID,
+    db: Session = Depends(get_db)
+):
+    """Delete a guide by ID"""
+    deleted = delete_guide(db=db, guide_id=guide_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Guide not found")
+    return None
+

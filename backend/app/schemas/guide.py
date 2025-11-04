@@ -1,0 +1,43 @@
+from pydantic import BaseModel
+from typing import Optional
+from uuid import UUID
+
+
+class GuideBase(BaseModel):
+    title: str
+    summary: Optional[str] = None
+    text: Optional[str] = None
+
+
+class GuideCreate(GuideBase):
+    pass
+
+
+class GuideUpdate(BaseModel):
+    title: Optional[str] = None
+    summary: Optional[str] = None
+    text: Optional[str] = None
+
+
+class Guide(GuideBase):
+    id: UUID
+
+    class Config:
+        from_attributes = True
+
+
+class AuthorInfo(BaseModel):
+    id: UUID
+    name: str
+    image_url: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
+class GuideWithAuthor(Guide):
+    author: Optional[AuthorInfo] = None
+
+    class Config:
+        from_attributes = True
+
