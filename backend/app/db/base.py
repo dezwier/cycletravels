@@ -1,0 +1,9 @@
+from app.db.session import Base
+
+# Import all models so Alembic can detect them
+from app.models.route import Route
+from app.models.profile import Profile
+from app.models.route_profile import RouteProfile
+from app.models.guide import Guide
+from app.models.guide_profile import GuideProfile
+
