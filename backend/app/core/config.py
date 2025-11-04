@@ -5,22 +5,30 @@ import os
 
 class Settings(BaseSettings):
     # Database
-    # Railway provides DATABASE_URL, but we also support SQLALCHEMY_DATABASE_URI
+    # Railway automatically provides DATABASE_URL - this is required for Railway deployment
+    # For local development, set SQLALCHEMY_DATABASE_URI environment variable
     DATABASE_URL: Optional[str] = None
-    SQLALCHEMY_DATABASE_URI: str = "postgresql://user:password@localhost/cycletravels"
+    SQLALCHEMY_DATABASE_URI: Optional[str] = None
     
     @property
     def database_uri(self) -> str:
-        """Get database URI, prioritizing Railway's DATABASE_URL or explicit SQLALCHEMY_DATABASE_URI"""
-        # Railway provides DATABASE_URL - check both the attribute and env var directly
+        """Get database URI, prioritizing Railway's DATABASE_URL"""
+        # Railway provides DATABASE_URL - this is the primary source
         database_url = self.DATABASE_URL or os.getenv("DATABASE_URL")
         if database_url:
             return database_url
-        # Support explicit SQLALCHEMY_DATABASE_URI
-        sqlalchemy_uri = os.getenv("SQLALCHEMY_DATABASE_URI")
+        
+        # Only use local database if explicitly set (for local development)
+        sqlalchemy_uri = self.SQLALCHEMY_DATABASE_URI or os.getenv("SQLALCHEMY_DATABASE_URI")
         if sqlalchemy_uri:
             return sqlalchemy_uri
-        return self.SQLALCHEMY_DATABASE_URI
+        
+        # No database configured - raise error
+        raise ValueError(
+            "No database connection configured. "
+            "Railway provides DATABASE_URL automatically. "
+            "For local development, set SQLALCHEMY_DATABASE_URI environment variable."
+        )
     
     # API
     API_V1_STR: str = "/api/v1"
