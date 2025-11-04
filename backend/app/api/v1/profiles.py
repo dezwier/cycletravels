@@ -32,13 +32,16 @@ def login_profile_endpoint(
 ):
     """Login with email and password"""
     try:
+        logger.info(f"Login request received for email: {credentials.email}")
         profile = authenticate_profile(
             db=db, 
             email=credentials.email, 
             password=credentials.password
         )
         if not profile:
+            logger.info(f"Login failed: Invalid credentials for email: {credentials.email}")
             raise HTTPException(status_code=401, detail="Invalid email or password")
+        logger.info(f"Login successful for email: {credentials.email}, profile_id: {profile.id}")
         return profile
     except HTTPException:
         raise
@@ -59,4 +62,30 @@ def get_profile_endpoint(
     if not profile:
         raise HTTPException(status_code=404, detail="Profile not found")
     return profile
+
+
+@router.get("/profiles/check-email/{email}")
+def check_email_endpoint(
+    email: str,
+    db: Session = Depends(get_db)
+):
+    """Debug endpoint to check if an email exists in the database"""
+    from app.services.profile import get_profile_by_email
+    
+    normalized_email = email.lower().strip()
+    profile = get_profile_by_email(db, normalized_email)
+    
+    if profile:
+        return {
+            "exists": True,
+            "email": profile.email,
+            "normalized_email": normalized_email,
+            "profile_id": str(profile.id),
+            "has_password": bool(profile.hashed_password)
+        }
+    else:
+        return {
+            "exists": False,
+            "searched_email": normalized_email
+        }
 
