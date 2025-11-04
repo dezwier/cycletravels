@@ -51,31 +51,70 @@ def get_profile_by_email(db: Session, email: str) -> Profile | None:
 def authenticate_profile(db: Session, email: str, password: str) -> Profile | None:
     """Authenticate a profile with email and password"""
     try:
-        # Normalize email and password (trim whitespace)
+        # Normalize email (trim whitespace and lowercase)
         normalized_email = email.lower().strip()
-        normalized_password = password.strip()
         
-        logger.debug(f"Attempting to authenticate user with email: {normalized_email}")
+        logger.info(f"Login attempt for email: {normalized_email}")
         profile = get_profile_by_email(db, normalized_email)
         if not profile:
-            logger.debug(f"Profile not found for email: {normalized_email}")
+            logger.info(f"Login failed: Profile not found for email: {normalized_email}")
             return None
+        
         # Check if profile has a valid hashed_password
         if not profile.hashed_password:
-            logger.warning(f"Profile found but has no hashed_password for email: {normalized_email}")
+            logger.warning(f"Login failed: Profile found but has no hashed_password for email: {normalized_email}")
             return None
+        
+        # Try password verification with trimmed password first (for new accounts)
+        # Then try without trimming (for old accounts that might have been stored with spaces)
+        normalized_password = password.strip()
+        password_valid = False
+        
         try:
+            # Check password length for debugging
+            password_bytes = normalized_password.encode('utf-8')
+            if len(password_bytes) > 72:
+                logger.warning(
+                    f"Password for {normalized_email} is {len(password_bytes)} bytes, "
+                    f"will be truncated to 72 bytes for bcrypt"
+                )
+            
+            # Try with trimmed password first (most common case)
             password_valid = verify_password(normalized_password, profile.hashed_password)
-            if not password_valid:
-                logger.debug(f"Password verification failed for email: {normalized_email}")
-                return None
-            logger.debug(f"Authentication successful for email: {normalized_email}")
-            return profile
+            if password_valid:
+                logger.info(f"Login successful for email: {normalized_email}")
+                return profile
+            
+            # If trimmed password doesn't work, try without trimming (for backwards compatibility)
+            # This handles cases where passwords were stored with intentional leading/trailing spaces
+            if normalized_password != password:
+                logger.info(f"Trying password verification without trimming for email: {normalized_email}")
+                password_valid = verify_password(password, profile.hashed_password)
+                if password_valid:
+                    logger.info(f"Login successful for email: {normalized_email} (with untrimmed password)")
+                    return profile
+            
+            logger.info(f"Login failed: Password verification failed for email: {normalized_email}")
+            return None
+            
+        except ValueError as e:
+            # Handle bcrypt-specific errors (like password too long)
+            error_msg = str(e)
+            if "password cannot be longer than 72 bytes" in error_msg:
+                logger.error(
+                    f"Login failed: Password too long for bcrypt (email: {normalized_email}, "
+                    f"password length: {len(password.encode('utf-8'))} bytes). "
+                    f"This should be handled by truncation - check password storage."
+                )
+            else:
+                logger.warning(f"Login failed: Password verification ValueError for email {normalized_email}: {error_msg}")
+            return None
         except Exception as e:
             # If password verification fails (e.g., invalid hash format),
             # treat it as authentication failure rather than raising an error
-            logger.warning(f"Password verification exception for email {normalized_email}: {str(e)}")
+            logger.warning(f"Login failed: Password verification exception for email {normalized_email}: {str(e)}")
             return None
+            
     except Exception as e:
         # For database errors or other critical issues, re-raise
         # This will be caught by the endpoint handler
