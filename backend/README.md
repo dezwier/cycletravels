@@ -1,81 +1,42 @@
 # Cycle Travels Backend
 
-FastAPI backend for the Cycle Travels application.
+FastAPI backend for the Cycle Travels application, deployed on Railway.
 
 ## Prerequisites
 
-1. **Python 3.9+**
-2. **PostgreSQL** (version 12+)
-3. **pip** (Python package manager)
+1. **Python 3.11+**
+2. **Railway account** (for deployment)
 
-## Setup
+## Railway Deployment
 
-### 1. Install Dependencies
+The backend is configured to run on Railway and automatically connects to Railway's PostgreSQL database.
 
-```bash
-cd backend
-pip install -r requirements.txt
-```
+### Setup on Railway
 
-### 2. Database Setup
+1. **Create a new Railway project**
+2. **Add PostgreSQL service** - Railway will automatically create a database
+3. **Add GitHub service** - Connect your repository
+   - Set **Root Directory** to `backend`
+   - Railway will automatically detect the `Procfile` and deploy
+4. **Connect services** - Railway automatically provides `DATABASE_URL` to your backend service
 
-The backend uses PostgreSQL. Make sure PostgreSQL is running on your system.
+### Configuration
 
-**Create database and user:**
+Railway automatically provides:
+- `DATABASE_URL` - PostgreSQL connection string
+- `PORT` - Port for the web service
 
-```bash
-# Create the database user (if it doesn't exist)
-psql -d postgres -c "CREATE USER \"user\" WITH PASSWORD 'password';"
-
-# Grant superuser privileges (for development)
-psql -d postgres -c "ALTER USER \"user\" WITH SUPERUSER;"
-
-# Create the database
-psql -d postgres -c "CREATE DATABASE cycletravels OWNER \"user\";"
-```
-
-**Create tables:**
-
-```bash
-cd backend
-python -c "from app.db.base import Base; from app.models import profile, route, route_profile; from app.db.session import engine; Base.metadata.create_all(bind=engine); print('Tables created successfully!')"
-```
-
-### 3. Configuration
-
-The backend uses default configuration from `app/core/config.py`. For production, create a `.env` file:
-
-```bash
-# backend/.env
-SQLALCHEMY_DATABASE_URI=postgresql://user:password@localhost/cycletravels
-SECRET_KEY=your-secret-key-here-change-in-production
-```
-
-## Running the Backend
-
-### Development Mode (with auto-reload)
-
-```bash
-cd backend
-python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-The server will start on `http://localhost:8000`
-
-### Alternative: Direct Python
-
-```bash
-cd backend
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
+The app will automatically:
+- Create database tables on first startup
+- Connect to Railway's PostgreSQL database
+- Start on the correct port
 
 ## API Documentation
 
-Once the server is running, you can access:
-
-- **Swagger UI**: http://localhost:8000/docs
-- **ReDoc**: http://localhost:8000/redoc
-- **OpenAPI JSON**: http://localhost:8000/openapi.json
+Once deployed, access:
+- **Swagger UI**: `https://your-app.railway.app/docs`
+- **ReDoc**: `https://your-app.railway.app/redoc`
+- **OpenAPI JSON**: `https://your-app.railway.app/openapi.json`
 
 ## API Endpoints
 
@@ -87,39 +48,23 @@ Once the server is running, you can access:
 ### Routes
 - Additional endpoints available under `/api/v1/routes`
 
+### Guides
+- Additional endpoints available under `/api/v1/guides`
+
 ## Troubleshooting
 
-### Connection Refused Errors
+### Deployment Issues
 
-1. **Check PostgreSQL is running:**
-   ```bash
-   pg_isready
-   ```
+1. **Check Railway logs** - Go to your service → Deployments → View logs
+2. **Verify database connection** - Make sure `DATABASE_URL` is set in Variables
+3. **Check root directory** - Should be set to `backend` in service settings
 
-2. **Verify database exists:**
-   ```bash
-   psql -lqt | cut -d \| -f 1 | grep -qw cycletravels && echo "Database exists" || echo "Database does not exist"
-   ```
+### Database Connection Errors
 
-3. **Test database connection:**
-   ```bash
-   cd backend
-   python -c "from app.db.session import engine; conn = engine.connect(); print('Database connection successful!'); conn.close()"
-   ```
+- Verify PostgreSQL service is running in Railway
+- Check that `DATABASE_URL` is automatically provided (Railway does this when services are connected)
+- Review deployment logs for connection errors
 
-### Port Already in Use
+## Development
 
-If port 8000 is already in use, you can:
-- Use a different port: `--port 8001`
-- Find and kill the process using port 8000:
-  ```bash
-  lsof -ti:8000 | xargs kill
-  ```
-
-## Development Tips
-
-- The `--reload` flag enables auto-reload on code changes
-- Use `--host 0.0.0.0` to allow connections from other devices on your network
-- Check the terminal output for detailed error messages
-- Use the Swagger UI at `/docs` to test API endpoints interactively
-
+For local development, set the `SQLALCHEMY_DATABASE_URI` environment variable to point to your development database.
