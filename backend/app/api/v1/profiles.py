@@ -4,6 +4,9 @@ from app.core.dependencies import get_db
 from app.schemas.profile import Profile, ProfileCreate, ProfileLogin
 from app.services.profile import create_profile, get_profile, authenticate_profile
 from uuid import UUID
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -28,14 +31,22 @@ def login_profile_endpoint(
     db: Session = Depends(get_db)
 ):
     """Login with email and password"""
-    profile = authenticate_profile(
-        db=db, 
-        email=credentials.email, 
-        password=credentials.password
-    )
-    if not profile:
-        raise HTTPException(status_code=401, detail="Invalid email or password")
-    return profile
+    try:
+        profile = authenticate_profile(
+            db=db, 
+            email=credentials.email, 
+            password=credentials.password
+        )
+        if not profile:
+            raise HTTPException(status_code=401, detail="Invalid email or password")
+        return profile
+    except HTTPException:
+        raise
+    except Exception as e:
+        # Log the full error for debugging
+        logger.error(f"Login error for email {credentials.email}: {str(e)}", exc_info=True)
+        # Return generic error message to avoid exposing internal details
+        raise HTTPException(status_code=500, detail="An error occurred during login. Please try again later.")
 
 
 @router.get("/profiles/{profile_id}", response_model=Profile)

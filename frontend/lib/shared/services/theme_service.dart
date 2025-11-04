@@ -1,18 +1,36 @@
 import 'package:flutter/material.dart';
 
 class ThemeService extends ChangeNotifier {
-  bool _isDarkMode = false;
+  ThemeMode _themeMode = ThemeMode.system;
 
-  bool get isDarkMode => _isDarkMode;
-  ThemeMode get themeMode => _isDarkMode ? ThemeMode.dark : ThemeMode.light;
+  ThemeMode get themeMode => _themeMode;
+  
+  bool get isDarkMode {
+    if (_themeMode == ThemeMode.system) {
+      // Return the system brightness
+      return WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark;
+    }
+    return _themeMode == ThemeMode.dark;
+  }
+
+  void setThemeMode(ThemeMode mode) {
+    _themeMode = mode;
+    notifyListeners();
+  }
 
   void toggleTheme() {
-    _isDarkMode = !_isDarkMode;
+    if (_themeMode == ThemeMode.system) {
+      // If system, toggle to the opposite of current system brightness
+      final systemIsDark = WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark;
+      _themeMode = systemIsDark ? ThemeMode.light : ThemeMode.dark;
+    } else {
+      _themeMode = _themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+    }
     notifyListeners();
   }
 
   void setDarkMode(bool value) {
-    _isDarkMode = value;
+    _themeMode = value ? ThemeMode.dark : ThemeMode.light;
     notifyListeners();
   }
 }
