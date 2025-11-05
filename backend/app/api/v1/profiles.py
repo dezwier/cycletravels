@@ -1,8 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.core.dependencies import get_db
-from app.schemas.profile import Profile, ProfileCreate, ProfileLogin
-from app.services.profile import create_profile, get_profile, authenticate_profile
+from app.schemas.profile import Profile, ProfileCreate, ProfileLogin, ProfileUpdate
+from app.services.profile import create_profile, get_profile, authenticate_profile, update_profile
 from uuid import UUID
 import logging
 
@@ -62,6 +62,22 @@ def get_profile_endpoint(
     if not profile:
         raise HTTPException(status_code=404, detail="Profile not found")
     return profile
+
+
+@router.put("/profiles/{profile_id}", response_model=Profile)
+def update_profile_endpoint(
+    profile_id: UUID,
+    profile_update: ProfileUpdate,
+    db: Session = Depends(get_db)
+):
+    """Update a profile by ID"""
+    try:
+        return update_profile(db=db, profile_id=profile_id, profile_update=profile_update)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error updating profile {profile_id}: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to update profile")
 
 
 @router.get("/profiles/check-email/{email}")

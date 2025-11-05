@@ -119,7 +119,7 @@ class _GuideEditFormState extends State<GuideEditForm> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: MediaQuery.of(context).size.height * 0.9,
+      height: MediaQuery.of(context).size.height * 0.93,
       decoration: BoxDecoration(
         color: Theme.of(context).scaffoldBackgroundColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
@@ -138,14 +138,14 @@ class _GuideEditFormState extends State<GuideEditForm> {
           ),
           // Header
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
                     'Edit Guide',
                     style: TextStyle(
-                      fontSize: 24,
+                      fontSize: 20,
                       fontWeight: FontWeight.bold,
                       color: Theme.of(context).brightness == Brightness.dark
                           ? Colors.white
@@ -190,7 +190,7 @@ class _GuideEditFormState extends State<GuideEditForm> {
             child: Form(
               key: _formKey,
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24.0),
+                padding: const EdgeInsets.all(22.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -229,13 +229,13 @@ class _GuideEditFormState extends State<GuideEditForm> {
                       maxLines: 1,
                       textInputAction: TextInputAction.next,
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 22),
                     // Summary field with better styling
                     Container(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: AppTheme.darkGreen.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color: AppTheme.darkGreen.withValues(alpha: 0.3),
                           width: 1,
@@ -268,7 +268,7 @@ class _GuideEditFormState extends State<GuideEditForm> {
                         keyboardType: TextInputType.multiline,
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 8),
                     // Content section with markdown help
                     Row(
                       children: [
@@ -296,15 +296,14 @@ class _GuideEditFormState extends State<GuideEditForm> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
                     // Content field with better styling
                     Container(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                       decoration: BoxDecoration(
                         color: Theme.of(context).brightness == Brightness.dark
                             ? Colors.grey[900]
                             : Colors.grey[50],
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(8),
                       ),
                       child: TextFormField(
                         controller: _textController,

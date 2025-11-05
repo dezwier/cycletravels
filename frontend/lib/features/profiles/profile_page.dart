@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/services/theme_service.dart';
+import '../../shared/services/api_service.dart';
+import '../../shared/widgets/guide_card.dart';
 import 'sign_in_page.dart';
+import 'profile_edit_form.dart';
 
 class ProfilePage extends StatefulWidget {
   final ThemeService themeService;
@@ -19,36 +22,615 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
+  final ApiService _apiService = ApiService();
+  Map<String, dynamic>? _profileData;
+  bool _isLoading = true;
+  String? _error;
+  List<Map<String, dynamic>> _userGuides = [];
+  bool _isLoadingGuides = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (AuthService.isLoggedIn) {
+      _loadProfile();
+    } else {
+      _isLoading = false;
+    }
+  }
+
+  Future<void> _loadProfile() async {
+    if (!AuthService.isLoggedIn || AuthService.userId == null) {
+      setState(() {
+        _isLoading = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      final profile = await _apiService.getProfile(AuthService.userId!);
+      setState(() {
+        _profileData = profile;
+        _isLoading = false;
+      });
+      // Load guides after profile is loaded
+      _loadUserGuides();
+    } catch (e) {
+      setState(() {
+        _error = e.toString();
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _loadUserGuides() async {
+    if (!AuthService.isLoggedIn || AuthService.userId == null) {
+      return;
+    }
+
+    setState(() {
+      _isLoadingGuides = true;
+    });
+
+    try {
+      final allGuides = await _apiService.getAllGuides();
+      final userId = AuthService.userId!;
+      
+      // Filter guides by the current user's profile ID
+      final userGuides = allGuides.where((guide) {
+        final author = guide['author'] as Map<String, dynamic>?;
+        final authorId = author?['id'] as String?;
+        return authorId != null && authorId.toString() == userId;
+      }).toList();
+
+      setState(() {
+        _userGuides = userGuides;
+        _isLoadingGuides = false;
+      });
+    } catch (e) {
+      setState(() {
+        _isLoadingGuides = false;
+      });
+      // Silently fail - don't show error for guides
+    }
+  }
+
   void _onAuthSuccess() {
     setState(() {});
+    if (AuthService.isLoggedIn) {
+      _loadProfile();
+    }
+    widget.onAuthSuccess?.call();
+  }
+
+  String _formatDate(String? dateString) {
+    if (dateString == null) return 'N/A';
+    try {
+      final date = DateTime.parse(dateString);
+      return '${date.day}/${date.month}/${date.year}';
+    } catch (e) {
+      return dateString;
+    }
+  }
+
+  String _formatNumber(dynamic value) {
+    if (value == null) return '0';
+    if (value is int) {
+      return value.toString();
+    }
+    if (value is double) {
+      return value.toStringAsFixed(1);
+    }
+    return value.toString();
+  }
+
+  Future<void> _showEditProfileDialog() async {
+    if (_profileData == null || AuthService.userId == null) return;
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => ProfileEditForm(
+        profileId: AuthService.userId!,
+        profile: _profileData!,
+        onSaved: (updatedProfile) {
+          Navigator.of(context).pop();
+          setState(() {
+            _profileData = updatedProfile;
+          });
+          _loadProfile(); // Reload to get complete profile data
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Profile updated successfully!'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        },
+        onError: (error) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Error updating profile: $error'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     if (!AuthService.isLoggedIn) {
       return SignInPage(
-        onAuthSuccess: () {
-          _onAuthSuccess();
-          widget.onAuthSuccess?.call();
-        },
+        onAuthSuccess: _onAuthSuccess,
       );
     }
 
-    return const Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.person, size: 80, color: AppTheme.darkGreen),
-          SizedBox(height: 16),
-          Text(
-            'Your Profile',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+    if (_isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(
+          color: AppTheme.darkGreen,
+        ),
+      );
+    }
+
+    if (_error != null) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.error_outline,
+              size: 64,
+              color: Colors.red[300],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Error loading profile',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).colorScheme.error,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32.0),
+              child: Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton.icon(
+              onPressed: _loadProfile,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.darkGreen,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_profileData == null) {
+      return const Center(
+        child: Text('No profile data available'),
+      );
+    }
+
+    final profile = _profileData!;
+    final fullName = profile['full_name'] as String? ?? profile['user'] as String? ?? 'User';
+    final username = profile['user'] as String?;
+    final email = profile['email'] as String? ?? 'N/A';
+    final bio = profile['bio'] as String?;
+    final location = profile['location'] as String?;
+    final imageUrl = profile['image_url'] as String?;
+    final joinedSince = profile['joined_since'] as String?;
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark ? Colors.grey[900]! : Colors.grey[100]!;
+    final textColor = isDark ? Colors.white : Colors.black87;
+    final textSecondaryColor = isDark ? Colors.white70 : Colors.black54;
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        await _loadProfile();
+        await _loadUserGuides();
+      },
+      color: AppTheme.darkGreen,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(12.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header Card with Profile Image, Info, Bio, and Location
+            Card(
+              elevation: 2,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              color: cardColor,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Stack(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(12.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Profile Image
+                              Container(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: AppTheme.darkGreen,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: CircleAvatar(
+                                  radius: 45,
+                                  backgroundColor: AppTheme.darkGreen.withValues(alpha: 0.1),
+                                  backgroundImage: imageUrl != null && imageUrl.isNotEmpty
+                                      ? NetworkImage(imageUrl)
+                                      : null,
+                                  child: imageUrl == null || imageUrl.isEmpty
+                                      ? Icon(
+                                          Icons.person,
+                                          size: 35,
+                                          color: AppTheme.darkGreen,
+                                        )
+                                      : null,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              // Name and Info
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      fullName,
+                                      style: TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.bold,
+                                        color: textColor,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    // Username, Email, Joined Since, Location - Consistent layout
+                                    if (username != null && username.isNotEmpty) ...[
+                                      _buildInfoRow(
+                                        Icons.person_outline,
+                                        username,
+                                        textSecondaryColor,
+                                      ),
+                                      const SizedBox(height: 4),
+                                    ],
+                                    _buildInfoRow(
+                                      Icons.email_outlined,
+                                      email,
+                                      textSecondaryColor,
+                                    ),
+                                    if (joinedSince != null) ...[
+                                      const SizedBox(height: 4),
+                                      _buildInfoRow(
+                                        Icons.calendar_today_outlined,
+                                        'Joined ${_formatDate(joinedSince)}',
+                                        textSecondaryColor,
+                                      ),
+                                    ],
+                                    if (location != null && location.isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      _buildInfoRow(
+                                        Icons.location_on_outlined,
+                                        location,
+                                        textSecondaryColor,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          // Bio below
+                          if (bio != null && bio.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Padding(
+                              padding: const EdgeInsets.only(left: 4),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 2),
+                                    child: Icon(
+                                      Icons.description_outlined,
+                                      size: 16,
+                                      color: AppTheme.darkGreen,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      bio,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        height: 1.4,
+                                        color: textColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    // Edit button
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: IconButton(
+                        icon: Icon(
+                          Icons.edit_rounded,
+                          color: AppTheme.darkGreen,
+                          size: 20,
+                        ),
+                        onPressed: () => _showEditProfileDialog(),
+                        tooltip: 'Edit Profile',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Metrics Section
+            Center(
+              child: Text(
+                'Stats',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: textColor,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            // Metrics Grid
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 4,
+              mainAxisSpacing: 4,
+              childAspectRatio: 1.2,
+              children: [
+                _buildMetricCard(
+                  context,
+                  icon: Icons.route,
+                  label: 'Trips',
+                  value: _formatNumber(profile['trips_done']),
+                  cardColor: cardColor,
+                  textColor: textColor,
+                  textSecondaryColor: textSecondaryColor,
+                ),
+                _buildMetricCard(
+                  context,
+                  icon: Icons.speed,
+                  label: 'Distance',
+                  value: '${_formatNumber(profile['km_ridden'])} km',
+                  cardColor: cardColor,
+                  textColor: textColor,
+                  textSecondaryColor: textSecondaryColor,
+                ),
+                _buildMetricCard(
+                  context,
+                  icon: Icons.trending_up,
+                  label: 'Elevation',
+                  value: '${_formatNumber(profile['elevation_done'])} m',
+                  cardColor: cardColor,
+                  textColor: textColor,
+                  textSecondaryColor: textSecondaryColor,
+                ),
+                _buildMetricCard(
+                  context,
+                  icon: Icons.public,
+                  label: 'Countries',
+                  value: _formatNumber(profile['countries_done']),
+                  cardColor: cardColor,
+                  textColor: textColor,
+                  textSecondaryColor: textSecondaryColor,
+                ),
+                _buildMetricCard(
+                  context,
+                  icon: Icons.calendar_month,
+                  label: 'Days',
+                  value: _formatNumber(profile['days_ridden']),
+                  cardColor: cardColor,
+                  textColor: textColor,
+                  textSecondaryColor: textSecondaryColor,
+                ),
+                _buildMetricCard(
+                  context,
+                  icon: Icons.map,
+                  label: 'Tiles',
+                  value: _formatNumber(profile['tiles_done']),
+                  cardColor: cardColor,
+                  textColor: textColor,
+                  textSecondaryColor: textSecondaryColor,
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Guides Section
+            Center(
+              child: Text(
+                'Guides',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: textColor,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            if (_isLoadingGuides)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(16.0),
+                  child: CircularProgressIndicator(
+                    color: AppTheme.darkGreen,
+                  ),
+                ),
+              )
+            else if (_userGuides.isEmpty)
+              Card(
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                color: cardColor,
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Center(
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.explore,
+                          size: 48,
+                          color: textSecondaryColor,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'No guides yet',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: textSecondaryColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            else
+              ..._userGuides.asMap().entries.expand((entry) {
+                final index = entry.key;
+                final guide = entry.value;
+                return [
+                  GuideCard(
+                    guide: guide,
+                    onDeleted: _loadUserGuides,
+                    showAuthor: false,
+                    cardColor: cardColor,
+                  ),
+                  if (index < _userGuides.length - 1) const SizedBox(height: 12),
+                ];
+              }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInfoRow(IconData icon, String text, Color textColor) {
+    return Row(
+      children: [
+        Icon(
+          icon,
+          size: 14,
+          color: textColor,
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 13,
+              color: textColor,
+            ),
+            overflow: TextOverflow.ellipsis,
           ),
-          SizedBox(height: 8),
-          Text('View and edit your profile here'),
-        ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMetricCard(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required String value,
+    required Color cardColor,
+    required Color textColor,
+    required Color textSecondaryColor,
+  }) {
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+      ),
+      color: cardColor,
+      child: Padding(
+        padding: const EdgeInsets.all(12.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              color: AppTheme.darkGreen,
+              size: 24,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: textColor,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                color: textSecondaryColor,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
       ),
     );
   }
 }
-

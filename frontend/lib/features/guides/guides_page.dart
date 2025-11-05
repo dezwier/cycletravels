@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
-import 'guide_detail_page.dart';
+import '../../shared/widgets/guide_card.dart';
 import 'guide_create_form.dart';
 
 class GuidesPage extends StatefulWidget {
@@ -111,14 +111,20 @@ class _GuidesPageState extends State<GuidesPage> {
                         itemCount: _guides.length,
                         itemBuilder: (context, index) {
                           final guide = _guides[index];
-                          return _GuideCard(
-                            guide: guide,
-                            onDeleted: _loadGuides,
+                          return Column(
+                            children: [
+                              GuideCard(
+                                guide: guide,
+                                onDeleted: _loadGuides,
+                                margin: EdgeInsets.zero,
+                              ),
+                              if (index < _guides.length - 1) const SizedBox(height: 12),
+                            ],
                           );
                         },
                       ),
                     ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.small(
         onPressed: () {
           if (!AuthService.isLoggedIn) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -160,111 +166,6 @@ class _GuidesPageState extends State<GuidesPage> {
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-class _GuideCard extends StatelessWidget {
-  final Map<String, dynamic> guide;
-  final VoidCallback? onDeleted;
-
-  const _GuideCard({
-    required this.guide,
-    this.onDeleted,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final author = guide['author'] as Map<String, dynamic>?;
-    final authorName = author?['name'] ?? 'Unknown Author';
-    final authorImageUrl = author?['image_url'] as String?;
-    final title = guide['title'] as String? ?? 'Untitled';
-    final summary = guide['summary'] as String?;
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(5),
-      ),
-      child: InkWell(
-        onTap: () {
-          final guideId = guide['id'] as String?;
-          if (guideId != null) {
-            showModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              backgroundColor: Colors.transparent,
-              builder: (context) => GuideDetailPage(
-                guideId: guideId,
-                initialGuideData: guide,
-                onDeleted: onDeleted,
-              ),
-            );
-          }
-        },
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (authorImageUrl != null)
-                        CircleAvatar(
-                          radius: 12,
-                          backgroundImage: NetworkImage(authorImageUrl),
-                          onBackgroundImageError: (_, __) {},
-                        )
-                      else
-                        const CircleAvatar(
-                          radius: 12,
-                          child: Icon(Icons.person, size: 14),
-                        ),
-                      const SizedBox(width: 6),
-                      Text(
-                        authorName,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              if (summary != null && summary.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  summary,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                  ),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ],
-          ),
-        ),
       ),
     );
   }

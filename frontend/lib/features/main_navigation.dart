@@ -32,6 +32,11 @@ class _MainNavigationState extends State<MainNavigation> {
         const RoutesPage(),
         const StoriesPage(),
         const GuidesPage(),
+        ProfilePage(
+          key: ValueKey(_rebuildKey),
+          themeService: widget.themeService,
+          onAuthSuccess: _onAuthStateChanged,
+        ),
         const ConnectPage(),
         const StorePage(),
       ];
@@ -63,41 +68,6 @@ class _MainNavigationState extends State<MainNavigation> {
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
                 child: Row(
                   children: [
-                    // Left side: Profile button
-                    IconButton(
-                      icon: Icon(
-                        Icons.person,
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? Colors.white
-                            : Colors.black87,
-                      ),
-                      onPressed: () {
-                        // Open profile page
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (context) => Scaffold(
-                              appBar: AppBar(
-                                title: const Text('Profile'),
-                                leading: IconButton(
-                                  icon: Icon(
-                                    Icons.arrow_back,
-                                    color: Theme.of(context).brightness == Brightness.dark
-                                        ? Colors.white
-                                        : Colors.black87,
-                                  ),
-                                  onPressed: () => Navigator.of(context).pop(),
-                                ),
-                              ),
-                              body: ProfilePage(
-                                key: ValueKey(_rebuildKey),
-                                themeService: widget.themeService,
-                                onAuthSuccess: _onAuthStateChanged,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
                     // Center: Cycle Travels title (centered)
                     Expanded(
                       child: Center(
@@ -185,6 +155,11 @@ class _MainNavigationState extends State<MainNavigation> {
               icon: Icon(Icons.explore),
               selectedIcon: Icon(Icons.explore, color: AppTheme.darkGreen),
               label: 'Guides',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person),
+              selectedIcon: Icon(Icons.person, color: AppTheme.darkGreen),
+              label: 'Profile',
             ),
             NavigationDestination(
               icon: Icon(Icons.people),
