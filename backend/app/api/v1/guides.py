@@ -78,7 +78,7 @@ def get_guide_endpoint(
         profile = guide.profiles[0].profile
         author = AuthorInfo(
             id=profile.id,
-            name=profile.name,
+            name=profile.user,
             image_url=profile.image_url
         )
     

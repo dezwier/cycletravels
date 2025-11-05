@@ -93,6 +93,36 @@ class ApiService {
     }
   }
 
+  Future<Map<String, dynamic>> getProfile(String profileId) async {
+    try {
+      final url = '$baseUrl/profiles/$profileId';
+      
+      final response = await http.get(
+        Uri.parse(url),
+        headers: {'Content-Type': 'application/json'},
+      );
+      
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      } else {
+        try {
+          final error = jsonDecode(response.body);
+          throw Exception(error['detail'] ?? 'Failed to fetch profile');
+        } catch (_) {
+          throw Exception('Failed to fetch profile. Status: ${response.statusCode}');
+        }
+      }
+    } on http.ClientException catch (e) {
+      throw Exception('Connection error: Unable to reach the server at ${AppConfig.baseUrl}. Make sure the backend is running. Error: ${e.message}');
+    } catch (e) {
+      if (e.toString().contains('SocketException') || 
+          e.toString().contains('Connection refused')) {
+        throw Exception('Connection refused: The backend server at ${AppConfig.baseUrl} is not reachable. Please ensure the backend is running.');
+      }
+      throw Exception('Network error: $e');
+    }
+  }
+
   Future<Map<String, dynamic>> createGuide({
     required String title,
     String? summary,
@@ -266,6 +296,61 @@ class ApiService {
           throw Exception(error['detail'] ?? 'Failed to delete guide');
         } catch (_) {
           throw Exception('Failed to delete guide. Status: ${response.statusCode}');
+        }
+      }
+    } on http.ClientException catch (e) {
+      throw Exception('Connection error: Unable to reach the server at ${AppConfig.baseUrl}. Make sure the backend is running. Error: ${e.message}');
+    } catch (e) {
+      if (e.toString().contains('SocketException') || 
+          e.toString().contains('Connection refused')) {
+        throw Exception('Connection refused: The backend server at ${AppConfig.baseUrl} is not reachable. Please ensure the backend is running.');
+      }
+      throw Exception('Network error: $e');
+    }
+  }
+
+  Future<Map<String, dynamic>> updateProfile({
+    required String profileId,
+    String? user,
+    String? fullName,
+    String? email,
+    String? bio,
+    String? imageUrl,
+    String? location,
+  }) async {
+    try {
+      final url = '$baseUrl/profiles/$profileId';
+      
+      final Map<String, dynamic> body = {};
+      if (user != null) body['user'] = user;
+      if (fullName != null) body['full_name'] = fullName;
+      if (email != null) body['email'] = email;
+      if (bio != null) body['bio'] = bio;
+      if (imageUrl != null) body['image_url'] = imageUrl;
+      if (location != null) body['location'] = location;
+      
+      final response = await http.put(
+        Uri.parse(url),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode(body),
+      );
+      
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      } else {
+        try {
+          final error = jsonDecode(response.body);
+          final errorDetail = error['detail'];
+          if (errorDetail is String) {
+            throw Exception(errorDetail);
+          } else if (errorDetail is List && errorDetail.isNotEmpty) {
+            final firstError = errorDetail[0];
+            throw Exception(firstError['msg'] ?? 'Validation error');
+          }
+          throw Exception('Failed to update profile');
+        } catch (e) {
+          if (e is Exception) rethrow;
+          throw Exception('Failed to update profile. Status: ${response.statusCode}. Response: ${response.body}');
         }
       }
     } on http.ClientException catch (e) {

@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from app.models.profile import Profile
-from app.schemas.profile import ProfileCreate
+from app.schemas.profile import ProfileCreate, ProfileUpdate
 from app.core.security import get_password_hash, verify_password
 from uuid import UUID
 from datetime import date
@@ -104,4 +104,46 @@ def authenticate_profile(db: Session, email: str, password: str) -> Profile | No
         # This will be caught by the endpoint handler
         logger.error(f"Authentication error for email {email}: {str(e)}", exc_info=True)
         raise Exception(f"Authentication error: {str(e)}")
+
+
+def update_profile(db: Session, profile_id: UUID, profile_update: ProfileUpdate) -> Profile:
+    """Update a profile with the provided fields"""
+    profile = get_profile(db=db, profile_id=profile_id)
+    if not profile:
+        raise ValueError("Profile not found")
+    
+    # Update fields if provided
+    if profile_update.user is not None:
+        profile.user = profile_update.user
+    
+    if profile_update.full_name is not None:
+        profile.full_name = profile_update.full_name
+    
+    if profile_update.email is not None:
+        # Normalize email to lowercase for consistency
+        normalized_email = profile_update.email.lower().strip()
+        # Check if email already exists for another profile
+        existing_profile = get_profile_by_email(db, normalized_email)
+        if existing_profile and existing_profile.id != profile_id:
+            raise ValueError("Email already registered")
+        profile.email = normalized_email
+    
+    if profile_update.password is not None:
+        profile.hashed_password = get_password_hash(profile_update.password.strip())
+    
+    if profile_update.bio is not None:
+        profile.bio = profile_update.bio
+    
+    if profile_update.image_url is not None:
+        profile.image_url = profile_update.image_url
+    
+    if profile_update.location is not None:
+        profile.location = profile_update.location
+    
+    # Note: We don't allow updating stats (trips_done, km_ridden, etc.) or joined_since through this endpoint
+    # These should be updated through other mechanisms
+    
+    db.commit()
+    db.refresh(profile)
+    return profile
 

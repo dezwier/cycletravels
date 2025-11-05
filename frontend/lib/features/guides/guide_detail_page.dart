@@ -53,10 +53,17 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
       setState(() {
         _guide = guide;
         _isLoading = false;
+        _errorMessage = null; // Clear any previous errors
       });
     } catch (e) {
       setState(() {
-        _errorMessage = e.toString();
+        // Only set error if we don't have initial data to fall back to
+        if (_guide == null) {
+          _errorMessage = e.toString();
+        } else {
+          // If we have initial data, show a warning but don't block the UI
+          _errorMessage = 'Failed to refresh guide data: ${e.toString()}';
+        }
         _isLoading = false;
       });
     }
@@ -164,7 +171,7 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: MediaQuery.of(context).size.height * 0.9,
+      height: MediaQuery.of(context).size.height * 0.93,
       decoration: BoxDecoration(
         color: Theme.of(context).scaffoldBackgroundColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
@@ -183,14 +190,14 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
           ),
           // Header
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
                     'Guide',
                     style: TextStyle(
-                      fontSize: 24,
+                      fontSize: 20,
                       fontWeight: FontWeight.bold,
                       color: Theme.of(context).brightness == Brightness.dark
                           ? Colors.white
@@ -229,9 +236,9 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
           const Divider(height: 1),
           // Content
           Expanded(
-            child: _isLoading
+            child: _isLoading && _guide == null
                 ? const Center(child: CircularProgressIndicator())
-                : _errorMessage != null
+                : _errorMessage != null && _guide == null
                     ? Center(
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -272,10 +279,51 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
                         : RefreshIndicator(
                             onRefresh: _loadGuide,
                             child: SingleChildScrollView(
-                              padding: const EdgeInsets.all(24.0),
+                              padding: const EdgeInsets.all(22.0),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
+                                  // Error banner if refresh failed but we have data
+                                  if (_errorMessage != null && _guide != null) ...[
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                      margin: const EdgeInsets.only(bottom: 16),
+                                      decoration: BoxDecoration(
+                                        color: Colors.orange.withValues(alpha: 0.1),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: Colors.orange.withValues(alpha: 0.3),
+                                          width: 1,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.warning_amber_rounded, color: Colors.orange[700], size: 20),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Text(
+                                              _errorMessage!,
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                color: Colors.orange[700],
+                                              ),
+                                            ),
+                                          ),
+                                          IconButton(
+                                            icon: const Icon(Icons.close, size: 18),
+                                            onPressed: () {
+                                              setState(() {
+                                                _errorMessage = null;
+                                              });
+                                            },
+                                            padding: EdgeInsets.zero,
+                                            constraints: const BoxConstraints(),
+                                            color: Colors.orange[700],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                   // Title and Author in a Row
                                   Row(
                                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -299,15 +347,15 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
                                       ],
                                     ],
                                   ),
-                                  const SizedBox(height: 24),
+                                  const SizedBox(height: 22),
                                   // Summary with better styling
                                   if (_guide!['summary'] != null &&
                                       (_guide!['summary'] as String).isNotEmpty) ...[
                                     Container(
-                                      padding: const EdgeInsets.all(16),
+                                      padding: const EdgeInsets.all(12),
                                       decoration: BoxDecoration(
                                         color: AppTheme.darkGreen.withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(12),
+                                        borderRadius: BorderRadius.circular(8),
                                         border: Border.all(
                                           color: AppTheme.darkGreen.withValues(alpha: 0.3),
                                           width: 1,
@@ -323,7 +371,7 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(height: 24),
+                                    const SizedBox(height: 12),
                                   ],
                                   // Full text with markdown rendering
                                   if (_guide!['text'] != null &&
