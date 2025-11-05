@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 from typing import Optional
-from datetime import date
+from datetime import datetime
 from uuid import UUID
 
 
@@ -14,8 +14,12 @@ class RouteBase(BaseModel):
     length: Optional[float] = None
     elevation: Optional[float] = None
     difficulty: Optional[str] = None
-    startdate: Optional[date] = None
+    time_updated: Optional[datetime] = None
     image_url: Optional[str] = None
+    gpx_url: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    category: Optional[str] = None
 
 
 class RouteCreate(RouteBase):

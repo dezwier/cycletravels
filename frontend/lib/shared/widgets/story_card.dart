@@ -24,6 +24,8 @@ class StoryCard extends StatelessWidget {
     final authorImageUrl = author?['image_url'] as String?;
     final title = story['title'] as String? ?? 'Untitled';
     final summary = story['summary'] as String?;
+    final imageUrlRaw = story['image_url'] as String?;
+    final imageUrl = (imageUrlRaw != null && imageUrlRaw.trim().isNotEmpty) ? imageUrlRaw.trim() : null;
     
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final backgroundColor = cardColor ?? (isDark ? Colors.grey[900]! : Colors.grey[100]!);
@@ -56,7 +58,7 @@ class StoryCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Image placeholder
+            // Image or placeholder
             Container(
               height: 80,
               width: double.infinity,
@@ -66,11 +68,40 @@ class StoryCard extends StatelessWidget {
                   top: Radius.circular(8),
                 ),
               ),
-              child: Icon(
-                Icons.image,
-                size: 35,
-                color: isDark ? Colors.grey[600]! : Colors.grey[500]!,
-              ),
+              child: imageUrl != null
+                  ? ClipRRect(
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(8),
+                      ),
+                      child: Image.network(
+                        imageUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Icon(
+                            Icons.image,
+                            size: 35,
+                            color: isDark ? Colors.grey[600]! : Colors.grey[500]!,
+                          );
+                        },
+                        loadingBuilder: (context, child, loadingProgress) {
+                          if (loadingProgress == null) return child;
+                          return Center(
+                            child: CircularProgressIndicator(
+                              value: loadingProgress.expectedTotalBytes != null
+                                  ? loadingProgress.cumulativeBytesLoaded /
+                                      loadingProgress.expectedTotalBytes!
+                                  : null,
+                              strokeWidth: 2,
+                            ),
+                          );
+                        },
+                      ),
+                    )
+                  : Icon(
+                      Icons.image,
+                      size: 35,
+                      color: isDark ? Colors.grey[600]! : Colors.grey[500]!,
+                    ),
             ),
             // Content
             Flexible(

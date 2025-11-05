@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:intl/intl.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
@@ -347,6 +348,23 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
                                       ],
                                     ],
                                   ),
+                                  // Time updated
+                                  if (_guide!['time_updated'] != null) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      _formatTimeUpdated(_guide!['time_updated'] as String?),
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                                      ),
+                                    ),
+                                  ],
+                                  // Image below title (always show, placeholder if null)
+                                  const SizedBox(height: 16),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: _buildGuideImage(_guide!['image_url']),
+                                  ),
                                   const SizedBox(height: 22),
                                   // Summary with better styling
                                   if (_guide!['summary'] != null &&
@@ -468,6 +486,72 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
                           ),
           ),
         ],
+      ),
+    );
+  }
+
+  String _formatTimeUpdated(String? timeUpdated) {
+    if (timeUpdated == null) return '';
+    try {
+      final dateTime = DateTime.parse(timeUpdated);
+      return DateFormat('MMM d, y').format(dateTime);
+    } catch (e) {
+      return timeUpdated;
+    }
+  }
+
+  Widget _buildGuideImage(dynamic imageUrl) {
+    final imageUrlString = imageUrl as String?;
+    // Only show placeholder if imageUrl is null or empty/whitespace
+    if (imageUrlString == null || imageUrlString.trim().isEmpty) {
+      return _buildImagePlaceholder(context);
+    }
+    
+    // Show image if we have a valid URL
+    return Image.network(
+      imageUrlString.trim(),
+      width: double.infinity,
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) {
+        return _buildImagePlaceholder(context);
+      },
+      loadingBuilder: (context, child, loadingProgress) {
+        if (loadingProgress == null) return child;
+        return _buildImageLoadingPlaceholder(context);
+      },
+    );
+  }
+
+  Widget _buildImagePlaceholder(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      height: 200,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(
+        Icons.image,
+        size: 50,
+        color: isDark ? Colors.grey[600]! : Colors.grey[500]!,
+      ),
+    );
+  }
+
+  Widget _buildImageLoadingPlaceholder(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      height: 200,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Center(
+        child: CircularProgressIndicator(
+          color: Theme.of(context).colorScheme.primary,
+        ),
       ),
     );
   }

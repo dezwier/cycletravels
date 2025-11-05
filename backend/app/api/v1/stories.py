@@ -59,6 +59,7 @@ def get_all_stories_endpoint(
             longitude=story.longitude,
             route_id=story.route_id,
             time_updated=story.time_updated,
+            image_url=story.image_url,
             author=author
         )
         result.append(story_with_author)
@@ -95,6 +96,7 @@ def get_story_endpoint(
         longitude=story.longitude,
         route_id=story.route_id,
         time_updated=story.time_updated,
+        image_url=story.image_url,
         author=author
     )
 
@@ -109,7 +111,7 @@ def update_story_endpoint(
     try:
         return update_story(db=db, story_id=story_id, story_update=story_update)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=str(e)) from e
 
 
 @router.delete("/stories/{story_id}", status_code=204)

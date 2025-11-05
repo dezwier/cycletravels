@@ -112,7 +112,7 @@ class _StoriesPageState extends State<StoriesPage> {
                           crossAxisCount: 2,
                           crossAxisSpacing: 12,
                           mainAxisSpacing: 12,
-                          childAspectRatio: 1.1,
+                          childAspectRatio: 1,
                         ),
                         itemCount: _stories.length,
                         itemBuilder: (context, index) {
