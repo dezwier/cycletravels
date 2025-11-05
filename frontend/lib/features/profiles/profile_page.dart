@@ -4,6 +4,7 @@ import '../../shared/services/auth_service.dart';
 import '../../shared/services/theme_service.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/widgets/guide_card.dart';
+import '../../shared/widgets/story_card.dart';
 import 'sign_in_page.dart';
 import 'profile_edit_form.dart';
 
@@ -26,6 +27,8 @@ class _ProfilePageState extends State<ProfilePage> {
   Map<String, dynamic>? _profileData;
   bool _isLoading = true;
   String? _error;
+  List<Map<String, dynamic>> _userStories = [];
+  bool _isLoadingStories = false;
   List<Map<String, dynamic>> _userGuides = [];
   bool _isLoadingGuides = false;
 
@@ -58,13 +61,46 @@ class _ProfilePageState extends State<ProfilePage> {
         _profileData = profile;
         _isLoading = false;
       });
-      // Load guides after profile is loaded
+      // Load stories and guides after profile is loaded
+      _loadUserStories();
       _loadUserGuides();
     } catch (e) {
       setState(() {
         _error = e.toString();
         _isLoading = false;
       });
+    }
+  }
+
+  Future<void> _loadUserStories() async {
+    if (!AuthService.isLoggedIn || AuthService.userId == null) {
+      return;
+    }
+
+    setState(() {
+      _isLoadingStories = true;
+    });
+
+    try {
+      final allStories = await _apiService.getAllStories();
+      final userId = AuthService.userId!;
+      
+      // Filter stories by the current user's profile ID
+      final userStories = allStories.where((story) {
+        final author = story['author'] as Map<String, dynamic>?;
+        final authorId = author?['id'] as String?;
+        return authorId != null && authorId.toString() == userId;
+      }).toList();
+
+      setState(() {
+        _userStories = userStories;
+        _isLoadingStories = false;
+      });
+    } catch (e) {
+      setState(() {
+        _isLoadingStories = false;
+      });
+      // Silently fail - don't show error for stories
     }
   }
 
@@ -248,6 +284,7 @@ class _ProfilePageState extends State<ProfilePage> {
     return RefreshIndicator(
       onRefresh: () async {
         await _loadProfile();
+        await _loadUserStories();
         await _loadUserGuides();
       },
       color: AppTheme.darkGreen,
@@ -489,6 +526,82 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
             const SizedBox(height: 16),
 
+            // Stories Section
+            Center(
+              child: Text(
+                'Stories',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: textColor,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            if (_isLoadingStories)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(16.0),
+                  child: CircularProgressIndicator(
+                    color: AppTheme.darkGreen,
+                  ),
+                ),
+              )
+            else if (_userStories.isEmpty)
+              Card(
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                color: cardColor,
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Center(
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.book,
+                          size: 48,
+                          color: textSecondaryColor,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'No stories yet',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: textSecondaryColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            else
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                  childAspectRatio: 1,
+                ),
+                itemCount: _userStories.length,
+                itemBuilder: (context, index) {
+                  final story = _userStories[index];
+                  return StoryCard(
+                    story: story,
+                    onDeleted: _loadUserStories,
+                    showAuthor: false,
+                    cardColor: cardColor,
+                  );
+                },
+              ),
+            const SizedBox(height: 16),
+
             // Guides Section
             Center(
               child: Text(
@@ -543,19 +656,26 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
               )
             else
-              ..._userGuides.asMap().entries.expand((entry) {
-                final index = entry.key;
-                final guide = entry.value;
-                return [
-                  GuideCard(
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                  childAspectRatio: 1.1,
+                ),
+                itemCount: _userGuides.length,
+                itemBuilder: (context, index) {
+                  final guide = _userGuides[index];
+                  return GuideCard(
                     guide: guide,
                     onDeleted: _loadUserGuides,
                     showAuthor: false,
                     cardColor: cardColor,
-                  ),
-                  if (index < _userGuides.length - 1) const SizedBox(height: 12),
-                ];
-              }),
+                  );
+                },
+              ),
           ],
         ),
       ),

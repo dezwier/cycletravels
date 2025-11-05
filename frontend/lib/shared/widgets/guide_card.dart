@@ -52,75 +52,101 @@ class GuideCard extends StatelessWidget {
           }
         },
         borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.all(12.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Image placeholder
+            Container(
+              height: 80,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(8),
+                ),
+              ),
+              child: Icon(
+                Icons.image,
+                size: 35,
+                color: isDark ? Colors.grey[600]! : Colors.grey[500]!,
+              ),
+            ),
+            // Content
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.all(10.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
                       title,
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: 13,
                         fontWeight: FontWeight.bold,
                         color: isDark ? Colors.white : Colors.black87,
                       ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                  if (showAuthor) ...[
-                    const SizedBox(width: 8),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (authorImageUrl != null)
-                          CircleAvatar(
-                            radius: 12,
-                            backgroundImage: NetworkImage(authorImageUrl),
-                            onBackgroundImageError: (_, __) {},
-                          )
-                        else
-                          CircleAvatar(
-                            radius: 12,
-                            backgroundColor: isDark 
-                                ? Colors.grey[700] 
-                                : Colors.grey[300],
-                            child: Icon(
-                              Icons.person, 
-                              size: 14,
-                              color: isDark ? Colors.white70 : Colors.black54,
-                            ),
-                          ),
-                        const SizedBox(width: 6),
-                        Text(
-                          authorName,
+                    if (summary != null && summary.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Flexible(
+                        child: Text(
+                          summary,
                           style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
+                            fontSize: 11,
                             color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                           ),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
+                    if (showAuthor) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (authorImageUrl != null)
+                            CircleAvatar(
+                              radius: 9,
+                              backgroundImage: NetworkImage(authorImageUrl),
+                              onBackgroundImageError: (_, __) {},
+                            )
+                          else
+                            CircleAvatar(
+                              radius: 9,
+                              backgroundColor: isDark 
+                                  ? Colors.grey[700] 
+                                  : Colors.grey[300],
+                              child: Icon(
+                                Icons.person, 
+                                size: 11,
+                                color: isDark ? Colors.white70 : Colors.black54,
+                              ),
+                            ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              authorName,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w500,
+                                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
-                ],
-              ),
-              if (summary != null && summary.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(
-                  summary,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                  ),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ],
-            ],
-          ),
+              ),
+            ),
+          ],
         ),
       ),
     );

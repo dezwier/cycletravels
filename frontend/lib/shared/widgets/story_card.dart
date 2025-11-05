@@ -1,0 +1,155 @@
+import 'package:flutter/material.dart';
+import '../../features/stories/story_detail_page.dart';
+
+class StoryCard extends StatelessWidget {
+  final Map<String, dynamic> story;
+  final VoidCallback? onDeleted;
+  final bool showAuthor;
+  final Color? cardColor;
+  final EdgeInsetsGeometry? margin;
+
+  const StoryCard({
+    super.key,
+    required this.story,
+    this.onDeleted,
+    this.showAuthor = true,
+    this.cardColor,
+    this.margin,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final author = story['author'] as Map<String, dynamic>?;
+    final authorName = author?['name'] ?? 'Unknown Author';
+    final authorImageUrl = author?['image_url'] as String?;
+    final title = story['title'] as String? ?? 'Untitled';
+    final summary = story['summary'] as String?;
+    
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final backgroundColor = cardColor ?? (isDark ? Colors.grey[900]! : Colors.grey[100]!);
+
+    return Card(
+      margin: margin,
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+      ),
+      color: backgroundColor,
+      child: InkWell(
+        onTap: () {
+          final storyId = story['id'] as String?;
+          if (storyId != null) {
+            showModalBottomSheet(
+              context: context,
+              isScrollControlled: true,
+              backgroundColor: Colors.transparent,
+              builder: (context) => StoryDetailPage(
+                storyId: storyId,
+                initialStoryData: story,
+                onDeleted: onDeleted,
+              ),
+            );
+          }
+        },
+        borderRadius: BorderRadius.circular(8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Image placeholder
+            Container(
+              height: 80,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(8),
+                ),
+              ),
+              child: Icon(
+                Icons.image,
+                size: 35,
+                color: isDark ? Colors.grey[600]! : Colors.grey[500]!,
+              ),
+            ),
+            // Content
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.all(10.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white : Colors.black87,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (summary != null && summary.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Flexible(
+                        child: Text(
+                          summary,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                          ),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                    if (showAuthor) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (authorImageUrl != null)
+                            CircleAvatar(
+                              radius: 9,
+                              backgroundImage: NetworkImage(authorImageUrl),
+                              onBackgroundImageError: (_, __) {},
+                            )
+                          else
+                            CircleAvatar(
+                              radius: 9,
+                              backgroundColor: isDark 
+                                  ? Colors.grey[700] 
+                                  : Colors.grey[300],
+                              child: Icon(
+                                Icons.person, 
+                                size: 11,
+                                color: isDark ? Colors.white70 : Colors.black54,
+                              ),
+                            ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              authorName,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w500,
+                                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

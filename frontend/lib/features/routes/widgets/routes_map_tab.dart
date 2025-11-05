@@ -12,7 +12,7 @@ class RoutesMapTab extends StatefulWidget {
 
 class _RoutesMapTabState extends State<RoutesMapTab> {
   final MapController _mapController = MapController();
-  final double _initialZoom = 6.0;
+  final double _initialZoom = 4.0;
   final LatLng _initialCenter = const LatLng(51.0, 4.0); // Default to Belgium/Netherlands area
 
   @override

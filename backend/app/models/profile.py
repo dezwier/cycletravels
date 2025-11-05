@@ -29,3 +29,6 @@ class Profile(Base):
     
     # Many-to-many relationship with Guide
     guides = relationship("GuideProfile", back_populates="profile", cascade="all, delete-orphan")
+    
+    # Many-to-many relationship with Story
+    stories = relationship("StoryProfile", back_populates="profile", cascade="all, delete-orphan")
