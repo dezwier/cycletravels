@@ -26,6 +26,7 @@ class _GuideEditFormState extends State<GuideEditForm> {
   late final TextEditingController _titleController;
   late final TextEditingController _summaryController;
   late final TextEditingController _textController;
+  late final TextEditingController _imageUrlController;
   bool _isUpdating = false;
 
   @override
@@ -37,6 +38,7 @@ class _GuideEditFormState extends State<GuideEditForm> {
     _titleController = TextEditingController(text: titleText);
     _summaryController = TextEditingController(text: summaryText);
     _textController = TextEditingController(text: widget.guide['text'] as String? ?? '');
+    _imageUrlController = TextEditingController(text: widget.guide['image_url'] as String? ?? '');
   }
 
   @override
@@ -44,6 +46,7 @@ class _GuideEditFormState extends State<GuideEditForm> {
     _titleController.dispose();
     _summaryController.dispose();
     _textController.dispose();
+    _imageUrlController.dispose();
     super.dispose();
   }
 
@@ -66,6 +69,9 @@ class _GuideEditFormState extends State<GuideEditForm> {
         text: _textController.text.trim().isEmpty
             ? null
             : _textController.text.trim(),
+        imageUrl: _imageUrlController.text.trim().isEmpty
+            ? null
+            : _imageUrlController.text.trim(),
       );
 
       if (mounted) {
@@ -227,6 +233,20 @@ class _GuideEditFormState extends State<GuideEditForm> {
                         return null;
                       },
                       maxLines: 1,
+                      textInputAction: TextInputAction.next,
+                    ),
+                    const SizedBox(height: 22),
+                    // Image URL field
+                    TextFormField(
+                      controller: _imageUrlController,
+                      decoration: InputDecoration(
+                        labelText: 'Image URL (optional)',
+                        hintText: 'https://example.com/image.jpg',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      keyboardType: TextInputType.url,
                       textInputAction: TextInputAction.next,
                     ),
                     const SizedBox(height: 22),

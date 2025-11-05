@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import get_db
 from app.schemas.guide import Guide, GuideCreate, GuideUpdate, GuideWithAuthor, AuthorInfo
 from app.schemas.guide_profile import GuideProfileCreate
-from app.services.guide import create_guide, create_guide_profile, get_guide, get_guide_with_author, get_all_guides_with_authors, update_guide, delete_guide
+from app.services.guide import create_guide, create_guide_profile, get_guide_with_author, get_all_guides_with_authors, update_guide, delete_guide
 from uuid import UUID
 from typing import List
 
@@ -55,6 +55,8 @@ def get_all_guides_endpoint(
             title=guide.title,
             summary=guide.summary,
             text=guide.text,
+            time_updated=guide.time_updated,
+            image_url=guide.image_url,
             author=author
         )
         result.append(guide_with_author)
@@ -87,6 +89,8 @@ def get_guide_endpoint(
         title=guide.title,
         summary=guide.summary,
         text=guide.text,
+        time_updated=guide.time_updated,
+        image_url=guide.image_url,
         author=author
     )
 

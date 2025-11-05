@@ -23,6 +23,7 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
   late final TextEditingController _titleController;
   late final TextEditingController _summaryController;
   late final TextEditingController _textController;
+  late final TextEditingController _imageUrlController;
   late final TextEditingController _latitudeController;
   late final TextEditingController _longitudeController;
   bool _isLoading = false;
@@ -33,6 +34,7 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
     _titleController = TextEditingController();
     _summaryController = TextEditingController();
     _textController = TextEditingController();
+    _imageUrlController = TextEditingController();
     _latitudeController = TextEditingController(text: '0.0');
     _longitudeController = TextEditingController(text: '0.0');
   }
@@ -42,6 +44,7 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
     _titleController.dispose();
     _summaryController.dispose();
     _textController.dispose();
+    _imageUrlController.dispose();
     _latitudeController.dispose();
     _longitudeController.dispose();
     super.dispose();
@@ -79,6 +82,9 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
             : _textController.text.trim(),
         latitude: latitude,
         longitude: longitude,
+        imageUrl: _imageUrlController.text.trim().isEmpty
+            ? null
+            : _imageUrlController.text.trim(),
         profileId: AuthService.userId!,
       );
 
@@ -241,6 +247,20 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
                         return null;
                       },
                       maxLines: 1,
+                      textInputAction: TextInputAction.next,
+                    ),
+                    const SizedBox(height: 22),
+                    // Image URL field
+                    TextFormField(
+                      controller: _imageUrlController,
+                      decoration: InputDecoration(
+                        labelText: 'Image URL (optional)',
+                        hintText: 'https://example.com/image.jpg',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      keyboardType: TextInputType.url,
                       textInputAction: TextInputAction.next,
                     ),
                     const SizedBox(height: 22),

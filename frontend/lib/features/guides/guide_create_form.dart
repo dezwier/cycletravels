@@ -23,6 +23,7 @@ class _GuideCreateFormState extends State<GuideCreateForm> {
   late final TextEditingController _titleController;
   late final TextEditingController _summaryController;
   late final TextEditingController _textController;
+  late final TextEditingController _imageUrlController;
   bool _isLoading = false;
 
   @override
@@ -31,6 +32,7 @@ class _GuideCreateFormState extends State<GuideCreateForm> {
     _titleController = TextEditingController();
     _summaryController = TextEditingController();
     _textController = TextEditingController();
+    _imageUrlController = TextEditingController();
   }
 
   @override
@@ -38,6 +40,7 @@ class _GuideCreateFormState extends State<GuideCreateForm> {
     _titleController.dispose();
     _summaryController.dispose();
     _textController.dispose();
+    _imageUrlController.dispose();
     super.dispose();
   }
 
@@ -68,6 +71,9 @@ class _GuideCreateFormState extends State<GuideCreateForm> {
         text: _textController.text.trim().isEmpty
             ? null
             : _textController.text.trim(),
+        imageUrl: _imageUrlController.text.trim().isEmpty
+            ? null
+            : _imageUrlController.text.trim(),
         profileId: AuthService.userId!,
       );
 
@@ -230,6 +236,20 @@ class _GuideCreateFormState extends State<GuideCreateForm> {
                         return null;
                       },
                       maxLines: 1,
+                      textInputAction: TextInputAction.next,
+                    ),
+                    const SizedBox(height: 22),
+                    // Image URL field
+                    TextFormField(
+                      controller: _imageUrlController,
+                      decoration: InputDecoration(
+                        labelText: 'Image URL (optional)',
+                        hintText: 'https://example.com/image.jpg',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      keyboardType: TextInputType.url,
                       textInputAction: TextInputAction.next,
                     ),
                     const SizedBox(height: 22),

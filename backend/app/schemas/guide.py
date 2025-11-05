@@ -1,5 +1,6 @@
 from pydantic import BaseModel
 from typing import Optional
+from datetime import datetime
 from uuid import UUID
 
 
@@ -7,6 +8,7 @@ class GuideBase(BaseModel):
     title: str
     summary: Optional[str] = None
     text: Optional[str] = None
+    image_url: Optional[str] = None
 
 
 class GuideCreate(GuideBase):
@@ -17,10 +19,12 @@ class GuideUpdate(BaseModel):
     title: Optional[str] = None
     summary: Optional[str] = None
     text: Optional[str] = None
+    image_url: Optional[str] = None
 
 
 class Guide(GuideBase):
     id: UUID
+    time_updated: datetime
 
     class Config:
         from_attributes = True

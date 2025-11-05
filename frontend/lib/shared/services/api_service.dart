@@ -127,6 +127,7 @@ class ApiService {
     required String title,
     String? summary,
     String? text,
+    String? imageUrl,
     required String profileId,
   }) async {
     try {
@@ -139,6 +140,7 @@ class ApiService {
           'title': title,
           'summary': summary,
           'text': text,
+          'image_url': imageUrl,
         }),
       );
       
@@ -237,6 +239,7 @@ class ApiService {
     String? title,
     String? summary,
     String? text,
+    String? imageUrl,
   }) async {
     try {
       final url = '$baseUrl/guides/$guideId';
@@ -245,6 +248,7 @@ class ApiService {
       if (title != null) body['title'] = title;
       if (summary != null) body['summary'] = summary;
       if (text != null) body['text'] = text;
+      if (imageUrl != null) body['image_url'] = imageUrl;
       
       final response = await http.put(
         Uri.parse(url),
@@ -402,6 +406,7 @@ class ApiService {
     String? text,
     required double latitude,
     required double longitude,
+    String? imageUrl,
     required String profileId,
     String? routeId,
   }) async {
@@ -415,6 +420,7 @@ class ApiService {
       };
       if (summary != null) body['summary'] = summary;
       if (text != null) body['text'] = text;
+      if (imageUrl != null) body['image_url'] = imageUrl;
       if (routeId != null) body['route_id'] = routeId;
       
       final response = await http.post(
@@ -520,6 +526,7 @@ class ApiService {
     String? text,
     double? latitude,
     double? longitude,
+    String? imageUrl,
     String? routeId,
   }) async {
     try {
@@ -531,6 +538,10 @@ class ApiService {
       if (text != null) body['text'] = text;
       if (latitude != null) body['latitude'] = latitude;
       if (longitude != null) body['longitude'] = longitude;
+      // Always include image_url if provided (send empty string to clear, null to keep unchanged)
+      if (imageUrl != null) {
+        body['image_url'] = imageUrl.trim().isEmpty ? null : imageUrl.trim();
+      }
       if (routeId != null) body['route_id'] = routeId;
       
       final response = await http.put(

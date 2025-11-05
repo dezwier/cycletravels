@@ -1,8 +1,14 @@
-from sqlalchemy import Column, String, Text, Date, Float
+from sqlalchemy import Column, String, Text, DateTime, Float
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import UUID
 from app.db.session import Base
+from datetime import datetime, timezone
 import uuid
+
+
+def utcnow():
+    """Helper function to get current UTC datetime"""
+    return datetime.now(timezone.utc)
 
 
 class Route(Base):
@@ -18,8 +24,12 @@ class Route(Base):
     length = Column(Float, nullable=True)  # Distance in km
     elevation = Column(Float, nullable=True)  # Elevation gain in meters
     difficulty = Column(String(50), nullable=True)  # e.g., "Easy", "Medium", "Hard"
-    startdate = Column(Date, nullable=True)
+    time_updated = Column(DateTime, default=utcnow, nullable=True, onupdate=utcnow)
     image_url = Column(String(500), nullable=True)
+    gpx_url = Column(String(500), nullable=True)
+    latitude = Column(Float, nullable=True)
+    longitude = Column(Float, nullable=True)
+    category = Column(String(100), nullable=True)
 
     # Many-to-many relationship with Profile
     profiles = relationship("RouteProfile", back_populates="route", cascade="all, delete-orphan")

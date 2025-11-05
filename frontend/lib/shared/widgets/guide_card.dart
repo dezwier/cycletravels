@@ -24,6 +24,8 @@ class GuideCard extends StatelessWidget {
     final authorImageUrl = author?['image_url'] as String?;
     final title = guide['title'] as String? ?? 'Untitled';
     final summary = guide['summary'] as String?;
+    final imageUrlRaw = guide['image_url'] as String?;
+    final imageUrl = (imageUrlRaw != null && imageUrlRaw.trim().isNotEmpty) ? imageUrlRaw.trim() : null;
     
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final backgroundColor = cardColor ?? (isDark ? Colors.grey[900]! : Colors.grey[100]!);
@@ -52,11 +54,11 @@ class GuideCard extends StatelessWidget {
           }
         },
         borderRadius: BorderRadius.circular(8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
-          children: [
-            // Image placeholder
+            children: [
+            // Image or placeholder
             Container(
               height: 80,
               width: double.infinity,
@@ -66,20 +68,49 @@ class GuideCard extends StatelessWidget {
                   top: Radius.circular(8),
                 ),
               ),
-              child: Icon(
-                Icons.image,
-                size: 35,
-                color: isDark ? Colors.grey[600]! : Colors.grey[500]!,
-              ),
+              child: imageUrl != null
+                  ? ClipRRect(
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(8),
+                      ),
+                      child: Image.network(
+                        imageUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Icon(
+                            Icons.image,
+                            size: 35,
+                            color: isDark ? Colors.grey[600]! : Colors.grey[500]!,
+                          );
+                        },
+                        loadingBuilder: (context, child, loadingProgress) {
+                          if (loadingProgress == null) return child;
+                          return Center(
+                            child: CircularProgressIndicator(
+                              value: loadingProgress.expectedTotalBytes != null
+                                  ? loadingProgress.cumulativeBytesLoaded /
+                                      loadingProgress.expectedTotalBytes!
+                                  : null,
+                              strokeWidth: 2,
+                            ),
+                          );
+                        },
+                      ),
+                    )
+                  : Icon(
+                      Icons.image,
+                      size: 35,
+                      color: isDark ? Colors.grey[600]! : Colors.grey[500]!,
+                    ),
             ),
             // Content
             Flexible(
               child: Padding(
                 padding: const EdgeInsets.all(10.0),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
-                  children: [
+                children: [
                     Text(
                       title,
                       style: TextStyle(
@@ -101,52 +132,52 @@ class GuideCard extends StatelessWidget {
                           ),
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
+                    ),
+                  ),
                     ],
-                    if (showAuthor) ...[
+                  if (showAuthor) ...[
                       const SizedBox(height: 4),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (authorImageUrl != null)
-                            CircleAvatar(
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (authorImageUrl != null)
+                          CircleAvatar(
                               radius: 9,
-                              backgroundImage: NetworkImage(authorImageUrl),
-                              onBackgroundImageError: (_, __) {},
-                            )
-                          else
-                            CircleAvatar(
+                            backgroundImage: NetworkImage(authorImageUrl),
+                            onBackgroundImageError: (_, __) {},
+                          )
+                        else
+                          CircleAvatar(
                               radius: 9,
-                              backgroundColor: isDark 
-                                  ? Colors.grey[700] 
-                                  : Colors.grey[300],
-                              child: Icon(
-                                Icons.person, 
+                            backgroundColor: isDark 
+                                ? Colors.grey[700] 
+                                : Colors.grey[300],
+                            child: Icon(
+                              Icons.person, 
                                 size: 11,
-                                color: isDark ? Colors.white70 : Colors.black54,
-                              ),
+                              color: isDark ? Colors.white70 : Colors.black54,
                             ),
+                          ),
                           const SizedBox(width: 4),
                           Flexible(
                             child: Text(
-                              authorName,
-                              style: TextStyle(
+                          authorName,
+                          style: TextStyle(
                                 fontSize: 10,
-                                fontWeight: FontWeight.w500,
-                                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                              ),
+                            fontWeight: FontWeight.w500,
+                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                          ),
                               overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
+                        ),
+                      ],
+                    ),
                   ],
-                ),
+                ],
               ),
-            ),
-          ],
+              ),
+                  ),
+            ],
         ),
       ),
     );

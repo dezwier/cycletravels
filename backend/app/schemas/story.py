@@ -11,6 +11,7 @@ class StoryBase(BaseModel):
     latitude: float
     longitude: float
     route_id: Optional[UUID] = None
+    image_url: Optional[str] = None
 
 
 class StoryCreate(StoryBase):
@@ -24,6 +25,7 @@ class StoryUpdate(BaseModel):
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     route_id: Optional[UUID] = None
+    image_url: Optional[str] = None
 
 
 class Story(StoryBase):

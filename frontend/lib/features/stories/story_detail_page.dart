@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:intl/intl.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
@@ -82,9 +83,13 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
         onSaved: (updatedStory) {
           Navigator.of(context).pop();
           setState(() {
-            _story = updatedStory;
+            // Merge updated story data, preserving existing fields that might not be in response
+            _story = {
+              ..._story!,
+              ...updatedStory,
+            };
           });
-          _loadStory(); // Reload to get author info
+          _loadStory(); // Reload to get complete updated data including image_url
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Story updated successfully!'),
@@ -347,6 +352,23 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                                       ],
                                     ],
                                   ),
+                                  // Time updated
+                                  if (_story!['time_updated'] != null) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      _formatTimeUpdated(_story!['time_updated'] as String?),
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                                      ),
+                                    ),
+                                  ],
+                                  // Image below title (always show, placeholder if null)
+                                  const SizedBox(height: 16),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: _buildStoryImage(_story!['image_url']),
+                                  ),
                                   const SizedBox(height: 22),
                                   // Summary with better styling
                                   if (_story!['summary'] != null &&
@@ -468,6 +490,72 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                           ),
           ),
         ],
+      ),
+    );
+  }
+
+  String _formatTimeUpdated(String? timeUpdated) {
+    if (timeUpdated == null) return '';
+    try {
+      final dateTime = DateTime.parse(timeUpdated);
+      return DateFormat('MMM d, y').format(dateTime);
+    } catch (e) {
+      return timeUpdated;
+    }
+  }
+
+  Widget _buildStoryImage(dynamic imageUrl) {
+    final imageUrlString = imageUrl as String?;
+    // Only show placeholder if imageUrl is null or empty/whitespace
+    if (imageUrlString == null || imageUrlString.trim().isEmpty) {
+      return _buildImagePlaceholder(context);
+    }
+    
+    // Show image if we have a valid URL
+    return Image.network(
+      imageUrlString.trim(),
+      width: double.infinity,
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) {
+        return _buildImagePlaceholder(context);
+      },
+      loadingBuilder: (context, child, loadingProgress) {
+        if (loadingProgress == null) return child;
+        return _buildImageLoadingPlaceholder(context);
+      },
+    );
+  }
+
+  Widget _buildImagePlaceholder(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      height: 200,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Icon(
+        Icons.image,
+        size: 50,
+        color: isDark ? Colors.grey[600]! : Colors.grey[500]!,
+      ),
+    );
+  }
+
+  Widget _buildImageLoadingPlaceholder(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      height: 200,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Center(
+        child: CircularProgressIndicator(
+          color: Theme.of(context).colorScheme.primary,
+        ),
       ),
     );
   }
