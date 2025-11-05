@@ -9,7 +9,7 @@ class GuideProfile(Base):
     __tablename__ = "guide_profile"
 
     guide_id = Column(UUID(as_uuid=True), ForeignKey("guides.id"), primary_key=True)
-    profile_id = Column(UUID(as_uuid=True), ForeignKey("profiles.id"), primary_key=True)
+    profile_id = Column(UUID(as_uuid=True), ForeignKey("user.id"), primary_key=True)
 
     # Relationships
     guide = relationship("Guide", back_populates="profiles")
