@@ -6,7 +6,7 @@ import uuid
 
 
 class Profile(Base):
-    __tablename__ = "profiles"
+    __tablename__ = "user"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
     email = Column(String(255), unique=True, nullable=False, index=True)
@@ -19,6 +19,9 @@ class Profile(Base):
     km_ridden = Column(Float, default=0.0, nullable=False)
     elevation_done = Column(Float, default=0.0, nullable=False)  # Total elevation in meters
     countries_done = Column(Integer, default=0, nullable=False)
+    days_ridden = Column(Integer, default=0, nullable=False)
+    tiles_done = Column(Integer, default=0, nullable=False)
+    location = Column(String(255), nullable=True)
 
     # Many-to-many relationship with Route
     routes = relationship("RouteProfile", back_populates="profile", cascade="all, delete-orphan")

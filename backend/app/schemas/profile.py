@@ -13,6 +13,9 @@ class ProfileBase(BaseModel):
     km_ridden: float = 0.0
     elevation_done: float = 0.0
     countries_done: int = 0
+    days_ridden: int = 0
+    tiles_done: int = 0
+    location: Optional[str] = None
 
 
 class ProfileCreate(BaseModel):
@@ -38,6 +41,9 @@ class ProfileUpdate(BaseModel):
     km_ridden: Optional[float] = None
     elevation_done: Optional[float] = None
     countries_done: Optional[int] = None
+    days_ridden: Optional[int] = None
+    tiles_done: Optional[int] = None
+    location: Optional[str] = None
 
 
 class Profile(ProfileBase):

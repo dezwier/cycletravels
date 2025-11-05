@@ -30,6 +30,9 @@ def create_profile(db: Session, profile: ProfileCreate) -> Profile:
         km_ridden=0.0,
         elevation_done=0.0,
         countries_done=0,
+        days_ridden=0,
+        tiles_done=0,
+        location=None,
     )
     db.add(db_profile)
     db.commit()
@@ -71,14 +74,6 @@ def authenticate_profile(db: Session, email: str, password: str) -> Profile | No
         password_valid = False
         
         try:
-            # Check password length for debugging
-            password_bytes = normalized_password.encode('utf-8')
-            if len(password_bytes) > 72:
-                logger.warning(
-                    f"Password for {normalized_email} is {len(password_bytes)} bytes, "
-                    f"will be truncated to 72 bytes for bcrypt"
-                )
-            
             # Try with trimmed password first (most common case)
             password_valid = verify_password(normalized_password, profile.hashed_password)
             if password_valid:
@@ -97,18 +92,6 @@ def authenticate_profile(db: Session, email: str, password: str) -> Profile | No
             logger.info(f"Login failed: Password verification failed for email: {normalized_email}")
             return None
             
-        except ValueError as e:
-            # Handle bcrypt-specific errors (like password too long)
-            error_msg = str(e)
-            if "password cannot be longer than 72 bytes" in error_msg:
-                logger.error(
-                    f"Login failed: Password too long for bcrypt (email: {normalized_email}, "
-                    f"password length: {len(password.encode('utf-8'))} bytes). "
-                    f"This should be handled by truncation - check password storage."
-                )
-            else:
-                logger.warning(f"Login failed: Password verification ValueError for email {normalized_email}: {error_msg}")
-            return None
         except Exception as e:
             # If password verification fails (e.g., invalid hash format),
             # treat it as authentication failure rather than raising an error

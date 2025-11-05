@@ -9,7 +9,7 @@ class RouteProfile(Base):
     __tablename__ = "route_profile"
 
     route_id = Column(UUID(as_uuid=True), ForeignKey("routes.id"), primary_key=True)
-    profile_id = Column(UUID(as_uuid=True), ForeignKey("profiles.id"), primary_key=True)
+    profile_id = Column(UUID(as_uuid=True), ForeignKey("user.id"), primary_key=True)
 
     # Relationships
     route = relationship("Route", back_populates="profiles")
