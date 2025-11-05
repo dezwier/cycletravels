@@ -106,20 +106,21 @@ class _GuidesPageState extends State<GuidesPage> {
                     )
                   : RefreshIndicator(
                       onRefresh: _loadGuides,
-                      child: ListView.builder(
+                      child: GridView.builder(
                         padding: const EdgeInsets.all(16.0),
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          childAspectRatio: 1,
+                        ),
                         itemCount: _guides.length,
                         itemBuilder: (context, index) {
                           final guide = _guides[index];
-                          return Column(
-                            children: [
-                              GuideCard(
-                                guide: guide,
-                                onDeleted: _loadGuides,
-                                margin: EdgeInsets.zero,
-                              ),
-                              if (index < _guides.length - 1) const SizedBox(height: 12),
-                            ],
+                          return GuideCard(
+                            guide: guide,
+                            onDeleted: _loadGuides,
+                            margin: EdgeInsets.zero,
                           );
                         },
                       ),

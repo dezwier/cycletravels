@@ -21,9 +21,9 @@ class _SignInPageState extends State<SignInPage> {
   bool _isLoading = false;
   bool _obscurePassword = true;
 
-  void _fillTestUser(int userNumber) {
+  void _fillTestUser(String email) {
     setState(() {
-      _emailController.text = 'testuser$userNumber@example.com';
+      _emailController.text = email;
       _passwordController.text = 'password123';
     });
   }
@@ -178,7 +178,7 @@ class _SignInPageState extends State<SignInPage> {
                       child: OutlinedButton.icon(
                         onPressed: _isLoading
                             ? null
-                            : () => _fillTestUser(1),
+                              : () => _fillTestUser("dewaele.desire@gmail.com"),
                         icon: const Icon(Icons.person, size: 18),
                         label: const Text('User 1'),
                         style: OutlinedButton.styleFrom(
@@ -192,7 +192,7 @@ class _SignInPageState extends State<SignInPage> {
                       child: OutlinedButton.icon(
                         onPressed: _isLoading
                             ? null
-                            : () => _fillTestUser(2),
+                              : () => _fillTestUser("testuser2@gmail.com"),
                         icon: const Icon(Icons.person, size: 18),
                         label: const Text('User 2'),
                         style: OutlinedButton.styleFrom(
@@ -206,7 +206,7 @@ class _SignInPageState extends State<SignInPage> {
                       child: OutlinedButton.icon(
                         onPressed: _isLoading
                             ? null
-                            : () => _fillTestUser(3),
+                              : () => _fillTestUser("testuser3@gmail.com"),
                         icon: const Icon(Icons.person, size: 18),
                         label: const Text('User 3'),
                         style: OutlinedButton.styleFrom(
