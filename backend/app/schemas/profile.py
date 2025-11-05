@@ -5,7 +5,8 @@ from uuid import UUID
 
 
 class ProfileBase(BaseModel):
-    name: str
+    user: str
+    full_name: Optional[str] = None
     bio: Optional[str] = None
     image_url: Optional[str] = None
     joined_since: date
@@ -31,7 +32,8 @@ class ProfileLogin(BaseModel):
 
 
 class ProfileUpdate(BaseModel):
-    name: Optional[str] = None
+    user: Optional[str] = None
+    full_name: Optional[str] = None
     email: Optional[EmailStr] = None
     password: Optional[str] = None
     bio: Optional[str] = None

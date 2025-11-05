@@ -46,7 +46,7 @@ def get_all_guides_endpoint(
             profile = guide.profiles[0].profile
             author = AuthorInfo(
                 id=profile.id,
-                name=profile.name,
+                name=profile.user,
                 image_url=profile.image_url
             )
         

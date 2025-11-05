@@ -24,7 +24,8 @@ def create_profile(db: Session, profile: ProfileCreate) -> Profile:
     db_profile = Profile(
         email=normalized_email,
         hashed_password=get_password_hash(profile.password.strip()),
-        name=normalized_email.split("@")[0],  # Default name from email username
+        user=normalized_email.split("@")[0],  # Default user from email username
+        full_name=None,
         joined_since=date.today(),
         trips_done=0,
         km_ridden=0.0,

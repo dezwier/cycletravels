@@ -6,12 +6,13 @@ import uuid
 
 
 class Profile(Base):
-    __tablename__ = "user"
+    __tablename__ = "profiles"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
     email = Column(String(255), unique=True, nullable=False, index=True)
     hashed_password = Column(String(255), nullable=False)
-    name = Column(String(255), nullable=False)
+    user = Column(String(255), nullable=False)
+    full_name = Column(String(255), nullable=True)
     bio = Column(Text, nullable=True)
     image_url = Column(String(500), nullable=True)
     joined_since = Column(Date, nullable=False)

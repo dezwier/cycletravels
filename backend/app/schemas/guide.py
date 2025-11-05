@@ -28,7 +28,7 @@ class Guide(GuideBase):
 
 class AuthorInfo(BaseModel):
     id: UUID
-    name: str
+    name: str  # This will display the user field from Profile
     image_url: Optional[str] = None
 
     class Config:
