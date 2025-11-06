@@ -663,7 +663,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   crossAxisCount: 2,
                   crossAxisSpacing: 8,
                   mainAxisSpacing: 8,
-                  childAspectRatio: 1.1,
+                  childAspectRatio: 1,
                 ),
                 itemCount: _userGuides.length,
                 itemBuilder: (context, index) {

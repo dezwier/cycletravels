@@ -38,16 +38,27 @@ class _RoutesMapTabState extends State<RoutesMapTab> {
   Widget build(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     
+    // Define map boundaries (valid latitude/longitude ranges for Web Mercator)
+    // Latitude: -85 to 85 (Web Mercator projection limits)
+    // Longitude: -180 to 180 (full world)
+    final bounds = LatLngBounds(
+      const LatLng(-85.0, -180.0), // Southwest corner
+      const LatLng(85.0, 180.0),   // Northeast corner
+    );
+    
     return Scaffold(
       body: FlutterMap(
         mapController: _mapController,
         options: MapOptions(
           initialCenter: _initialCenter,
           initialZoom: _initialZoom,
-          minZoom: 3.0,
-          maxZoom: 18.0,
+          minZoom: 1.0,
+          maxZoom: 20.0,
           interactionOptions: const InteractionOptions(
             flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+          ),
+          cameraConstraint: CameraConstraint.contain(
+            bounds: bounds,
           ),
         ),
         children: [

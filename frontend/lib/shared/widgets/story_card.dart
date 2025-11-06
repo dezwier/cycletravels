@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import '../../features/stories/story_detail_page.dart';
 
 class StoryCard extends StatelessWidget {
@@ -24,8 +25,12 @@ class StoryCard extends StatelessWidget {
     final authorImageUrl = author?['image_url'] as String?;
     final title = story['title'] as String? ?? 'Untitled';
     final summary = story['summary'] as String?;
-    final imageUrlRaw = story['image_url'] as String?;
-    final imageUrl = (imageUrlRaw != null && imageUrlRaw.trim().isNotEmpty) ? imageUrlRaw.trim() : null;
+    // Extract and normalize image_url - handle both null and empty string cases
+    final imageUrlRaw = story['image_url'];
+    final imageUrl = (imageUrlRaw != null && 
+                      imageUrlRaw.toString().trim().isNotEmpty) 
+                      ? imageUrlRaw.toString().trim() 
+                      : null;
     
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final backgroundColor = cardColor ?? (isDark ? Colors.grey[900]! : Colors.grey[100]!);
@@ -54,63 +59,79 @@ class StoryCard extends StatelessWidget {
           }
         },
         borderRadius: BorderRadius.circular(8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Image or placeholder
-            Container(
-              height: 80,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(8),
+        child: SizedBox(
+          height: 200,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Image or placeholder - takes half the card
+              Expanded(
+                flex: 1,
+                child: Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(8),
+                    ),
+                  ),
+                  child: imageUrl != null
+                      ? ClipRRect(
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(8),
+                          ),
+                          child: Image.network(
+                            imageUrl,
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                            headers: const {
+                              'Accept': 'image/*',
+                            },
+                            errorBuilder: (context, error, stackTrace) {
+                              return Container(
+                                width: double.infinity,
+                                color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
+                                child: Icon(
+                                  Icons.broken_image,
+                                  size: 35,
+                                  color: isDark ? Colors.grey[600]! : Colors.grey[500]!,
+                                ),
+                              );
+                            },
+                            loadingBuilder: (context, child, loadingProgress) {
+                              if (loadingProgress == null) return child;
+                              return Container(
+                                width: double.infinity,
+                                color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
+                                child: Center(
+                                  child: CircularProgressIndicator(
+                                    value: loadingProgress.expectedTotalBytes != null
+                                        ? loadingProgress.cumulativeBytesLoaded /
+                                            loadingProgress.expectedTotalBytes!
+                                        : null,
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        )
+                      : Icon(
+                          Icons.image,
+                          size: 35,
+                          color: isDark ? Colors.grey[600]! : Colors.grey[500]!,
+                        ),
                 ),
               ),
-              child: imageUrl != null
-                  ? ClipRRect(
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(8),
-                      ),
-                      child: Image.network(
-                        imageUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Icon(
-                            Icons.image,
-                            size: 35,
-                            color: isDark ? Colors.grey[600]! : Colors.grey[500]!,
-                          );
-                        },
-                        loadingBuilder: (context, child, loadingProgress) {
-                          if (loadingProgress == null) return child;
-                          return Center(
-                            child: CircularProgressIndicator(
-                              value: loadingProgress.expectedTotalBytes != null
-                                  ? loadingProgress.cumulativeBytesLoaded /
-                                      loadingProgress.expectedTotalBytes!
-                                  : null,
-                              strokeWidth: 2,
-                            ),
-                          );
-                        },
-                      ),
-                    )
-                  : Icon(
-                      Icons.image,
-                      size: 35,
-                      color: isDark ? Colors.grey[600]! : Colors.grey[500]!,
-                    ),
-            ),
-            // Content
-            Flexible(
-              child: Padding(
-                padding: const EdgeInsets.all(10.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+              // Content - takes half the card
+              Expanded(
+                flex: 1,
+                child: Padding(
+                  padding: const EdgeInsets.all(10.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                     Text(
                       title,
                       style: TextStyle(
@@ -123,16 +144,14 @@ class StoryCard extends StatelessWidget {
                     ),
                     if (summary != null && summary.isNotEmpty) ...[
                       const SizedBox(height: 4),
-                      Flexible(
-                        child: Text(
-                          summary,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                          ),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
+                      Text(
+                        summary,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                         ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                     if (showAuthor) ...[
@@ -179,6 +198,7 @@ class StoryCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

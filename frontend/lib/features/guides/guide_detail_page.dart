@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:intl/intl.dart';
 import '../../core/themes/app_theme.dart';
@@ -501,18 +502,31 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
   }
 
   Widget _buildGuideImage(dynamic imageUrl) {
-    final imageUrlString = imageUrl as String?;
+    // Handle both String? and dynamic types, normalize to string
+    String? imageUrlString;
+    if (imageUrl == null) {
+      imageUrlString = null;
+    } else {
+      final urlStr = imageUrl.toString().trim();
+      imageUrlString = urlStr.isEmpty ? null : urlStr;
+    }
+    
     // Only show placeholder if imageUrl is null or empty/whitespace
-    if (imageUrlString == null || imageUrlString.trim().isEmpty) {
+    if (imageUrlString == null) {
       return _buildImagePlaceholder(context);
     }
     
     // Show image if we have a valid URL
     return Image.network(
-      imageUrlString.trim(),
+      imageUrlString,
       width: double.infinity,
       fit: BoxFit.cover,
+      headers: const {
+        'Accept': 'image/*',
+      },
       errorBuilder: (context, error, stackTrace) {
+        // Log error for debugging
+        debugPrint('Image load error for URL: $imageUrlString - $error');
         return _buildImagePlaceholder(context);
       },
       loadingBuilder: (context, child, loadingProgress) {
