@@ -481,30 +481,37 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
-
-            // Metrics Section
-            Center(
-              child: Text(
-                'Stats',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: textColor,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ),
             const SizedBox(height: 8),
 
-            // Metrics Grid
-            GridView.count(
+            // Metrics Section
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Vertical title
+                Padding(
+                  padding: const EdgeInsets.only(right: 12.0, top: 8.0),
+                  child: RotatedBox(
+                    quarterTurns: -1,
+                    child: Text(
+                      'STATS',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey,
+                        letterSpacing: 2.0,
+                      ),
+                    ),
+                  ),
+                ),
+                // Metrics Grid
+                Expanded(
+                  child: GridView.count(
               crossAxisCount: 3,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               crossAxisSpacing: 4,
               mainAxisSpacing: 4,
-              childAspectRatio: 1.2,
+              childAspectRatio: 1.3,
               children: [
                 _buildMetricCard(
                   context,
@@ -561,235 +568,268 @@ class _ProfilePageState extends State<ProfilePage> {
                   textSecondaryColor: textSecondaryColor,
                 ),
               ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
 
             // Routes Section
-            Center(
-              child: Text(
-                'Routes',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: textColor,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            if (_isLoadingRoutes)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(16.0),
-                  child: CircularProgressIndicator(
-                    color: AppTheme.darkGreen,
-                  ),
-                ),
-              )
-            else if (_userRoutes.isEmpty)
-              Card(
-                elevation: 2,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                color: cardColor,
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Center(
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.route,
-                          size: 48,
-                          color: textSecondaryColor,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'No routes yet',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: textSecondaryColor,
-                          ),
-                        ),
-                      ],
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Vertical title
+                Padding(
+                  padding: const EdgeInsets.only(right: 12.0, top: 8.0),
+                  child: RotatedBox(
+                    quarterTurns: -1,
+                    child: Text(
+                      'ROUTES',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey,
+                        letterSpacing: 2.0,
+                      ),
                     ),
                   ),
                 ),
-              )
-            else
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 8,
-                  childAspectRatio: 1,
+                // Content
+                Expanded(
+                  child: _isLoadingRoutes
+                      ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(16.0),
+                            child: CircularProgressIndicator(
+                              color: AppTheme.darkGreen,
+                            ),
+                          ),
+                        )
+                      : _userRoutes.isEmpty
+                          ? Card(
+                              elevation: 2,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              color: cardColor,
+                              child: Padding(
+                                padding: const EdgeInsets.all(16.0),
+                                child: Center(
+                                  child: Column(
+                                    children: [
+                                      Icon(
+                                        Icons.route,
+                                        size: 48,
+                                        color: textSecondaryColor,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'No routes yet',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          color: textSecondaryColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            )
+                          : GridView.builder(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 2,
+                                crossAxisSpacing: 8,
+                                mainAxisSpacing: 8,
+                                childAspectRatio: 1,
+                              ),
+                              itemCount: _userRoutes.length,
+                              itemBuilder: (context, index) {
+                                final route = _userRoutes[index];
+                                return RouteCard(
+                                  route: route,
+                                  onDeleted: _loadUserRoutes,
+                                  showAuthor: false,
+                                  cardColor: cardColor,
+                                );
+                              },
+                            ),
                 ),
-                itemCount: _userRoutes.length,
-                itemBuilder: (context, index) {
-                  final route = _userRoutes[index];
-                  return RouteCard(
-                    route: route,
-                    onDeleted: _loadUserRoutes,
-                    showAuthor: false,
-                    cardColor: cardColor,
-                  );
-                },
-              ),
-            const SizedBox(height: 16),
+              ],
+            ),
+            const SizedBox(height: 8),
 
             // Stories Section
-            Center(
-              child: Text(
-                'Stories',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: textColor,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            if (_isLoadingStories)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(16.0),
-                  child: CircularProgressIndicator(
-                    color: AppTheme.darkGreen,
-                  ),
-                ),
-              )
-            else if (_userStories.isEmpty)
-              Card(
-                elevation: 2,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                color: cardColor,
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Center(
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.book,
-                          size: 48,
-                          color: textSecondaryColor,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'No stories yet',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: textSecondaryColor,
-                          ),
-                        ),
-                      ],
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Vertical title
+                Padding(
+                  padding: const EdgeInsets.only(right: 12.0, top: 8.0),
+                  child: RotatedBox(
+                    quarterTurns: -1,
+                    child: Text(
+                      'STORIES',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey,
+                        letterSpacing: 2.0,
+                      ),
                     ),
                   ),
                 ),
-              )
-            else
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 8,
-                  childAspectRatio: 1,
+                // Content
+                Expanded(
+                  child: _isLoadingStories
+                      ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(16.0),
+                            child: CircularProgressIndicator(
+                              color: AppTheme.darkGreen,
+                            ),
+                          ),
+                        )
+                      : _userStories.isEmpty
+                          ? Card(
+                              elevation: 2,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              color: cardColor,
+                              child: Padding(
+                                padding: const EdgeInsets.all(16.0),
+                                child: Center(
+                                  child: Column(
+                                    children: [
+                                      Icon(
+                                        Icons.book,
+                                        size: 48,
+                                        color: textSecondaryColor,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'No stories yet',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          color: textSecondaryColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            )
+                          : GridView.builder(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 2,
+                                crossAxisSpacing: 8,
+                                mainAxisSpacing: 8,
+                                childAspectRatio: 1,
+                              ),
+                              itemCount: _userStories.length,
+                              itemBuilder: (context, index) {
+                                final story = _userStories[index];
+                                return StoryCard(
+                                  story: story,
+                                  onDeleted: _loadUserStories,
+                                  showAuthor: false,
+                                  cardColor: cardColor,
+                                );
+                              },
+                            ),
                 ),
-                itemCount: _userStories.length,
-                itemBuilder: (context, index) {
-                  final story = _userStories[index];
-                  return StoryCard(
-                    story: story,
-                    onDeleted: _loadUserStories,
-                    showAuthor: false,
-                    cardColor: cardColor,
-                  );
-                },
-              ),
-            const SizedBox(height: 16),
+              ],
+            ),
+            const SizedBox(height: 8),
 
             // Guides Section
-            Center(
-              child: Text(
-                'Guides',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: textColor,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            if (_isLoadingGuides)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(16.0),
-                  child: CircularProgressIndicator(
-                    color: AppTheme.darkGreen,
-                  ),
-                ),
-              )
-            else if (_userGuides.isEmpty)
-              Card(
-                elevation: 2,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                color: cardColor,
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Center(
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.explore,
-                          size: 48,
-                          color: textSecondaryColor,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'No guides yet',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: textSecondaryColor,
-                          ),
-                        ),
-                      ],
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Vertical title
+                Padding(
+                  padding: const EdgeInsets.only(right: 12.0, top: 8.0),
+                  child: RotatedBox(
+                    quarterTurns: -1,
+                    child: Text(
+                      'GUIDES',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey,
+                        letterSpacing: 2.0,
+                      ),
                     ),
                   ),
                 ),
-              )
-            else
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 8,
-                  childAspectRatio: 1,
+                // Content
+                Expanded(
+                  child: _isLoadingGuides
+                    ? const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(16.0),
+                          child: CircularProgressIndicator(
+                            color: AppTheme.darkGreen,
+                          ),
+                        ),
+                      )
+                    : _userGuides.isEmpty
+                        ? Card(
+                            elevation: 2,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            color: cardColor,
+                            child: Padding(
+                              padding: const EdgeInsets.all(16.0),
+                              child: Center(
+                                child: Column(
+                                  children: [
+                                    Icon(
+                                      Icons.explore,
+                                      size: 48,
+                                      color: textSecondaryColor,
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'No guides yet',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: textSecondaryColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          )
+                        : GridView.builder(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 2,
+                                crossAxisSpacing: 8,
+                                mainAxisSpacing: 8,
+                                childAspectRatio: 1,
+                              ),
+                              itemCount: _userGuides.length,
+                              itemBuilder: (context, index) {
+                                final guide = _userGuides[index];
+                                return GuideCard(
+                                  guide: guide,
+                                  onDeleted: _loadUserGuides,
+                                  showAuthor: false,
+                                  cardColor: cardColor,
+                                );
+                              },
+                            ),
                 ),
-                itemCount: _userGuides.length,
-                itemBuilder: (context, index) {
-                  final guide = _userGuides[index];
-                  return GuideCard(
-                    guide: guide,
-                    onDeleted: _loadUserGuides,
-                    showAuthor: false,
-                    cardColor: cardColor,
-                  );
-                },
-              ),
+              ],
+            ),
           ],
         ),
       ),
@@ -835,32 +875,42 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
       color: cardColor,
       child: Padding(
-        padding: const EdgeInsets.all(12.0),
+        padding: const EdgeInsets.all(10.0),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               icon,
               color: AppTheme.darkGreen,
-              size: 24,
+              size: 22,
             ),
-            const SizedBox(height: 6),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: textColor,
+            const SizedBox(height: 4),
+            Flexible(
+              child: Text(
+                value,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: textColor,
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
             const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                color: textSecondaryColor,
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10,
+                  color: textSecondaryColor,
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              textAlign: TextAlign.center,
             ),
           ],
         ),
