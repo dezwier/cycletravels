@@ -5,6 +5,7 @@ import '../../shared/services/theme_service.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/widgets/guide_card.dart';
 import '../../shared/widgets/story_card.dart';
+import '../../shared/widgets/route_card.dart';
 import 'sign_in_page.dart';
 import 'profile_edit_form.dart';
 
@@ -27,6 +28,8 @@ class _ProfilePageState extends State<ProfilePage> {
   Map<String, dynamic>? _profileData;
   bool _isLoading = true;
   String? _error;
+  List<Map<String, dynamic>> _userRoutes = [];
+  bool _isLoadingRoutes = false;
   List<Map<String, dynamic>> _userStories = [];
   bool _isLoadingStories = false;
   List<Map<String, dynamic>> _userGuides = [];
@@ -61,7 +64,8 @@ class _ProfilePageState extends State<ProfilePage> {
         _profileData = profile;
         _isLoading = false;
       });
-      // Load stories and guides after profile is loaded
+      // Load routes, stories and guides after profile is loaded
+      _loadUserRoutes();
       _loadUserStories();
       _loadUserGuides();
     } catch (e) {
@@ -69,6 +73,39 @@ class _ProfilePageState extends State<ProfilePage> {
         _error = e.toString();
         _isLoading = false;
       });
+    }
+  }
+
+  Future<void> _loadUserRoutes() async {
+    if (!AuthService.isLoggedIn || AuthService.userId == null) {
+      return;
+    }
+
+    setState(() {
+      _isLoadingRoutes = true;
+    });
+
+    try {
+      final allRoutes = await _apiService.getAllRoutes();
+      final userId = AuthService.userId!;
+      
+      // Filter routes by the current user's profile ID
+      final userRoutes = allRoutes.where((route) {
+        final author = route['author'] as Map<String, dynamic>?;
+        final authorId = author?['id'] as String?;
+        return authorId != null && authorId.toString() == userId;
+      }).toList();
+
+      setState(() {
+        _userRoutes = userRoutes;
+        _isLoadingRoutes = false;
+      });
+    } catch (e) {
+      setState(() {
+        _isLoadingRoutes = false;
+      });
+      // Log error for debugging
+      debugPrint('Error loading routes: $e');
     }
   }
 
@@ -284,6 +321,7 @@ class _ProfilePageState extends State<ProfilePage> {
     return RefreshIndicator(
       onRefresh: () async {
         await _loadProfile();
+        await _loadUserRoutes();
         await _loadUserStories();
         await _loadUserGuides();
       },
@@ -524,6 +562,82 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
               ],
             ),
+            const SizedBox(height: 16),
+
+            // Routes Section
+            Center(
+              child: Text(
+                'Routes',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: textColor,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            if (_isLoadingRoutes)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(16.0),
+                  child: CircularProgressIndicator(
+                    color: AppTheme.darkGreen,
+                  ),
+                ),
+              )
+            else if (_userRoutes.isEmpty)
+              Card(
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                color: cardColor,
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Center(
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.route,
+                          size: 48,
+                          color: textSecondaryColor,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'No routes yet',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: textSecondaryColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            else
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                  childAspectRatio: 1,
+                ),
+                itemCount: _userRoutes.length,
+                itemBuilder: (context, index) {
+                  final route = _userRoutes[index];
+                  return RouteCard(
+                    route: route,
+                    onDeleted: _loadUserRoutes,
+                    showAuthor: false,
+                    cardColor: cardColor,
+                  );
+                },
+              ),
             const SizedBox(height: 16),
 
             // Stories Section
