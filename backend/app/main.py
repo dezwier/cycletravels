@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
-from app.api.v1 import profiles, routes, guides, stories
+from app.api.v1 import profiles, routes, guides, stories, images
 from app.core.config import settings
 from app.startup import init_db
 import logging
@@ -19,6 +19,16 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Startup error: {e}")
         # Don't crash - let the app start and show the error
+    
+    # Initialize image upload directory
+    try:
+        from pathlib import Path
+        upload_path = Path(settings.IMAGE_STORAGE_PATH)
+        upload_path.mkdir(parents=True, exist_ok=True)
+        logger.info(f"Image upload directory initialized at: {upload_path.absolute()}")
+    except Exception as e:
+        logger.warning(f"Failed to create image upload directory: {e}")
+    
     yield
     # Cleanup if needed (nothing for now)
 
@@ -42,4 +52,5 @@ app.include_router(profiles.router, prefix=settings.API_V1_STR, tags=["profiles"
 app.include_router(routes.router, prefix=settings.API_V1_STR, tags=["routes"])
 app.include_router(guides.router, prefix=settings.API_V1_STR, tags=["guides"])
 app.include_router(stories.router, prefix=settings.API_V1_STR, tags=["stories"])
+app.include_router(images.router, prefix=settings.API_V1_STR, tags=["images"])
 

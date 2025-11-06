@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 
@@ -28,6 +30,8 @@ class _GuideEditFormState extends State<GuideEditForm> {
   late final TextEditingController _textController;
   late final TextEditingController _imageUrlController;
   bool _isUpdating = false;
+  File? _selectedImage;
+  bool _isUploadingImage = false;
 
   @override
   void initState() {
@@ -60,6 +64,35 @@ class _GuideEditFormState extends State<GuideEditForm> {
     });
 
     try {
+      // Upload image if selected, otherwise use URL if provided
+      String? imageUrl;
+      if (_selectedImage != null) {
+        setState(() {
+          _isUploadingImage = true;
+        });
+        try {
+          imageUrl = await _apiService.uploadImage(_selectedImage!);
+        } catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Failed to upload image: $e'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+          setState(() {
+            _isUploadingImage = false;
+          });
+          return;
+        }
+        setState(() {
+          _isUploadingImage = false;
+        });
+      } else if (_imageUrlController.text.trim().isNotEmpty) {
+        imageUrl = _imageUrlController.text.trim();
+      }
+
       final updatedGuide = await _apiService.updateGuide(
         guideId: widget.guideId,
         title: _titleController.text.trim(),
@@ -69,9 +102,7 @@ class _GuideEditFormState extends State<GuideEditForm> {
         text: _textController.text.trim().isEmpty
             ? null
             : _textController.text.trim(),
-        imageUrl: _imageUrlController.text.trim().isEmpty
-            ? null
-            : _imageUrlController.text.trim(),
+        imageUrl: imageUrl,
       );
 
       if (mounted) {
@@ -86,6 +117,60 @@ class _GuideEditFormState extends State<GuideEditForm> {
         setState(() {
           _isUpdating = false;
         });
+      }
+    }
+  }
+
+  Future<void> _pickImage() async {
+    final ImagePicker picker = ImagePicker();
+    
+    // Show dialog to choose between camera and gallery
+    final source = await showDialog<ImageSource>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Select Image Source'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Gallery'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: const Text('Camera'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+          ],
+        ),
+      ),
+    );
+    
+    if (source == null) return;
+    
+    try {
+      final XFile? image = await picker.pickImage(
+        source: source,
+        maxWidth: 1920,
+        maxHeight: 1920,
+        imageQuality: 85,
+      );
+      
+      if (image != null) {
+        setState(() {
+          _selectedImage = File(image.path);
+          _imageUrlController.clear(); // Clear URL when image is selected
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to pick image: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
       }
     }
   }
@@ -159,7 +244,7 @@ class _GuideEditFormState extends State<GuideEditForm> {
                     ),
                   ),
                 ),
-                if (_isUpdating)
+                if (_isUpdating || _isUploadingImage)
                   const Padding(
                     padding: EdgeInsets.all(8.0),
                     child: SizedBox(
@@ -236,11 +321,91 @@ class _GuideEditFormState extends State<GuideEditForm> {
                       textInputAction: TextInputAction.next,
                     ),
                     const SizedBox(height: 22),
-                    // Image URL field
+                    // Image upload section
+                    Text(
+                      'Image',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        // Image preview or placeholder
+                        Container(
+                          width: 100,
+                          height: 100,
+                          decoration: BoxDecoration(
+                            color: Colors.grey[300],
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.grey[400]!),
+                          ),
+                          child: _selectedImage != null
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Image.file(
+                                    _selectedImage!,
+                                    fit: BoxFit.cover,
+                                  ),
+                                )
+                              : _imageUrlController.text.trim().isNotEmpty
+                                  ? ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Image.network(
+                                        _imageUrlController.text.trim(),
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (context, error, stackTrace) {
+                                          return Icon(
+                                            Icons.broken_image,
+                                            color: Colors.grey[600],
+                                          );
+                                        },
+                                      ),
+                                    )
+                                  : Icon(
+                                      Icons.image,
+                                      size: 40,
+                                      color: Colors.grey[600],
+                                    ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ElevatedButton.icon(
+                                onPressed: _pickImage,
+                                icon: const Icon(Icons.photo_library),
+                                label: const Text('Pick Image'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppTheme.darkGreen,
+                                  foregroundColor: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              OutlinedButton.icon(
+                                onPressed: () {
+                                  setState(() {
+                                    _selectedImage = null;
+                                    _imageUrlController.clear();
+                                  });
+                                },
+                                icon: const Icon(Icons.clear),
+                                label: const Text('Clear'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    // Image URL field (for external URLs)
                     TextFormField(
                       controller: _imageUrlController,
                       decoration: InputDecoration(
-                        labelText: 'Image URL (optional)',
+                        labelText: 'Or enter image URL (optional)',
                         hintText: 'https://example.com/image.jpg',
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
@@ -248,6 +413,14 @@ class _GuideEditFormState extends State<GuideEditForm> {
                       ),
                       keyboardType: TextInputType.url,
                       textInputAction: TextInputAction.next,
+                      onChanged: (value) {
+                        setState(() {
+                          // Clear selected image when URL is entered
+                          if (value.isNotEmpty) {
+                            _selectedImage = null;
+                          }
+                        });
+                      },
                     ),
                     const SizedBox(height: 22),
                     // Summary field with better styling
