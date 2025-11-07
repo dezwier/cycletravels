@@ -60,13 +60,13 @@ class RouteCard extends StatelessWidget {
         },
         borderRadius: BorderRadius.circular(8),
         child: SizedBox(
-          height: 200,
+          height: 240,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Image or placeholder - takes half the card
+              // Image or placeholder - takes 2/3 of the card
               Expanded(
-                flex: 1,
+                flex: 2,
                 child: Container(
                   width: double.infinity,
                   decoration: BoxDecoration(
@@ -127,82 +127,87 @@ class RouteCard extends StatelessWidget {
                         ),
                 ),
               ),
-              // Content - takes half the card
+              // Content - takes 1/3 of the card
               Expanded(
                 flex: 1,
                 child: Padding(
-                  padding: const EdgeInsets.all(10.0),
+                  padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : Colors.black87,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (summary != null && summary.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        summary,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  if (showAuthor) ...[
-                      const SizedBox(height: 4),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (authorImageUrl != null)
-                          CircleAvatar(
-                              radius: 9,
-                            backgroundImage: NetworkImage(authorImageUrl),
-                            onBackgroundImageError: (_, __) {},
-                          )
-                        else
-                          CircleAvatar(
-                              radius: 9,
-                            backgroundColor: isDark 
-                                ? Colors.grey[700] 
-                                : Colors.grey[300],
-                            child: Icon(
-                              Icons.person, 
-                                size: 11,
-                              color: isDark ? Colors.white70 : Colors.black54,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                          authorName,
+                      Flexible(
+                        child: Text(
+                          title,
                           style: TextStyle(
-                                fontSize: 10,
-                            fontWeight: FontWeight.w500,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: isDark ? Colors.white : Colors.black87,
                           ),
-                              overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (summary != null && summary.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Flexible(
+                          child: Text(
+                            summary,
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ],
-                    ),
-                  ],
-                ],
+                      if (showAuthor) ...[
+                        const SizedBox(height: 2),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (authorImageUrl != null)
+                              CircleAvatar(
+                                radius: 8,
+                                backgroundImage: NetworkImage(authorImageUrl),
+                                onBackgroundImageError: (_, __) {},
+                              )
+                            else
+                              CircleAvatar(
+                                radius: 8,
+                                backgroundColor: isDark 
+                                    ? Colors.grey[700] 
+                                    : Colors.grey[300],
+                                child: Icon(
+                                  Icons.person, 
+                                  size: 10,
+                                  color: isDark ? Colors.white70 : Colors.black54,
+                                ),
+                              ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                authorName,
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w500,
+                                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-            ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
