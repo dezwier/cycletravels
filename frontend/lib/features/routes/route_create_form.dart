@@ -41,18 +41,12 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
   final ApiService _apiService = ApiService();
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _titleController;
-  late final TextEditingController _subtitleController;
   late final TextEditingController _summaryController;
-  late final TextEditingController _introController;
   late final TextEditingController _textController;
   late final TextEditingController _countryController;
-  late final TextEditingController _lengthController;
-  late final TextEditingController _elevationController;
   late final TextEditingController _difficultyController;
   late final TextEditingController _imageUrlController;
   late final TextEditingController _gpxUrlController;
-  late final TextEditingController _latitudeController;
-  late final TextEditingController _longitudeController;
   late final TextEditingController _categoryController;
   bool _isLoading = false;
   File? _selectedImage;
@@ -62,36 +56,24 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
   void initState() {
     super.initState();
     _titleController = TextEditingController();
-    _subtitleController = TextEditingController();
     _summaryController = TextEditingController();
-    _introController = TextEditingController();
     _textController = TextEditingController();
     _countryController = TextEditingController();
-    _lengthController = TextEditingController();
-    _elevationController = TextEditingController();
     _difficultyController = TextEditingController();
     _imageUrlController = TextEditingController();
     _gpxUrlController = TextEditingController();
-    _latitudeController = TextEditingController();
-    _longitudeController = TextEditingController();
     _categoryController = TextEditingController();
   }
 
   @override
   void dispose() {
     _titleController.dispose();
-    _subtitleController.dispose();
     _summaryController.dispose();
-    _introController.dispose();
     _textController.dispose();
     _countryController.dispose();
-    _lengthController.dispose();
-    _elevationController.dispose();
     _difficultyController.dispose();
     _imageUrlController.dispose();
     _gpxUrlController.dispose();
-    _latitudeController.dispose();
-    _longitudeController.dispose();
     _categoryController.dispose();
     super.dispose();
   }
@@ -145,20 +127,20 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
 
       await _apiService.createRoute(
         title: _titleController.text.trim(),
-        subtitle: _subtitleController.text.trim().isEmpty ? null : _subtitleController.text.trim(),
+        subtitle: null,
         summary: _summaryController.text.replaceAll(RegExp(r'\s+$'), '').isEmpty
             ? null
             : _summaryController.text.replaceAll(RegExp(r'\s+$'), ''),
-        intro: _introController.text.trim().isEmpty ? null : _introController.text.trim(),
+        intro: null,
         text: _textController.text.trim().isEmpty ? null : _textController.text.trim(),
         country: _countryController.text.trim().isEmpty ? null : _countryController.text.trim(),
-        length: _lengthController.text.trim().isEmpty ? null : double.tryParse(_lengthController.text.trim()),
-        elevation: _elevationController.text.trim().isEmpty ? null : double.tryParse(_elevationController.text.trim()),
+        length: null,
+        elevation: null,
         difficulty: _difficultyController.text.trim().isEmpty ? null : _difficultyController.text.trim(),
         imageUrl: imageUrl,
         gpxUrl: _gpxUrlController.text.trim().isEmpty ? null : _gpxUrlController.text.trim(),
-        latitude: _latitudeController.text.trim().isEmpty ? null : double.tryParse(_latitudeController.text.trim()),
-        longitude: _longitudeController.text.trim().isEmpty ? null : double.tryParse(_longitudeController.text.trim()),
+        latitude: null,
+        longitude: null,
         category: _categoryController.text.trim().isEmpty ? null : _categoryController.text.trim(),
         profileId: AuthService.userId!,
       );
@@ -472,17 +454,6 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
                       },
                     ),
                     const SizedBox(height: 22),
-                    TextFormField(
-                      controller: _subtitleController,
-                      decoration: InputDecoration(
-                        labelText: 'Subtitle (optional)',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      textInputAction: TextInputAction.next,
-                    ),
-                    const SizedBox(height: 16),
                     Row(
                       children: [
                         Expanded(
@@ -513,38 +484,6 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _lengthController,
-                            decoration: InputDecoration(
-                              labelText: 'Length (km, optional)',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            keyboardType: TextInputType.numberWithOptions(decimal: true),
-                            textInputAction: TextInputAction.next,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _elevationController,
-                            decoration: InputDecoration(
-                              labelText: 'Elevation (m, optional)',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            keyboardType: TextInputType.numberWithOptions(decimal: true),
-                            textInputAction: TextInputAction.next,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
                     TextFormField(
                       controller: _difficultyController,
                       decoration: InputDecoration(
@@ -555,38 +494,6 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
                         ),
                       ),
                       textInputAction: TextInputAction.next,
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _latitudeController,
-                            decoration: InputDecoration(
-                              labelText: 'Latitude (optional)',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            keyboardType: TextInputType.numberWithOptions(decimal: true),
-                            textInputAction: TextInputAction.next,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _longitudeController,
-                            decoration: InputDecoration(
-                              labelText: 'Longitude (optional)',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            keyboardType: TextInputType.numberWithOptions(decimal: true),
-                            textInputAction: TextInputAction.next,
-                          ),
-                        ),
-                      ],
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
@@ -638,19 +545,6 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
                         textInputAction: TextInputAction.newline,
                         keyboardType: TextInputType.multiline,
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      controller: _introController,
-                      decoration: InputDecoration(
-                        labelText: 'Introduction (optional)',
-                        hintText: 'Brief introduction to the route...',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      maxLines: 3,
-                      textInputAction: TextInputAction.next,
                     ),
                     const SizedBox(height: 8),
                     Row(
@@ -726,18 +620,12 @@ class _RouteEditFormState extends State<RouteEditForm> {
   final ApiService _apiService = ApiService();
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _titleController;
-  late final TextEditingController _subtitleController;
   late final TextEditingController _summaryController;
-  late final TextEditingController _introController;
   late final TextEditingController _textController;
   late final TextEditingController _countryController;
-  late final TextEditingController _lengthController;
-  late final TextEditingController _elevationController;
   late final TextEditingController _difficultyController;
   late final TextEditingController _imageUrlController;
   late final TextEditingController _gpxUrlController;
-  late final TextEditingController _latitudeController;
-  late final TextEditingController _longitudeController;
   late final TextEditingController _categoryController;
   bool _isUpdating = false;
   File? _selectedImage;
@@ -747,51 +635,33 @@ class _RouteEditFormState extends State<RouteEditForm> {
   void initState() {
     super.initState();
     final titleText = (widget.route['title'] as String? ?? '').trim();
-    final subtitleText = (widget.route['subtitle'] as String? ?? '').trim();
     final summaryText = (widget.route['summary'] as String? ?? '').replaceAll(RegExp(r'\s+$'), '');
-    final introText = (widget.route['intro'] as String? ?? '').trim();
     final textText = (widget.route['text'] as String? ?? '').trim();
     final countryText = (widget.route['country'] as String? ?? '').trim();
-    final lengthText = (widget.route['length'] as num? ?? 0.0).toString();
-    final elevationText = (widget.route['elevation'] as num? ?? 0.0).toString();
     final difficultyText = (widget.route['difficulty'] as String? ?? '').trim();
     final imageUrlText = (widget.route['image_url'] as String? ?? '').trim();
     final gpxUrlText = (widget.route['gpx_url'] as String? ?? '').trim();
-    final latitudeText = (widget.route['latitude'] as num? ?? 0.0).toString();
-    final longitudeText = (widget.route['longitude'] as num? ?? 0.0).toString();
     final categoryText = (widget.route['category'] as String? ?? '').trim();
     
     _titleController = TextEditingController(text: titleText);
-    _subtitleController = TextEditingController(text: subtitleText);
     _summaryController = TextEditingController(text: summaryText);
-    _introController = TextEditingController(text: introText);
     _textController = TextEditingController(text: textText);
     _countryController = TextEditingController(text: countryText);
-    _lengthController = TextEditingController(text: lengthText);
-    _elevationController = TextEditingController(text: elevationText);
     _difficultyController = TextEditingController(text: difficultyText);
     _imageUrlController = TextEditingController(text: imageUrlText);
     _gpxUrlController = TextEditingController(text: gpxUrlText);
-    _latitudeController = TextEditingController(text: latitudeText);
-    _longitudeController = TextEditingController(text: longitudeText);
     _categoryController = TextEditingController(text: categoryText);
   }
 
   @override
   void dispose() {
     _titleController.dispose();
-    _subtitleController.dispose();
     _summaryController.dispose();
-    _introController.dispose();
     _textController.dispose();
     _countryController.dispose();
-    _lengthController.dispose();
-    _elevationController.dispose();
     _difficultyController.dispose();
     _imageUrlController.dispose();
     _gpxUrlController.dispose();
-    _latitudeController.dispose();
-    _longitudeController.dispose();
     _categoryController.dispose();
     super.dispose();
   }
@@ -837,20 +707,20 @@ class _RouteEditFormState extends State<RouteEditForm> {
       final updatedRoute = await _apiService.updateRoute(
         routeId: widget.routeId,
         title: _titleController.text.trim(),
-        subtitle: _subtitleController.text.trim().isEmpty ? null : _subtitleController.text.trim(),
+        subtitle: null,
         summary: _summaryController.text.trim().isEmpty
             ? null
             : _summaryController.text.trim(),
-        intro: _introController.text.trim().isEmpty ? null : _introController.text.trim(),
+        intro: null,
         text: _textController.text.trim().isEmpty ? null : _textController.text.trim(),
         country: _countryController.text.trim().isEmpty ? null : _countryController.text.trim(),
-        length: _lengthController.text.trim().isEmpty ? null : double.tryParse(_lengthController.text.trim()),
-        elevation: _elevationController.text.trim().isEmpty ? null : double.tryParse(_elevationController.text.trim()),
+        length: null,
+        elevation: null,
         difficulty: _difficultyController.text.trim().isEmpty ? null : _difficultyController.text.trim(),
         imageUrl: imageUrl,
         gpxUrl: _gpxUrlController.text.trim().isEmpty ? null : _gpxUrlController.text.trim(),
-        latitude: _latitudeController.text.trim().isEmpty ? null : double.tryParse(_latitudeController.text.trim()),
-        longitude: _longitudeController.text.trim().isEmpty ? null : double.tryParse(_longitudeController.text.trim()),
+        latitude: null,
+        longitude: null,
         category: _categoryController.text.trim().isEmpty ? null : _categoryController.text.trim(),
       );
 
@@ -1164,18 +1034,6 @@ class _RouteEditFormState extends State<RouteEditForm> {
                       },
                     ),
                     const SizedBox(height: 22),
-                    // Route-specific fields
-                    TextFormField(
-                      controller: _subtitleController,
-                      decoration: InputDecoration(
-                        labelText: 'Subtitle (optional)',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      textInputAction: TextInputAction.next,
-                    ),
-                    const SizedBox(height: 16),
                     Row(
                       children: [
                         Expanded(
@@ -1206,38 +1064,6 @@ class _RouteEditFormState extends State<RouteEditForm> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _lengthController,
-                            decoration: InputDecoration(
-                              labelText: 'Length (km, optional)',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            keyboardType: TextInputType.numberWithOptions(decimal: true),
-                            textInputAction: TextInputAction.next,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _elevationController,
-                            decoration: InputDecoration(
-                              labelText: 'Elevation (m, optional)',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            keyboardType: TextInputType.numberWithOptions(decimal: true),
-                            textInputAction: TextInputAction.next,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
                     TextFormField(
                       controller: _difficultyController,
                       decoration: InputDecoration(
@@ -1248,38 +1074,6 @@ class _RouteEditFormState extends State<RouteEditForm> {
                         ),
                       ),
                       textInputAction: TextInputAction.next,
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _latitudeController,
-                            decoration: InputDecoration(
-                              labelText: 'Latitude (optional)',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            keyboardType: TextInputType.numberWithOptions(decimal: true),
-                            textInputAction: TextInputAction.next,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _longitudeController,
-                            decoration: InputDecoration(
-                              labelText: 'Longitude (optional)',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            keyboardType: TextInputType.numberWithOptions(decimal: true),
-                            textInputAction: TextInputAction.next,
-                          ),
-                        ),
-                      ],
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
@@ -1332,20 +1126,6 @@ class _RouteEditFormState extends State<RouteEditForm> {
                         textInputAction: TextInputAction.newline,
                         keyboardType: TextInputType.multiline,
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    // Intro field
-                    TextFormField(
-                      controller: _introController,
-                      decoration: InputDecoration(
-                        labelText: 'Introduction (optional)',
-                        hintText: 'Brief introduction to the route...',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      maxLines: 3,
-                      textInputAction: TextInputAction.next,
                     ),
                     const SizedBox(height: 8),
                     // Content section with markdown help
