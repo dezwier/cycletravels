@@ -32,3 +32,6 @@ class Profile(Base):
     
     # Many-to-many relationship with Story
     stories = relationship("StoryProfile", back_populates="profile", cascade="all, delete-orphan")
+    
+    # One-to-many relationship with Message
+    messages = relationship("Message", back_populates="profile", cascade="all, delete-orphan")

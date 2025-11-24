@@ -38,7 +38,7 @@ class _MainNavigationState extends State<MainNavigation> {
           onAuthSuccess: _onAuthStateChanged,
         ),
         const ConnectPage(),
-        const StorePage(),
+        // const StorePage(),
       ];
 
   void rebuildProfile() {
@@ -54,7 +54,28 @@ class _MainNavigationState extends State<MainNavigation> {
 
   @override
   Widget build(BuildContext context) {
+    final settingsMenu = SettingsMenu(
+      key: ValueKey(AuthService.isLoggedIn),
+      themeService: widget.themeService,
+      onLogout: () {
+        // Rebuild the profile page to show sign-in/sign-up tabs
+        setState(() {
+          _rebuildKey++;
+        });
+      },
+    );
+    
     return Scaffold(
+      drawer: SettingsMenu.buildDrawer(
+        context,
+        widget.themeService,
+        () {
+          // Rebuild the profile page to show sign-in/sign-up tabs
+          setState(() {
+            _rebuildKey++;
+          });
+        },
+      ),
       body: SafeArea(
         top: true,
         bottom: false,
@@ -68,32 +89,21 @@ class _MainNavigationState extends State<MainNavigation> {
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
                 child: Row(
                   children: [
-                    // Center: Cycle Travels title (centered)
-                    Expanded(
-                      child: Center(
-                        child: Text(
-                          'Cycle Travels',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                            color: Theme.of(context).brightness == Brightness.dark
-                                ? Colors.white
-                                : Colors.black87,
-                          ),
-                        ),
+                    // Left: Menu button + Cycle Travels title
+                    settingsMenu,
+                    const SizedBox(width: 8),
+                    Text(
+                      'Cycle Travels',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white
+                            : Colors.black87,
                       ),
                     ),
-                    // Right side: Settings menu
-                    SettingsMenu(
-                      key: ValueKey(AuthService.isLoggedIn),
-                      themeService: widget.themeService,
-                      onLogout: () {
-                        // Rebuild the profile page to show sign-in/sign-up tabs
-                        setState(() {
-                          _rebuildKey++;
-                        });
-                      },
-                    ),
+                    // Spacer to push content to the right
+                    const Spacer(),
                   ],
                 ),
               ),
@@ -166,11 +176,11 @@ class _MainNavigationState extends State<MainNavigation> {
               selectedIcon: Icon(Icons.people, color: AppTheme.darkGreen),
               label: 'Connect',
             ),
-            NavigationDestination(
-              icon: Icon(Icons.store),
-              selectedIcon: Icon(Icons.store, color: AppTheme.darkGreen),
-              label: 'Store',
-            ),
+            // NavigationDestination(
+            //   icon: Icon(Icons.store),
+            //   selectedIcon: Icon(Icons.store, color: AppTheme.darkGreen),
+            //   label: 'Store',
+            // ),
           ],
             ),
           ),
