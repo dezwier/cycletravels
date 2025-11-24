@@ -54,13 +54,6 @@ class _SignInPageState extends State<SignInPage> {
         // Set user as logged in
         final userId = result['id']?.toString() ?? '';
         AuthService.login(userId);
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Signed in successfully!'),
-            backgroundColor: AppTheme.darkGreen,
-          ),
-        );
         
         // Notify parent to rebuild
         if (mounted) {
