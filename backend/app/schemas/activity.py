@@ -56,3 +56,37 @@ class UploadResult(BaseModel):
     duplicates: int
     failed: int
     errors: list[str] = []
+
+
+class RidePeriodStats(BaseModel):
+    trips: int = 0
+    km: float = 0.0
+    elevation_m: float = 0.0
+    countries: int = 0
+    days: int = 0
+    tiles: int = 0
+    duration_s: int = 0
+    avg_kmh: float = 0.0
+
+
+class YearCumulative(BaseModel):
+    year: int
+    cumulative_km: list[float]
+    km_at_today: float
+
+
+class HeatmapData(BaseModel):
+    start: str
+    cells: list[Optional[float]]
+
+
+class StatsCharts(BaseModel):
+    today_doy: int
+    years: list[YearCumulative]
+    heatmap: HeatmapData
+
+
+class ActivityStatsResponse(BaseModel):
+    this_year: RidePeriodStats
+    all_time: RidePeriodStats
+    charts: StatsCharts

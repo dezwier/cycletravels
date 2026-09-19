@@ -9,8 +9,9 @@ from app.core.config import settings
 from app.core.dependencies import get_current_profile, get_db
 from app.models.profile import Profile
 from app.models.user_activity import UserActivity
-from app.schemas.activity import UploadResult
+from app.schemas.activity import ActivityStatsResponse, UploadResult
 from app.services.activity_import import import_gpx
+from app.services.activity_stats import get_activity_stats
 from app.services.gpx_parse import downsample_geojson, extract_gpx_files_from_zip
 from app.services.gpx_storage import get_gpx_storage
 from app.services.sync_queue import job_to_dict, latest_jobs_by_provider
@@ -18,6 +19,14 @@ from app.services.sync_queue import job_to_dict, latest_jobs_by_provider
 router = APIRouter()
 
 UPLOAD_PROVIDERS = {"upload", "komoot", "strava"}
+
+
+@router.get("/activities/stats", response_model=ActivityStatsResponse)
+def activity_stats(
+    profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
+):
+    return get_activity_stats(db, profile.id)
 
 
 @router.get("/activities/sync")

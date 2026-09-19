@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from sqlalchemy.orm import Session
 
 from app.models.user_activity import UserActivity
+from app.services.country_lookup import country_code_for
 from app.services.duplicates import detect_duplicate
 from app.services.gpx_parse import (
     ParsedTrack,
@@ -99,6 +100,7 @@ def import_parsed_track(
             elevation_m=elevation_m if elevation_m is not None else parsed.elevation_m,
             start_lat=parsed.start_lat,
             start_lng=parsed.start_lng,
+            country_code=country_code_for(parsed.start_lat, parsed.start_lng),
             content_hash=digest,
             duplicate_of_id=match.activity.id,
             visibility="private",
@@ -124,6 +126,7 @@ def import_parsed_track(
         elevation_m=elevation_m if elevation_m is not None else parsed.elevation_m,
         start_lat=parsed.start_lat,
         start_lng=parsed.start_lng,
+        country_code=country_code_for(parsed.start_lat, parsed.start_lng),
         min_lat=parsed.min_lat,
         max_lat=parsed.max_lat,
         min_lng=parsed.min_lng,

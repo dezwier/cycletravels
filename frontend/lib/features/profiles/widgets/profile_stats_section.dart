@@ -1,47 +1,159 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/themes/app_theme.dart';
+import '../more_stats_sheet.dart';
+import '../ride_stats.dart';
 import 'profile_section_wrapper.dart';
 
-class ProfileStatsSection extends StatelessWidget {
-  final Map<String, dynamic> profile;
-  final Color cardColor;
-  final Color textColor;
-  final Color textSecondaryColor;
-  final String Function(dynamic) formatNumber;
+enum StatsRange { thisYear, allTime }
 
+class ProfileStatsSection extends StatefulWidget {
   const ProfileStatsSection({
     super.key,
-    required this.profile,
+    required this.stats,
     required this.cardColor,
     required this.textColor,
     required this.textSecondaryColor,
-    required this.formatNumber,
   });
 
-  Widget _buildMetricCard(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required String value,
-  }) {
+  final RideStatsPayload stats;
+  final Color cardColor;
+  final Color textColor;
+  final Color textSecondaryColor;
+
+  @override
+  State<ProfileStatsSection> createState() => _ProfileStatsSectionState();
+}
+
+class _ProfileStatsSectionState extends State<ProfileStatsSection> {
+  StatsRange _range = StatsRange.thisYear;
+
+  RidePeriodStats get _period => _range == StatsRange.thisYear
+      ? widget.stats.thisYear
+      : widget.stats.allTime;
+
+  @override
+  Widget build(BuildContext context) {
+    final period = _period;
+    return ProfileSectionWrapper(
+      title: 'Stats',
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: SegmentedButton<StatsRange>(
+                    segments: const [
+                      ButtonSegment(
+                        value: StatsRange.thisYear,
+                        label: Text('This year'),
+                      ),
+                      ButtonSegment(
+                        value: StatsRange.allTime,
+                        label: Text('All time'),
+                      ),
+                    ],
+                    selected: {_range},
+                    onSelectionChanged: (selected) {
+                      setState(() => _range = selected.first);
+                    },
+                    showSelectedIcon: false,
+                    style: ButtonStyle(
+                      visualDensity: VisualDensity.compact,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      textStyle: WidgetStateProperty.all(
+                        const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              TextButton.icon(
+                onPressed: () =>
+                    MoreStatsSheet.show(context, stats: widget.stats),
+                icon: const Icon(Icons.insights, size: 18),
+                label: const Text('More'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppTheme.darkGreen,
+                  visualDensity: VisualDensity.compact,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  textStyle: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          GridView.count(
+            crossAxisCount: 3,
+            shrinkWrap: true,
+            padding: EdgeInsets.zero,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisSpacing: 8,
+            mainAxisSpacing: 8,
+            childAspectRatio: 1.25,
+            children: [
+              _metric(
+                Icons.route,
+                'Trips',
+                formatRideNumber(period.trips, decimals: 0),
+              ),
+              _metric(
+                Icons.straighten,
+                'Distance',
+                '${formatRideNumber(period.km)} km',
+              ),
+              _metric(
+                Icons.trending_up,
+                'Elevation',
+                '${formatRideNumber(period.elevationM, decimals: 0)} m',
+              ),
+              _metric(
+                Icons.schedule,
+                'Time',
+                formatRideDuration(period.durationS),
+              ),
+              _metric(Icons.speed, 'Avg km/h', formatRideNumber(period.avgKmh)),
+              _metric(
+                Icons.calendar_month,
+                'Days',
+                formatRideNumber(period.days, decimals: 0),
+              ),
+              _metric(
+                Icons.public,
+                'Countries',
+                formatRideNumber(period.countries, decimals: 0),
+              ),
+              _metric(Icons.map, 'Tiles', '—'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _metric(IconData icon, String label, String value) {
     return Card(
       elevation: 2,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-      ),
-      color: cardColor,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      color: widget.cardColor,
       child: Padding(
-        padding: const EdgeInsets.all(10.0),
+        padding: const EdgeInsets.all(10),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              color: AppTheme.darkGreen,
-              size: 22,
-            ),
+            Icon(icon, color: AppTheme.darkGreen, size: 22),
             const SizedBox(height: 4),
             Flexible(
               child: Text(
@@ -49,7 +161,7 @@ class ProfileStatsSection extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: textColor,
+                  color: widget.textColor,
                 ),
                 textAlign: TextAlign.center,
                 maxLines: 1,
@@ -62,7 +174,7 @@ class ProfileStatsSection extends StatelessWidget {
                 label,
                 style: TextStyle(
                   fontSize: 10,
-                  color: textSecondaryColor,
+                  color: widget.textSecondaryColor,
                 ),
                 textAlign: TextAlign.center,
                 maxLines: 1,
@@ -74,59 +186,4 @@ class ProfileStatsSection extends StatelessWidget {
       ),
     );
   }
-
-  @override
-  Widget build(BuildContext context) {
-    return ProfileSectionWrapper(
-      title: 'Stats',
-      child: GridView.count(
-        crossAxisCount: 3,
-        shrinkWrap: true,
-        padding: EdgeInsets.zero,
-        physics: const NeverScrollableScrollPhysics(),
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-        childAspectRatio: 1.3,
-        children: [
-          _buildMetricCard(
-            context,
-            icon: Icons.route,
-            label: 'Trips',
-            value: formatNumber(profile['trips_done']),
-          ),
-          _buildMetricCard(
-            context,
-            icon: Icons.speed,
-            label: 'Distance',
-            value: '${formatNumber(profile['km_ridden'])} km',
-          ),
-          _buildMetricCard(
-            context,
-            icon: Icons.trending_up,
-            label: 'Elevation',
-            value: '${formatNumber(profile['elevation_done'])} m',
-          ),
-          _buildMetricCard(
-            context,
-            icon: Icons.public,
-            label: 'Countries',
-            value: formatNumber(profile['countries_done']),
-          ),
-          _buildMetricCard(
-            context,
-            icon: Icons.calendar_month,
-            label: 'Days',
-            value: formatNumber(profile['days_ridden']),
-          ),
-          _buildMetricCard(
-            context,
-            icon: Icons.map,
-            label: 'Tiles',
-            value: formatNumber(profile['tiles_done']),
-          ),
-        ],
-      ),
-    );
-  }
 }
-
