@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
@@ -11,8 +12,9 @@ from app.models.profile import Profile
 from app.models.user_activity import UserActivity
 from app.schemas.activity import ActivityStatsResponse, UploadResult
 from app.services.activity_import import import_gpx
+from app.services.activity_map import feature_collection, naive_utc
 from app.services.activity_stats import get_activity_stats
-from app.services.gpx_parse import downsample_geojson, extract_gpx_files_from_zip
+from app.services.gpx_parse import extract_gpx_files_from_zip
 from app.services.gpx_storage import get_gpx_storage
 from app.services.sync_queue import job_to_dict, latest_jobs_by_provider
 
@@ -113,45 +115,16 @@ def delete_activities(
 
 @router.get("/activities/map")
 def map_activities(
-    west: float = Query(...),
-    south: float = Query(...),
-    east: float = Query(...),
-    north: float = Query(...),
-    zoom: float = Query(8),
+    after: datetime | None = Query(None),
     profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db),
 ):
-    rows = (
-        db.query(UserActivity)
-        .filter(
-            UserActivity.profile_id == profile.id,
-            UserActivity.duplicate_of_id.is_(None),
-            UserActivity.geometry_simplified.isnot(None),
-            UserActivity.min_lng <= east,
-            UserActivity.max_lng >= west,
-            UserActivity.min_lat <= north,
-            UserActivity.max_lat >= south,
-        )
-        .all()
+    q = db.query(UserActivity).filter(
+        UserActivity.profile_id == profile.id,
+        UserActivity.duplicate_of_id.is_(None),
+        UserActivity.geometry_simplified.isnot(None),
     )
-    features = []
-    for row in rows:
-        geometry = downsample_geojson(row.geometry_simplified, zoom)
-        features.append(
-            {
-                "type": "Feature",
-                "id": str(row.id),
-                "properties": {
-                    "id": str(row.id),
-                    "name": row.name,
-                    "provider": row.provider,
-                    "sport_type": row.sport_type,
-                    "started_at": row.started_at.isoformat() if row.started_at else None,
-                    "distance_m": row.distance_m,
-                    "duration_s": row.duration_s,
-                    "elevation_m": row.elevation_m,
-                },
-                "geometry": geometry,
-            }
-        )
-    return {"type": "FeatureCollection", "features": features}
+    if after is not None:
+        q = q.filter(UserActivity.created_at > naive_utc(after))
+    rows = q.order_by(UserActivity.created_at.asc()).all()
+    return feature_collection(rows)
