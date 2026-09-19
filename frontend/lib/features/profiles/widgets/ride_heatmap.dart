@@ -5,10 +5,9 @@ import '../ride_stats.dart';
 import 'year_filter_chips.dart';
 
 const _weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-const _cell = 11.0;
-const _gap = 3.2;
 const _weekdayWidth = 16.0;
-const _monthHeight = 18.0;
+const _monthHeight = 16.0;
+const _rowGap = 12.0;
 const _darkGreen = Color(0xFF355348);
 const _lightGreen = Color(0xFFC5DCCF);
 const _monthStarts = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
@@ -18,17 +17,62 @@ int _monthDayIndex(int month, int day) {
   return _monthStarts[month - 1] + d - 1;
 }
 
+int _utcDayIndex(int year, int month, int day) {
+  return DateTime.utc(year, month, day)
+      .difference(DateTime.utc(year, 1, 1))
+      .inDays;
+}
+
+int _daysInYear(int year) {
+  return DateTime.utc(year + 1, 1, 1)
+      .difference(DateTime.utc(year, 1, 1))
+      .inDays;
+}
+
+class _HeatmapHalf {
+  const _HeatmapHalf({
+    required this.start,
+    required this.cells,
+    required this.pad,
+    required this.weeks,
+  });
+
+  final DateTime start;
+  final List<double?> cells;
+  final int pad;
+  final int weeks;
+}
+
+_HeatmapHalf _halfYear(
+  DateTime yearStart,
+  List<double?> cells, {
+  required int fromMonth,
+  required int toMonth,
+}) {
+  final year = yearStart.year;
+  final start = DateTime(year, fromMonth, 1);
+  final startIndex = _utcDayIndex(year, fromMonth, 1);
+  final endIndex = _utcDayIndex(year, toMonth + 1, 0);
+  final slice = <double?>[
+    for (var i = startIndex; i <= endIndex; i++)
+      i >= 0 && i < cells.length ? cells[i] : 0.0,
+  ];
+  final pad = start.weekday - DateTime.monday;
+  final weeks = ((pad + slice.length) / 7).ceil().clamp(1, 28);
+  return _HeatmapHalf(start: start, cells: slice, pad: pad, weeks: weeks);
+}
+
 RideHeatmapData _heatmapFromSeries(YearCumulative series) {
   final year = series.year;
   final start = DateTime(year, 1, 1);
-  final days = DateTime(year + 1, 1, 1).difference(start).inDays;
+  final days = _daysInYear(year);
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
   return RideHeatmapData(
     year: year,
     start: start,
     cells: List<double?>.generate(days, (index) {
-      final date = DateTime(year, 1, 1).add(Duration(days: index));
+      final date = DateTime(year, 1, 1 + index);
       if (year == now.year && date.isAfter(today)) return null;
       final idx = _monthDayIndex(date.month, date.day);
       if (idx < 0 || idx >= series.cumulativeKm.length) return 0.0;
@@ -125,9 +169,7 @@ class _RideHeatmapState extends State<RideHeatmap> {
 
     final data = _dataFor(_selectedYear);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final start = DateTime(data.start.year, data.start.month, data.start.day);
-    final pad = start.weekday - DateTime.monday;
-    final weeks = ((pad + data.cells.length) / 7).ceil().clamp(1, 54);
+    final yearStart = DateTime(data.start.year, 1, 1);
     final emptyGrey = isDark
         ? const Color(0xFF3A3A3A)
         : const Color(0xFFE6E6E6);
@@ -151,32 +193,51 @@ class _RideHeatmapState extends State<RideHeatmap> {
         else
           LayoutBuilder(
             builder: (context, constraints) {
-              final minCell = 9.0;
-              final maxCell = 13.0;
+              final first = _halfYear(
+                yearStart,
+                data.cells,
+                fromMonth: 1,
+                toMonth: 6,
+              );
+              final second = _halfYear(
+                yearStart,
+                data.cells,
+                fromMonth: 7,
+                toMonth: 12,
+              );
+              final weeks = first.weeks > second.weeks
+                  ? first.weeks
+                  : second.weeks;
               final available = constraints.maxWidth - _weekdayWidth;
-              final fitted = available > 0 ? (available / weeks) - _gap : _cell;
-              final cell = fitted.clamp(minCell, maxCell);
-              final gridWidth = _weekdayWidth + weeks * (cell + _gap);
-              final gridHeight = _monthHeight + 7 * (cell + _gap);
-              return SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SizedBox(
-                  width: gridWidth,
-                  height: gridHeight,
+              final pitch = available > 0 ? available / weeks : 10.0;
+              final gap = pitch * 0.22;
+              final cell = pitch - gap;
+              final rowHeight = _monthHeight + 7 * (cell + gap);
+              Widget row(_HeatmapHalf half) {
+                return SizedBox(
+                  width: constraints.maxWidth,
+                  height: rowHeight,
                   child: CustomPaint(
-                    size: Size(gridWidth, gridHeight),
                     painter: _HeatmapPainter(
-                      start: start,
-                      cells: data.cells,
-                      pad: pad,
-                      weeks: weeks,
+                      start: half.start,
+                      cells: half.cells,
+                      pad: half.pad,
+                      weeks: half.weeks,
                       cell: cell,
-                      gap: _gap,
+                      gap: gap,
                       emptyGrey: emptyGrey,
                       labelColor: labelColor,
                     ),
                   ),
-                ),
+                );
+              }
+
+              return Column(
+                children: [
+                  row(first),
+                  const SizedBox(height: _rowGap),
+                  row(second),
+                ],
               );
             },
           ),
@@ -238,6 +299,9 @@ class _HeatmapPainter extends CustomPainter {
         final y = _monthHeight + weekday * (cell + gap);
         if (!inYear) continue;
 
+        final date = DateTime(start.year, start.month, start.day + dayIndex);
+        if (date.year != start.year) continue;
+
         final km = cells[dayIndex];
         final color = _colorFor(km);
         final rect = RRect.fromRectAndRadius(
@@ -246,7 +310,6 @@ class _HeatmapPainter extends CustomPainter {
         );
         canvas.drawRRect(rect, Paint()..color = color);
 
-        final date = start.add(Duration(days: dayIndex));
         if (date.day == 1 && date.month != lastMonth) {
           lastMonth = date.month;
           final monthPainter = TextPainter(
@@ -271,6 +334,8 @@ class _HeatmapPainter extends CustomPainter {
     return oldDelegate.cells != cells ||
         oldDelegate.start != start ||
         oldDelegate.cell != cell ||
+        oldDelegate.gap != gap ||
+        oldDelegate.weeks != weeks ||
         oldDelegate.emptyGrey != emptyGrey ||
         oldDelegate.labelColor != labelColor;
   }
