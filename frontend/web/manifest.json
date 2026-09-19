@@ -3,9 +3,9 @@
     "short_name": "cycle_travels",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "theme_color": "#2C5D3F",
+    "background_color": "#F5F0E6",
+    "description": "Cycle Travels — travel by bike.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

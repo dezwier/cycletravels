@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../../core/themes/app_theme.dart';
+import '../../widgets/brand_logo.dart';
 
 class CreateProfilePage extends StatefulWidget {
   final VoidCallback? onAuthSuccess;
@@ -96,11 +97,7 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    Icons.person_add,
-                    size: 80,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+                  const BrandLogo(size: 96),
                   const SizedBox(height: 32),
                   Text(
                     'Join Cycle Travels',

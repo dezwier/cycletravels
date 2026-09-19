@@ -1,10 +1,51 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'features/main_navigation.dart';
+import 'package:flutter/services.dart';
+import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
+
+import 'core/config/map_config.dart';
 import 'core/themes/app_theme.dart';
 import 'shared/services/theme_service.dart';
+import 'shell/app_shell.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  await _configureMapboxAccessToken();
   runApp(const MyApp());
+}
+
+/// [MapboxOptions.setAccessToken] is fire-and-forget async. Wait until the
+/// native side actually has the token before any MapWidget is created.
+Future<void> _configureMapboxAccessToken() async {
+  if (!MapConfig.hasMapboxAccessToken) {
+    if (kDebugMode) {
+      debugPrint(
+        'Mapbox: MAPBOX_ACCESS_TOKEN not set — pass '
+        '--dart-define-from-file=.dart_defines.json',
+      );
+    }
+    return;
+  }
+  final token = MapConfig.mapboxAccessToken;
+  MapboxOptions.setAccessToken(token);
+  for (var i = 0; i < 40; i++) {
+    try {
+      final current = await MapboxOptions.getAccessToken();
+      if (current == token) {
+        if (kDebugMode) {
+          debugPrint('Mapbox: access token ready (len=${token.length})');
+        }
+        return;
+      }
+    } catch (_) {
+      // Platform channel may not be ready yet on the first ticks.
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  }
+  if (kDebugMode) {
+    debugPrint('Mapbox: timed out waiting for access token acknowledgement');
+  }
 }
 
 class MyApp extends StatefulWidget {
@@ -27,7 +68,7 @@ class _MyAppState extends State<MyApp> {
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: _themeService.themeMode,
-          home: MainNavigation(themeService: _themeService),
+          home: AppShell(themeService: _themeService),
         );
       },
     );

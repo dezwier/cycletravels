@@ -2,21 +2,49 @@ PODS:
   - Flutter (1.0.0)
   - image_picker_ios (0.0.1):
     - Flutter
+  - mapbox_maps_flutter (2.26.0):
+    - Flutter
+    - MapboxMaps (= 11.26.0)
+    - Turf (= 4.0.0)
+  - MapboxCommon (24.26.0):
+    - Turf (= 4.0.0)
+  - MapboxCoreMaps (11.26.0):
+    - MapboxCommon (= 24.26.0)
+  - MapboxMaps (11.26.0):
+    - MapboxCommon (= 24.26.0)
+    - MapboxCoreMaps (= 11.26.0)
+    - Turf (= 4.0.0)
+  - Turf (4.0.0)
 
 DEPENDENCIES:
   - Flutter (from `Flutter`)
   - image_picker_ios (from `.symlinks/plugins/image_picker_ios/ios`)
+  - mapbox_maps_flutter (from `.symlinks/plugins/mapbox_maps_flutter/ios`)
+
+SPEC REPOS:
+  trunk:
+    - MapboxCommon
+    - MapboxCoreMaps
+    - MapboxMaps
+    - Turf
 
 EXTERNAL SOURCES:
   Flutter:
     :path: Flutter
   image_picker_ios:
     :path: ".symlinks/plugins/image_picker_ios/ios"
+  mapbox_maps_flutter:
+    :path: ".symlinks/plugins/mapbox_maps_flutter/ios"
 
 SPEC CHECKSUMS:
   Flutter: cabc95a1d2626b1b06e7179b784ebcf0c0cde467
   image_picker_ios: e0ece4aa2a75771a7de3fa735d26d90817041326
+  mapbox_maps_flutter: b4a4c37d75d78595e513400992bb9d02dc03a48a
+  MapboxCommon: d720fff8fb3c92988e01cea7cf2bd4300521ffb2
+  MapboxCoreMaps: e135510ab94ae1a8d9ccb26031c145f9292a94ef
+  MapboxMaps: 8d68ef15e1a23337d88e419c3deb29cde8ad9380
+  Turf: c9eb11a65d96af58cac523460fd40fec5061b081
 
-PODFILE CHECKSUM: 3c63482e143d1b91d2d2560aee9fb04ecc74ac7e
+PODFILE CHECKSUM: 55c0bde2b5a15a0b0e775a2b40053ff14a5033f2
 
 COCOAPODS: 1.16.2

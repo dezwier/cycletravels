@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../../core/themes/app_theme.dart';
+import '../../widgets/brand_logo.dart';
 import 'create_profile_page.dart';
 
 class SignInPage extends StatefulWidget {
@@ -90,11 +91,7 @@ class _SignInPageState extends State<SignInPage> {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  Icons.login,
-                  size: 80,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
+                const BrandLogo(size: 96),
                 const SizedBox(height: 32),
                 Text(
                   'Welcome Back',

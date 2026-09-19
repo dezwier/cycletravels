@@ -1,0 +1,93 @@
+import 'package:flutter/material.dart';
+
+import '../shell/map_chrome_insets.dart';
+import '../widgets/chrome_fab.dart';
+import 'map_user_hud.dart';
+
+/// Top map scrim under the profile HUD.
+class MapTopFade extends StatelessWidget {
+  const MapTopFade({super.key});
+
+  static const double fadeExtension = 48;
+
+  static double height(BuildContext context) =>
+      MediaQuery.paddingOf(context).top +
+      MapChromeInsets.topRowHeight +
+      fadeExtension;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      height: height(context),
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.black.withValues(alpha: 0.88),
+                Colors.black.withValues(alpha: 0.58),
+                Colors.black.withValues(alpha: 0.25),
+                Colors.black.withValues(alpha: 0.0),
+              ],
+              stops: const [0.0, 0.32, 0.68, 1.0],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Floating top controls: profile HUD + community button.
+class MapTopChrome extends StatelessWidget {
+  const MapTopChrome({
+    super.key,
+    required this.onOpenProfile,
+    required this.onOpenCommunity,
+    this.profile,
+  });
+
+  final VoidCallback onOpenProfile;
+  final VoidCallback onOpenCommunity;
+  final Map<String, dynamic>? profile;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: SizedBox(
+            height: MapChromeInsets.topRowHeight,
+            child: Row(
+              children: [
+                Flexible(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: MapUserHud(onTap: onOpenProfile, profile: profile),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ChromeFab(
+                  tooltip: 'Community',
+                  heroTag: 'map_community',
+                  onPressed: onOpenCommunity,
+                  child: const Icon(Icons.people),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
