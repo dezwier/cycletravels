@@ -41,39 +41,7 @@ class _ProfileStatsSectionState extends State<ProfileStatsSection> {
         children: [
           Row(
             children: [
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: SegmentedButton<StatsRange>(
-                    segments: const [
-                      ButtonSegment(
-                        value: StatsRange.thisYear,
-                        label: Text('This year'),
-                      ),
-                      ButtonSegment(
-                        value: StatsRange.allTime,
-                        label: Text('All time'),
-                      ),
-                    ],
-                    selected: {_range},
-                    onSelectionChanged: (selected) {
-                      setState(() => _range = selected.first);
-                    },
-                    showSelectedIcon: false,
-                    style: ButtonStyle(
-                      visualDensity: VisualDensity.compact,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      textStyle: WidgetStateProperty.all(
-                        const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              Expanded(child: _rangeSwitch()),
               const SizedBox(width: 4),
               TextButton.icon(
                 onPressed: () =>
@@ -107,15 +75,11 @@ class _ProfileStatsSectionState extends State<ProfileStatsSection> {
                 'Trips',
                 formatRideNumber(period.trips, decimals: 0),
               ),
-              _metric(
-                Icons.straighten,
-                'Distance',
-                '${formatRideNumber(period.km)} km',
-              ),
+              _metric(Icons.straighten, 'Distance', '${period.km.round()} km'),
               _metric(
                 Icons.trending_up,
                 'Elevation',
-                '${formatRideNumber(period.elevationM, decimals: 0)} m',
+                formatRideElevation(period.elevationM),
               ),
               _metric(
                 Icons.schedule,
@@ -138,6 +102,48 @@ class _ProfileStatsSectionState extends State<ProfileStatsSection> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _rangeSwitch() {
+    final thisYear = _range == StatsRange.thisYear;
+    TextStyle style(bool selected) => TextStyle(
+      fontSize: 12,
+      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      color: selected ? AppTheme.darkGreen : widget.textSecondaryColor,
+    );
+
+    return Row(
+      children: [
+        GestureDetector(
+          onTap: () => setState(() => _range = StatsRange.thisYear),
+          behavior: HitTestBehavior.opaque,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text('This year', style: style(thisYear)),
+          ),
+        ),
+        Transform.scale(
+          scale: 0.82,
+          child: Switch.adaptive(
+            value: !thisYear,
+            onChanged: (allTime) {
+              setState(() {
+                _range = allTime ? StatsRange.allTime : StatsRange.thisYear;
+              });
+            },
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ),
+        GestureDetector(
+          onTap: () => setState(() => _range = StatsRange.allTime),
+          behavior: HitTestBehavior.opaque,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text('All time', style: style(!thisYear)),
+          ),
+        ),
+      ],
     );
   }
 

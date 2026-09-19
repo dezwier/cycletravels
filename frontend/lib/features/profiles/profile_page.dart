@@ -316,78 +316,70 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     if (!AuthService.isLoggedIn) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _actionRow(showLogout: false),
-          ),
-          Expanded(child: SignInPage(onAuthSuccess: _onAuthSuccess)),
-        ],
+      return SignInPage(
+        onAuthSuccess: _onAuthSuccess,
+        header: _actionRow(showLogout: false),
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _actionRow(showLogout: true),
-        ),
-        Expanded(child: _buildLoggedInBody(context)),
-      ],
-    );
+    return _buildLoggedInBody(context);
   }
 
-  Widget _buildLoggedInBody(BuildContext context) {
+  List<Widget> _loggedInScrollChildren(BuildContext context) {
+    final actions = _actionRow(showLogout: true);
+
     if (_isLoading && _profileData == null) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppTheme.darkGreen),
-      );
+      return [
+        actions,
+        const SizedBox(height: 48),
+        const Center(
+          child: CircularProgressIndicator(color: AppTheme.darkGreen),
+        ),
+      ];
     }
 
     if (_error != null && _profileData == null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
-            const SizedBox(height: 16),
-            Text(
-              'Error loading profile',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).colorScheme.error,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32.0),
-              child: Text(
-                _error!,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton.icon(
-              onPressed: _loadProfile,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Retry'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.darkGreen,
-                foregroundColor: Colors.white,
-              ),
-            ),
-          ],
+      return [
+        actions,
+        const SizedBox(height: 48),
+        Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
+        const SizedBox(height: 16),
+        Text(
+          'Error loading profile',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: Theme.of(context).colorScheme.error,
+          ),
         ),
-      );
+        const SizedBox(height: 8),
+        Text(
+          _error!,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+        const SizedBox(height: 24),
+        Center(
+          child: ElevatedButton.icon(
+            onPressed: _loadProfile,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Retry'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.darkGreen,
+              foregroundColor: Colors.white,
+            ),
+          ),
+        ),
+      ];
     }
 
     if (_profileData == null) {
-      return const Center(child: Text('No profile data available'));
+      return [
+        actions,
+        const SizedBox(height: 48),
+        const Center(child: Text('No profile data available')),
+      ];
     }
 
     final profile = _profileData!;
@@ -396,6 +388,52 @@ class _ProfilePageState extends State<ProfilePage> {
     final textColor = isDark ? Colors.white : Colors.black87;
     final textSecondaryColor = isDark ? Colors.white70 : Colors.black54;
 
+    return [
+      actions,
+      const SizedBox(height: 8),
+      ProfileSectionWrapper(
+        title: 'Bio',
+        child: ProfileHeaderCard(
+          profile: profile,
+          cardColor: cardColor,
+          textColor: textColor,
+          textSecondaryColor: textSecondaryColor,
+          onEditPressed: _showEditProfileDialog,
+          formatDate: _formatDate,
+        ),
+      ),
+      const SizedBox(height: 16),
+      ProfileStatsSection(
+        stats: _rideStats,
+        cardColor: cardColor,
+        textColor: textColor,
+        textSecondaryColor: textSecondaryColor,
+      ),
+      const SizedBox(height: 16),
+      ProfileRoutesSection(
+        isLoading: _isLoadingRoutes,
+        routes: _userRoutes,
+        onDeleted: _loadUserRoutes,
+        cardColor: cardColor,
+      ),
+      const SizedBox(height: 16),
+      ProfileStoriesSection(
+        isLoading: _isLoadingStories,
+        stories: _userStories,
+        onDeleted: _loadUserStories,
+        cardColor: cardColor,
+      ),
+      const SizedBox(height: 16),
+      ProfileGuidesSection(
+        isLoading: _isLoadingGuides,
+        guides: _userGuides,
+        onDeleted: _loadUserGuides,
+        cardColor: cardColor,
+      ),
+    ];
+  }
+
+  Widget _buildLoggedInBody(BuildContext context) {
     return RefreshIndicator(
       onRefresh: () async {
         await _loadProfile(showSpinner: false);
@@ -414,47 +452,7 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ProfileSectionWrapper(
-              title: 'Bio',
-              child: ProfileHeaderCard(
-                profile: profile,
-                cardColor: cardColor,
-                textColor: textColor,
-                textSecondaryColor: textSecondaryColor,
-                onEditPressed: _showEditProfileDialog,
-                formatDate: _formatDate,
-              ),
-            ),
-            const SizedBox(height: 16),
-            ProfileStatsSection(
-              stats: _rideStats,
-              cardColor: cardColor,
-              textColor: textColor,
-              textSecondaryColor: textSecondaryColor,
-            ),
-            const SizedBox(height: 16),
-            ProfileRoutesSection(
-              isLoading: _isLoadingRoutes,
-              routes: _userRoutes,
-              onDeleted: _loadUserRoutes,
-              cardColor: cardColor,
-            ),
-            const SizedBox(height: 16),
-            ProfileStoriesSection(
-              isLoading: _isLoadingStories,
-              stories: _userStories,
-              onDeleted: _loadUserStories,
-              cardColor: cardColor,
-            ),
-            const SizedBox(height: 16),
-            ProfileGuidesSection(
-              isLoading: _isLoadingGuides,
-              guides: _userGuides,
-              onDeleted: _loadUserGuides,
-              cardColor: cardColor,
-            ),
-          ],
+          children: _loggedInScrollChildren(context),
         ),
       ),
     );
