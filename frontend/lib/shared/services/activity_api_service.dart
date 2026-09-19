@@ -6,6 +6,22 @@ import 'package:http/http.dart' as http;
 import 'base_api_service.dart';
 
 class ActivityApiService extends BaseApiService {
+  Future<Map<String, dynamic>> getStats() async {
+    try {
+      final response = await http.get(
+        Uri.parse('${BaseApiService.baseUrl}/activities/stats'),
+        headers: BaseApiService.jsonHeaders(),
+      );
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      throw handleError(response, 'load ride stats');
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw handleNetworkError(e);
+    }
+  }
+
   Future<Map<String, dynamic>> getIntegrations() async {
     try {
       final response = await http.get(
@@ -102,9 +118,14 @@ class ActivityApiService extends BaseApiService {
     }
   }
 
-  Future<Map<String, dynamic>> uploadGpx(File file, {String provider = 'upload'}) async {
+  Future<Map<String, dynamic>> uploadGpx(
+    File file, {
+    String provider = 'upload',
+  }) async {
     try {
-      final uri = Uri.parse('${BaseApiService.baseUrl}/activities/upload?provider=$provider');
+      final uri = Uri.parse(
+        '${BaseApiService.baseUrl}/activities/upload?provider=$provider',
+      );
       final request = http.MultipartRequest('POST', uri);
       request.headers.addAll(BaseApiService.authHeaders());
       final filename = file.path.split(RegExp(r'[\\/]')).last;
@@ -156,7 +177,10 @@ class ActivityApiService extends BaseApiService {
         '${BaseApiService.baseUrl}/activities/map'
         '?west=$west&south=$south&east=$east&north=$north&zoom=$zoom',
       );
-      final response = await http.get(uri, headers: BaseApiService.jsonHeaders());
+      final response = await http.get(
+        uri,
+        headers: BaseApiService.jsonHeaders(),
+      );
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }

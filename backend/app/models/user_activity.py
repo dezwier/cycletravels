@@ -33,6 +33,7 @@ class UserActivity(Base):
     elevation_m = Column(Float, nullable=True)
     start_lat = Column(Float, nullable=True)
     start_lng = Column(Float, nullable=True)
+    country_code = Column(String(2), nullable=True, index=True)
     min_lat = Column(Float, nullable=True)
     max_lat = Column(Float, nullable=True)
     min_lng = Column(Float, nullable=True)

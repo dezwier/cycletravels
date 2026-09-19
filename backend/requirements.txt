@@ -12,4 +12,5 @@ python-multipart
 cryptography
 boto3
 gpxpy
+reverse-geocode
 

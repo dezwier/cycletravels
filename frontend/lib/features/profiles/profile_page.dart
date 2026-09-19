@@ -3,10 +3,12 @@ import '../../core/themes/app_theme.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/services/theme_service.dart';
 import '../../shared/services/api_service.dart';
+import '../../shared/services/activity_api_service.dart';
 import '../../shell/shell_overlay_panel.dart';
 import 'sign_in_page.dart';
 import 'profile_edit_form.dart';
 import 'profile_settings_sheet.dart';
+import 'ride_stats.dart';
 import 'widgets/profile_header_card.dart';
 import 'widgets/profile_stats_section.dart';
 import 'widgets/profile_content_section.dart';
@@ -30,7 +32,9 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   final ApiService _apiService = ApiService();
+  final ActivityApiService _activityApi = ActivityApiService();
   Map<String, dynamic>? _profileData;
+  RideStatsPayload _rideStats = RideStatsPayload.empty;
   bool _isLoading = true;
   String? _error;
   List<Map<String, dynamic>> _userRoutes = [];
@@ -43,10 +47,23 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
+    RideMapRefresh.tick.addListener(_onRidesChanged);
     if (AuthService.isLoggedIn) {
       _loadProfile();
     } else {
       _isLoading = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    RideMapRefresh.tick.removeListener(_onRidesChanged);
+    super.dispose();
+  }
+
+  void _onRidesChanged() {
+    if (AuthService.isLoggedIn) {
+      _loadRideStats();
     }
   }
 
@@ -69,6 +86,7 @@ class _ProfilePageState extends State<ProfilePage> {
         _profileData = profile;
         _isLoading = false;
       });
+      _loadRideStats();
       // Load routes, stories and guides after profile is loaded
       _loadUserRoutes();
       _loadUserStories();
@@ -78,6 +96,19 @@ class _ProfilePageState extends State<ProfilePage> {
         _error = e.toString();
         _isLoading = false;
       });
+    }
+  }
+
+  Future<void> _loadRideStats() async {
+    if (!AuthService.isLoggedIn) return;
+    try {
+      final raw = await _activityApi.getStats();
+      if (!mounted) return;
+      setState(() {
+        _rideStats = RideStatsPayload.fromJson(raw);
+      });
+    } catch (e) {
+      debugPrint('Error loading ride stats: $e');
     }
   }
 
@@ -195,6 +226,7 @@ class _ProfilePageState extends State<ProfilePage> {
     if (!mounted) return;
     setState(() {
       _profileData = null;
+      _rideStats = RideStatsPayload.empty;
       _userRoutes = [];
       _userStories = [];
       _userGuides = [];
@@ -225,17 +257,6 @@ class _ProfilePageState extends State<ProfilePage> {
     } catch (e) {
       return dateString;
     }
-  }
-
-  String _formatNumber(dynamic value) {
-    if (value == null) return '0';
-    if (value is int) {
-      return value.toString();
-    }
-    if (value is double) {
-      return value.toStringAsFixed(1);
-    }
-    return value.toString();
   }
 
   Future<void> _showEditProfileDialog() async {
@@ -396,11 +417,10 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
             const SizedBox(height: 16),
             ProfileStatsSection(
-              profile: profile,
+              stats: _rideStats,
               cardColor: cardColor,
               textColor: textColor,
               textSecondaryColor: textSecondaryColor,
-              formatNumber: _formatNumber,
             ),
             const SizedBox(height: 16),
             ProfileRoutesSection(

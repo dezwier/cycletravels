@@ -7,6 +7,7 @@ import '../features/map/map_screen.dart';
 import '../features/profiles/profile_page.dart';
 import '../features/routes/routes_page.dart';
 import '../features/stories/stories_page.dart';
+import '../shared/services/activity_api_service.dart';
 import '../shared/services/api_service.dart';
 import '../shared/services/auth_service.dart';
 import '../shared/services/theme_service.dart';
@@ -25,6 +26,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   final ApiService _apiService = ApiService();
+  final ActivityApiService _activityApi = ActivityApiService();
 
   bool _profileOpen = false;
   bool _communityOpen = false;
@@ -49,8 +51,17 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
+    RideMapRefresh.tick.addListener(_onRidesChanged);
     _loadHudProfile();
   }
+
+  @override
+  void dispose() {
+    RideMapRefresh.tick.removeListener(_onRidesChanged);
+    super.dispose();
+  }
+
+  void _onRidesChanged() => _loadHudProfile();
 
   Future<void> _loadHudProfile() async {
     if (!AuthService.isLoggedIn || AuthService.userId == null) {
@@ -59,6 +70,13 @@ class _AppShellState extends State<AppShell> {
     }
     try {
       final profile = await _apiService.getProfile(AuthService.userId!);
+      try {
+        final stats = await _activityApi.getStats();
+        final km = stats['all_time'] is Map
+            ? (stats['all_time'] as Map)['km']
+            : null;
+        if (km != null) profile['km_ridden'] = km;
+      } catch (_) {}
       if (mounted) setState(() => _hudProfile = profile);
     } catch (_) {
       if (mounted) setState(() => _hudProfile = null);

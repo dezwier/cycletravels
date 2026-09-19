@@ -48,7 +48,10 @@ class _RideImportSectionState extends State<RideImportSection> {
   void _syncPolling() {
     final shouldPoll = _hasActiveJob;
     if (shouldPoll && _poll == null) {
-      _poll = Timer.periodic(const Duration(seconds: 2), (_) => _reload(silent: true));
+      _poll = Timer.periodic(
+        const Duration(seconds: 2),
+        (_) => _reload(silent: true),
+      );
     } else if (!shouldPoll && _poll != null) {
       _poll?.cancel();
       _poll = null;
@@ -129,7 +132,8 @@ class _RideImportSectionState extends State<RideImportSection> {
       _toast('$provider connected');
       await _reload();
     } catch (e) {
-      if (e.toString().contains('CANCELED') || e.toString().contains('cancel')) {
+      if (e.toString().contains('CANCELED') ||
+          e.toString().contains('cancel')) {
         return;
       }
       _toast(e.toString());
@@ -208,7 +212,10 @@ class _RideImportSectionState extends State<RideImportSection> {
           'Rides from other platforms are left alone. GPX files cannot be recovered.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
@@ -246,7 +253,9 @@ class _RideImportSectionState extends State<RideImportSection> {
 
   void _toast(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -254,7 +263,9 @@ class _RideImportSectionState extends State<RideImportSection> {
     if (!AuthService.isLoggedIn) {
       return const Padding(
         padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: Text('Sign in to import rides from Strava, Komoot, or GPX files.'),
+        child: Text(
+          'Sign in to import rides from Strava, Komoot, or GPX files.',
+        ),
       );
     }
     if (AuthService.accessToken == null || AuthService.accessToken!.isEmpty) {
@@ -266,7 +277,13 @@ class _RideImportSectionState extends State<RideImportSection> {
     if (_loading && _integrations.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(24),
-        child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
+        child: Center(
+          child: SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
       );
     }
     if (_error != null && _integrations.isEmpty) {
@@ -274,7 +291,10 @@ class _RideImportSectionState extends State<RideImportSection> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Column(
           children: [
-            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
             TextButton(onPressed: _reload, child: const Text('Retry')),
           ],
         ),
@@ -364,7 +384,8 @@ class _PlatformCard extends StatelessWidget {
     final configured = account['configured'] != false;
     final rides = (account['ride_count'] as num?)?.toInt() ?? 0;
     final status = job?['status'] as String?;
-    final active = status == 'pending' || status == 'running' || status == 'cancelling';
+    final active =
+        status == 'pending' || status == 'running' || status == 'cancelling';
     final explain = _JobExplain.from(
       connected: connected,
       rides: rides,
@@ -385,15 +406,26 @@ class _PlatformCard extends StatelessWidget {
                 Icon(icon, size: 20, color: AppTheme.darkGreen),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+                  child: Text(
+                    title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
                 if (busy)
-                  const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                  const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
                 else
                   Text(
                     explain.headline,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.7),
+                      color: theme.textTheme.bodySmall?.color?.withValues(
+                        alpha: 0.7,
+                      ),
                     ),
                   ),
               ],
@@ -438,9 +470,15 @@ class _PlatformCard extends StatelessWidget {
               spacing: 4,
               runSpacing: 0,
               children: [
-                if (!uploadOnly && !connected && configured && onConnect != null)
+                if (!uploadOnly &&
+                    !connected &&
+                    configured &&
+                    onConnect != null)
                   _chip('Connect', onConnect, enabled: !busy),
-                if (!uploadOnly && !connected && !configured && onUpload != null)
+                if (!uploadOnly &&
+                    !connected &&
+                    !configured &&
+                    onUpload != null)
                   _chip('Upload', onUpload, enabled: !busy),
                 if (!uploadOnly && connected && !active && onSync != null)
                   _chip('Sync', onSync, enabled: !busy),
@@ -460,7 +498,12 @@ class _PlatformCard extends StatelessWidget {
     );
   }
 
-  Widget _chip(String label, VoidCallback? onPressed, {bool enabled = true, bool danger = false}) {
+  Widget _chip(
+    String label,
+    VoidCallback? onPressed, {
+    bool enabled = true,
+    bool danger = false,
+  }) {
     return TextButton(
       onPressed: enabled ? onPressed : null,
       style: TextButton.styleFrom(
@@ -509,7 +552,9 @@ class _JobExplain {
     final until = _parseTime(job['rate_limited_until']);
     final rateLimited = until != null && until.isAfter(DateTime.now());
     final kind = job['rate_limit_kind'] as String?;
-    final barValue = discovered > 0 ? ((imported + skipped) / discovered).clamp(0.0, 1.0) : null;
+    final barValue = discovered > 0
+        ? ((imported + skipped) / discovered).clamp(0.0, 1.0)
+        : null;
 
     if (status == 'cancelling') {
       return const _JobExplain(headline: 'Pausing', showBar: true);
@@ -519,7 +564,9 @@ class _JobExplain {
       final daily = kind == 'daily';
       return _JobExplain(
         headline: 'Waiting',
-        line: daily ? 'Strava daily limit · resumes $clock' : 'Strava 15-min limit · resumes $clock',
+        line: daily
+            ? 'Strava daily limit · resumes $clock'
+            : 'Strava 15-min limit · resumes $clock',
         showBar: true,
         progress: barValue,
       );
@@ -537,10 +584,13 @@ class _JobExplain {
     }
     if (status == 'failed') {
       final err = (job['error_message'] as String?)?.trim() ?? '';
-      final hit429 = err.contains('429') || err.toLowerCase().contains('rate limit');
+      final hit429 =
+          err.contains('429') || err.toLowerCase().contains('rate limit');
       return _JobExplain(
         headline: hit429 ? 'Waiting' : 'Failed',
-        line: hit429 ? 'Strava rate limit' : (err.isEmpty ? 'Sync failed' : err),
+        line: hit429
+            ? 'Strava rate limit'
+            : (err.isEmpty ? 'Sync failed' : err),
       );
     }
     return idle;
