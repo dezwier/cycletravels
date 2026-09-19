@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
@@ -81,13 +80,16 @@ async def upload_activities(
 
 @router.delete("/activities")
 def delete_activities(
-    provider: Optional[str] = Query(None),
+    provider: str = Query(...),
     profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db),
 ):
-    q = db.query(UserActivity).filter(UserActivity.profile_id == profile.id)
-    if provider:
-        q = q.filter(UserActivity.provider == provider)
+    if provider not in UPLOAD_PROVIDERS:
+        raise HTTPException(status_code=400, detail="Invalid provider")
+    q = db.query(UserActivity).filter(
+        UserActivity.profile_id == profile.id,
+        UserActivity.provider == provider,
+    )
     rows = q.all()
     storage = get_gpx_storage()
     deleted = 0

@@ -140,7 +140,7 @@ class _RideImportSectionState extends State<RideImportSection> {
     }
   }
 
-  Future<void> _cancel(String provider) async {
+  Future<void> _pause(String provider) async {
     setState(() => _busyProvider = provider);
     try {
       await _api.cancelSync(provider);
@@ -187,13 +187,16 @@ class _RideImportSectionState extends State<RideImportSection> {
     }
   }
 
-  Future<void> _deleteAll({String? provider}) async {
-    final label = provider == null ? 'all imported rides' : 'all $provider rides';
+  Future<void> _deleteImported(String provider) async {
+    final label = _platformLabel(provider);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete imported rides?'),
-        content: Text('This permanently deletes $label from Cycle Travels. GPX files cannot be recovered.'),
+        title: Text('Delete $label rides?'),
+        content: Text(
+          'This permanently deletes imported $label rides from Cycle Travels. '
+          'Rides from other platforms are left alone. GPX files cannot be recovered.',
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           TextButton(
@@ -205,16 +208,29 @@ class _RideImportSectionState extends State<RideImportSection> {
       ),
     );
     if (confirmed != true) return;
-    setState(() => _busyProvider = provider ?? 'all');
+    setState(() => _busyProvider = provider);
     try {
       final deleted = await _api.deleteActivities(provider: provider);
-      _toast('Deleted $deleted rides');
+      _toast('Deleted $deleted $label rides');
       RideMapRefresh.notify();
       await _reload();
     } catch (e) {
       _toast(e.toString());
     } finally {
       if (mounted) setState(() => _busyProvider = null);
+    }
+  }
+
+  static String _platformLabel(String provider) {
+    switch (provider) {
+      case 'strava':
+        return 'Strava';
+      case 'komoot':
+        return 'Komoot';
+      case 'upload':
+        return 'uploaded';
+      default:
+        return provider;
     }
   }
 
@@ -265,10 +281,10 @@ class _RideImportSectionState extends State<RideImportSection> {
           busy: _busyProvider == 'strava',
           onConnect: () => _connect('strava'),
           onSync: () => _sync('strava'),
-          onCancel: () => _cancel('strava'),
+          onPause: () => _pause('strava'),
           onDisconnect: () => _disconnect('strava'),
           onUpload: () => _upload(provider: 'strava'),
-          onDelete: () => _deleteAll(provider: 'strava'),
+          onDelete: () => _deleteImported('strava'),
         ),
         _PlatformCard(
           title: 'Komoot',
@@ -277,10 +293,10 @@ class _RideImportSectionState extends State<RideImportSection> {
           busy: _busyProvider == 'komoot',
           onConnect: () => _connect('komoot'),
           onSync: () => _sync('komoot'),
-          onCancel: () => _cancel('komoot'),
+          onPause: () => _pause('komoot'),
           onDisconnect: () => _disconnect('komoot'),
           onUpload: () => _upload(provider: 'komoot'),
-          onDelete: () => _deleteAll(provider: 'komoot'),
+          onDelete: () => _deleteImported('komoot'),
           connectHint: 'API access pending — upload GPX exports instead',
         ),
         _PlatformCard(
@@ -291,18 +307,10 @@ class _RideImportSectionState extends State<RideImportSection> {
           uploadOnly: true,
           onConnect: null,
           onSync: null,
-          onCancel: null,
+          onPause: null,
           onDisconnect: null,
           onUpload: () => _upload(provider: 'upload'),
-          onDelete: () => _deleteAll(provider: 'upload'),
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-            onPressed: _busyProvider != null ? null : () => _deleteAll(),
-            style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
-            child: const Text('Delete all imported rides'),
-          ),
+          onDelete: () => _deleteImported('upload'),
         ),
       ],
     );
@@ -319,7 +327,7 @@ class _PlatformCard extends StatelessWidget {
     this.connectHint,
     this.onConnect,
     this.onSync,
-    this.onCancel,
+    this.onPause,
     this.onDisconnect,
     this.onUpload,
     this.onDelete,
@@ -333,7 +341,7 @@ class _PlatformCard extends StatelessWidget {
   final String? connectHint;
   final VoidCallback? onConnect;
   final VoidCallback? onSync;
-  final VoidCallback? onCancel;
+  final VoidCallback? onPause;
   final VoidCallback? onDisconnect;
   final VoidCallback? onUpload;
   final VoidCallback? onDelete;
@@ -420,7 +428,7 @@ class _PlatformCard extends StatelessWidget {
               Text(
                 status == 'failed'
                     ? (job?['error_message'] as String? ?? 'Sync failed')
-                    : 'Sync cancelled · $imported imported',
+                    : 'Sync paused · $imported imported · tap Resume to continue',
                 style: theme.textTheme.bodySmall,
               ),
             ],
@@ -435,14 +443,14 @@ class _PlatformCard extends StatelessWidget {
                   _chip('Upload GPX', onUpload, enabled: !busy),
                 if (!uploadOnly && connected && !active && onSync != null)
                   _chip(status == 'cancelled' || status == 'failed' ? 'Resume' : 'Sync now', onSync, enabled: !busy),
-                if (active && onCancel != null)
-                  _chip('Cancel', onCancel, enabled: !busy),
+                if (active && onPause != null)
+                  _chip('Pause', onPause, enabled: !busy),
                 if (onUpload != null && (uploadOnly || connected))
                   _chip('Upload GPX', onUpload, enabled: !busy),
                 if (!uploadOnly && connected && !active && onDisconnect != null)
                   _chip('Disconnect', onDisconnect, enabled: !busy),
                 if (rides > 0 && onDelete != null && !active)
-                  _chip('Delete', onDelete, enabled: !busy, danger: true),
+                  _chip('Delete imported rides', onDelete, enabled: !busy, danger: true),
               ],
             ),
           ],
@@ -458,7 +466,7 @@ class _PlatformCard extends StatelessWidget {
     required bool uploadOnly,
   }) {
     if (status == 'running' || status == 'pending') return 'Syncing';
-    if (status == 'cancelling') return 'Cancelling';
+    if (status == 'cancelling') return 'Pausing';
     if (uploadOnly) return rides == 0 ? 'None yet' : '$rides rides';
     if (!connected) return 'Not connected';
     return '$rides rides';
