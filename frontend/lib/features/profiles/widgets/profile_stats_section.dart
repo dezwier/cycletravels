@@ -82,9 +82,10 @@ class ProfileStatsSection extends StatelessWidget {
       child: GridView.count(
         crossAxisCount: 3,
         shrinkWrap: true,
+        padding: EdgeInsets.zero,
         physics: const NeverScrollableScrollPhysics(),
-        crossAxisSpacing: 4,
-        mainAxisSpacing: 4,
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 8,
         childAspectRatio: 1.3,
         children: [
           _buildMetricCard(

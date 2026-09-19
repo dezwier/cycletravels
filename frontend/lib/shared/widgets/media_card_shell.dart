@@ -37,12 +37,10 @@ class MediaCardShell extends StatelessWidget {
     final iconColor = isDark ? Colors.grey[600]! : Colors.grey[500]!;
     final summaryText = summary;
 
-    return Material(
-      type: MaterialType.canvas,
+    return Card(
+      elevation: 2,
+      margin: EdgeInsets.zero,
       color: backgroundColor,
-      elevation: 0,
-      shadowColor: Colors.transparent,
-      surfaceTintColor: Colors.transparent,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: InkWell(

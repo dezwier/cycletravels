@@ -10,6 +10,7 @@ import '../features/stories/stories_page.dart';
 import '../shared/services/api_service.dart';
 import '../shared/services/auth_service.dart';
 import '../shared/services/theme_service.dart';
+import '../widgets/overlay_chrome_button.dart';
 import 'map_bottom_chrome.dart';
 import 'map_top_chrome.dart';
 import 'shell_overlay_panel.dart';
@@ -34,6 +35,7 @@ class _AppShellState extends State<AppShell> {
 
   int _profileRebuildKey = 0;
   Map<String, dynamic>? _hudProfile;
+  final GlobalKey<ConnectPageState> _connectKey = GlobalKey<ConnectPageState>();
 
   bool get _anyOverlayOpen =>
       _profileOpen ||
@@ -129,7 +131,12 @@ class _AppShellState extends State<AppShell> {
               if (_communityOpen)
                 ShellOverlayPanel(
                   onClose: _closeOverlays,
-                  child: const ConnectPage(),
+                  leading: OverlayChromeButton(
+                    onPressed: () => _connectKey.currentState?.createTopic(),
+                    icon: Icons.add_rounded,
+                    label: 'New',
+                  ),
+                  child: ConnectPage(key: _connectKey),
                 ),
               if (_routesOpen)
                 ShellOverlayPanel(

@@ -373,16 +373,16 @@ class _ProfilePageState extends State<ProfilePage> {
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(
-          12,
-          12,
-          12,
+          16,
+          16,
+          16,
           ShellOverlayPanel.contentBottomInset(context),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _actionRow(showLogout: true),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             ProfileSectionWrapper(
               title: 'Bio',
               child: ProfileHeaderCard(
@@ -394,7 +394,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 formatDate: _formatDate,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             ProfileStatsSection(
               profile: profile,
               cardColor: cardColor,
@@ -402,21 +402,21 @@ class _ProfilePageState extends State<ProfilePage> {
               textSecondaryColor: textSecondaryColor,
               formatNumber: _formatNumber,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             ProfileRoutesSection(
               isLoading: _isLoadingRoutes,
               routes: _userRoutes,
               onDeleted: _loadUserRoutes,
               cardColor: cardColor,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             ProfileStoriesSection(
               isLoading: _isLoadingStories,
               stories: _userStories,
               onDeleted: _loadUserStories,
               cardColor: cardColor,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             ProfileGuidesSection(
               isLoading: _isLoadingGuides,
               guides: _userGuides,

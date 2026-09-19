@@ -11,10 +11,10 @@ class ConnectPage extends StatefulWidget {
   const ConnectPage({super.key});
 
   @override
-  State<ConnectPage> createState() => _ConnectPageState();
+  State<ConnectPage> createState() => ConnectPageState();
 }
 
-class _ConnectPageState extends State<ConnectPage> {
+class ConnectPageState extends State<ConnectPage> {
   final ApiService _apiService = ApiService();
   bool _isLoadingForums = true;
   List<Map<String, dynamic>> _forums = [];
@@ -807,27 +807,18 @@ class _ConnectPageState extends State<ConnectPage> {
                 ),
               ),
             ),
-      floatingActionButton: Padding(
-        padding: EdgeInsets.only(
-          bottom: ShellOverlayPanel.bottomChromeHeight(context),
-        ),
-        child: FloatingActionButton.small(
-          onPressed: () {
-            if (!AuthService.isLoggedIn) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Please log in to create a topic'),
-                ),
-              );
-              return;
-            }
-            _showCreateTopicDialog(context);
-          },
-          backgroundColor: AppTheme.darkGreen,
-          child: const Icon(Icons.add, color: Colors.white),
-        ),
-      ),
     );
+  }
+
+  void createTopic() {
+    if (!mounted) return;
+    if (!AuthService.isLoggedIn) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please log in to create a topic')),
+      );
+      return;
+    }
+    _showCreateTopicDialog(context);
   }
 
   void _showCreateTopicDialog(BuildContext context) {

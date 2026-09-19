@@ -66,11 +66,12 @@ class ProfileContentSection extends StatelessWidget {
     } else {
       content = GridView.builder(
         shrinkWrap: true,
+        padding: EdgeInsets.zero,
         physics: const NeverScrollableScrollPhysics(),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2,
-          crossAxisSpacing: 4,
-          mainAxisSpacing: 4,
+          crossAxisSpacing: 8,
+          mainAxisSpacing: 8,
           childAspectRatio: MediaCardShell.profileAspectRatio,
         ),
         itemCount: items.length,
