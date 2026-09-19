@@ -153,6 +153,7 @@ class _AppShellState extends State<AppShell> {
                       child: ProfilePage(
                         key: ValueKey(_profileRebuildKey),
                         themeService: widget.themeService,
+                        initialProfile: _hudProfile,
                         onAuthSuccess: _onAuthChanged,
                         onLogout: _onAuthChanged,
                         onProfileUpdated: _loadHudProfile,

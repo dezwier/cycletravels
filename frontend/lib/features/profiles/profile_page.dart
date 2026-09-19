@@ -16,6 +16,7 @@ import 'widgets/profile_section_wrapper.dart';
 
 class ProfilePage extends StatefulWidget {
   final ThemeService themeService;
+  final Map<String, dynamic>? initialProfile;
   final VoidCallback? onAuthSuccess;
   final VoidCallback? onLogout;
   final VoidCallback? onProfileUpdated;
@@ -23,6 +24,7 @@ class ProfilePage extends StatefulWidget {
   const ProfilePage({
     super.key,
     required this.themeService,
+    this.initialProfile,
     this.onAuthSuccess,
     this.onLogout,
     this.onProfileUpdated,
@@ -35,9 +37,9 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   final ApiService _apiService = ApiService();
   final ActivityApiService _activityApi = ActivityApiService();
-  Map<String, dynamic>? _profileData;
+  late Map<String, dynamic>? _profileData;
   RideStatsPayload _rideStats = RideStatsPayload.empty;
-  bool _isLoading = true;
+  late bool _isLoading;
   String? _error;
   List<Map<String, dynamic>> _userRoutes = [];
   bool _isLoadingRoutes = false;
@@ -49,10 +51,21 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
+    _profileData = widget.initialProfile == null
+        ? null
+        : Map<String, dynamic>.from(widget.initialProfile!);
+    _isLoading = AuthService.isLoggedIn && _profileData == null;
     RideMapRefresh.tick.addListener(_onRidesChanged);
     if (AuthService.isLoggedIn) {
-      _loadProfile();
-    } else {
+      _loadProfile(showSpinner: false);
+    }
+  }
+
+  @override
+  void didUpdateWidget(ProfilePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_profileData == null && widget.initialProfile != null) {
+      _profileData = Map<String, dynamic>.from(widget.initialProfile!);
       _isLoading = false;
     }
   }

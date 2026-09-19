@@ -11,10 +11,42 @@ const _weekdayWidth = 16.0;
 const _monthHeight = 18.0;
 const _darkGreen = Color(0xFF355348);
 const _lightGreen = Color(0xFFC5DCCF);
+const _monthStarts = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+
+int _monthDayIndex(int month, int day) {
+  final d = month == 2 && day == 29 ? 28 : day;
+  return _monthStarts[month - 1] + d - 1;
+}
+
+RideHeatmapData _heatmapFromSeries(YearCumulative series) {
+  final year = series.year;
+  final start = DateTime(year, 1, 1);
+  final days = DateTime(year + 1, 1, 1).difference(start).inDays;
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  return RideHeatmapData(
+    year: year,
+    start: start,
+    cells: List<double?>.generate(days, (index) {
+      final date = DateTime(year, 1, 1).add(Duration(days: index));
+      if (year == now.year && date.isAfter(today)) return null;
+      final idx = _monthDayIndex(date.month, date.day);
+      if (idx < 0 || idx >= series.cumulativeKm.length) return 0.0;
+      final prev = idx == 0 ? 0.0 : series.cumulativeKm[idx - 1];
+      final delta = series.cumulativeKm[idx] - prev;
+      return delta > 0 ? delta : 0.0;
+    }),
+  );
+}
 
 class RideHeatmap extends StatefulWidget {
-  const RideHeatmap({super.key, required this.heatmaps});
+  const RideHeatmap({
+    super.key,
+    required this.series,
+    this.heatmaps = const [],
+  });
 
+  final List<YearCumulative> series;
   final List<RideHeatmapData> heatmaps;
 
   @override
@@ -24,8 +56,40 @@ class RideHeatmap extends StatefulWidget {
 class _RideHeatmapState extends State<RideHeatmap> {
   late int _selectedYear;
 
-  List<RideHeatmapData> get _heatmaps {
-    return [...widget.heatmaps]..sort((a, b) => b.year.compareTo(a.year));
+  List<YearCumulative> get _series {
+    return [...widget.series]..sort((a, b) => b.year.compareTo(a.year));
+  }
+
+  List<int> get _years {
+    final years = {
+      ..._series.map((row) => row.year),
+      ...widget.heatmaps.map((row) => row.year),
+    }.toList()..sort((a, b) => b.compareTo(a));
+    return years;
+  }
+
+  RideHeatmapData _dataFor(int year) {
+    YearCumulative? series;
+    for (final row in _series) {
+      if (row.year == year) {
+        series = row;
+        break;
+      }
+    }
+    RideHeatmapData? api;
+    for (final row in widget.heatmaps) {
+      if (row.year == year && row.cells.isNotEmpty) {
+        api = row;
+        break;
+      }
+    }
+    final fromSeries = _heatmapFromSeries(
+      series ??
+          YearCumulative(year: year, cumulativeKm: const [], kmAtToday: 0),
+    );
+    if (api == null) return fromSeries;
+    final apiHasColor = api.cells.any((km) => km != null && km > 0);
+    return apiHasColor ? api : fromSeries;
   }
 
   @override
@@ -37,14 +101,13 @@ class _RideHeatmapState extends State<RideHeatmap> {
   @override
   void didUpdateWidget(covariant RideHeatmap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final years = _heatmaps.map((row) => row.year).toSet();
-    if (!years.contains(_selectedYear)) {
+    if (!_years.contains(_selectedYear)) {
       _selectedYear = _initialYear();
     }
   }
 
   int _initialYear() {
-    final years = _heatmaps.map((row) => row.year).toList();
+    final years = _years;
     final now = DateTime.now().year;
     if (years.contains(now)) return now;
     return years.isEmpty ? now : years.first;
@@ -52,18 +115,15 @@ class _RideHeatmapState extends State<RideHeatmap> {
 
   @override
   Widget build(BuildContext context) {
-    final heatmaps = _heatmaps;
-    if (heatmaps.isEmpty) {
+    final years = _years;
+    if (years.isEmpty) {
       return const SizedBox(
         height: 80,
-        child: Center(child: Text('No rides this year')),
+        child: Center(child: Text('No rides yet')),
       );
     }
 
-    final data = heatmaps.firstWhere(
-      (row) => row.year == _selectedYear,
-      orElse: () => heatmaps.first,
-    );
+    final data = _dataFor(_selectedYear);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final start = DateTime(data.start.year, data.start.month, data.start.day);
     final pad = start.weekday - DateTime.monday;
@@ -77,7 +137,7 @@ class _RideHeatmapState extends State<RideHeatmap> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         YearFilterChips(
-          years: heatmaps.map((row) => row.year).toList(),
+          years: years,
           selected: {_selectedYear},
           multi: false,
           onChanged: (next) => setState(() => _selectedYear = next.first),
@@ -201,7 +261,7 @@ class _HeatmapPainter extends CustomPainter {
 
   Color _colorFor(double? km) {
     if (km == null || km <= 0) return emptyGrey;
-    final t = (km / 50).clamp(0.0, 1.0);
+    final t = (km / 100).clamp(0.0, 1.0);
     final eased = 0.18 + 0.82 * t;
     return Color.lerp(_lightGreen, _darkGreen, eased)!;
   }

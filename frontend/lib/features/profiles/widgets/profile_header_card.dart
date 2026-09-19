@@ -67,25 +67,30 @@ class ProfileHeaderCard extends StatelessWidget {
                     children: [
                       // Profile Image
                       Container(
+                        width: 90,
+                        height: 90,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
+                          color: AppTheme.darkGreen.withValues(alpha: 0.1),
                           border: Border.all(
                             color: AppTheme.darkGreen,
                             width: 2,
                           ),
                         ),
-                        child: CircleAvatar(
-                          radius: 45,
-                          backgroundColor: AppTheme.darkGreen.withValues(
-                            alpha: 0.1,
-                          ),
-                          backgroundImage:
-                              imageUrl != null && imageUrl.isNotEmpty
-                              ? ProfileAvatarCache.providerFor(imageUrl)
-                              : null,
-                          child: imageUrl == null || imageUrl.isEmpty
-                              ? const BrandLogo(size: 56)
-                              : null,
+                        child: ClipOval(
+                          child: imageUrl != null && imageUrl.isNotEmpty
+                              ? Image(
+                                  image: ProfileAvatarCache.providerFor(
+                                    imageUrl,
+                                  ),
+                                  fit: BoxFit.cover,
+                                  width: 90,
+                                  height: 90,
+                                  gaplessPlayback: true,
+                                  errorBuilder: (context, _, _) =>
+                                      const Center(child: BrandLogo(size: 56)),
+                                )
+                              : const Center(child: BrandLogo(size: 56)),
                         ),
                       ),
                       const SizedBox(width: 12),
