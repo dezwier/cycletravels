@@ -100,7 +100,7 @@ class ProfileActionRow extends StatelessWidget {
     }
 
     return Material(
-      color: Theme.of(context).scaffoldBackgroundColor,
+      color: Colors.transparent,
       child: Row(
         children: [
           button(

@@ -18,7 +18,7 @@ class ProfileSectionWrapper extends StatelessWidget {
       children: [
         // Vertical title
         Padding(
-          padding: const EdgeInsets.only(right: 4.0, top: 4.0),
+          padding: const EdgeInsets.only(right: 4.0),
           child: RotatedBox(
             quarterTurns: -1,
             child: Text(
