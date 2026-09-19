@@ -71,5 +71,11 @@ class AuthService {
 class RideMapRefresh {
   static final ValueNotifier<int> tick = ValueNotifier(0);
 
-  static void notify() => tick.value++;
+  /// When true, the map may fetch only rides newer than the cache.
+  static bool merge = false;
+
+  static void notify({bool merge = false}) {
+    RideMapRefresh.merge = merge;
+    tick.value++;
+  }
 }

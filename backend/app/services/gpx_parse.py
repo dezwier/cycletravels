@@ -123,19 +123,30 @@ def content_hash(points: list[TrackPoint]) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
-def simplify_points(points: list[TrackPoint], max_points: int = 200) -> list[TrackPoint]:
-    if len(points) <= max_points:
+MAP_POINT_CAP = 800
+RDP_TOLERANCE_M = 10.0
+
+
+def simplify_points(
+    points: list[TrackPoint],
+    max_points: int = MAP_POINT_CAP,
+    tolerance_m: float = RDP_TOLERANCE_M,
+) -> list[TrackPoint]:
+    if len(points) <= 2:
         return points
     coords = [(p.lng, p.lat) for p in points]
-    # Approximate tolerance in degrees so the result is around max_points.
-    tolerance = 0.0002
-    simplified = _rdp(coords, tolerance)
-    while len(simplified) > max_points and tolerance < 0.05:
-        tolerance *= 1.6
-        simplified = _rdp(coords, tolerance)
+    simplified = _rdp(coords, tolerance_m)
+    while len(simplified) > max_points and tolerance_m < 2000:
+        tolerance_m *= 1.6
+        simplified = _rdp(coords, tolerance_m)
     if len(simplified) > max_points:
-        step = max(1, len(simplified) // max_points)
-        simplified = simplified[::step][:max_points]
+        step = max(1, (len(simplified) - 1) // (max_points - 1))
+        reduced = simplified[::step]
+        if reduced[-1] != coords[-1]:
+            reduced.append(coords[-1])
+        if len(reduced) > max_points:
+            reduced = reduced[: max_points - 1] + [coords[-1]]
+        simplified = reduced
     lookup = {(round(p.lng, 6), round(p.lat, 6)): p for p in points}
     out: list[TrackPoint] = []
     for lng, lat in simplified:
@@ -149,20 +160,6 @@ def geometry_geojson(points: list[TrackPoint]) -> dict:
         "type": "LineString",
         "coordinates": [[round(p.lng, 6), round(p.lat, 6)] for p in simplified],
     }
-
-
-def downsample_geojson(geometry: dict, zoom: float) -> dict:
-    coords = geometry.get("coordinates") or []
-    if zoom >= 12 or len(coords) <= 40:
-        return geometry
-    target = 40 if zoom < 8 else 80
-    if len(coords) <= target:
-        return geometry
-    step = max(1, len(coords) // target)
-    reduced = coords[::step]
-    if reduced[-1] != coords[-1]:
-        reduced.append(coords[-1])
-    return {"type": "LineString", "coordinates": reduced}
 
 
 def gpx_from_streams(
@@ -199,32 +196,48 @@ def gpx_from_streams(
     return xml.encode("utf-8")
 
 
-def _rdp(points: list[tuple[float, float]], epsilon: float) -> list[tuple[float, float]]:
+def _rdp(points: list[tuple[float, float]], epsilon_m: float) -> list[tuple[float, float]]:
     if len(points) < 3:
         return points
-    start, end = points[0], points[-1]
-    max_dist = 0.0
-    index = 0
-    for i in range(1, len(points) - 1):
-        dist = _perp_dist(points[i], start, end)
-        if dist > max_dist:
-            index = i
-            max_dist = dist
-    if max_dist > epsilon:
-        left = _rdp(points[: index + 1], epsilon)
-        right = _rdp(points[index:], epsilon)
-        return left[:-1] + right
-    return [start, end]
+    keep = [False] * len(points)
+    keep[0] = True
+    keep[-1] = True
+    stack = [(0, len(points) - 1)]
+    while stack:
+        start_i, end_i = stack.pop()
+        start, end = points[start_i], points[end_i]
+        max_dist = 0.0
+        index = start_i
+        for i in range(start_i + 1, end_i):
+            dist = _perp_dist_m(points[i], start, end)
+            if dist > max_dist:
+                index = i
+                max_dist = dist
+        if max_dist > epsilon_m:
+            keep[index] = True
+            stack.append((start_i, index))
+            stack.append((index, end_i))
+    return [pt for pt, kept in zip(points, keep) if kept]
 
 
-def _perp_dist(point, start, end) -> float:
-    (x, y), (x1, y1), (x2, y2) = point, start, end
-    dx, dy = x2 - x1, y2 - y1
-    if dx == 0 and dy == 0:
-        return math.hypot(x - x1, y - y1)
-    t = ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)
+def _perp_dist_m(point, start, end) -> float:
+    lng, lat = point
+    lng1, lat1 = start
+    lng2, lat2 = end
+    lat0 = math.radians((lat1 + lat2) / 2.0)
+    m_per_deg_lat = 111320.0
+    m_per_deg_lng = 111320.0 * max(0.01, math.cos(lat0))
+
+    def xy(ln: float, lt: float) -> tuple[float, float]:
+        return (ln - lng1) * m_per_deg_lng, (lt - lat1) * m_per_deg_lat
+
+    px, py = xy(lng, lat)
+    bx, by = xy(lng2, lat2)
+    if bx == 0 and by == 0:
+        return math.hypot(px, py)
+    t = (px * bx + py * by) / (bx * bx + by * by)
     t = max(0.0, min(1.0, t))
-    return math.hypot(x - (x1 + t * dx), y - (y1 + t * dy))
+    return math.hypot(px - t * bx, py - t * by)
 
 
 def extract_gpx_files_from_zip(data: bytes) -> list[tuple[str, bytes]]:

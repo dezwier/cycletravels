@@ -24,6 +24,7 @@ class _RideImportSectionState extends State<RideImportSection> {
   String? _busyProvider;
   Timer? _poll;
   Timer? _tick;
+  final Map<String, int> _importedByProvider = {};
 
   static const _active = {'pending', 'running', 'cancelling'};
 
@@ -90,17 +91,43 @@ class _RideImportSectionState extends State<RideImportSection> {
         _error = null;
       });
       _syncPolling();
-      final completed = list.any((item) {
-        final job = item['job'] as Map<String, dynamic>?;
-        return job != null && job['status'] == 'completed';
-      });
-      if (completed) RideMapRefresh.notify();
+      _notifyMapIfRidesChanged(list);
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _loading = false;
         if (!silent) _error = e.toString();
       });
+    }
+  }
+
+  void _notifyMapIfRidesChanged(List<Map<String, dynamic>> list) {
+    var merge = false;
+    var full = false;
+    for (final item in list) {
+      final account = item['account'] as Map<String, dynamic>?;
+      final provider = account?['provider'] as String?;
+      if (provider == null) continue;
+      final job = item['job'] as Map<String, dynamic>?;
+      final imported = (job?['imported_count'] as num?)?.toInt() ?? 0;
+      final status = job?['status'] as String?;
+      final prev = _importedByProvider[provider];
+      _importedByProvider[provider] = imported;
+      if (prev == null) {
+        if (_active.contains(status) && imported > 0) merge = true;
+        continue;
+      }
+      if (imported <= prev) continue;
+      if (_active.contains(status)) {
+        merge = true;
+      } else {
+        full = true;
+      }
+    }
+    if (full) {
+      RideMapRefresh.notify();
+    } else if (merge) {
+      RideMapRefresh.notify(merge: true);
     }
   }
 

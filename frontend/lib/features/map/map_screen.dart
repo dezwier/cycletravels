@@ -71,7 +71,7 @@ class _MapScreenState extends State<MapScreen> {
     setState(() => _selectedRide = ride);
   }
 
-  void _onRidesChanged() => _rides.refresh();
+  void _onRidesChanged() => _rides.scheduleRefresh(merge: RideMapRefresh.merge);
 
   Future<void> _onMapCreated(MapboxMap map) async {
     _map = map;
@@ -236,7 +236,6 @@ class _MapScreenState extends State<MapScreen> {
           onMapCreated: _onMapCreated,
           onStyleLoadedListener: _onStyleLoaded,
           onCameraChangeListener: _onCameraChange,
-          onMapIdleListener: (_) => _rides.scheduleRefresh(),
         ),
         if (!_styleReady)
           const IgnorePointer(
