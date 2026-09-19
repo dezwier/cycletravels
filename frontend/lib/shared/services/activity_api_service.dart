@@ -127,11 +127,10 @@ class ActivityApiService extends BaseApiService {
     }
   }
 
-  Future<int> deleteActivities({String? provider}) async {
+  Future<int> deleteActivities({required String provider}) async {
     try {
-      final query = provider == null ? '' : '?provider=$provider';
       final response = await http.delete(
-        Uri.parse('${BaseApiService.baseUrl}/activities$query'),
+        Uri.parse('${BaseApiService.baseUrl}/activities?provider=$provider'),
         headers: BaseApiService.jsonHeaders(),
       );
       if (response.statusCode == 200) {
