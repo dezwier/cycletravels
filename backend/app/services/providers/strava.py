@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Optional
 from urllib.parse import urlencode
 
@@ -14,9 +14,9 @@ from app.services.providers.base import (
     OAuthTokens,
     ProviderAuthError,
     ProviderNotConfigured,
-    RateLimitError,
     TrackPayload,
 )
+from app.services.providers.strava_rate_limit import rate_limit_error
 
 STRAVA_AUTHORIZE = "https://www.strava.com/oauth/authorize"
 STRAVA_TOKEN = "https://www.strava.com/oauth/token"
@@ -65,32 +65,30 @@ class StravaProvider:
 
     def exchange_code(self, code: str, redirect_uri: str) -> OAuthTokens:
         self._require_configured()
-        with httpx.Client(timeout=30) as client:
-            response = client.post(
-                STRAVA_TOKEN,
-                data={
-                    "client_id": settings.STRAVA_CLIENT_ID,
-                    "client_secret": settings.STRAVA_CLIENT_SECRET,
-                    "code": code,
-                    "grant_type": "authorization_code",
-                },
-            )
+        response = self._post(
+            STRAVA_TOKEN,
+            {
+                "client_id": settings.STRAVA_CLIENT_ID,
+                "client_secret": settings.STRAVA_CLIENT_SECRET,
+                "code": code,
+                "grant_type": "authorization_code",
+            },
+        )
         if response.status_code >= 400:
             raise ProviderAuthError(f"Strava token exchange failed: {response.text}")
         return self._tokens_from_payload(response.json())
 
     def refresh(self, refresh_token: str) -> OAuthTokens:
         self._require_configured()
-        with httpx.Client(timeout=30) as client:
-            response = client.post(
-                STRAVA_TOKEN,
-                data={
-                    "client_id": settings.STRAVA_CLIENT_ID,
-                    "client_secret": settings.STRAVA_CLIENT_SECRET,
-                    "refresh_token": refresh_token,
-                    "grant_type": "refresh_token",
-                },
-            )
+        response = self._post(
+            STRAVA_TOKEN,
+            {
+                "client_id": settings.STRAVA_CLIENT_ID,
+                "client_secret": settings.STRAVA_CLIENT_SECRET,
+                "refresh_token": refresh_token,
+                "grant_type": "refresh_token",
+            },
+        )
         if response.status_code >= 400:
             raise ProviderAuthError(f"Strava token refresh failed: {response.text}")
         return self._tokens_from_payload(response.json())
@@ -171,18 +169,20 @@ class StravaProvider:
             raise RuntimeError(f"Strava request failed ({response.status_code}): {response.text}")
         return response
 
+    def _post(self, url: str, data: dict) -> httpx.Response:
+        with httpx.Client(timeout=30) as client:
+            response = client.post(url, data=data)
+        self._raise_for_rate_limit(response)
+        return response
+
     def _raise_for_rate_limit(self, response: httpx.Response) -> None:
-        if response.status_code != 429 and not _quota_exhausted(response):
-            return
-        retry_after = response.headers.get("Retry-After")
-        if retry_after:
-            try:
-                retry_at = _utcnow() + timedelta(seconds=int(retry_after))
-            except ValueError:
-                retry_at = _utcnow() + timedelta(minutes=15)
-        else:
-            retry_at = _utcnow() + timedelta(minutes=15)
-        raise RateLimitError(retry_at)
+        error = rate_limit_error(
+            status_code=response.status_code,
+            headers=dict(response.headers),
+            body=response.text,
+        )
+        if error is not None:
+            raise error
 
     def _tokens_from_payload(self, data: dict) -> OAuthTokens:
         athlete = data.get("athlete") or {}
@@ -249,19 +249,3 @@ def _stream_data(payload, key: str):
             if item.get("type") == key:
                 return item.get("data")
     return None
-
-
-def _quota_exhausted(response: httpx.Response) -> bool:
-    usage = response.headers.get("X-RateLimit-Usage")
-    limit = response.headers.get("X-RateLimit-Limit")
-    if not usage or not limit:
-        return False
-    try:
-        used = [int(part.strip()) for part in usage.split(",")]
-        limits = [int(part.strip()) for part in limit.split(",")]
-    except ValueError:
-        return False
-    for u, lim in zip(used, limits):
-        if lim and u >= lim:
-            return True
-    return False

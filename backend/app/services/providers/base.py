@@ -14,9 +14,16 @@ class ProviderAuthError(Exception):
 
 
 class RateLimitError(Exception):
-    def __init__(self, retry_at: datetime, message: str = "Rate limited"):
+    def __init__(
+        self,
+        retry_at: datetime,
+        message: str = "Rate limited",
+        kind: str = "short",
+    ):
         super().__init__(message)
         self.retry_at = retry_at
+        self.kind = kind  # "short" (15-minute window) or "daily"
+
 
 
 @dataclass

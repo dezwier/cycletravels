@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 from uuid import UUID, uuid4
 
-from sqlalchemy import text
+from sqlalchemy import or_, text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -173,7 +173,13 @@ def claim_next_job(db: Session, worker_id: str) -> Optional[ActivitySyncJob]:
     else:
         job = (
             db.query(ActivitySyncJob)
-            .filter(ActivitySyncJob.status == STATUS_PENDING)
+            .filter(
+                ActivitySyncJob.status == STATUS_PENDING,
+                or_(
+                    ActivitySyncJob.rate_limited_until.is_(None),
+                    ActivitySyncJob.rate_limited_until <= now,
+                ),
+            )
             .order_by(ActivitySyncJob.created_at)
             .first()
         )
@@ -227,9 +233,18 @@ def job_to_dict(job: ActivitySyncJob) -> dict:
         "skipped_non_cycling_count": job.skipped_non_cycling_count,
         "failed_count": job.failed_count,
         "remaining_count": remaining,
-        "rate_limited_until": job.rate_limited_until.isoformat() if job.rate_limited_until else None,
+        "rate_limited_until": _iso(job.rate_limited_until),
+        "rate_limit_kind": (cursor.get("rate_limit") or {}).get("kind"),
         "error_message": job.error_message,
-        "created_at": job.created_at.isoformat() if job.created_at else None,
-        "updated_at": job.updated_at.isoformat() if job.updated_at else None,
-        "finished_at": job.finished_at.isoformat() if job.finished_at else None,
+        "created_at": _iso(job.created_at),
+        "updated_at": _iso(job.updated_at),
+        "finished_at": _iso(job.finished_at),
     }
+
+
+def _iso(value) -> Optional[str]:
+    if value is None:
+        return None
+    if getattr(value, "tzinfo", None) is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.isoformat().replace("+00:00", "Z")

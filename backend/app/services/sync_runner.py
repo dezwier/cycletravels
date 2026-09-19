@@ -13,6 +13,7 @@ from app.models.activity_sync_job import (
     STATUS_CANCELLING,
     STATUS_COMPLETED,
     STATUS_FAILED,
+    STATUS_PENDING,
     ActivitySyncJob,
 )
 from app.models.connected_account import ConnectedAccount
@@ -38,20 +39,46 @@ def process_job(db: Session, job: ActivitySyncJob) -> None:
     try:
         _process_job_inner(db, job)
     except RateLimitError as exc:
-        job.rate_limited_until = exc.retry_at
-        job.status = STATUS_PENDING
-        job.worker_id = None
-        job.updated_at = _utcnow()
-        db.add(job)
-        db.commit()
-        logger.info("Job %s rate-limited until %s", job.id, exc.retry_at)
+        _pause_for_rate_limit(db, job, exc)
     except ProviderAuthError as exc:
         _fail(db, job, str(exc))
     except ProviderNotConfigured as exc:
         _fail(db, job, str(exc))
-    except Exception:
+    except Exception as exc:
+        if _looks_like_rate_limit(exc):
+            from app.services.providers.strava_rate_limit import next_short_reset, naive_utc
+
+            _pause_for_rate_limit(
+                db,
+                job,
+                RateLimitError(
+                    naive_utc(next_short_reset()),
+                    message="Strava 429 Too Many Requests. Waiting for the next 15-minute window.",
+                    kind="short",
+                ),
+            )
+            return
         logger.exception("Job %s failed", job.id)
         _fail(db, job, "Sync failed unexpectedly")
+
+
+def _looks_like_rate_limit(exc: BaseException) -> bool:
+    text = str(exc).lower()
+    return "429" in text or "rate limit" in text or "too many requests" in text
+
+
+def _pause_for_rate_limit(db: Session, job: ActivitySyncJob, exc: RateLimitError) -> None:
+    cursor = dict(job.cursor or {})
+    cursor["rate_limit"] = {"kind": exc.kind, "message": str(exc)}
+    job.cursor = cursor
+    job.rate_limited_until = exc.retry_at
+    job.error_message = str(exc)
+    job.status = STATUS_PENDING
+    job.worker_id = None
+    job.updated_at = _utcnow()
+    db.add(job)
+    db.commit()
+    logger.info("Job %s rate-limited (%s) until %s", job.id, exc.kind, exc.retry_at)
 
 
 def _process_job_inner(db: Session, job: ActivitySyncJob) -> None:

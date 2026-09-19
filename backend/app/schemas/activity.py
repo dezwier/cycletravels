@@ -30,6 +30,7 @@ class SyncJobOut(BaseModel):
     remaining_count: Optional[int] = None
     phase: Optional[str] = None
     rate_limited_until: Optional[datetime] = None
+    rate_limit_kind: Optional[str] = None
     error_message: Optional[str] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
