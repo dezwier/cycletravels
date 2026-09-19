@@ -3,8 +3,10 @@ import '../../core/themes/app_theme.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/services/theme_service.dart';
 import '../../shared/services/api_service.dart';
+import '../../shell/shell_overlay_panel.dart';
 import 'sign_in_page.dart';
 import 'profile_edit_form.dart';
+import 'profile_settings_sheet.dart';
 import 'widgets/profile_header_card.dart';
 import 'widgets/profile_stats_section.dart';
 import 'widgets/profile_content_section.dart';
@@ -13,11 +15,13 @@ import 'widgets/profile_section_wrapper.dart';
 class ProfilePage extends StatefulWidget {
   final ThemeService themeService;
   final VoidCallback? onAuthSuccess;
+  final VoidCallback? onLogout;
 
   const ProfilePage({
     super.key,
     required this.themeService,
     this.onAuthSuccess,
+    this.onLogout,
   });
 
   @override
@@ -89,7 +93,7 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final allRoutes = await _apiService.getAllRoutes();
       final userId = AuthService.userId!;
-      
+
       // Filter routes by the current user's profile ID
       final userRoutes = allRoutes.where((route) {
         final author = route['author'] as Map<String, dynamic>?;
@@ -122,7 +126,7 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final allStories = await _apiService.getAllStories();
       final userId = AuthService.userId!;
-      
+
       // Filter stories by the current user's profile ID
       final userStories = allStories.where((story) {
         final author = story['author'] as Map<String, dynamic>?;
@@ -154,7 +158,7 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final allGuides = await _apiService.getAllGuides();
       final userId = AuthService.userId!;
-      
+
       // Filter guides by the current user's profile ID
       final userGuides = allGuides.where((guide) {
         final author = guide['author'] as Map<String, dynamic>?;
@@ -180,6 +184,36 @@ class _ProfilePageState extends State<ProfilePage> {
       _loadProfile();
     }
     widget.onAuthSuccess?.call();
+  }
+
+  void _showSettings() {
+    ProfileSettingsSheet.show(context, themeService: widget.themeService);
+  }
+
+  void _logout() {
+    AuthService.logout();
+    setState(() {
+      _profileData = null;
+      _userRoutes = [];
+      _userStories = [];
+      _userGuides = [];
+      _isLoading = false;
+      _error = null;
+    });
+    widget.onLogout?.call();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Logged out successfully'),
+        backgroundColor: AppTheme.darkGreen,
+      ),
+    );
+  }
+
+  Widget _actionRow({required bool showLogout}) {
+    return ProfileActionRow(
+      onSettings: _showSettings,
+      onLogout: showLogout ? _logout : null,
+    );
   }
 
   String _formatDate(String? dateString) {
@@ -241,67 +275,83 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     if (!AuthService.isLoggedIn) {
-      return SignInPage(
-        onAuthSuccess: _onAuthSuccess,
+      return Column(
+        children: [
+          _actionRow(showLogout: false),
+          Expanded(child: SignInPage(onAuthSuccess: _onAuthSuccess)),
+        ],
       );
     }
 
     if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(
-          color: AppTheme.darkGreen,
-        ),
+      return Column(
+        children: [
+          _actionRow(showLogout: true),
+          const Expanded(
+            child: Center(
+              child: CircularProgressIndicator(color: AppTheme.darkGreen),
+            ),
+          ),
+        ],
       );
     }
 
     if (_error != null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.error_outline,
-              size: 64,
-              color: Colors.red[300],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Error loading profile',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).colorScheme.error,
+      return Column(
+        children: [
+          _actionRow(showLogout: true),
+          Expanded(
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Error loading profile',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32.0),
+                    child: Text(
+                      _error!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton.icon(
+                    onPressed: _loadProfile,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Retry'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.darkGreen,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32.0),
-              child: Text(
-                _error!,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.error,
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton.icon(
-              onPressed: _loadProfile,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Retry'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.darkGreen,
-                foregroundColor: Colors.white,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       );
     }
 
     if (_profileData == null) {
-      return const Center(
-        child: Text('No profile data available'),
+      return Column(
+        children: [
+          _actionRow(showLogout: true),
+          const Expanded(
+            child: Center(child: Text('No profile data available')),
+          ),
+        ],
       );
     }
 
@@ -311,72 +361,72 @@ class _ProfilePageState extends State<ProfilePage> {
     final textColor = isDark ? Colors.white : Colors.black87;
     final textSecondaryColor = isDark ? Colors.white70 : Colors.black54;
 
-    return RefreshIndicator(
-      onRefresh: () async {
-        await _loadProfile();
-        await _loadUserRoutes();
-        await _loadUserStories();
-        await _loadUserGuides();
-      },
-      color: AppTheme.darkGreen,
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(12.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header Card with BIO chapter title
-            ProfileSectionWrapper(
-              title: 'Bio',
-              child: ProfileHeaderCard(
-                profile: profile,
-                cardColor: cardColor,
-                textColor: textColor,
-                textSecondaryColor: textSecondaryColor,
-                onEditPressed: _showEditProfileDialog,
-                formatDate: _formatDate,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _actionRow(showLogout: true),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async {
+              await _loadProfile();
+              await _loadUserRoutes();
+              await _loadUserStories();
+              await _loadUserGuides();
+            },
+            color: AppTheme.darkGreen,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                12,
+                4,
+                12,
+                ShellOverlayPanel.contentBottomInset(context),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ProfileSectionWrapper(
+                    title: 'Bio',
+                    child: ProfileHeaderCard(
+                      profile: profile,
+                      cardColor: cardColor,
+                      textColor: textColor,
+                      textSecondaryColor: textSecondaryColor,
+                      onEditPressed: _showEditProfileDialog,
+                      formatDate: _formatDate,
+                    ),
+                  ),
+                  ProfileStatsSection(
+                    profile: profile,
+                    cardColor: cardColor,
+                    textColor: textColor,
+                    textSecondaryColor: textSecondaryColor,
+                    formatNumber: _formatNumber,
+                  ),
+                  ProfileRoutesSection(
+                    isLoading: _isLoadingRoutes,
+                    routes: _userRoutes,
+                    onDeleted: _loadUserRoutes,
+                    cardColor: cardColor,
+                  ),
+                  ProfileStoriesSection(
+                    isLoading: _isLoadingStories,
+                    stories: _userStories,
+                    onDeleted: _loadUserStories,
+                    cardColor: cardColor,
+                  ),
+                  ProfileGuidesSection(
+                    isLoading: _isLoadingGuides,
+                    guides: _userGuides,
+                    onDeleted: _loadUserGuides,
+                    cardColor: cardColor,
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-
-            // Stats Section
-            ProfileStatsSection(
-              profile: profile,
-              cardColor: cardColor,
-              textColor: textColor,
-              textSecondaryColor: textSecondaryColor,
-              formatNumber: _formatNumber,
-            ),
-            const SizedBox(height: 8),
-
-            // Routes Section
-            ProfileRoutesSection(
-              isLoading: _isLoadingRoutes,
-              routes: _userRoutes,
-              onDeleted: _loadUserRoutes,
-              cardColor: cardColor,
-            ),
-            const SizedBox(height: 8),
-
-            // Stories Section
-            ProfileStoriesSection(
-              isLoading: _isLoadingStories,
-              stories: _userStories,
-              onDeleted: _loadUserStories,
-              cardColor: cardColor,
-            ),
-            const SizedBox(height: 8),
-
-            // Guides Section
-            ProfileGuidesSection(
-              isLoading: _isLoadingGuides,
-              guides: _userGuides,
-              onDeleted: _loadUserGuides,
-              cardColor: cardColor,
-            ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

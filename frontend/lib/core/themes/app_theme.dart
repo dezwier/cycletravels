@@ -1,7 +1,21 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  static const Color darkGreen = Color.fromARGB(255, 44, 93, 63);
+  /// Muted sage used as the Material seed / primary / FAB / switch color.
+  static const Color darkGreen = Color(0xFF5E8B73);
+
+  static SwitchThemeData get _switchTheme => SwitchThemeData(
+    thumbColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.selected)) return darkGreen;
+      return null;
+    }),
+    trackColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.selected)) {
+        return darkGreen.withValues(alpha: 0.45);
+      }
+      return null;
+    }),
+  );
 
   static ThemeData get lightTheme {
     return ThemeData(
@@ -28,6 +42,7 @@ class AppTheme {
         backgroundColor: darkGreen,
         foregroundColor: Colors.white,
       ),
+      switchTheme: _switchTheme,
       inputDecorationTheme: InputDecorationTheme(
         focusedBorder: OutlineInputBorder(
           borderSide: const BorderSide(color: darkGreen, width: 2),
@@ -37,9 +52,7 @@ class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white,
         indicatorColor: darkGreen.withValues(alpha: 0.2),
-        labelTextStyle: WidgetStateProperty.all(
-          const TextStyle(fontSize: 12),
-        ),
+        labelTextStyle: WidgetStateProperty.all(const TextStyle(fontSize: 12)),
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? const IconThemeData(color: darkGreen)
@@ -75,6 +88,7 @@ class AppTheme {
         backgroundColor: darkGreen,
         foregroundColor: Colors.white,
       ),
+      switchTheme: _switchTheme,
       inputDecorationTheme: InputDecorationTheme(
         focusedBorder: OutlineInputBorder(
           borderSide: const BorderSide(color: darkGreen, width: 2),
@@ -84,9 +98,7 @@ class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: darkBackground,
         indicatorColor: darkGreen.withValues(alpha: 0.3),
-        labelTextStyle: WidgetStateProperty.all(
-          const TextStyle(fontSize: 12),
-        ),
+        labelTextStyle: WidgetStateProperty.all(const TextStyle(fontSize: 12)),
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? const IconThemeData(color: darkGreen)
