@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'map_chrome_theme.dart';
 
-/// Shared vintage decorations for map chrome (brass rims, leather, parchment).
+/// Shared decorations for map chrome (sage rims, panels, pressed state).
 abstract final class MapChromeDecorations {
   static BoxDecoration brassCircle({
     required Color dialFace,
