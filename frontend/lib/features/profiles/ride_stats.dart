@@ -69,23 +69,30 @@ class YearCumulative {
 }
 
 class RideHeatmapData {
-  const RideHeatmapData({required this.start, required this.cells});
+  const RideHeatmapData({
+    required this.year,
+    required this.start,
+    required this.cells,
+  });
 
+  final int year;
   final DateTime start;
   final List<double?> cells;
 
   factory RideHeatmapData.fromJson(Map<String, dynamic>? json) {
+    final nowYear = DateTime.now().year;
     if (json == null) {
       return RideHeatmapData(
-        start: DateTime(DateTime.now().year),
+        year: nowYear,
+        start: DateTime(nowYear),
         cells: const [],
       );
     }
     final rawCells = json['cells'];
+    final start = DateTime.tryParse('${json['start']}') ?? DateTime(nowYear);
     return RideHeatmapData(
-      start:
-          DateTime.tryParse('${json['start']}') ??
-          DateTime(DateTime.now().year),
+      year: _asInt(json['year'], fallback: start.year),
+      start: start,
       cells: rawCells is List
           ? rawCells
                 .map((value) => value == null ? null : _asDouble(value))
@@ -99,25 +106,21 @@ class RideCharts {
   const RideCharts({
     required this.todayDoy,
     required this.years,
-    required this.heatmap,
+    required this.heatmaps,
   });
 
   final int todayDoy;
   final List<YearCumulative> years;
-  final RideHeatmapData heatmap;
+  final List<RideHeatmapData> heatmaps;
 
   static RideCharts empty() {
-    final now = DateTime.now();
-    return RideCharts(
-      todayDoy: 1,
-      years: const [],
-      heatmap: RideHeatmapData(start: DateTime(now.year), cells: const []),
-    );
+    return const RideCharts(todayDoy: 1, years: [], heatmaps: []);
   }
 
   factory RideCharts.fromJson(Map<String, dynamic>? json) {
     if (json == null) return RideCharts.empty();
     final years = json['years'];
+    final heatmaps = json['heatmaps'] ?? json['heatmap'];
     return RideCharts(
       todayDoy: _asInt(json['today_doy'], fallback: 1),
       years: years is List
@@ -129,11 +132,22 @@ class RideCharts {
                 )
                 .toList()
           : const [],
-      heatmap: RideHeatmapData.fromJson(
-        json['heatmap'] as Map<String, dynamic>?,
-      ),
+      heatmaps: _parseHeatmaps(heatmaps),
     );
   }
+}
+
+List<RideHeatmapData> _parseHeatmaps(dynamic raw) {
+  if (raw is List) {
+    return raw
+        .whereType<Map>()
+        .map((row) => RideHeatmapData.fromJson(Map<String, dynamic>.from(row)))
+        .toList();
+  }
+  if (raw is Map) {
+    return [RideHeatmapData.fromJson(Map<String, dynamic>.from(raw))];
+  }
+  return const [];
 }
 
 class RideStatsPayload {
@@ -150,14 +164,7 @@ class RideStatsPayload {
   static final empty = RideStatsPayload(
     thisYear: RidePeriodStats.empty,
     allTime: RidePeriodStats.empty,
-    charts: RideCharts(
-      todayDoy: 1,
-      years: const [],
-      heatmap: RideHeatmapData(
-        start: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
-        cells: const [],
-      ),
-    ),
+    charts: RideCharts.empty(),
   );
 
   factory RideStatsPayload.fromJson(Map<String, dynamic> json) {

@@ -76,6 +76,7 @@ class YearCumulative(BaseModel):
 
 
 class HeatmapData(BaseModel):
+    year: int
     start: str
     cells: list[Optional[float]]
 
@@ -83,7 +84,7 @@ class HeatmapData(BaseModel):
 class StatsCharts(BaseModel):
     today_doy: int
     years: list[YearCumulative]
-    heatmap: HeatmapData
+    heatmaps: list[HeatmapData]
 
 
 class ActivityStatsResponse(BaseModel):

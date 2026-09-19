@@ -94,7 +94,7 @@ class MoreStatsSheet extends StatelessWidget {
                     ),
                     const SizedBox(height: 22),
                     Text(
-                      'This year',
+                      'Activity',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -117,7 +117,7 @@ class MoreStatsSheet extends StatelessWidget {
                         ],
                       ),
                       padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
-                      child: RideHeatmap(data: stats.charts.heatmap),
+                      child: RideHeatmap(heatmaps: stats.charts.heatmaps),
                     ),
                   ],
                 ),

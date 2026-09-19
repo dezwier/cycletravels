@@ -116,8 +116,7 @@ def _cumulative_for_year(rides: list[RideRow], year: int, today: date) -> dict:
     }
 
 
-def _heatmap(rides: list[RideRow], today: date) -> dict:
-    year = today.year
+def _heatmap_for_year(rides: list[RideRow], year: int, today: date) -> dict:
     start = date(year, 1, 1)
     end = date(year, 12, 31)
     length = (end - start).days + 1
@@ -130,24 +129,25 @@ def _heatmap(rides: list[RideRow], today: date) -> dict:
             continue
         idx = (started - start).days
         cells[idx] = round((cells[idx] or 0.0) + float(ride.distance_m or 0) / 1000.0, 1)
-    future_from = (today - start).days + 1
-    for i in range(max(future_from, 0), length):
-        cells[i] = None
-    return {"start": start.isoformat(), "cells": cells}
+    if year == today.year:
+        future_from = (today - start).days + 1
+        for i in range(max(future_from, 0), length):
+            cells[i] = None
+    return {"year": year, "start": start.isoformat(), "cells": cells}
 
 
 def build_stats(rides: list[RideRow], today: Optional[date] = None) -> dict:
     today = today or datetime.now(timezone.utc).date()
     dated = [ride for ride in rides if ride.started_at is not None]
     this_year_rides = [ride for ride in dated if _as_utc_date(ride.started_at).year == today.year]
-    years = sorted({_as_utc_date(ride.started_at).year for ride in dated})
+    years = sorted({_as_utc_date(ride.started_at).year for ride in dated}, reverse=True)
     return {
         "this_year": _period_stats(this_year_rides) if this_year_rides else _empty_period(),
         "all_time": _period_stats(rides) if rides else _empty_period(),
         "charts": {
             "today_doy": today_doy(today),
             "years": [_cumulative_for_year(dated, year, today) for year in years],
-            "heatmap": _heatmap(dated, today),
+            "heatmaps": [_heatmap_for_year(dated, year, today) for year in years],
         },
     }
 
