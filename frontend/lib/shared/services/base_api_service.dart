@@ -33,9 +33,7 @@ abstract class BaseApiService {
   Exception handleError(http.Response response, String operation) {
     if (response.statusCode == 429) {
       return Exception(
-        'Strava asked us to wait (429 Too Many Requests). '
-        'The 15-minute limit resets at :00, :15, :30 and :45; the daily limit resets at midnight UTC. '
-        'Already imported rides are kept — wait for the next window, then tap Resume.',
+        'Strava rate limit. Try again at the next :00/:15/:30/:45, or after midnight UTC.',
       );
     }
     try {

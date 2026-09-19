@@ -307,7 +307,7 @@ class _RideImportSectionState extends State<RideImportSection> {
           onDisconnect: () => _disconnect('komoot'),
           onUpload: () => _upload(provider: 'komoot'),
           onDelete: () => _deleteImported('komoot'),
-          connectHint: 'API access pending — upload GPX exports instead',
+          connectHint: 'Upload for now',
         ),
         _PlatformCard(
           title: 'Other files',
@@ -366,7 +366,6 @@ class _PlatformCard extends StatelessWidget {
     final status = job?['status'] as String?;
     final active = status == 'pending' || status == 'running' || status == 'cancelling';
     final explain = _JobExplain.from(
-      platform: title,
       connected: connected,
       rides: rides,
       uploadOnly: uploadOnly,
@@ -412,11 +411,11 @@ class _PlatformCard extends StatelessWidget {
                   style: theme.textTheme.bodySmall,
                 ),
               ),
-            if (explain.showPanel) ...[
+            if (explain.line != null) ...[
               const SizedBox(height: 8),
               if (explain.showBar)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: 6),
                   child: LinearProgressIndicator(
                     value: explain.progress,
                     color: AppTheme.darkGreen,
@@ -424,7 +423,15 @@ class _PlatformCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
-              _StatusPanel(explain: explain),
+              Text(explain.line!, style: theme.textTheme.bodySmall),
+            ] else if (explain.showBar) ...[
+              const SizedBox(height: 8),
+              LinearProgressIndicator(
+                value: explain.progress,
+                color: AppTheme.darkGreen,
+                minHeight: 5,
+                borderRadius: BorderRadius.circular(4),
+              ),
             ],
             const SizedBox(height: 4),
             Wrap(
@@ -434,17 +441,17 @@ class _PlatformCard extends StatelessWidget {
                 if (!uploadOnly && !connected && configured && onConnect != null)
                   _chip('Connect', onConnect, enabled: !busy),
                 if (!uploadOnly && !connected && !configured && onUpload != null)
-                  _chip('Upload GPX', onUpload, enabled: !busy),
+                  _chip('Upload', onUpload, enabled: !busy),
                 if (!uploadOnly && connected && !active && onSync != null)
-                  _chip(status == 'cancelled' || status == 'failed' ? 'Resume' : 'Sync now', onSync, enabled: !busy),
+                  _chip('Sync', onSync, enabled: !busy),
                 if (active && onPause != null)
                   _chip('Pause', onPause, enabled: !busy),
                 if (onUpload != null && (uploadOnly || connected))
-                  _chip('Upload GPX', onUpload, enabled: !busy),
+                  _chip('Upload', onUpload, enabled: !busy),
                 if (!uploadOnly && connected && !active && onDisconnect != null)
                   _chip('Disconnect', onDisconnect, enabled: !busy),
                 if (rides > 0 && onDelete != null && !active)
-                  _chip('Delete imported rides', onDelete, enabled: !busy, danger: true),
+                  _chip('Delete rides', onDelete, enabled: !busy, danger: true),
               ],
             ),
           ],
@@ -468,249 +475,75 @@ class _PlatformCard extends StatelessWidget {
   }
 }
 
-class _StatusPanel extends StatelessWidget {
-  const _StatusPanel({required this.explain});
-
-  final _JobExplain explain;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.75),
-    );
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(explain.what, style: theme.textTheme.bodySmall),
-          const SizedBox(height: 4),
-          Text(explain.why, style: muted),
-          const SizedBox(height: 4),
-          Text(
-            explain.wait,
-            style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _JobExplain {
   const _JobExplain({
     required this.headline,
-    required this.what,
-    required this.why,
-    required this.wait,
-    required this.showPanel,
-    required this.showBar,
+    this.line,
+    this.showBar = false,
     this.progress,
   });
 
   final String headline;
-  final String what;
-  final String why;
-  final String wait;
-  final bool showPanel;
+  final String? line;
   final bool showBar;
   final double? progress;
 
   static _JobExplain from({
-    required String platform,
     required bool connected,
     required int rides,
     required bool uploadOnly,
     required Map<String, dynamic>? job,
   }) {
-    if (uploadOnly && job == null) {
-      return _JobExplain(
-        headline: rides == 0 ? 'None yet' : '$rides rides',
-        what: '',
-        why: '',
-        wait: '',
-        showPanel: false,
-        showBar: false,
-      );
-    }
-    if (job == null) {
-      return _JobExplain(
-        headline: connected ? (rides == 0 ? 'Not synced' : '$rides rides') : 'Not connected',
-        what: '',
-        why: '',
-        wait: '',
-        showPanel: false,
-        showBar: false,
-      );
-    }
+    final idle = _JobExplain(
+      headline: !connected && !uploadOnly
+          ? 'Not connected'
+          : (rides == 0 ? 'None yet' : '$rides rides'),
+    );
+    if (job == null) return idle;
 
     final status = job['status'] as String?;
-    final phase = job['phase'] as String?;
     final imported = (job['imported_count'] as num?)?.toInt() ?? 0;
     final discovered = (job['discovered_count'] as num?)?.toInt() ?? 0;
     final skipped = (job['skipped_duplicate_count'] as num?)?.toInt() ?? 0;
-    final failed = (job['failed_count'] as num?)?.toInt() ?? 0;
     final remaining = (job['remaining_count'] as num?)?.toInt();
     final until = _parseTime(job['rate_limited_until']);
-    final now = DateTime.now();
-    final rateLimited = until != null && until.isAfter(now);
-    final kind = job['rate_limit_kind'] as String? ??
-        ((until != null && until.toUtc().hour == 0 && until.toUtc().minute <= 1) ? 'daily' : 'short');
-    final listing = phase == 'discover' ||
-        (status == 'running' && imported == 0 && (remaining == null || remaining == 0) && skipped > 0);
+    final rateLimited = until != null && until.isAfter(DateTime.now());
+    final kind = job['rate_limit_kind'] as String?;
     final barValue = discovered > 0 ? ((imported + skipped) / discovered).clamp(0.0, 1.0) : null;
 
     if (status == 'cancelling') {
-      return _JobExplain(
-        headline: 'Pausing',
-        what: 'Stopping after the current ride. $imported new this run, $rides already on the map.',
-        why: 'Pause keeps everything already imported. Nothing is deleted.',
-        wait: 'A few seconds.',
-        showPanel: true,
-        showBar: true,
-        progress: barValue,
-      );
+      return const _JobExplain(headline: 'Pausing', showBar: true);
     }
-
     if (rateLimited) {
+      final clock = _clock(until);
       final daily = kind == 'daily';
       return _JobExplain(
-        headline: daily ? 'Daily Strava limit' : 'Waiting on Strava',
-        what: daily
-            ? 'Strava returned 429 Too Many Requests — the daily cap is used up. $imported new this run are saved, $rides on the map.'
-            : 'Strava returned 429 Too Many Requests — the 15-minute cap is used up. $imported new this run are saved, $rides on the map.',
-        why: daily
-            ? 'The daily limit resets at midnight UTC. Requests that hit the 15-minute cap still count toward this daily total.'
-            : 'The 15-minute limit resets at :00, :15, :30 and :45 past the hour. Those extra requests still count toward the daily cap.',
-        wait: '${_waitUntil(until)} You can leave this screen.',
-        showPanel: true,
+        headline: 'Waiting',
+        line: daily ? 'Strava daily limit · resumes $clock' : 'Strava 15-min limit · resumes $clock',
         showBar: true,
         progress: barValue,
       );
     }
-
-    if (status == 'pending') {
-      final afterLimit = until != null && !rateLimited;
+    if (status == 'pending' || status == 'running') {
       return _JobExplain(
-        headline: afterLimit ? 'Resuming' : 'Starting',
-        what: afterLimit
-            ? 'Strava delay ended. $imported new this run, $rides on the map.'
-            : 'Sync is queued.',
-        why: 'A background importer picks this up. Already imported rides stay on the map.',
-        wait: afterLimit
-            ? 'Should continue within 10 seconds. If this sits here, the importer may be restarting.'
-            : 'Usually starts within 10 seconds. Keep the app open or come back later.',
-        showPanel: true,
+        headline: 'Syncing',
+        line: remaining != null && remaining > 0 ? '$remaining left' : null,
         showBar: true,
         progress: barValue,
       );
     }
-
-    if (status == 'running' && listing) {
-      return _JobExplain(
-        headline: 'Reading $platform',
-        what: 'Walking your $platform library. $skipped already in Cycle Travels are skipped.',
-        why: 'We list activities first, then download GPS. Skipping does not delete anything.',
-        wait: 'Usually 1–2 minutes for ~1,500 activities. The card stays like this until listing finishes — that is normal.',
-        showPanel: true,
-        showBar: true,
-      );
-    }
-
-    if (status == 'running') {
-      final left = remaining ?? 0;
-      return _JobExplain(
-        headline: 'Downloading',
-        what: left > 0
-            ? 'Imported $imported this run · $left still to download · $rides already on the map.'
-            : 'Imported $imported this run · wrapping up · $rides on the map.',
-        why: 'Each ride needs a GPS download from $platform. Indoor rides without GPS are skipped.',
-        wait: left > 0
-            ? 'Strava pauses at :00, :15, :30 and :45, and the daily cap at midnight UTC. A large library often takes several hours. Pauses are automatic; you can leave.'
-            : 'Under a minute.',
-        showPanel: true,
-        showBar: true,
-        progress: barValue,
-      );
-    }
-
     if (status == 'cancelled') {
-      return _JobExplain(
-        headline: 'Paused',
-        what: 'Stopped on purpose. $imported new this run, $rides total saved.',
-        why: 'Pause does not delete imported rides.',
-        wait: 'Tap Resume whenever you want. It continues from here; you do not start over.',
-        showPanel: true,
-        showBar: false,
-      );
+      return const _JobExplain(headline: 'Paused');
     }
-
     if (status == 'failed') {
       final err = (job['error_message'] as String?)?.trim() ?? '';
       final hit429 = err.contains('429') || err.toLowerCase().contains('rate limit');
       return _JobExplain(
-        headline: hit429 ? 'Waiting on Strava' : 'Stopped',
-        what: hit429
-            ? 'Strava returned 429 Too Many Requests. $imported new this run are saved, $rides on the map.'
-            : (err.isNotEmpty ? err : 'The importer hit an error.'),
-        why: hit429
-            ? 'The 15-minute limit resets at :00, :15, :30 and :45; the daily limit resets at midnight UTC.'
-            : 'Rides already saved are kept ($rides on the map).',
-        wait: hit429
-            ? 'Tap Resume after the next :00/:15/:30/:45, or after midnight UTC if the daily cap was hit.'
-            : 'Tap Resume to try again.',
-        showPanel: true,
-        showBar: false,
+        headline: hit429 ? 'Waiting' : 'Failed',
+        line: hit429 ? 'Strava rate limit' : (err.isEmpty ? 'Sync failed' : err),
       );
     }
-
-    if (status == 'completed') {
-      final onlySkipped = imported == 0 && skipped > 0;
-      return _JobExplain(
-        headline: '$rides rides',
-        what: onlySkipped
-            ? 'Last sync finished without new downloads. It confirmed $skipped rides you already have. $rides on the map.'
-            : 'Last sync finished. $imported new · $skipped already imported · $failed without GPS. $rides on the map.',
-        why: onlySkipped
-            ? 'If $platform still has older rides, tap Sync now. A short run like this means the importer only saw rides already saved.'
-            : 'New $platform rides later? Tap Sync now. A full library can take a few hours because of $platform’s download cap.',
-        wait: 'Nothing to wait for unless you tap Sync now.',
-        showPanel: true,
-        showBar: false,
-      );
-    }
-
-    return _JobExplain(
-      headline: rides == 0 ? 'None yet' : '$rides rides',
-      what: '',
-      why: '',
-      wait: '',
-      showPanel: false,
-      showBar: false,
-    );
-  }
-
-  static String _waitUntil(DateTime at) {
-    final remaining = at.difference(DateTime.now());
-    final clock = _clock(at);
-    if (remaining.inHours >= 2) {
-      final hours = remaining.inHours;
-      final mins = remaining.inMinutes.remainder(60);
-      return 'Resumes automatically at $clock local (${hours}h ${mins}m left).';
-    }
-    if (remaining.inMinutes >= 1) {
-      return 'Resumes automatically at $clock (in ${remaining.inMinutes} min).';
-    }
-    if (remaining.inSeconds > 0) {
-      return 'Resumes automatically at $clock (under a minute).';
-    }
-    return 'Resumes automatically now.';
+    return idle;
   }
 
   static DateTime? _parseTime(dynamic iso) {
