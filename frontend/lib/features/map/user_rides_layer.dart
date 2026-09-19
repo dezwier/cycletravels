@@ -7,6 +7,7 @@ import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/activity_api_service.dart';
 import '../../shared/services/auth_service.dart';
+import '../rides/rides_filter_store.dart';
 import 'map_ride_info.dart';
 import 'ride_geojson_cache.dart';
 
@@ -35,6 +36,7 @@ class UserRidesLayer {
   bool _pendingFull = false;
   bool _queuedFull = false;
   bool _queuedMerge = false;
+  int _appliedGeneration = -1;
   final RideGeoJsonCache _cache = RideGeoJsonCache();
 
   Future<void> attach(MapboxMap map) async {
@@ -218,10 +220,18 @@ class UserRidesLayer {
     }
     _fetching = true;
     try {
+      await RidesFilterStore.instance.ensureLoaded();
+      final store = RidesFilterStore.instance;
+      final generation = store.generation;
+      final filters = store.filter.toQueryParameters();
       final incremental =
-          merge && !_cache.isEmpty && _cache.latestCreatedAt != null;
+          merge &&
+          generation == _appliedGeneration &&
+          !_cache.isEmpty &&
+          _cache.latestCreatedAt != null;
       final geo = await _api.mapGeoJson(
         after: incremental ? _cache.latestCreatedAt : null,
+        filters: filters,
       );
       final features = geo['features'];
       if (!incremental) {
@@ -229,6 +239,7 @@ class UserRidesLayer {
       } else if (features is List && features.isNotEmpty) {
         _cache.merge(features);
       }
+      _appliedGeneration = generation;
       await _setGeoJson(jsonEncode(_cache.toGeoJson()));
       await _applySelectedFilter();
     } catch (_) {
@@ -250,6 +261,7 @@ class UserRidesLayer {
     _pendingFull = false;
     _queuedFull = false;
     _queuedMerge = false;
+    _appliedGeneration = -1;
     _cache.clear();
     await clearSelection();
     await _setGeoJson(_emptyGeoJson);

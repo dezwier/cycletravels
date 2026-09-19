@@ -20,6 +20,7 @@ ActivityListFilters = activity_list.ActivityListFilters
 decode_cursor = activity_list.decode_cursor
 encode_cursor = activity_list.encode_cursor
 facets_from_rows = activity_list.facets_from_rows
+map_rows = activity_list.map_rows
 matches_filters = activity_list.matches_filters
 paginate_rows = activity_list.paginate_rows
 recency_sort = activity_list.recency_sort
@@ -40,6 +41,8 @@ def _row(
     max_lat=51.1,
     min_lng=4.0,
     max_lng=4.1,
+    geometry_simplified="LINESTRING(4 51, 4.1 51.1)",
+    created_at=datetime(2026, 9, 19, 8, 0),
 ):
     return SimpleNamespace(
         id=row_id or uuid4(),
@@ -51,6 +54,8 @@ def _row(
         duration_s=duration_s,
         elevation_m=elevation_m,
         duplicate_of_id=duplicate_of_id,
+        geometry_simplified=geometry_simplified,
+        created_at=created_at,
         min_lat=min_lat,
         max_lat=max_lat,
         min_lng=min_lng,
@@ -208,6 +213,23 @@ def test_duplicates_excluded_from_match_and_facets():
     assert facets["max_distance_m"] == 10000
     assert facets["max_duration_s"] == 1000
     assert "2030" not in (facets["max_started_at"] or "")
+
+
+def test_map_rows_use_same_filters_and_skip_geometryless():
+    matching = _row(name="Hill climb", distance_m=12000)
+    too_short = _row(name="Hill sprint", distance_m=2000)
+    no_geometry = _row(name="Hill indoor", geometry_simplified=None)
+    older = _row(
+        name="Hill yesterday",
+        created_at=datetime(2026, 9, 18, 8, 0),
+    )
+    filters = ActivityListFilters(name="hill", min_distance_m=10000)
+    visible = map_rows(
+        [matching, too_short, no_geometry, older],
+        filters,
+        after=datetime(2026, 9, 19, 7, 0),
+    )
+    assert [row.name for row in visible] == ["Hill climb"]
 
 
 def test_list_item_includes_bbox():

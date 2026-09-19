@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:cycle_travels/features/rides/rides_filter.dart';
+import 'package:cycle_travels/features/rides/rides_filter_store.dart';
 
 void main() {
   test('query params omit unset ranges and map filters', () {
@@ -36,5 +38,22 @@ void main() {
     expect(restored.startedBefore, DateTime.utc(2026, 9, 19, 12));
     expect(restored.maxDurationS, 3600);
     expect(restored.sportTypes, {'MountainBikeRide'});
+    expect(restored, original);
+  });
+
+  test('store shares filter updates with listeners', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = RidesFilterStore();
+    await store.ensureLoaded();
+    var ticks = 0;
+    store.addListener(() => ticks++);
+    const next = RidesFilter(name: 'Ardennes', minDistanceM: 40000);
+    store.setFilter(next);
+    expect(store.filter, next);
+    expect(store.filter.hasActiveFilters, isTrue);
+    expect(store.generation, 1);
+    expect(ticks, 1);
+    store.setFilter(next);
+    expect(ticks, 1);
   });
 }

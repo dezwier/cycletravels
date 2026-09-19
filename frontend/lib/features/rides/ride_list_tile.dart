@@ -40,11 +40,7 @@ class ActivityListItem {
 }
 
 class RideListTile extends StatelessWidget {
-  const RideListTile({
-    super.key,
-    required this.item,
-    required this.onView,
-  });
+  const RideListTile({super.key, required this.item, required this.onView});
 
   final ActivityListItem item;
   final VoidCallback onView;
@@ -94,7 +90,9 @@ class RideListTile extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: MapChromeTheme.brownText.withValues(alpha: 0.7),
+                          color: MapChromeTheme.brownText.withValues(
+                            alpha: 0.7,
+                          ),
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
                         ),

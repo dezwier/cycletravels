@@ -319,6 +319,46 @@ def list_activities(
     }
 
 
+def map_rows(
+    rows: Iterable[Any],
+    filters: ActivityListFilters,
+    *,
+    after: Optional[datetime] = None,
+) -> list[Any]:
+    """In-memory map overlay selection: canonical filtered rides with geometry."""
+    after_utc = naive_utc(after) if after is not None else None
+    out: list[Any] = []
+    for row in rows:
+        if not matches_filters(row, filters):
+            continue
+        if getattr(row, "geometry_simplified", None) is None:
+            continue
+        if after_utc is not None:
+            created = getattr(row, "created_at", None)
+            if created is None or naive_utc(created) <= after_utc:
+                continue
+        out.append(row)
+    out.sort(key=lambda row: (getattr(row, "created_at", None) is None, getattr(row, "created_at", None), str(getattr(row, "id", ""))))
+    return out
+
+
+def map_activity_rows(
+    db: Any,
+    profile_id: UUID,
+    filters: ActivityListFilters,
+    *,
+    after: Optional[datetime] = None,
+) -> list[Any]:
+    from app.models.user_activity import UserActivity
+
+    q = apply_filters(_canonical_query(db, profile_id), filters).filter(
+        UserActivity.geometry_simplified.isnot(None),
+    )
+    if after is not None:
+        q = q.filter(UserActivity.created_at > naive_utc(after))
+    return q.order_by(UserActivity.created_at.asc()).all()
+
+
 def activity_facets(db: Any, profile_id: UUID) -> dict:
     from sqlalchemy import func
     from app.models.user_activity import UserActivity
