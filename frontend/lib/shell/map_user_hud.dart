@@ -1,17 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../shared/services/profile_avatar_cache.dart';
 import '../theme/map_chrome_decorations.dart';
 import '../theme/map_chrome_theme.dart';
 import '../widgets/brand_logo.dart';
 
 /// Top-left map profile chip: avatar, name, subtitle, optional km.
 class MapUserHud extends StatelessWidget {
-  const MapUserHud({
-    super.key,
-    required this.onTap,
-    this.profile,
-  });
+  const MapUserHud({super.key, required this.onTap, this.profile});
 
   final VoidCallback onTap;
   final Map<String, dynamic>? profile;
@@ -182,19 +179,18 @@ class _Avatar extends StatelessWidget {
             child: const SizedBox.expand(),
           ),
           const Positioned.fill(
-            child: CustomPaint(
-              painter: BrassRimPainter(rimFraction: 0.08),
-            ),
+            child: CustomPaint(painter: BrassRimPainter(rimFraction: 0.08)),
           ),
           Padding(
             padding: const EdgeInsets.all(4.0),
             child: ClipOval(
               child: imageUrl.isNotEmpty
-                  ? Image.network(
-                      imageUrl,
+                  ? Image(
+                      image: ProfileAvatarCache.providerFor(imageUrl),
                       fit: BoxFit.cover,
                       width: _size,
                       height: _size,
+                      gaplessPlayback: true,
                       errorBuilder: (context, _, _) => _fallback(),
                     )
                   : _fallback(),
@@ -208,10 +204,7 @@ class _Avatar extends StatelessWidget {
   Widget _fallback() {
     return const ColoredBox(
       color: MapChromeTheme.parchment,
-      child: Padding(
-        padding: EdgeInsets.all(4),
-        child: BrandLogo(size: 50),
-      ),
+      child: Padding(padding: EdgeInsets.all(4), child: BrandLogo(size: 50)),
     );
   }
 }

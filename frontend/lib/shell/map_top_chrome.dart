@@ -50,11 +50,16 @@ class MapTopChrome extends StatelessWidget {
     required this.onOpenProfile,
     required this.onOpenCommunity,
     this.profile,
+    this.visible = true,
   });
 
   final VoidCallback onOpenProfile;
   final VoidCallback onOpenCommunity;
   final Map<String, dynamic>? profile;
+
+  /// When false, stay in the tree (so the HUD avatar is not remounted) but
+  /// do not paint. IgnorePointer lets overlay UI receive taps.
+  final bool visible;
 
   @override
   Widget build(BuildContext context) {
@@ -62,28 +67,37 @@ class MapTopChrome extends StatelessWidget {
       top: 0,
       left: 0,
       right: 0,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: SizedBox(
-            height: MapChromeInsets.topRowHeight,
-            child: Row(
-              children: [
-                Flexible(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: MapUserHud(onTap: onOpenProfile, profile: profile),
-                  ),
+      child: IgnorePointer(
+        ignoring: !visible,
+        child: Opacity(
+          opacity: visible ? 1 : 0,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: SizedBox(
+                height: MapChromeInsets.topRowHeight,
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: MapUserHud(
+                          onTap: onOpenProfile,
+                          profile: profile,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ChromeFab(
+                      tooltip: 'Community',
+                      heroTag: 'map_community',
+                      onPressed: onOpenCommunity,
+                      child: const Icon(Icons.people),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                ChromeFab(
-                  tooltip: 'Community',
-                  heroTag: 'map_community',
-                  onPressed: onOpenCommunity,
-                  child: const Icon(Icons.people),
-                ),
-              ],
+              ),
             ),
           ),
         ),

@@ -18,12 +18,14 @@ class ProfilePage extends StatefulWidget {
   final ThemeService themeService;
   final VoidCallback? onAuthSuccess;
   final VoidCallback? onLogout;
+  final VoidCallback? onProfileUpdated;
 
   const ProfilePage({
     super.key,
     required this.themeService,
     this.onAuthSuccess,
     this.onLogout,
+    this.onProfileUpdated,
   });
 
   @override
@@ -67,7 +69,7 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  Future<void> _loadProfile() async {
+  Future<void> _loadProfile({bool showSpinner = true}) async {
     if (!AuthService.isLoggedIn || AuthService.userId == null) {
       setState(() {
         _isLoading = false;
@@ -75,17 +77,21 @@ class _ProfilePageState extends State<ProfilePage> {
       return;
     }
 
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
+    if (showSpinner && _profileData == null) {
+      setState(() {
+        _isLoading = true;
+        _error = null;
+      });
+    }
 
     try {
       final profile = await _apiService.getProfile(AuthService.userId!);
       setState(() {
         _profileData = profile;
         _isLoading = false;
+        _error = null;
       });
+      widget.onProfileUpdated?.call();
       _loadRideStats();
       // Load routes, stories and guides after profile is loaded
       _loadUserRoutes();
@@ -274,7 +280,7 @@ class _ProfilePageState extends State<ProfilePage> {
           setState(() {
             _profileData = updatedProfile;
           });
-          _loadProfile(); // Reload to get complete profile data
+          _loadProfile(showSpinner: false);
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Profile updated successfully!'),
@@ -298,83 +304,77 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget build(BuildContext context) {
     if (!AuthService.isLoggedIn) {
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _actionRow(showLogout: false),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _actionRow(showLogout: false),
+          ),
           Expanded(child: SignInPage(onAuthSuccess: _onAuthSuccess)),
         ],
       );
     }
 
-    if (_isLoading) {
-      return Column(
-        children: [
-          _actionRow(showLogout: true),
-          const Expanded(
-            child: Center(
-              child: CircularProgressIndicator(color: AppTheme.darkGreen),
-            ),
-          ),
-        ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: _actionRow(showLogout: true),
+        ),
+        Expanded(child: _buildLoggedInBody(context)),
+      ],
+    );
+  }
+
+  Widget _buildLoggedInBody(BuildContext context) {
+    if (_isLoading && _profileData == null) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppTheme.darkGreen),
       );
     }
 
-    if (_error != null) {
-      return Column(
-        children: [
-          _actionRow(showLogout: true),
-          Expanded(
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Error loading profile',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 32.0),
-                    child: Text(
-                      _error!,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton.icon(
-                    onPressed: _loadProfile,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Retry'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.darkGreen,
-                      foregroundColor: Colors.white,
-                    ),
-                  ),
-                ],
+    if (_error != null && _profileData == null) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
+            const SizedBox(height: 16),
+            Text(
+              'Error loading profile',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).colorScheme.error,
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32.0),
+              child: Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton.icon(
+              onPressed: _loadProfile,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.darkGreen,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
+        ),
       );
     }
 
     if (_profileData == null) {
-      return Column(
-        children: [
-          _actionRow(showLogout: true),
-          const Expanded(
-            child: Center(child: Text('No profile data available')),
-          ),
-        ],
-      );
+      return const Center(child: Text('No profile data available'));
     }
 
     final profile = _profileData!;
@@ -385,7 +385,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
     return RefreshIndicator(
       onRefresh: () async {
-        await _loadProfile();
+        await _loadProfile(showSpinner: false);
         await _loadUserRoutes();
         await _loadUserStories();
         await _loadUserGuides();
@@ -395,15 +395,13 @@ class _ProfilePageState extends State<ProfilePage> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(
           16,
-          16,
+          8,
           16,
           ShellOverlayPanel.contentBottomInset(context),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _actionRow(showLogout: true),
-            const SizedBox(height: 16),
             ProfileSectionWrapper(
               title: 'Bio',
               child: ProfileHeaderCard(
