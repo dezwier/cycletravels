@@ -1,52 +1,169 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/activity_api_service.dart';
 import '../../shared/services/auth_service.dart';
+import 'map_ride_info.dart';
 
 const _sourceId = 'user-rides';
 const _layerId = 'user-rides-line';
+const _selectedLayerId = 'user-rides-line-selected';
 const _emptyGeoJson = '{"type":"FeatureCollection","features":[]}';
+const _rideTapId = 'user-rides-tap';
+const _selectedTapId = 'user-rides-selected-tap';
+const _mapTapId = 'user-rides-map-tap';
+
+const _lineWidth = 4.0;
+const _selectedLineWidth = 8.0;
 
 class UserRidesLayer {
-  UserRidesLayer({ActivityApiService? api}) : _api = api ?? ActivityApiService();
+  UserRidesLayer({ActivityApiService? api, this.onSelectionChanged})
+    : _api = api ?? ActivityApiService();
 
   final ActivityApiService _api;
+  final ValueChanged<MapRideInfo?>? onSelectionChanged;
   MapboxMap? _map;
   bool _ready = false;
   bool _fetching = false;
   Timer? _debounce;
+  String? _selectedId;
 
   Future<void> attach(MapboxMap map) async {
     _map = map;
     try {
       final hasSource = await map.style.styleSourceExists(_sourceId);
       if (!hasSource) {
-        await map.style.addSource(GeoJsonSource(id: _sourceId, data: _emptyGeoJson));
-      }
-      final hasLayer = await map.style.styleLayerExists(_layerId);
-      if (!hasLayer) {
-        await map.style.addLayer(
-          LineLayer(
-            id: _layerId,
-            sourceId: _sourceId,
-            lineColor: AppTheme.darkGreen.toARGB32(),
-            lineOpacity: 0.5,
-            lineWidth: 2.4,
-            lineCap: LineCap.ROUND,
-            lineJoin: LineJoin.ROUND,
-          ),
+        await map.style.addSource(
+          GeoJsonSource(id: _sourceId, data: _emptyGeoJson),
         );
       }
+      await _upsertLineLayer(
+        map,
+        id: _layerId,
+        width: _lineWidth,
+        opacity: 0.92,
+        color: AppTheme.darkGreen,
+      );
+      await _upsertLineLayer(
+        map,
+        id: _selectedLayerId,
+        width: _selectedLineWidth,
+        opacity: 1,
+        color: const Color(0xFF2C4A3C),
+        filter: _idFilter(_selectedId),
+      );
+      _bindTaps(map);
       _ready = true;
       await refresh();
     } catch (_) {
       _ready = false;
     }
   }
+
+  static Future<void> _upsertLineLayer(
+    MapboxMap map, {
+    required String id,
+    required double width,
+    required double opacity,
+    required Color color,
+    List<Object>? filter,
+  }) async {
+    final layer = LineLayer(
+      id: id,
+      sourceId: _sourceId,
+      slot: LayerSlot.TOP,
+      filter: filter,
+      lineColor: color.toARGB32(),
+      lineOpacity: opacity,
+      lineWidth: width,
+      lineWidthUnit: LineWidthUnit.PIXELS,
+      lineEmissiveStrength: 1,
+      lineElevationReference: LineElevationReference.NONE,
+      lineCap: LineCap.ROUND,
+      lineJoin: LineJoin.ROUND,
+      lineBorderWidth: id == _selectedLayerId ? 1.4 : 0.8,
+      lineBorderColor: const Color(0xFFF2F7F4).toARGB32(),
+    );
+    final hasLayer = await map.style.styleLayerExists(id);
+    if (hasLayer) {
+      await map.style.updateLayer(layer);
+    } else {
+      await map.style.addLayer(layer);
+    }
+  }
+
+  void _bindTaps(MapboxMap map) {
+    map.removeInteraction(_rideTapId);
+    map.removeInteraction(_selectedTapId);
+    map.removeInteraction(_mapTapId);
+    map.addInteraction(
+      TapInteraction(
+        FeaturesetDescriptor(layerId: _layerId),
+        _onFeatureTap,
+        radius: 24,
+      ),
+      interactionID: _rideTapId,
+    );
+    map.addInteraction(
+      TapInteraction(
+        FeaturesetDescriptor(layerId: _selectedLayerId),
+        _onFeatureTap,
+        radius: 24,
+      ),
+      interactionID: _selectedTapId,
+    );
+    map.addInteraction(
+      TapInteraction.onMap((_) => unawaited(clearSelection())),
+      interactionID: _mapTapId,
+    );
+  }
+
+  void _onFeatureTap(
+    TypedFeaturesetFeature<FeaturesetDescriptor> feature,
+    MapContentGestureContext _,
+  ) {
+    final ride = MapRideInfo.fromProperties(feature.properties);
+    if (ride.id.isEmpty) return;
+    unawaited(_select(ride));
+  }
+
+  Future<void> _select(MapRideInfo ride) async {
+    _selectedId = ride.id;
+    await _applySelectedFilter();
+    onSelectionChanged?.call(ride);
+  }
+
+  Future<void> clearSelection() async {
+    if (_selectedId == null) {
+      onSelectionChanged?.call(null);
+      return;
+    }
+    _selectedId = null;
+    await _applySelectedFilter();
+    onSelectionChanged?.call(null);
+  }
+
+  Future<void> _applySelectedFilter() async {
+    final map = _map;
+    if (map == null) return;
+    try {
+      await map.style.setStyleLayerProperty(
+        _selectedLayerId,
+        'filter',
+        _idFilter(_selectedId),
+      );
+    } catch (_) {}
+  }
+
+  static List<Object> _idFilter(String? id) => [
+    '==',
+    ['get', 'id'],
+    id ?? '',
+  ];
 
   void scheduleRefresh() {
     _debounce?.cancel();
@@ -58,6 +175,7 @@ class UserRidesLayer {
     if (map == null || !_ready || _fetching) return;
     if (!AuthService.isLoggedIn || AuthService.accessToken == null) {
       await _setGeoJson(_emptyGeoJson);
+      await clearSelection();
       return;
     }
     _fetching = true;
@@ -92,6 +210,7 @@ class UserRidesLayer {
   }
 
   Future<void> clear() async {
+    await clearSelection();
     await _setGeoJson(_emptyGeoJson);
   }
 
@@ -108,6 +227,12 @@ class UserRidesLayer {
 
   void dispose() {
     _debounce?.cancel();
+    final map = _map;
+    if (map != null) {
+      map.removeInteraction(_rideTapId);
+      map.removeInteraction(_selectedTapId);
+      map.removeInteraction(_mapTapId);
+    }
     _map = null;
     _ready = false;
   }

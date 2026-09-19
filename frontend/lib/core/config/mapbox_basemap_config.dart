@@ -29,10 +29,22 @@ class MapboxBasemapConfig {
     };
   }
 
-  static Future<void> apply(MapboxMap map, {required Brightness brightness}) {
-    return map.style.setStyleImportConfigProperties(
-      importId,
-      styleConfig(brightness: brightness),
+  static Future<void> apply(
+    MapboxMap map, {
+    required Brightness brightness,
+  }) async {
+    try {
+      await map.style.setStyleImportConfigProperties(
+        importId,
+        styleConfig(brightness: brightness),
+      );
+    } catch (_) {
+      // Standard import config is optional.
+    }
+    // Standard defaults to globe, which tapers overlay lines toward the
+    // far/north edge of the view. Mercator keeps stroke width even.
+    await map.style.setProjection(
+      StyleProjection(name: StyleProjectionName.mercator),
     );
   }
 }

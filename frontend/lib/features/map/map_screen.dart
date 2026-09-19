@@ -6,7 +6,9 @@ import '../../core/config/mapbox_basemap_config.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/services/location_helper.dart';
 import '../../shell/map_chrome_insets.dart';
+import 'activity_info_overlay.dart';
 import 'map_control_buttons.dart';
+import 'map_ride_info.dart';
 import 'user_rides_layer.dart';
 
 class MapScreen extends StatefulWidget {
@@ -25,7 +27,10 @@ class MapScreen extends StatefulWidget {
 
 class _MapScreenState extends State<MapScreen> {
   MapboxMap? _map;
-  final UserRidesLayer _rides = UserRidesLayer();
+  late final UserRidesLayer _rides = UserRidesLayer(
+    onSelectionChanged: _onRideSelected,
+  );
+  MapRideInfo? _selectedRide;
 
   double _zoomLevel = MapConfig.initialZoom;
   bool _styleReady = false;
@@ -59,6 +64,11 @@ class _MapScreenState extends State<MapScreen> {
     } else {
       _rides.clear();
     }
+  }
+
+  void _onRideSelected(MapRideInfo? ride) {
+    if (!mounted) return;
+    setState(() => _selectedRide = ride);
   }
 
   void _onRidesChanged() => _rides.refresh();
@@ -240,6 +250,11 @@ class _MapScreenState extends State<MapScreen> {
                 ),
               ),
             ),
+          ),
+        if (_selectedRide != null && widget.showControls)
+          ActivityInfoOverlay(
+            ride: _selectedRide!,
+            onClose: () => _rides.clearSelection(),
           ),
         if (widget.showControls)
           MapControlButtons(
