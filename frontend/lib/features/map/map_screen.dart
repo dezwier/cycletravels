@@ -37,7 +37,7 @@ class _MapScreenState extends State<MapScreen> {
 
   Future<void> _onMapCreated(MapboxMap map) async {
     _map = map;
-    final scaleBottom = MapChromeInsets.scaleBarBottom(context);
+    final scaleBottom = MapChromeInsets.scaleBarBottom;
     final scaleLeft = MapChromeInsets.scaleBarLeft;
     if (mounted) {
       setState(() => _viewport = const IdleViewportState());

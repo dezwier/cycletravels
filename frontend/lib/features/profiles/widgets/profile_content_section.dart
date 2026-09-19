@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/themes/app_theme.dart';
+import '../../../shared/widgets/media_card_shell.dart';
 import '../../../shared/widgets/route_card.dart';
 import '../../../shared/widgets/story_card.dart';
 import '../../../shared/widgets/guide_card.dart';
@@ -70,7 +71,7 @@ class ProfileContentSection extends StatelessWidget {
           crossAxisCount: 2,
           crossAxisSpacing: 4,
           mainAxisSpacing: 4,
-          childAspectRatio: 1,
+          childAspectRatio: MediaCardShell.profileAspectRatio,
         ),
         itemCount: items.length,
         itemBuilder: (context, index) =>

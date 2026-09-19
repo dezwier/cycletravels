@@ -3,6 +3,7 @@ import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/widgets/guide_card.dart';
+import '../../shared/widgets/media_card_shell.dart';
 import '../../shell/shell_overlay_panel.dart';
 import 'guide_create_form.dart';
 
@@ -143,7 +144,7 @@ class _GuidesPageState extends State<GuidesPage> {
                     crossAxisCount: 2,
                     crossAxisSpacing: 4,
                     mainAxisSpacing: 4,
-                    childAspectRatio: 1,
+                    childAspectRatio: MediaCardShell.catalogAspectRatio,
                   ),
                   itemCount: _guides.length,
                   itemBuilder: (context, index) {

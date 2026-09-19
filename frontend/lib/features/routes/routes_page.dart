@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
+import '../../shared/widgets/media_card_shell.dart';
 import '../../shared/widgets/route_card.dart';
 import '../../shell/shell_overlay_panel.dart';
 import 'route_create_form.dart';
@@ -139,7 +140,7 @@ class _RoutesPageState extends State<RoutesPage> {
                     crossAxisCount: 2,
                     crossAxisSpacing: 4,
                     mainAxisSpacing: 4,
-                    childAspectRatio: 1,
+                    childAspectRatio: MediaCardShell.catalogAspectRatio,
                   ),
                   itemCount: _routes.length,
                   itemBuilder: (context, index) {
