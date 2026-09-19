@@ -43,6 +43,7 @@ class ProfileContentSection extends StatelessWidget {
     } else if (items.isEmpty) {
       content = Card(
         elevation: 2,
+        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         color: cardColor,
         child: Padding(

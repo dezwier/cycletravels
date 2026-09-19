@@ -362,72 +362,70 @@ class _ProfilePageState extends State<ProfilePage> {
     final textColor = isDark ? Colors.white : Colors.black87;
     final textSecondaryColor = isDark ? Colors.white70 : Colors.black54;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _actionRow(showLogout: true),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: () async {
-              await _loadProfile();
-              await _loadUserRoutes();
-              await _loadUserStories();
-              await _loadUserGuides();
-            },
-            color: AppTheme.darkGreen,
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(
-                12,
-                4,
-                12,
-                ShellOverlayPanel.contentBottomInset(context),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ProfileSectionWrapper(
-                    title: 'Bio',
-                    child: ProfileHeaderCard(
-                      profile: profile,
-                      cardColor: cardColor,
-                      textColor: textColor,
-                      textSecondaryColor: textSecondaryColor,
-                      onEditPressed: _showEditProfileDialog,
-                      formatDate: _formatDate,
-                    ),
-                  ),
-                  ProfileStatsSection(
-                    profile: profile,
-                    cardColor: cardColor,
-                    textColor: textColor,
-                    textSecondaryColor: textSecondaryColor,
-                    formatNumber: _formatNumber,
-                  ),
-                  ProfileRoutesSection(
-                    isLoading: _isLoadingRoutes,
-                    routes: _userRoutes,
-                    onDeleted: _loadUserRoutes,
-                    cardColor: cardColor,
-                  ),
-                  ProfileStoriesSection(
-                    isLoading: _isLoadingStories,
-                    stories: _userStories,
-                    onDeleted: _loadUserStories,
-                    cardColor: cardColor,
-                  ),
-                  ProfileGuidesSection(
-                    isLoading: _isLoadingGuides,
-                    guides: _userGuides,
-                    onDeleted: _loadUserGuides,
-                    cardColor: cardColor,
-                  ),
-                ],
+    return RefreshIndicator(
+      onRefresh: () async {
+        await _loadProfile();
+        await _loadUserRoutes();
+        await _loadUserStories();
+        await _loadUserGuides();
+      },
+      color: AppTheme.darkGreen,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(
+          12,
+          12,
+          12,
+          ShellOverlayPanel.contentBottomInset(context),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _actionRow(showLogout: true),
+            const SizedBox(height: 12),
+            ProfileSectionWrapper(
+              title: 'Bio',
+              child: ProfileHeaderCard(
+                profile: profile,
+                cardColor: cardColor,
+                textColor: textColor,
+                textSecondaryColor: textSecondaryColor,
+                onEditPressed: _showEditProfileDialog,
+                formatDate: _formatDate,
               ),
             ),
-          ),
+            const SizedBox(height: 12),
+            ProfileStatsSection(
+              profile: profile,
+              cardColor: cardColor,
+              textColor: textColor,
+              textSecondaryColor: textSecondaryColor,
+              formatNumber: _formatNumber,
+            ),
+            const SizedBox(height: 12),
+            ProfileRoutesSection(
+              isLoading: _isLoadingRoutes,
+              routes: _userRoutes,
+              onDeleted: _loadUserRoutes,
+              cardColor: cardColor,
+            ),
+            const SizedBox(height: 12),
+            ProfileStoriesSection(
+              isLoading: _isLoadingStories,
+              stories: _userStories,
+              onDeleted: _loadUserStories,
+              cardColor: cardColor,
+            ),
+            const SizedBox(height: 12),
+            ProfileGuidesSection(
+              isLoading: _isLoadingGuides,
+              guides: _userGuides,
+              onDeleted: _loadUserGuides,
+              cardColor: cardColor,
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
