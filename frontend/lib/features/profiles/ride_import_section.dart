@@ -359,8 +359,10 @@ class _PlatformCard extends StatelessWidget {
     final imported = (job?['imported_count'] as num?)?.toInt() ?? 0;
     final discovered = (job?['discovered_count'] as num?)?.toInt() ?? 0;
     final skipped = (job?['skipped_duplicate_count'] as num?)?.toInt() ?? 0;
+    final phase = job?['phase'] as String?;
     final remaining = (job?['remaining_count'] as num?)?.toInt();
-    final progress = discovered > 0 ? (imported + skipped) / discovered : null;
+    final discovering = active && phase == 'discover';
+    final progress = discovering || discovered <= 0 ? null : (imported + skipped) / discovered;
 
     final theme = Theme.of(context);
     return Card(
@@ -381,7 +383,13 @@ class _PlatformCard extends StatelessWidget {
                   const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                 else
                   Text(
-                    _statusLabel(connected: connected, rides: rides, status: status, uploadOnly: uploadOnly),
+                    _statusLabel(
+                      connected: connected,
+                      rides: rides,
+                      status: status,
+                      uploadOnly: uploadOnly,
+                      discovering: discovering,
+                    ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.7),
                     ),
@@ -411,13 +419,17 @@ class _PlatformCard extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                remaining == null
+                discovering
+                    ? (skipped > 0
+                        ? 'Looking through Strava · $skipped already imported'
+                        : 'Looking through Strava')
+                    : remaining == null
                     ? 'Imported $imported'
                     : 'Imported $imported / $discovered · $remaining to go',
                 style: theme.textTheme.bodySmall,
               ),
-              if (skipped > 0)
-                Text('$skipped duplicates skipped', style: theme.textTheme.bodySmall),
+              if (skipped > 0 && !discovering)
+                Text('$skipped already imported', style: theme.textTheme.bodySmall),
               if (rateLimited)
                 Text(
                   'Paused for rate limit · resumes ${_formatTime(job?['rate_limited_until'])}',
@@ -464,9 +476,11 @@ class _PlatformCard extends StatelessWidget {
     required int rides,
     required String? status,
     required bool uploadOnly,
+    bool discovering = false,
   }) {
-    if (status == 'running' || status == 'pending') return 'Syncing';
     if (status == 'cancelling') return 'Pausing';
+    if (discovering) return 'Checking Strava';
+    if (status == 'running' || status == 'pending') return 'Syncing';
     if (uploadOnly) return rides == 0 ? 'None yet' : '$rides rides';
     if (!connected) return 'Not connected';
     return '$rides rides';
