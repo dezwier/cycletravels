@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
+
 import '../../features/routes/route_detail_page.dart';
+import 'media_card_shell.dart';
 
 class RouteCard extends StatelessWidget {
   final Map<String, dynamic> route;
   final VoidCallback? onDeleted;
   final bool showAuthor;
   final Color? cardColor;
-  final EdgeInsetsGeometry? margin;
 
   const RouteCard({
     super.key,
@@ -15,200 +15,43 @@ class RouteCard extends StatelessWidget {
     this.onDeleted,
     this.showAuthor = true,
     this.cardColor,
-    this.margin,
   });
 
   @override
   Widget build(BuildContext context) {
     final author = route['author'] as Map<String, dynamic>?;
-    final authorName = author?['name'] ?? 'Unknown Author';
-    final authorImageUrl = author?['image_url'] as String?;
-    final title = route['title'] as String? ?? 'Untitled';
-    final summary = route['summary'] as String?;
-    // Extract and normalize image_url - handle both null and empty string cases
     final imageUrlRaw = route['image_url'];
     final imageUrl =
         (imageUrlRaw != null && imageUrlRaw.toString().trim().isNotEmpty)
         ? imageUrlRaw.toString().trim()
         : null;
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final backgroundColor =
-        cardColor ?? (isDark ? Colors.grey[900]! : Colors.grey[100]!);
-
-    return Card(
-      margin: margin,
-      elevation: 2,
-      clipBehavior: Clip.antiAlias,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      color: backgroundColor,
-      child: InkWell(
-        onTap: () {
-          final routeId = route['id'] as String?;
-          if (routeId != null) {
-            showModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              backgroundColor: Colors.transparent,
-              builder: (context) => RouteDetailPage(
-                routeId: routeId,
-                initialRouteData: route,
-                onDeleted: onDeleted,
-              ),
-            );
-          }
-        },
-        borderRadius: BorderRadius.circular(8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Image or placeholder - takes 2/3 of the card
-            Expanded(
-              flex: 2,
-              child: ColoredBox(
-                color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
-                child: imageUrl != null
-                    ? Image.network(
-                        imageUrl,
-                        fit: BoxFit.cover,
-                        width: double.infinity,
-                        height: double.infinity,
-                        headers: const {'Accept': 'image/*'},
-                        errorBuilder: (context, error, stackTrace) {
-                          // Image failed to load, show placeholder
-                          if (kDebugMode) {
-                            debugPrint(
-                              'RouteCard image load failed: $imageUrl - $error',
-                            );
-                          }
-                          return ColoredBox(
-                            color: isDark
-                                ? Colors.grey[800]!
-                                : Colors.grey[300]!,
-                            child: Icon(
-                              Icons.broken_image,
-                              size: 35,
-                              color: isDark
-                                  ? Colors.grey[600]!
-                                  : Colors.grey[500]!,
-                            ),
-                          );
-                        },
-                        loadingBuilder: (context, child, loadingProgress) {
-                          if (loadingProgress == null) return child;
-                          return ColoredBox(
-                            color: isDark
-                                ? Colors.grey[800]!
-                                : Colors.grey[300]!,
-                            child: Center(
-                              child: CircularProgressIndicator(
-                                value:
-                                    loadingProgress.expectedTotalBytes != null
-                                    ? loadingProgress.cumulativeBytesLoaded /
-                                          loadingProgress.expectedTotalBytes!
-                                    : null,
-                                strokeWidth: 2,
-                              ),
-                            ),
-                          );
-                        },
-                      )
-                    : Icon(
-                        Icons.route,
-                        size: 35,
-                        color: isDark ? Colors.grey[600]! : Colors.grey[500]!,
-                      ),
-              ),
-            ),
-            // Content - takes 1/3 of the card
-            Expanded(
-              flex: 1,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10.0,
-                  vertical: 8.0,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : Colors.black87,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (summary != null && summary.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Flexible(
-                        child: Text(
-                          summary,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurface.withValues(alpha: 0.7),
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                    if (showAuthor) ...[
-                      const SizedBox(height: 2),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (authorImageUrl != null)
-                            CircleAvatar(
-                              radius: 8,
-                              backgroundImage: NetworkImage(authorImageUrl),
-                              onBackgroundImageError: (_, __) {},
-                            )
-                          else
-                            CircleAvatar(
-                              radius: 8,
-                              backgroundColor: isDark
-                                  ? Colors.grey[700]
-                                  : Colors.grey[300],
-                              child: Icon(
-                                Icons.person,
-                                size: 10,
-                                color: isDark ? Colors.white70 : Colors.black54,
-                              ),
-                            ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              authorName,
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w500,
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurface.withValues(alpha: 0.7),
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return MediaCardShell(
+      cardColor: cardColor,
+      onTap: () {
+        final routeId = route['id'] as String?;
+        if (routeId == null) return;
+        showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (context) => RouteDetailPage(
+            routeId: routeId,
+            initialRouteData: route,
+            onDeleted: onDeleted,
+          ),
+        );
+      },
+      title: route['title'] as String? ?? 'Untitled',
+      summary: route['summary'] as String?,
+      imageUrl: imageUrl,
+      placeholderIcon: Icons.route,
+      footer: showAuthor
+          ? MediaCardAuthorFooter(
+              name: author?['name'] as String? ?? 'Unknown Author',
+              imageUrl: author?['image_url'] as String?,
+            )
+          : null,
     );
   }
 }

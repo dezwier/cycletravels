@@ -47,126 +47,136 @@ class _GuidesPageState extends State<GuidesPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: _isLoadingGuides
-          ? const Center(child: CircularProgressIndicator())
-          : _errorMessage != null
-          ? Center(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.error_outline,
-                        size: 64,
-                        color: Colors.red,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Error loading guides',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w500,
-                          color: Theme.of(context).colorScheme.error,
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _isLoadingGuides
+            ? const Center(child: CircularProgressIndicator())
+            : _errorMessage != null
+            ? Center(
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          size: 64,
+                          color: Colors.red,
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                        child: Text(
-                          _errorMessage!,
-                          textAlign: TextAlign.center,
+                        const SizedBox(height: 16),
+                        Text(
+                          'Error loading guides',
                           style: TextStyle(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurface.withValues(alpha: 0.7),
+                            fontSize: 18,
+                            fontWeight: FontWeight.w500,
+                            color: Theme.of(context).colorScheme.error,
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: _loadGuides,
-                        child: const Text('Retry'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            )
-          : _guides.isEmpty
-          ? Center(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: const [
-                      Icon(Icons.explore, size: 80, color: AppTheme.darkGreen),
-                      SizedBox(height: 16),
-                      Text(
-                        'Tips & Guides',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
+                        const SizedBox(height: 8),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                          child: Text(
+                            _errorMessage!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurface.withValues(alpha: 0.7),
+                            ),
+                          ),
                         ),
-                      ),
-                      SizedBox(height: 8),
-                      Text('Learn about bikepacking and cycling'),
-                      SizedBox(height: 16),
-                      Text(
-                        'No guides yet',
-                        style: TextStyle(fontSize: 16, color: Colors.grey),
-                      ),
-                    ],
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: _loadGuides,
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
+              )
+            : _guides.isEmpty
+            ? Center(
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: const [
+                        Icon(
+                          Icons.explore,
+                          size: 80,
+                          color: AppTheme.darkGreen,
+                        ),
+                        SizedBox(height: 16),
+                        Text(
+                          'Tips & Guides',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(height: 8),
+                        Text('Learn about bikepacking and cycling'),
+                        SizedBox(height: 16),
+                        Text(
+                          'No guides yet',
+                          style: TextStyle(fontSize: 16, color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            : RefreshIndicator(
+                onRefresh: _loadGuides,
+                child: GridView.builder(
+                  padding: EdgeInsets.fromLTRB(
+                    12,
+                    12,
+                    12,
+                    ShellOverlayPanel.contentBottomInset(context),
+                  ),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 4,
+                    mainAxisSpacing: 4,
+                    childAspectRatio: 1,
+                  ),
+                  itemCount: _guides.length,
+                  itemBuilder: (context, index) {
+                    final isDark =
+                        Theme.of(context).brightness == Brightness.dark;
+                    return GuideCard(
+                      guide: _guides[index],
+                      onDeleted: _loadGuides,
+                      cardColor: isDark ? Colors.grey[900]! : Colors.grey[100]!,
+                    );
+                  },
+                ),
               ),
-            )
-          : RefreshIndicator(
-              onRefresh: _loadGuides,
-              child: GridView.builder(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  16,
-                  16,
-                  ShellOverlayPanel.contentBottomInset(context),
-                ),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 4,
-                  mainAxisSpacing: 4,
-                  childAspectRatio: 1,
-                ),
-                itemCount: _guides.length,
-                itemBuilder: (context, index) {
-                  final guide = _guides[index];
-                  return GuideCard(guide: guide, onDeleted: _loadGuides);
-                },
-              ),
-            ),
-      floatingActionButton: Padding(
-        padding: EdgeInsets.only(
-          bottom: ShellOverlayPanel.bottomChromeHeight(context),
+        Positioned(
+          right: 16,
+          bottom: ShellOverlayPanel.bottomChromeHeight(context) + 16,
+          child: FloatingActionButton.small(
+            onPressed: () {
+              if (!AuthService.isLoggedIn) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Please log in to create a guide'),
+                  ),
+                );
+                return;
+              }
+              _showAddGuideDialog(context);
+            },
+            backgroundColor: AppTheme.darkGreen,
+            child: const Icon(Icons.add, color: Colors.white),
+          ),
         ),
-        child: FloatingActionButton.small(
-          onPressed: () {
-            if (!AuthService.isLoggedIn) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Please log in to create a guide'),
-                ),
-              );
-              return;
-            }
-            _showAddGuideDialog(context);
-          },
-          backgroundColor: AppTheme.darkGreen,
-          child: const Icon(Icons.add, color: Colors.white),
-        ),
-      ),
+      ],
     );
   }
 

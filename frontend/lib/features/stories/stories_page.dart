@@ -47,126 +47,132 @@ class _StoriesPageState extends State<StoriesPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: _isLoadingStories
-          ? const Center(child: CircularProgressIndicator())
-          : _errorMessage != null
-          ? Center(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.error_outline,
-                        size: 64,
-                        color: Colors.red,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Error loading stories',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w500,
-                          color: Theme.of(context).colorScheme.error,
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _isLoadingStories
+            ? const Center(child: CircularProgressIndicator())
+            : _errorMessage != null
+            ? Center(
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          size: 64,
+                          color: Colors.red,
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                        child: Text(
-                          _errorMessage!,
-                          textAlign: TextAlign.center,
+                        const SizedBox(height: 16),
+                        Text(
+                          'Error loading stories',
                           style: TextStyle(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurface.withValues(alpha: 0.7),
+                            fontSize: 18,
+                            fontWeight: FontWeight.w500,
+                            color: Theme.of(context).colorScheme.error,
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: _loadStories,
-                        child: const Text('Retry'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            )
-          : _stories.isEmpty
-          ? Center(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: const [
-                      Icon(Icons.book, size: 80, color: AppTheme.darkGreen),
-                      SizedBox(height: 16),
-                      Text(
-                        'Travel Stories',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
+                        const SizedBox(height: 8),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                          child: Text(
+                            _errorMessage!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurface.withValues(alpha: 0.7),
+                            ),
+                          ),
                         ),
-                      ),
-                      SizedBox(height: 8),
-                      Text('Read inspiring travel blogposts'),
-                      SizedBox(height: 16),
-                      Text(
-                        'No stories yet',
-                        style: TextStyle(fontSize: 16, color: Colors.grey),
-                      ),
-                    ],
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: _loadStories,
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
+              )
+            : _stories.isEmpty
+            ? Center(
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: const [
+                        Icon(Icons.book, size: 80, color: AppTheme.darkGreen),
+                        SizedBox(height: 16),
+                        Text(
+                          'Travel Stories',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(height: 8),
+                        Text('Read inspiring travel blogposts'),
+                        SizedBox(height: 16),
+                        Text(
+                          'No stories yet',
+                          style: TextStyle(fontSize: 16, color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            : RefreshIndicator(
+                onRefresh: _loadStories,
+                child: GridView.builder(
+                  padding: EdgeInsets.fromLTRB(
+                    12,
+                    12,
+                    12,
+                    ShellOverlayPanel.contentBottomInset(context),
+                  ),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 4,
+                    mainAxisSpacing: 4,
+                    childAspectRatio: 1,
+                  ),
+                  itemCount: _stories.length,
+                  itemBuilder: (context, index) {
+                    final isDark =
+                        Theme.of(context).brightness == Brightness.dark;
+                    return StoryCard(
+                      story: _stories[index],
+                      onDeleted: _loadStories,
+                      cardColor: isDark ? Colors.grey[900]! : Colors.grey[100]!,
+                    );
+                  },
+                ),
               ),
-            )
-          : RefreshIndicator(
-              onRefresh: _loadStories,
-              child: GridView.builder(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  16,
-                  16,
-                  ShellOverlayPanel.contentBottomInset(context),
-                ),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 4,
-                  mainAxisSpacing: 4,
-                  childAspectRatio: 1,
-                ),
-                itemCount: _stories.length,
-                itemBuilder: (context, index) {
-                  final story = _stories[index];
-                  return StoryCard(story: story, onDeleted: _loadStories);
-                },
-              ),
-            ),
-      floatingActionButton: Padding(
-        padding: EdgeInsets.only(
-          bottom: ShellOverlayPanel.bottomChromeHeight(context),
+        Positioned(
+          right: 16,
+          bottom: ShellOverlayPanel.bottomChromeHeight(context) + 16,
+          child: FloatingActionButton.small(
+            onPressed: () {
+              if (!AuthService.isLoggedIn) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Please log in to create a story'),
+                  ),
+                );
+                return;
+              }
+              _showAddStoryDialog(context);
+            },
+            backgroundColor: AppTheme.darkGreen,
+            child: const Icon(Icons.add, color: Colors.white),
+          ),
         ),
-        child: FloatingActionButton.small(
-          onPressed: () {
-            if (!AuthService.isLoggedIn) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Please log in to create a story'),
-                ),
-              );
-              return;
-            }
-            _showAddStoryDialog(context);
-          },
-          backgroundColor: AppTheme.darkGreen,
-          child: const Icon(Icons.add, color: Colors.white),
-        ),
-      ),
+      ],
     );
   }
 
