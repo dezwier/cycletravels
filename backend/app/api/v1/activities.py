@@ -148,6 +148,8 @@ def map_activities(
                     "sport_type": row.sport_type,
                     "started_at": row.started_at.isoformat() if row.started_at else None,
                     "distance_m": row.distance_m,
+                    "duration_s": row.duration_s,
+                    "elevation_m": row.elevation_m,
                 },
                 "geometry": geometry,
             }

@@ -1,0 +1,119 @@
+import 'package:intl/intl.dart';
+
+/// Ride metadata carried on map GeoJSON features.
+class MapRideInfo {
+  const MapRideInfo({
+    required this.id,
+    this.name,
+    this.provider,
+    this.sportType,
+    this.startedAt,
+    this.distanceM,
+    this.durationS,
+    this.elevationM,
+  });
+
+  final String id;
+  final String? name;
+  final String? provider;
+  final String? sportType;
+  final DateTime? startedAt;
+  final double? distanceM;
+  final int? durationS;
+  final double? elevationM;
+
+  factory MapRideInfo.fromProperties(Map<String, Object?> properties) {
+    return MapRideInfo(
+      id: _asString(properties['id']) ?? '',
+      name: _asString(properties['name']),
+      provider: _asString(properties['provider']),
+      sportType: _asString(properties['sport_type']),
+      startedAt: _asDate(properties['started_at']),
+      distanceM: _asDouble(properties['distance_m']),
+      durationS: _asInt(properties['duration_s']),
+      elevationM: _asDouble(properties['elevation_m']),
+    );
+  }
+
+  String get title {
+    final trimmed = name?.trim() ?? '';
+    if (trimmed.isNotEmpty) return trimmed;
+    return 'Ride';
+  }
+
+  String? get dateLabel {
+    final date = startedAt;
+    if (date == null) return null;
+    return DateFormat('d MMM y').format(date);
+  }
+
+  String? get distanceLabel {
+    final meters = distanceM;
+    if (meters == null || meters <= 0) return null;
+    final km = meters / 1000;
+    if (km >= 10) return '${km.round()} km';
+    return '${km.toStringAsFixed(1)} km';
+  }
+
+  String? get durationLabel {
+    final seconds = durationS;
+    if (seconds == null || seconds <= 0) return null;
+    final hours = seconds ~/ 3600;
+    final minutes = (seconds % 3600) ~/ 60;
+    if (hours > 0 && minutes > 0) return '${hours}h ${minutes}m';
+    if (hours > 0) return '${hours}h';
+    return '${minutes}m';
+  }
+
+  String? get elevationLabel {
+    final meters = elevationM;
+    if (meters == null || meters <= 0) return null;
+    return '${meters.round()} m';
+  }
+
+  String? get sportLabel {
+    final raw = sportType?.trim() ?? '';
+    if (raw.isEmpty) return null;
+    return raw
+        .replaceAllMapped(RegExp(r'([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]}')
+        .replaceAll('_', ' ');
+  }
+
+  List<String> get metaChips {
+    return [
+      if (dateLabel != null) dateLabel!,
+      if (sportLabel != null) sportLabel!,
+    ];
+  }
+
+  List<String> get statChips {
+    return [
+      if (distanceLabel != null) distanceLabel!,
+      if (durationLabel != null) durationLabel!,
+      if (elevationLabel != null) elevationLabel!,
+    ];
+  }
+
+  static String? _asString(Object? value) {
+    if (value == null) return null;
+    final text = '$value'.trim();
+    return text.isEmpty || text == 'null' ? null : text;
+  }
+
+  static DateTime? _asDate(Object? value) {
+    final text = _asString(value);
+    if (text == null) return null;
+    return DateTime.tryParse(text);
+  }
+
+  static double? _asDouble(Object? value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(_asString(value) ?? '');
+  }
+
+  static int? _asInt(Object? value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(_asString(value) ?? '');
+  }
+}
