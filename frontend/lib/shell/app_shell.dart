@@ -133,19 +133,16 @@ class _AppShellState extends State<AppShell> {
                 ),
               if (_routesOpen)
                 ShellOverlayPanel(
-                  opaque: false,
                   onClose: _closeOverlays,
                   child: const RoutesPage(),
                 ),
               if (_storiesOpen)
                 ShellOverlayPanel(
-                  opaque: false,
                   onClose: _closeOverlays,
                   child: const StoriesPage(),
                 ),
               if (_guidesOpen)
                 ShellOverlayPanel(
-                  opaque: false,
                   onClose: _closeOverlays,
                   child: const GuidesPage(),
                 ),

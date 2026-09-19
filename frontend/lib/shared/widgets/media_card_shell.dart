@@ -22,6 +22,12 @@ class MediaCardShell extends StatelessWidget {
   final Widget? footer;
   final Color? cardColor;
 
+  /// Taller cells so title, summary, and author all fit without crowding.
+  static const catalogAspectRatio = 0.86;
+
+  /// Profile tiles omit the author row, so they stay square.
+  static const profileAspectRatio = 1.0;
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -32,6 +38,7 @@ class MediaCardShell extends StatelessWidget {
     final summaryText = summary;
 
     return Material(
+      type: MaterialType.canvas,
       color: backgroundColor,
       elevation: 0,
       shadowColor: Colors.transparent,
@@ -41,17 +48,13 @@ class MediaCardShell extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              flex: 2,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ColoredBox(color: placeholderColor),
-                  if (imageUrl != null)
-                    Positioned.fill(
-                      child: Image.network(
+              child: ColoredBox(
+                color: placeholderColor,
+                child: imageUrl != null
+                    ? Image.network(
                         imageUrl!,
                         fit: BoxFit.cover,
                         alignment: Alignment.center,
@@ -82,61 +85,46 @@ class MediaCardShell extends StatelessWidget {
                             ),
                           );
                         },
+                      )
+                    : Center(
+                        child: Icon(
+                          placeholderIcon,
+                          size: 35,
+                          color: iconColor,
+                        ),
                       ),
-                    )
-                  else
-                    Center(
-                      child: Icon(placeholderIcon, size: 35, color: iconColor),
-                    ),
-                ],
               ),
             ),
-            Expanded(
-              flex: 1,
-              child: ColoredBox(
-                color: backgroundColor,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10.0,
-                    vertical: 8.0,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white : Colors.black87,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          title,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.white : Colors.black87,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                  if (summaryText != null && summaryText.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      summaryText,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.25,
+                        color: isDark ? Colors.white70 : Colors.black54,
                       ),
-                      if (summaryText != null && summaryText.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Flexible(
-                          child: Text(
-                            summaryText,
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: isDark ? Colors.white70 : Colors.black54,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                      if (footer != null) ...[
-                        const SizedBox(height: 2),
-                        footer!,
-                      ],
-                    ],
-                  ),
-                ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                  if (footer != null) ...[const SizedBox(height: 6), footer!],
+                ],
               ),
             ),
           ],
@@ -155,33 +143,30 @@ class MediaCardAuthorFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final muted = isDark ? Colors.white70 : Colors.black54;
     return Row(
-      mainAxisSize: MainAxisSize.min,
       children: [
         if (imageUrl != null)
           CircleAvatar(
-            radius: 8,
+            radius: 10,
             backgroundImage: NetworkImage(imageUrl!),
             onBackgroundImageError: (_, __) {},
           )
         else
           CircleAvatar(
-            radius: 8,
+            radius: 10,
             backgroundColor: isDark ? Colors.grey[700] : Colors.grey[300],
-            child: Icon(
-              Icons.person,
-              size: 10,
-              color: isDark ? Colors.white70 : Colors.black54,
-            ),
+            child: Icon(Icons.person, size: 12, color: muted),
           ),
-        const SizedBox(width: 4),
-        Flexible(
+        const SizedBox(width: 6),
+        Expanded(
           child: Text(
             name,
             style: TextStyle(
-              fontSize: 9,
+              fontSize: 12,
+              height: 1.2,
               fontWeight: FontWeight.w500,
-              color: isDark ? Colors.white70 : Colors.black54,
+              color: muted,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
