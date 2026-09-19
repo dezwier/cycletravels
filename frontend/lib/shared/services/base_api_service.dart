@@ -31,13 +31,19 @@ abstract class BaseApiService {
 
   /// Handle common HTTP errors and throw appropriate exceptions
   Exception handleError(http.Response response, String operation) {
+    if (response.statusCode == 429) {
+      return Exception(
+        'Strava asked us to wait (429 Too Many Requests). '
+        'The 15-minute limit resets at :00, :15, :30 and :45; the daily limit resets at midnight UTC. '
+        'Already imported rides are kept — wait for the next window, then tap Resume.',
+      );
+    }
     try {
       final error = jsonDecode(response.body);
       final errorDetail = error['detail'];
       if (errorDetail is String) {
         return Exception(errorDetail);
       } else if (errorDetail is List && errorDetail.isNotEmpty) {
-        // Handle validation errors
         final firstError = errorDetail[0];
         return Exception(firstError['msg'] ?? 'Validation error');
       }
