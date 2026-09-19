@@ -48,6 +48,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
 app.include_router(profiles.router, prefix=settings.API_V1_STR, tags=["profiles"])
 app.include_router(routes.router, prefix=settings.API_V1_STR, tags=["routes"])
 app.include_router(guides.router, prefix=settings.API_V1_STR, tags=["guides"])
