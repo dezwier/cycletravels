@@ -54,7 +54,7 @@ class _SignInPageState extends State<SignInPage> {
       if (mounted) {
         // Set user as logged in
         final userId = result['id']?.toString() ?? '';
-        AuthService.login(userId);
+        await AuthService.login(userId);
         
         // Notify parent to rebuild
         if (mounted) {

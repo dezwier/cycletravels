@@ -50,23 +50,18 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
         password: _passwordController.text,
       );
 
-      if (mounted) {
-        // Set user as logged in
-        final userId = result['id']?.toString() ?? '';
-        AuthService.login(userId);
+      if (!mounted) return;
+      final userId = result['id']?.toString() ?? '';
+      await AuthService.login(userId);
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Profile created successfully!'),
-            backgroundColor: AppTheme.darkGreen,
-          ),
-        );
-        
-        // Notify parent to rebuild
-        if (mounted) {
-          widget.onAuthSuccess?.call();
-        }
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Profile created successfully!'),
+          backgroundColor: AppTheme.darkGreen,
+        ),
+      );
+      widget.onAuthSuccess?.call();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

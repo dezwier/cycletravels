@@ -190,8 +190,9 @@ class _ProfilePageState extends State<ProfilePage> {
     ProfileSettingsSheet.show(context, themeService: widget.themeService);
   }
 
-  void _logout() {
-    AuthService.logout();
+  Future<void> _logout() async {
+    await AuthService.logout();
+    if (!mounted) return;
     setState(() {
       _profileData = null;
       _userRoutes = [];

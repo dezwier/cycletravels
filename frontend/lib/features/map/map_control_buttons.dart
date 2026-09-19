@@ -4,17 +4,21 @@ import '../../shell/map_chrome_insets.dart';
 import '../../widgets/chrome_fab.dart';
 import '../../widgets/zoom_slider.dart';
 
-/// Right-side zoom slider plus optional leading actions (POI download).
+/// Right-side zoom slider, location center FAB, and optional leading actions.
 class MapControlButtons extends StatelessWidget {
   const MapControlButtons({
     super.key,
     required this.currentZoom,
     required this.onZoomChanged,
+    required this.onCenterLocation,
+    this.locationBusy = false,
     this.leadingActions = const [],
   });
 
   final double currentZoom;
   final ValueChanged<double> onZoomChanged;
+  final VoidCallback onCenterLocation;
+  final bool locationBusy;
   final List<Widget> leadingActions;
 
   @override
@@ -28,6 +32,23 @@ class MapControlButtons extends StatelessWidget {
           ...leadingActions,
           if (leadingActions.isNotEmpty) const SizedBox(height: 8),
           ZoomSlider(currentZoom: currentZoom, onZoomChanged: onZoomChanged),
+          const SizedBox(height: 8),
+          ChromeFab(
+            heroTag: 'map_location',
+            tooltip: 'Center on my location',
+            tone: ChromeFabTone.warm,
+            onPressed: locationBusy ? null : onCenterLocation,
+            child: locationBusy
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.my_location),
+          ),
         ],
       ),
     );

@@ -7,6 +7,7 @@ import '../../core/config/map_config.dart';
 import '../../core/config/mapbox_basemap_config.dart';
 import '../../shared/models/geo_bounds.dart';
 import '../../shared/models/osm_poi.dart';
+import '../../shared/services/location_helper.dart';
 import '../../shared/services/osm_poi_service.dart';
 import '../../shell/map_chrome_insets.dart';
 import 'map_control_buttons.dart';
@@ -48,6 +49,7 @@ class _MapScreenState extends State<MapScreen> {
   final Map<String, OsmPoi> _poisByAnnotationId = {};
   bool _isDownloadingPois = false;
   bool _useCacheOnly = false;
+  bool _centeringLocation = false;
   Timer? _debounceTimer;
 
   final Map<String, bool> _poiFilters = {
@@ -190,6 +192,42 @@ class _MapScreenState extends State<MapScreen> {
     final clamped = MapConfig.clampZoom(zoom);
     setState(() => _zoomLevel = clamped);
     await map.setCamera(CameraOptions(zoom: clamped));
+  }
+
+  Future<void> _centerOnLocation() async {
+    if (_centeringLocation) return;
+    final map = _map;
+    if (map == null) return;
+    setState(() => _centeringLocation = true);
+    try {
+      final fix = await LocationHelper.currentFix();
+      if (!mounted) return;
+      final zoom = _zoomLevel < MapConfig.locationZoom
+          ? MapConfig.locationZoom
+          : _zoomLevel;
+      setState(() => _zoomLevel = zoom);
+      await map.flyTo(
+        CameraOptions(
+          center: Point(coordinates: Position(fix.longitude, fix.latitude)),
+          zoom: zoom,
+          bearing: 0,
+          pitch: 0,
+        ),
+        MapAnimationOptions(duration: 1200),
+      );
+    } on LocationException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not get current location')),
+      );
+    } finally {
+      if (mounted) setState(() => _centeringLocation = false);
+    }
   }
 
   Future<GeoBounds?> _visibleBounds() async {
@@ -551,6 +589,8 @@ class _MapScreenState extends State<MapScreen> {
               MapControlButtons(
                 currentZoom: _zoomLevel,
                 onZoomChanged: _setZoom,
+                onCenterLocation: _centerOnLocation,
+                locationBusy: _centeringLocation,
                 leadingActions: [
                   PoiDownloadFab(
                     onPressed: _isDownloadingPois

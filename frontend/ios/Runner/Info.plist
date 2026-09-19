@@ -45,6 +45,8 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Cycle Travels uses your location to center the map on you.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Cycle Travels uses your photo library so you can add pictures to routes, guides, and stories.</string>
 	<key>NSCameraUsageDescription</key>
