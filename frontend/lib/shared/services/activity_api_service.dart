@@ -185,4 +185,48 @@ class ActivityApiService extends BaseApiService {
       throw handleNetworkError(e);
     }
   }
+
+  Future<Map<String, dynamic>> activityFacets() async {
+    try {
+      final response = await http.get(
+        Uri.parse('${BaseApiService.baseUrl}/activities/facets'),
+        headers: BaseApiService.jsonHeaders(),
+      );
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      throw handleError(response, 'load ride filters');
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw handleNetworkError(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> listActivities({
+    int limit = 30,
+    String? cursor,
+    Map<String, dynamic>? filters,
+  }) async {
+    try {
+      final params = <String, dynamic>{
+        'limit': '$limit',
+        if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
+        ...?filters,
+      };
+      final uri = Uri.parse(
+        '${BaseApiService.baseUrl}/activities',
+      ).replace(queryParameters: params);
+      final response = await http.get(
+        uri,
+        headers: BaseApiService.jsonHeaders(),
+      );
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      throw handleError(response, 'load rides');
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw handleNetworkError(e);
+    }
+  }
 }

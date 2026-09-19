@@ -2,23 +2,42 @@ import 'package:flutter/material.dart';
 
 /// Bottom action strip for overlay panels.
 class OverlayBottomChrome extends StatelessWidget {
-  const OverlayBottomChrome({super.key, required this.child, this.leading});
+  const OverlayBottomChrome({
+    super.key,
+    this.actions,
+    this.child,
+    this.leading,
+  }) : assert(actions != null || child != null);
 
-  final Widget child;
+  /// Centered action buttons. When set, [leading] and [child] are ignored.
+  final List<Widget>? actions;
+  final Widget? child;
   final Widget? leading;
 
   static const double rowHeight = 88;
   static const double fadeExtra = 82;
   static const double _pairGap = 24;
+  static const double _crowdGap = 12;
 
   static double height(BuildContext context) =>
       MediaQuery.paddingOf(context).bottom + rowHeight;
 
   static double fadeHeight(BuildContext context) => height(context) + fadeExtra;
 
+  List<Widget> get _buttons {
+    final custom = actions;
+    if (custom != null && custom.isNotEmpty) return custom;
+    return [
+      if (leading != null) leading!,
+      if (child != null) child!,
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final buttons = _buttons;
+    final gap = buttons.length > 2 ? _crowdGap : _pairGap;
 
     return Positioned(
       left: 0,
@@ -54,11 +73,10 @@ class OverlayBottomChrome extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (leading != null) ...[
-                    leading!,
-                    const SizedBox(width: _pairGap),
+                  for (var i = 0; i < buttons.length; i++) ...[
+                    if (i > 0) SizedBox(width: gap),
+                    buttons[i],
                   ],
-                  child,
                 ],
               ),
             ),

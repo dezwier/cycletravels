@@ -5,8 +5,9 @@ class MapChromeInsets {
   MapChromeInsets._();
 
   static const double topRowHeight = 84;
-  static const double bottomIconSize = 40;
-  static const double bottomRowHeight = 78;
+  static const double bottomIconSize = 32;
+  static const double bottomIconGlyphSize = 22;
+  static const double bottomRowHeight = 62;
   static const double fabChromeGap = 20;
   static const double bottomBarSidePad = 16;
 

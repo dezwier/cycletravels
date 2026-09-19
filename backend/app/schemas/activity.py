@@ -91,3 +91,34 @@ class ActivityStatsResponse(BaseModel):
     this_year: RidePeriodStats
     all_time: RidePeriodStats
     charts: StatsCharts
+
+
+class ActivityListItem(BaseModel):
+    id: UUID
+    name: Optional[str] = None
+    provider: Optional[str] = None
+    sport_type: Optional[str] = None
+    started_at: Optional[datetime] = None
+    distance_m: Optional[float] = None
+    duration_s: Optional[int] = None
+    elevation_m: Optional[float] = None
+    min_lat: Optional[float] = None
+    max_lat: Optional[float] = None
+    min_lng: Optional[float] = None
+    max_lng: Optional[float] = None
+
+
+class ActivityListResponse(BaseModel):
+    items: list[ActivityListItem]
+    next_cursor: Optional[str] = None
+    total: int = 0
+
+
+class ActivityFacetsResponse(BaseModel):
+    min_started_at: Optional[datetime] = None
+    max_started_at: Optional[datetime] = None
+    min_distance_m: Optional[float] = None
+    max_distance_m: Optional[float] = None
+    min_duration_s: Optional[int] = None
+    max_duration_s: Optional[int] = None
+    sport_types: list[str] = []

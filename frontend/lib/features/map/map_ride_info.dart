@@ -44,7 +44,13 @@ class MapRideInfo {
   String? get dateLabel {
     final date = startedAt;
     if (date == null) return null;
-    return DateFormat('d MMM y').format(date);
+    return DateFormat('d MMM y').format(date.toLocal());
+  }
+
+  String? get dateTimeLabel {
+    final date = startedAt;
+    if (date == null) return null;
+    return DateFormat('d MMM y · HH:mm').format(date.toLocal());
   }
 
   String? get distanceLabel {

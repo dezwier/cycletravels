@@ -22,10 +22,10 @@ class MapScreen extends StatefulWidget {
   final bool freezeGestures;
 
   @override
-  State<MapScreen> createState() => _MapScreenState();
+  State<MapScreen> createState() => MapScreenState();
 }
 
-class _MapScreenState extends State<MapScreen> {
+class MapScreenState extends State<MapScreen> {
   MapboxMap? _map;
   late final UserRidesLayer _rides = UserRidesLayer(
     onSelectionChanged: _onRideSelected,
@@ -72,6 +72,96 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   void _onRidesChanged() => _rides.scheduleRefresh(merge: RideMapRefresh.merge);
+
+  Future<void> showRide(
+    MapRideInfo ride, {
+    double? minLat,
+    double? maxLat,
+    double? minLng,
+    double? maxLng,
+  }) async {
+    await _rides.selectRide(ride);
+    if (!mounted) return;
+    await _fitRide(
+      ride.id,
+      minLat: minLat,
+      maxLat: maxLat,
+      minLng: minLng,
+      maxLng: maxLng,
+    );
+  }
+
+  Future<void> _fitRide(
+    String id, {
+    double? minLat,
+    double? maxLat,
+    double? minLng,
+    double? maxLng,
+  }) async {
+    final map = _map;
+    if (map == null) return;
+    final points = _fitPoints(
+      id,
+      minLat: minLat,
+      maxLat: maxLat,
+      minLng: minLng,
+      maxLng: maxLng,
+    );
+    if (points.isEmpty) return;
+    try {
+      final padding = MbxEdgeInsets(
+        top: MapChromeInsets.topRowHeight + 28,
+        left: 48,
+        bottom: MapChromeInsets.bottomRowHeight + 96,
+        right: 48,
+      );
+      final camera = await map.cameraForCoordinatesPadding(
+        points,
+        CameraOptions(bearing: 0, pitch: 0),
+        padding,
+        MapConfig.maxZoom,
+        null,
+      );
+      final zoom = camera.zoom;
+      if (zoom != null) {
+        setState(() => _zoomLevel = MapConfig.clampZoom(zoom));
+      }
+      await map.flyTo(camera, MapAnimationOptions(duration: 600));
+    } catch (_) {}
+  }
+
+  List<Point> _fitPoints(
+    String id, {
+    double? minLat,
+    double? maxLat,
+    double? minLng,
+    double? maxLng,
+  }) {
+    if (minLat != null && maxLat != null && minLng != null && maxLng != null) {
+      var south = minLat;
+      var north = maxLat;
+      var west = minLng;
+      var east = maxLng;
+      if ((north - south).abs() < 0.0002) {
+        south -= 0.01;
+        north += 0.01;
+      }
+      if ((east - west).abs() < 0.0002) {
+        west -= 0.01;
+        east += 0.01;
+      }
+      return [
+        Point(coordinates: Position(west, south)),
+        Point(coordinates: Position(east, north)),
+      ];
+    }
+    final coords = _rides.lineCoordinates(id);
+    if (coords == null) return const [];
+    return [
+      for (final pair in coords)
+        Point(coordinates: Position(pair[0], pair[1])),
+    ];
+  }
 
   Future<void> _onMapCreated(MapboxMap map) async {
     _map = map;

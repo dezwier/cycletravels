@@ -142,6 +142,27 @@ class UserRidesLayer {
     onSelectionChanged?.call(ride);
   }
 
+  Future<void> selectRide(MapRideInfo ride) => _select(ride);
+
+  List<List<double>>? lineCoordinates(String id) {
+    final feature = _cache.featureById(id);
+    if (feature == null) return null;
+    final geometry = feature['geometry'];
+    if (geometry is! Map) return null;
+    final coords = geometry['coordinates'];
+    if (coords is! List) return null;
+    final points = <List<double>>[];
+    for (final raw in coords) {
+      if (raw is! List || raw.length < 2) continue;
+      final lng = raw[0];
+      final lat = raw[1];
+      if (lng is num && lat is num) {
+        points.add([lng.toDouble(), lat.toDouble()]);
+      }
+    }
+    return points.isEmpty ? null : points;
+  }
+
   Future<void> clearSelection() async {
     if (_selectedId == null) {
       onSelectionChanged?.call(null);

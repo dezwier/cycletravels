@@ -1,0 +1,353 @@
+from __future__ import annotations
+
+import base64
+import json
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Any, Iterable, Optional
+from uuid import UUID
+
+DEFAULT_LIMIT = 30
+MAX_LIMIT = 100
+
+
+def naive_utc(value: datetime) -> datetime:
+    if value.tzinfo is not None:
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
+
+
+def isoformat_utc(value: Optional[datetime]) -> Optional[str]:
+    if value is None:
+        return None
+    return naive_utc(value).isoformat() + "Z"
+
+
+@dataclass(frozen=True)
+class ActivityListFilters:
+    name: Optional[str] = None
+    started_after: Optional[datetime] = None
+    started_before: Optional[datetime] = None
+    min_distance_m: Optional[float] = None
+    max_distance_m: Optional[float] = None
+    min_duration_s: Optional[int] = None
+    max_duration_s: Optional[int] = None
+    sport_types: tuple[str, ...] = field(default_factory=tuple)
+
+
+def clamp_limit(limit: Optional[int]) -> int:
+    if limit is None:
+        return DEFAULT_LIMIT
+    return max(1, min(int(limit), MAX_LIMIT))
+
+
+def encode_cursor(started_at: Optional[datetime], activity_id: UUID | str) -> str:
+    payload = {
+        "t": isoformat_utc(started_at),
+        "id": str(activity_id),
+    }
+    raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def decode_cursor(cursor: str) -> tuple[Optional[datetime], UUID]:
+    padded = cursor + "=" * (-len(cursor) % 4)
+    try:
+        payload = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")))
+        started_raw = payload.get("t")
+        started_at = None
+        if started_raw:
+            parsed = datetime.fromisoformat(str(started_raw).replace("Z", "+00:00"))
+            started_at = naive_utc(parsed)
+        return started_at, UUID(str(payload["id"]))
+    except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+        raise ValueError("Invalid cursor") from exc
+
+
+def _ilike_pattern(name: str) -> str:
+    escaped = name.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+def matches_filters(row: Any, filters: ActivityListFilters) -> bool:
+    if getattr(row, "duplicate_of_id", None) is not None:
+        return False
+    name = filters.name.strip() if filters.name else ""
+    if name:
+        row_name = (getattr(row, "name", None) or "").lower()
+        if name.lower() not in row_name:
+            return False
+    started = getattr(row, "started_at", None)
+    if started is not None:
+        started = naive_utc(started)
+    after = naive_utc(filters.started_after) if filters.started_after else None
+    before = naive_utc(filters.started_before) if filters.started_before else None
+    if after is not None:
+        if started is None or started < after:
+            return False
+    if before is not None:
+        if started is None or started > before:
+            return False
+    distance = getattr(row, "distance_m", None)
+    if filters.min_distance_m is not None:
+        if distance is None or float(distance) < float(filters.min_distance_m):
+            return False
+    if filters.max_distance_m is not None:
+        if distance is None or float(distance) > float(filters.max_distance_m):
+            return False
+    duration = getattr(row, "duration_s", None)
+    if filters.min_duration_s is not None:
+        if duration is None or int(duration) < int(filters.min_duration_s):
+            return False
+    if filters.max_duration_s is not None:
+        if duration is None or int(duration) > int(filters.max_duration_s):
+            return False
+    if filters.sport_types:
+        sport = (getattr(row, "sport_type", None) or "").strip()
+        if sport not in filters.sport_types:
+            return False
+    return True
+
+
+def recency_sort(rows: list[Any]) -> list[Any]:
+    dated: list[Any] = []
+    undated: list[Any] = []
+    for row in rows:
+        if getattr(row, "started_at", None) is None:
+            undated.append(row)
+        else:
+            dated.append(row)
+    dated.sort(key=lambda r: (naive_utc(r.started_at), r.id), reverse=True)
+    undated.sort(key=lambda r: r.id, reverse=True)
+    return dated + undated
+
+
+def sort_key(row: Any) -> tuple:
+    """Ascending key matching recency_sort when reverse=False is not used.
+
+    Prefer recency_sort for ordering lists.
+    """
+    started = getattr(row, "started_at", None)
+    row_id = getattr(row, "id")
+    if started is None:
+        return (1, datetime.min, row_id)
+    return (0, naive_utc(started), row_id)
+
+
+def _comes_after_cursor(row: Any, cursor_started: Optional[datetime], cursor_id: UUID) -> bool:
+    started = getattr(row, "started_at", None)
+    if started is not None:
+        started = naive_utc(started)
+    row_id = getattr(row, "id")
+    if cursor_started is not None:
+        if started is None:
+            return True
+        if started < cursor_started:
+            return True
+        if started == cursor_started and row_id < cursor_id:
+            return True
+        return False
+    if started is not None:
+        return False
+    return row_id < cursor_id
+
+
+def activity_to_list_item(row: Any) -> dict:
+    return {
+        "id": str(row.id),
+        "name": row.name,
+        "provider": row.provider,
+        "sport_type": row.sport_type,
+        "started_at": isoformat_utc(getattr(row, "started_at", None)),
+        "distance_m": row.distance_m,
+        "duration_s": row.duration_s,
+        "elevation_m": row.elevation_m,
+        "min_lat": getattr(row, "min_lat", None),
+        "max_lat": getattr(row, "max_lat", None),
+        "min_lng": getattr(row, "min_lng", None),
+        "max_lng": getattr(row, "max_lng", None),
+    }
+
+
+def paginate_rows(
+    rows: Iterable[Any],
+    filters: ActivityListFilters,
+    *,
+    limit: int = DEFAULT_LIMIT,
+    cursor: Optional[str] = None,
+) -> dict:
+    limit = clamp_limit(limit)
+    matched = [row for row in rows if matches_filters(row, filters)]
+    total = len(matched)
+    matched = recency_sort(matched)
+    if cursor:
+        cursor_started, cursor_id = decode_cursor(cursor)
+        matched = [
+            row for row in matched if _comes_after_cursor(row, cursor_started, cursor_id)
+        ]
+    page = matched[:limit]
+    next_cursor = None
+    if len(matched) > limit:
+        last = page[-1]
+        next_cursor = encode_cursor(getattr(last, "started_at", None), last.id)
+    return {
+        "items": [activity_to_list_item(row) for row in page],
+        "next_cursor": next_cursor,
+        "total": total,
+    }
+
+
+def facets_from_rows(rows: Iterable[Any]) -> dict:
+    started: list[datetime] = []
+    distances: list[float] = []
+    durations: list[int] = []
+    sports: set[str] = set()
+    for row in rows:
+        if getattr(row, "duplicate_of_id", None) is not None:
+            continue
+        value = getattr(row, "started_at", None)
+        if value is not None:
+            started.append(naive_utc(value))
+        distance = getattr(row, "distance_m", None)
+        if distance is not None:
+            distances.append(float(distance))
+        duration = getattr(row, "duration_s", None)
+        if duration is not None:
+            durations.append(int(duration))
+        sport = (getattr(row, "sport_type", None) or "").strip()
+        if sport:
+            sports.add(sport)
+    return {
+        "min_started_at": isoformat_utc(min(started) if started else None),
+        "max_started_at": isoformat_utc(max(started) if started else None),
+        "min_distance_m": min(distances) if distances else None,
+        "max_distance_m": max(distances) if distances else None,
+        "min_duration_s": min(durations) if durations else None,
+        "max_duration_s": max(durations) if durations else None,
+        "sport_types": sorted(sports),
+    }
+
+
+def _canonical_query(db: Any, profile_id: UUID) -> Any:
+    from app.models.user_activity import UserActivity
+
+    return db.query(UserActivity).filter(
+        UserActivity.profile_id == profile_id,
+        UserActivity.duplicate_of_id.is_(None),
+    )
+
+
+def apply_filters(query: Any, filters: ActivityListFilters) -> Any:
+    from app.models.user_activity import UserActivity
+
+    name = filters.name.strip() if filters.name else ""
+    if name:
+        query = query.filter(
+            UserActivity.name.ilike(_ilike_pattern(name), escape="\\")
+        )
+    if filters.started_after is not None:
+        query = query.filter(UserActivity.started_at >= naive_utc(filters.started_after))
+    if filters.started_before is not None:
+        query = query.filter(UserActivity.started_at <= naive_utc(filters.started_before))
+    if filters.min_distance_m is not None:
+        query = query.filter(UserActivity.distance_m >= filters.min_distance_m)
+    if filters.max_distance_m is not None:
+        query = query.filter(UserActivity.distance_m <= filters.max_distance_m)
+    if filters.min_duration_s is not None:
+        query = query.filter(UserActivity.duration_s >= filters.min_duration_s)
+    if filters.max_duration_s is not None:
+        query = query.filter(UserActivity.duration_s <= filters.max_duration_s)
+    if filters.sport_types:
+        query = query.filter(UserActivity.sport_type.in_(list(filters.sport_types)))
+    return query
+
+
+def _apply_cursor(query: Any, cursor: str) -> Any:
+    from sqlalchemy import and_, or_
+    from app.models.user_activity import UserActivity
+
+    cursor_started, cursor_id = decode_cursor(cursor)
+    if cursor_started is not None:
+        return query.filter(
+            or_(
+                UserActivity.started_at < cursor_started,
+                and_(
+                    UserActivity.started_at == cursor_started,
+                    UserActivity.id < cursor_id,
+                ),
+                UserActivity.started_at.is_(None),
+            )
+        )
+    return query.filter(
+        and_(
+            UserActivity.started_at.is_(None),
+            UserActivity.id < cursor_id,
+        )
+    )
+
+
+def list_activities(
+    db: Any,
+    profile_id: UUID,
+    filters: ActivityListFilters,
+    *,
+    limit: int = DEFAULT_LIMIT,
+    cursor: Optional[str] = None,
+) -> dict:
+    from sqlalchemy import desc, func, nullslast
+    from app.models.user_activity import UserActivity
+
+    limit = clamp_limit(limit)
+    filtered = apply_filters(_canonical_query(db, profile_id), filters)
+    total = filtered.with_entities(func.count(UserActivity.id)).scalar() or 0
+    page_query = filtered.order_by(
+        nullslast(desc(UserActivity.started_at)),
+        desc(UserActivity.id),
+    )
+    if cursor:
+        page_query = _apply_cursor(page_query, cursor)
+    rows = page_query.limit(limit + 1).all()
+    next_cursor = None
+    if len(rows) > limit:
+        last = rows[limit - 1]
+        next_cursor = encode_cursor(last.started_at, last.id)
+        rows = rows[:limit]
+    return {
+        "items": [activity_to_list_item(row) for row in rows],
+        "next_cursor": next_cursor,
+        "total": int(total),
+    }
+
+
+def activity_facets(db: Any, profile_id: UUID) -> dict:
+    from sqlalchemy import func
+    from app.models.user_activity import UserActivity
+
+    base = _canonical_query(db, profile_id)
+    stats = base.with_entities(
+        func.min(UserActivity.started_at),
+        func.max(UserActivity.started_at),
+        func.min(UserActivity.distance_m),
+        func.max(UserActivity.distance_m),
+        func.min(UserActivity.duration_s),
+        func.max(UserActivity.duration_s),
+    ).one()
+    sports = (
+        base.with_entities(UserActivity.sport_type)
+        .filter(
+            UserActivity.sport_type.isnot(None),
+            UserActivity.sport_type != "",
+        )
+        .distinct()
+        .all()
+    )
+    return {
+        "min_started_at": isoformat_utc(stats[0]),
+        "max_started_at": isoformat_utc(stats[1]),
+        "min_distance_m": float(stats[2]) if stats[2] is not None else None,
+        "max_distance_m": float(stats[3]) if stats[3] is not None else None,
+        "min_duration_s": int(stats[4]) if stats[4] is not None else None,
+        "max_duration_s": int(stats[5]) if stats[5] is not None else None,
+        "sport_types": sorted({row[0] for row in sports if row[0]}),
+    }
+

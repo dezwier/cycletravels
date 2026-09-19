@@ -7,6 +7,10 @@ class RideGeoJsonCache {
 
   int get length => _byId.length;
 
+  Iterable<Map<String, dynamic>> get features => _byId.values;
+
+  Map<String, dynamic>? featureById(String id) => _byId[id];
+
   void clear() {
     _byId.clear();
     latestCreatedAt = null;
