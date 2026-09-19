@@ -194,11 +194,20 @@ double _asDouble(dynamic value) {
 
 String formatRideDuration(int seconds) {
   if (seconds <= 0) return '0h';
-  final hours = seconds ~/ 3600;
-  final minutes = (seconds % 3600) ~/ 60;
-  if (hours > 0 && minutes > 0) return '${hours}h ${minutes}m';
+  final totalHours = seconds ~/ 3600;
+  final days = totalHours ~/ 24;
+  final hours = totalHours % 24;
+  if (days > 0 && hours > 0) return '${days}d ${hours}h';
+  if (days > 0) return '${days}d';
   if (hours > 0) return '${hours}h';
-  return '${minutes}m';
+  return '${(seconds % 3600) ~/ 60}m';
+}
+
+String formatRideElevation(double meters) {
+  if (meters > 10000) {
+    return '${(meters / 1000).toStringAsFixed(1)} km';
+  }
+  return '${meters.round()} m';
 }
 
 String formatRideNumber(num value, {int decimals = 1}) {
