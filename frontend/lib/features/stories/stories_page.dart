@@ -11,10 +11,10 @@ class StoriesPage extends StatefulWidget {
   const StoriesPage({super.key});
 
   @override
-  State<StoriesPage> createState() => _StoriesPageState();
+  State<StoriesPage> createState() => StoriesPageState();
 }
 
-class _StoriesPageState extends State<StoriesPage> {
+class StoriesPageState extends State<StoriesPage> {
   final ApiService _apiService = ApiService();
   bool _isLoadingStories = true;
   List<Map<String, dynamic>> _stories = [];
@@ -48,13 +48,10 @@ class _StoriesPageState extends State<StoriesPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        _isLoadingStories
-            ? const Center(child: CircularProgressIndicator())
-            : _errorMessage != null
-            ? Center(
+    return _isLoadingStories
+        ? const Center(child: CircularProgressIndicator())
+        : _errorMessage != null
+        ? Center(
                 child: Card(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
@@ -153,28 +150,18 @@ class _StoriesPageState extends State<StoriesPage> {
                     );
                   },
                 ),
-              ),
-        Positioned(
-          right: 16,
-          bottom: ShellOverlayPanel.bottomChromeHeight(context) + 16,
-          child: FloatingActionButton.small(
-            onPressed: () {
-              if (!AuthService.isLoggedIn) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Please log in to create a story'),
-                  ),
-                );
-                return;
-              }
-              _showAddStoryDialog(context);
-            },
-            backgroundColor: AppTheme.darkGreen,
-            child: const Icon(Icons.add, color: Colors.white),
-          ),
-        ),
-      ],
-    );
+              );
+  }
+
+  void create() {
+    if (!mounted) return;
+    if (!AuthService.isLoggedIn) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please log in to create a story')),
+      );
+      return;
+    }
+    _showAddStoryDialog(context);
   }
 
   void _showAddStoryDialog(BuildContext context) {

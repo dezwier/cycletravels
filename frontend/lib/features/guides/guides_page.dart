@@ -11,10 +11,10 @@ class GuidesPage extends StatefulWidget {
   const GuidesPage({super.key});
 
   @override
-  State<GuidesPage> createState() => _GuidesPageState();
+  State<GuidesPage> createState() => GuidesPageState();
 }
 
-class _GuidesPageState extends State<GuidesPage> {
+class GuidesPageState extends State<GuidesPage> {
   final ApiService _apiService = ApiService();
   bool _isLoadingGuides = true;
   List<Map<String, dynamic>> _guides = [];
@@ -48,13 +48,10 @@ class _GuidesPageState extends State<GuidesPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        _isLoadingGuides
-            ? const Center(child: CircularProgressIndicator())
-            : _errorMessage != null
-            ? Center(
+    return _isLoadingGuides
+        ? const Center(child: CircularProgressIndicator())
+        : _errorMessage != null
+        ? Center(
                 child: Card(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
@@ -157,28 +154,18 @@ class _GuidesPageState extends State<GuidesPage> {
                     );
                   },
                 ),
-              ),
-        Positioned(
-          right: 16,
-          bottom: ShellOverlayPanel.bottomChromeHeight(context) + 16,
-          child: FloatingActionButton.small(
-            onPressed: () {
-              if (!AuthService.isLoggedIn) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Please log in to create a guide'),
-                  ),
-                );
-                return;
-              }
-              _showAddGuideDialog(context);
-            },
-            backgroundColor: AppTheme.darkGreen,
-            child: const Icon(Icons.add, color: Colors.white),
-          ),
-        ),
-      ],
-    );
+              );
+  }
+
+  void create() {
+    if (!mounted) return;
+    if (!AuthService.isLoggedIn) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please log in to create a guide')),
+      );
+      return;
+    }
+    _showAddGuideDialog(context);
   }
 
   void _showAddGuideDialog(BuildContext context) {

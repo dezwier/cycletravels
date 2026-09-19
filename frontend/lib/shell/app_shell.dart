@@ -10,7 +10,6 @@ import '../features/stories/stories_page.dart';
 import '../shared/services/api_service.dart';
 import '../shared/services/auth_service.dart';
 import '../shared/services/theme_service.dart';
-import '../widgets/overlay_chrome_button.dart';
 import 'map_bottom_chrome.dart';
 import 'map_top_chrome.dart';
 import 'shell_overlay_panel.dart';
@@ -36,6 +35,9 @@ class _AppShellState extends State<AppShell> {
   int _profileRebuildKey = 0;
   Map<String, dynamic>? _hudProfile;
   final GlobalKey<ConnectPageState> _connectKey = GlobalKey<ConnectPageState>();
+  final GlobalKey<RoutesPageState> _routesKey = GlobalKey<RoutesPageState>();
+  final GlobalKey<StoriesPageState> _storiesKey = GlobalKey<StoriesPageState>();
+  final GlobalKey<GuidesPageState> _guidesKey = GlobalKey<GuidesPageState>();
 
   bool get _anyOverlayOpen =>
       _profileOpen ||
@@ -131,27 +133,29 @@ class _AppShellState extends State<AppShell> {
               if (_communityOpen)
                 ShellOverlayPanel(
                   onClose: _closeOverlays,
-                  leading: OverlayChromeButton(
-                    onPressed: () => _connectKey.currentState?.createTopic(),
-                    icon: Icons.add_rounded,
-                    label: 'New',
-                  ),
+                  onCreate: () => _connectKey.currentState?.createTopic(),
                   child: ConnectPage(key: _connectKey),
                 ),
               if (_routesOpen)
                 ShellOverlayPanel(
+                  opaque: false,
                   onClose: _closeOverlays,
-                  child: const RoutesPage(),
+                  onCreate: () => _routesKey.currentState?.create(),
+                  child: RoutesPage(key: _routesKey),
                 ),
               if (_storiesOpen)
                 ShellOverlayPanel(
+                  opaque: false,
                   onClose: _closeOverlays,
-                  child: const StoriesPage(),
+                  onCreate: () => _storiesKey.currentState?.create(),
+                  child: StoriesPage(key: _storiesKey),
                 ),
               if (_guidesOpen)
                 ShellOverlayPanel(
+                  opaque: false,
                   onClose: _closeOverlays,
-                  child: const GuidesPage(),
+                  onCreate: () => _guidesKey.currentState?.create(),
+                  child: GuidesPage(key: _guidesKey),
                 ),
               if (!_anyOverlayOpen) ...[
                 const MapTopFade(),

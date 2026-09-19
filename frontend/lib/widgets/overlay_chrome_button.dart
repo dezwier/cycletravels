@@ -14,6 +14,7 @@ class OverlayChromeButton extends StatelessWidget {
   });
 
   static const double buttonSize = 54;
+  static const double totalWidth = buttonSize + 8;
   static const double _labelGap = 3;
   static const double _labelHeight = 14;
   static const double totalHeight = buttonSize + _labelGap + _labelHeight;
@@ -57,32 +58,35 @@ class OverlayChromeButton extends StatelessWidget {
       dial = Tooltip(message: tooltip!, child: dial);
     }
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        dial,
-        const SizedBox(height: _labelGap),
-        SizedBox(
-          width: buttonSize + 8,
-          height: _labelHeight,
-          child: Text(
-            label.toUpperCase(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: MapChromeTheme.cream,
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              fontFamily: MapChromeTheme.serifFont,
-              letterSpacing: 0.45,
-              height: 1.1,
-              shadows: [Shadow(blurRadius: 5, color: Color(0xA6000000))],
+    return SizedBox(
+      width: totalWidth,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          dial,
+          const SizedBox(height: _labelGap),
+          SizedBox(
+            width: totalWidth,
+            height: _labelHeight,
+            child: Text(
+              label.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: MapChromeTheme.cream,
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                fontFamily: MapChromeTheme.serifFont,
+                letterSpacing: 0.45,
+                height: 1.1,
+                shadows: [Shadow(blurRadius: 5, color: Color(0xA6000000))],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
