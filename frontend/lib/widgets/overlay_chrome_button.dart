@@ -31,21 +31,21 @@ class OverlayChromeButton extends StatelessWidget {
       shadowColor: Colors.black.withValues(alpha: 0.45),
       shape: CircleBorder(
         side: BorderSide(
-          color: MapChromeTheme.brassRim.withValues(alpha: 0.55),
+          color: MapChromeTheme.chromeBorder,
           width: 1.5,
         ),
       ),
-      color: MapChromeTheme.cream.withValues(alpha: 0.94),
+      color: MapChromeTheme.accent.withValues(alpha: 0.96),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onPressed,
         customBorder: const CircleBorder(),
-        splashColor: MapChromeTheme.parchment.withValues(alpha: 0.35),
-        highlightColor: MapChromeTheme.parchment.withValues(alpha: 0.2),
+        splashColor: MapChromeTheme.cream.withValues(alpha: 0.25),
+        highlightColor: MapChromeTheme.cream.withValues(alpha: 0.12),
         child: SizedBox(
           width: buttonSize,
           height: buttonSize,
-          child: Icon(icon, size: 28, color: MapChromeTheme.brownText),
+          child: Icon(icon, size: 28, color: MapChromeTheme.cream),
         ),
       ),
     );
@@ -72,7 +72,7 @@ class OverlayChromeButton extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              color: MapChromeTheme.mutedGold,
+              color: MapChromeTheme.cream,
               fontSize: 10,
               fontWeight: FontWeight.w600,
               fontFamily: MapChromeTheme.serifFont,

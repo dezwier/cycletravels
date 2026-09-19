@@ -136,18 +136,14 @@ class _GuidesPageState extends State<GuidesPage> {
                 ),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 4,
+                  mainAxisSpacing: 4,
                   childAspectRatio: 1,
                 ),
                 itemCount: _guides.length,
                 itemBuilder: (context, index) {
                   final guide = _guides[index];
-                  return GuideCard(
-                    guide: guide,
-                    onDeleted: _loadGuides,
-                    margin: EdgeInsets.zero,
-                  );
+                  return GuideCard(guide: guide, onDeleted: _loadGuides);
                 },
               ),
             ),

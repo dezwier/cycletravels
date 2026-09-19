@@ -136,18 +136,14 @@ class _StoriesPageState extends State<StoriesPage> {
                 ),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 4,
+                  mainAxisSpacing: 4,
                   childAspectRatio: 1,
                 ),
                 itemCount: _stories.length,
                 itemBuilder: (context, index) {
                   final story = _stories[index];
-                  return StoryCard(
-                    story: story,
-                    onDeleted: _loadStories,
-                    margin: EdgeInsets.zero,
-                  );
+                  return StoryCard(story: story, onDeleted: _loadStories);
                 },
               ),
             ),

@@ -40,7 +40,7 @@ class ZoomSlider extends StatelessWidget {
           quarterTurns: 3,
           child: SliderTheme(
             data: SliderTheme.of(context).copyWith(
-              activeTrackColor: MapChromeTheme.cream,
+              activeTrackColor: MapChromeTheme.accent,
               inactiveTrackColor: Colors.white.withValues(alpha: 0.25),
               thumbColor: MapChromeTheme.cream,
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),

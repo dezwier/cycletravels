@@ -136,18 +136,14 @@ class _RoutesPageState extends State<RoutesPage> {
                 ),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 4,
+                  mainAxisSpacing: 4,
                   childAspectRatio: 1,
                 ),
                 itemCount: _routes.length,
                 itemBuilder: (context, index) {
                   final route = _routes[index];
-                  return RouteCard(
-                    route: route,
-                    onDeleted: _loadRoutes,
-                    margin: EdgeInsets.zero,
-                  );
+                  return RouteCard(route: route, onDeleted: _loadRoutes);
                 },
               ),
             ),

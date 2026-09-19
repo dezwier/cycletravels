@@ -4,7 +4,7 @@ import '../theme/map_chrome_decorations.dart';
 import '../theme/map_chrome_theme.dart';
 import 'map_chrome_insets.dart';
 
-/// Leather bottom entry points: Routes, Stories, Guides.
+/// Dark pastel-green bottom entry points: Routes, Stories, Guides.
 class MapBottomChrome extends StatelessWidget {
   const MapBottomChrome({
     super.key,
@@ -114,11 +114,11 @@ class _NavSeparator extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Color(0x00C2B29A),
-                  Color(0x99C2B29A),
-                  Color(0x8A9A8A74),
-                  Color(0x99C2B29A),
-                  Color(0x00C2B29A),
+                  Color(0x00B5D0C3),
+                  Color(0x99B5D0C3),
+                  Color(0x8A8FB3A2),
+                  Color(0x99B5D0C3),
+                  Color(0x00B5D0C3),
                 ],
                 stops: [0.0, 0.22, 0.5, 0.78, 1.0],
               ),

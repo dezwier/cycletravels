@@ -5,7 +5,7 @@ import '../theme/map_chrome_theme.dart';
 
 enum ChromeFabTone { glass, warm, grey }
 
-/// Circular leather FAB with a brass border.
+/// Circular sage FAB with a light-green rim.
 class ChromeFab extends StatelessWidget {
   const ChromeFab({
     super.key,

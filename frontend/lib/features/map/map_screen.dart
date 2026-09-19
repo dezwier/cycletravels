@@ -9,7 +9,6 @@ import '../../shared/models/geo_bounds.dart';
 import '../../shared/models/osm_poi.dart';
 import '../../shared/services/osm_poi_service.dart';
 import '../../shell/map_chrome_insets.dart';
-import '../../theme/map_chrome_theme.dart';
 import 'map_control_buttons.dart';
 
 class MapScreen extends StatefulWidget {
@@ -101,6 +100,8 @@ class _MapScreenState extends State<MapScreen> {
         ),
       );
       await map.compass.updateSettings(CompassSettings(enabled: false));
+      await map.logo.updateSettings(LogoSettings(enabled: false));
+      await map.attribution.updateSettings(AttributionSettings(enabled: false));
     } catch (_) {
       // Ornaments are best-effort.
     }
@@ -468,13 +469,10 @@ class _MapScreenState extends State<MapScreen> {
               onStyleLoadedListener: _onStyleLoaded,
               onCameraChangeListener: _onCameraChange,
             ),
-            const IgnorePointer(
-              child: ColoredBox(color: MapChromeTheme.mapSandstoneWash),
-            ),
             if (!_styleReady)
               const IgnorePointer(
                 child: ColoredBox(
-                  color: Color(0x66E8DFD4),
+                  color: Color(0x66000000),
                   child: Center(
                     child: SizedBox(
                       width: 28,
