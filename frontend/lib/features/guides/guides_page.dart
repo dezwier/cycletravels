@@ -135,15 +135,15 @@ class _GuidesPageState extends State<GuidesPage> {
                 onRefresh: _loadGuides,
                 child: GridView.builder(
                   padding: EdgeInsets.fromLTRB(
-                    12,
-                    12,
-                    12,
+                    16,
+                    16,
+                    16,
                     ShellOverlayPanel.contentBottomInset(context),
                   ),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
-                    crossAxisSpacing: 4,
-                    mainAxisSpacing: 4,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
                     childAspectRatio: MediaCardShell.catalogAspectRatio,
                   ),
                   itemCount: _guides.length,

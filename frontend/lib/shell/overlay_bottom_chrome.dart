@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/overlay_chrome_button.dart';
+
 /// Bottom action strip for overlay panels.
 class OverlayBottomChrome extends StatelessWidget {
-  const OverlayBottomChrome({super.key, required this.child});
+  const OverlayBottomChrome({super.key, required this.child, this.leading});
 
   final Widget child;
+  final Widget? leading;
 
   static const double rowHeight = 88;
   static const double fadeExtra = 82;
+  static const double _leadingGap = 16;
 
   static double height(BuildContext context) =>
       MediaQuery.paddingOf(context).bottom + rowHeight;
@@ -51,7 +55,20 @@ class OverlayBottomChrome extends StatelessWidget {
               height: rowHeight - 2,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Center(child: child),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (leading != null) ...[
+                      leading!,
+                      const SizedBox(width: _leadingGap),
+                    ],
+                    child,
+                    if (leading != null) ...[
+                      const SizedBox(width: _leadingGap),
+                      const SizedBox(width: OverlayChromeButton.buttonSize + 8),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),
