@@ -37,35 +37,24 @@ class ProfileContentSection extends StatelessWidget {
       content = const Center(
         child: Padding(
           padding: EdgeInsets.all(16.0),
-          child: CircularProgressIndicator(
-            color: AppTheme.darkGreen,
-          ),
+          child: CircularProgressIndicator(color: AppTheme.darkGreen),
         ),
       );
     } else if (items.isEmpty) {
       content = Card(
         elevation: 2,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         color: cardColor,
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Center(
             child: Column(
               children: [
-                Icon(
-                  emptyIcon,
-                  size: 48,
-                  color: textSecondaryColor,
-                ),
-                const SizedBox(height: 8),
+                Icon(emptyIcon, size: 28, color: textSecondaryColor),
+                const SizedBox(height: 4),
                 Text(
                   emptyMessage,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: textSecondaryColor,
-                  ),
+                  style: TextStyle(fontSize: 13, color: textSecondaryColor),
                 ),
               ],
             ),
@@ -83,14 +72,12 @@ class ProfileContentSection extends StatelessWidget {
           childAspectRatio: 1,
         ),
         itemCount: items.length,
-        itemBuilder: (context, index) => itemBuilder(context, items[index], index),
+        itemBuilder: (context, index) =>
+            itemBuilder(context, items[index], index),
       );
     }
 
-    return ProfileSectionWrapper(
-      title: title,
-      child: content,
-    );
+    return ProfileSectionWrapper(title: title, child: content);
   }
 }
 
@@ -198,4 +185,3 @@ class ProfileGuidesSection extends StatelessWidget {
     );
   }
 }
-

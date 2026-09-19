@@ -3,6 +3,7 @@ import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/widgets/route_card.dart';
+import '../../shell/shell_overlay_panel.dart';
 import 'route_create_form.dart';
 
 class RoutesPage extends StatefulWidget {
@@ -47,14 +48,22 @@ class _RoutesPageState extends State<RoutesPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: _isLoadingRoutes
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
-              ? Center(
+          ? Center(
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.error_outline, size: 64, color: Colors.red),
+                      const Icon(
+                        Icons.error_outline,
+                        size: 64,
+                        color: Colors.red,
+                      ),
                       const SizedBox(height: 16),
                       Text(
                         'Error loading routes',
@@ -66,12 +75,14 @@ class _RoutesPageState extends State<RoutesPage> {
                       ),
                       const SizedBox(height: 8),
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 32.0),
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
                         child: Text(
                           _errorMessage!,
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.7),
                           ),
                         ),
                       ),
@@ -82,63 +93,83 @@ class _RoutesPageState extends State<RoutesPage> {
                       ),
                     ],
                   ),
-                )
-              : _routes.isEmpty
-                  ? const Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.route, size: 80, color: AppTheme.darkGreen),
-                          SizedBox(height: 16),
-                          Text(
-                            'Cycling Routes',
-                            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                          ),
-                          SizedBox(height: 8),
-                          Text('Discover amazing cycling routes'),
-                          SizedBox(height: 16),
-                          Text(
-                            'No routes yet',
-                            style: TextStyle(fontSize: 16, color: Colors.grey),
-                          ),
-                        ],
-                      ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _loadRoutes,
-                      child: GridView.builder(
-                        padding: const EdgeInsets.all(16.0),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                          childAspectRatio: 1,
-                        ),
-                        itemCount: _routes.length,
-                        itemBuilder: (context, index) {
-                          final route = _routes[index];
-                          return RouteCard(
-                            route: route,
-                            onDeleted: _loadRoutes,
-                            margin: EdgeInsets.zero,
-                          );
-                        },
-                      ),
-                    ),
-      floatingActionButton: FloatingActionButton.small(
-        onPressed: () {
-          if (!AuthService.isLoggedIn) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Please log in to create a route'),
+                ),
               ),
-            );
-            return;
-          }
-          _showAddRouteDialog(context);
-        },
-        backgroundColor: AppTheme.darkGreen,
-        child: const Icon(Icons.add, color: Colors.white),
+            )
+          : _routes.isEmpty
+          ? Center(
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: const [
+                      Icon(Icons.route, size: 80, color: AppTheme.darkGreen),
+                      SizedBox(height: 16),
+                      Text(
+                        'Cycling Routes',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      SizedBox(height: 8),
+                      Text('Discover amazing cycling routes'),
+                      SizedBox(height: 16),
+                      Text(
+                        'No routes yet',
+                        style: TextStyle(fontSize: 16, color: Colors.grey),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: _loadRoutes,
+              child: GridView.builder(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  16,
+                  16,
+                  ShellOverlayPanel.contentBottomInset(context),
+                ),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 1,
+                ),
+                itemCount: _routes.length,
+                itemBuilder: (context, index) {
+                  final route = _routes[index];
+                  return RouteCard(
+                    route: route,
+                    onDeleted: _loadRoutes,
+                    margin: EdgeInsets.zero,
+                  );
+                },
+              ),
+            ),
+      floatingActionButton: Padding(
+        padding: EdgeInsets.only(
+          bottom: ShellOverlayPanel.bottomChromeHeight(context),
+        ),
+        child: FloatingActionButton.small(
+          onPressed: () {
+            if (!AuthService.isLoggedIn) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Please log in to create a route'),
+                ),
+              );
+              return;
+            }
+            _showAddRouteDialog(context);
+          },
+          backgroundColor: AppTheme.darkGreen,
+          child: const Icon(Icons.add, color: Colors.white),
+        ),
       ),
     );
   }

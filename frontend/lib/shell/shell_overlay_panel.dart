@@ -23,39 +23,35 @@ class ShellOverlayPanel extends StatelessWidget {
   static double bottomChromeHeight(BuildContext context) =>
       OverlayBottomChrome.height(context);
 
+  /// Scroll padding so list content can clear the Close strip.
+  static double contentBottomInset(BuildContext context) =>
+      bottomChromeHeight(context) + 24;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final media = MediaQuery.of(context);
-    final extraBottom = OverlayBottomChrome.height(context);
 
     return ShellOverlayScope(
       onClose: onClose,
       opaque: opaque,
       child: Material(
         color: opaque ? theme.scaffoldBackgroundColor : Colors.transparent,
-        child: MediaQuery(
-          data: media.copyWith(
-            padding: media.padding.copyWith(bottom: extraBottom),
-            viewPadding: media.viewPadding.copyWith(bottom: extraBottom),
-          ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (!opaque)
-                const Positioned.fill(
-                  child: ColoredBox(color: Color(0x8A000000)),
-                ),
-              SafeArea(bottom: false, child: child),
-              OverlayBottomChrome(
-                child: OverlayChromeButton(
-                  onPressed: onClose,
-                  icon: Icons.close_rounded,
-                  label: 'Close',
-                ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (!opaque)
+              const Positioned.fill(
+                child: ColoredBox(color: Color(0x8A000000)),
               ),
-            ],
-          ),
+            SafeArea(bottom: false, child: child),
+            OverlayBottomChrome(
+              child: OverlayChromeButton(
+                onPressed: onClose,
+                icon: Icons.close_rounded,
+                label: 'Close',
+              ),
+            ),
+          ],
         ),
       ),
     );

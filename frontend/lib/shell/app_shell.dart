@@ -12,7 +12,6 @@ import '../shared/services/auth_service.dart';
 import '../shared/services/theme_service.dart';
 import 'map_bottom_chrome.dart';
 import 'map_top_chrome.dart';
-import 'profile_settings_bar.dart';
 import 'shell_overlay_panel.dart';
 
 class AppShell extends StatefulWidget {
@@ -103,8 +102,8 @@ class _AppShellState extends State<AppShell> {
         if (!didPop) _closeOverlays();
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: _anyOverlayOpen &&
-                Theme.of(context).brightness == Brightness.light
+        value:
+            _anyOverlayOpen && Theme.of(context).brightness == Brightness.light
             ? SystemUiOverlayStyle.dark
             : SystemUiOverlayStyle.light,
         child: Scaffold(
@@ -113,27 +112,18 @@ class _AppShellState extends State<AppShell> {
           body: Stack(
             fit: StackFit.expand,
             children: [
-              MapScreen(showControls: !_anyOverlayOpen),
+              MapScreen(
+                showControls: !_anyOverlayOpen,
+                freezeGestures: _anyOverlayOpen,
+              ),
               if (_profileOpen)
                 ShellOverlayPanel(
                   onClose: _closeOverlays,
-                  child: Column(
-                    children: [
-                      ProfileSettingsBar(
-                        themeService: widget.themeService,
-                      ),
-                      Expanded(
-                        child: ProfilePage(
-                          key: ValueKey(_profileRebuildKey),
-                          themeService: widget.themeService,
-                          onAuthSuccess: _onAuthChanged,
-                        ),
-                      ),
-                      ProfileSettingsFooter(onLogout: () {
-                        _onAuthChanged();
-                        _closeOverlays();
-                      }),
-                    ],
+                  child: ProfilePage(
+                    key: ValueKey(_profileRebuildKey),
+                    themeService: widget.themeService,
+                    onAuthSuccess: _onAuthChanged,
+                    onLogout: _onAuthChanged,
                   ),
                 ),
               if (_communityOpen)
@@ -143,16 +133,19 @@ class _AppShellState extends State<AppShell> {
                 ),
               if (_routesOpen)
                 ShellOverlayPanel(
+                  opaque: false,
                   onClose: _closeOverlays,
                   child: const RoutesPage(),
                 ),
               if (_storiesOpen)
                 ShellOverlayPanel(
+                  opaque: false,
                   onClose: _closeOverlays,
                   child: const StoriesPage(),
                 ),
               if (_guidesOpen)
                 ShellOverlayPanel(
+                  opaque: false,
                   onClose: _closeOverlays,
                   child: const GuidesPage(),
                 ),

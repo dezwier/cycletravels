@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
 import '../../core/config/map_config.dart';
+import '../../core/config/mapbox_basemap_config.dart';
 import '../../shared/models/geo_bounds.dart';
 import '../../shared/models/osm_poi.dart';
 import '../../shared/services/osm_poi_service.dart';
@@ -15,9 +16,11 @@ class MapScreen extends StatefulWidget {
   const MapScreen({
     super.key,
     this.showControls = true,
+    this.freezeGestures = false,
   });
 
   final bool showControls;
+  final bool freezeGestures;
 
   @override
   State<MapScreen> createState() => _MapScreenState();
@@ -35,6 +38,12 @@ class _MapScreenState extends State<MapScreen> {
   double? _mapHeight;
   bool _styleReady = false;
   Brightness? _appliedBrightness;
+  ViewportState _viewport = CameraViewportState(
+    center: Point(
+      coordinates: Position(MapConfig.initialLng, MapConfig.initialLat),
+    ),
+    zoom: MapConfig.initialZoom,
+  );
 
   List<OsmPoi> _displayedPois = [];
   final Map<String, OsmPoi> _poisByAnnotationId = {};
@@ -60,11 +69,7 @@ class _MapScreenState extends State<MapScreen> {
       'icon': Icons.forest,
       'color': Color.fromARGB(255, 46, 125, 50),
     },
-    'water': {
-      'label': 'Water',
-      'icon': Icons.water_drop,
-      'color': Colors.blue,
-    },
+    'water': {'label': 'Water', 'icon': Icons.water_drop, 'color': Colors.blue},
     'viewpoint': {
       'label': 'Viewpoint',
       'icon': Icons.camera_alt,
@@ -81,18 +86,60 @@ class _MapScreenState extends State<MapScreen> {
 
   Future<void> _onMapCreated(MapboxMap map) async {
     _map = map;
+    final scaleBottom = MapChromeInsets.fabBottom(context);
+    if (mounted) {
+      setState(() => _viewport = const IdleViewportState());
+    }
+    await _applyGestureMode();
     try {
-      await map.gestures.updateSettings(
-        GesturesSettings(rotateEnabled: false, pitchEnabled: false),
+      await map.scaleBar.updateSettings(
+        ScaleBarSettings(
+          enabled: true,
+          position: OrnamentPosition.BOTTOM_LEFT,
+          marginBottom: scaleBottom,
+          marginLeft: 12,
+        ),
       );
+      await map.compass.updateSettings(CompassSettings(enabled: false));
     } catch (_) {
-      // Gesture settings are best-effort; the map still works.
+      // Ornaments are best-effort.
     }
     _poiManager = await map.annotations.createCircleAnnotationManager();
     await _poiManager!.setCircleRadius(7.0);
     await _poiManager!.setCircleStrokeWidth(2.0);
     await _poiManager!.setCircleStrokeColor(Colors.white.toARGB32());
     _poiTapCancelable = _poiManager!.tapEvents(onTap: _onPoiAnnotationTap);
+  }
+
+  @override
+  void didUpdateWidget(covariant MapScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.freezeGestures != widget.freezeGestures) {
+      _applyGestureMode();
+    }
+  }
+
+  Future<void> _applyGestureMode() async {
+    final map = _map;
+    if (map == null) return;
+    final locked = widget.freezeGestures;
+    try {
+      await map.gestures.updateSettings(
+        GesturesSettings(
+          rotateEnabled: false,
+          pitchEnabled: false,
+          scrollEnabled: !locked,
+          pinchToZoomEnabled: !locked,
+          pinchPanEnabled: !locked,
+          doubleTapToZoomInEnabled: !locked,
+          doubleTouchToZoomOutEnabled: !locked,
+          quickZoomEnabled: !locked,
+          simultaneousRotateAndPinchToZoomEnabled: false,
+        ),
+      );
+    } catch (_) {
+      // Gesture settings are best-effort; the map still works.
+    }
   }
 
   @override
@@ -117,10 +164,7 @@ class _MapScreenState extends State<MapScreen> {
     if (map == null) return;
     _appliedBrightness = brightness;
     try {
-      await map.style.setStyleImportConfigProperties('basemap', {
-        'lightPreset': brightness == Brightness.dark ? 'dusk' : 'day',
-        'show3dObjects': false,
-      });
+      await MapboxBasemapConfig.apply(map, brightness: brightness);
     } catch (_) {
       // Standard import config is optional.
     }
@@ -210,7 +254,9 @@ class _MapScreenState extends State<MapScreen> {
     final active = _activeCategories;
     if (active.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enable at least one POI category')),
+        const SnackBar(
+          content: Text('Please enable at least one POI category'),
+        ),
       );
       return;
     }
@@ -223,11 +269,7 @@ class _MapScreenState extends State<MapScreen> {
         useCache: false,
       );
       if (!mounted) return;
-      _poiService.cachePois(
-        bounds: bounds,
-        categories: active,
-        pois: pois,
-      );
+      _poiService.cachePois(bounds: bounds, categories: active, pois: pois);
       setState(() {
         _useCacheOnly = true;
         _isDownloadingPois = false;
@@ -236,7 +278,9 @@ class _MapScreenState extends State<MapScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Downloaded ${pois.length} POIs. Now loading from cache.'),
+          content: Text(
+            'Downloaded ${pois.length} POIs. Now loading from cache.',
+          ),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -379,8 +423,9 @@ class _MapScreenState extends State<MapScreen> {
             Text(
               'Coordinates: ${poi.position.latitude.toStringAsFixed(6)}, ${poi.position.longitude.toStringAsFixed(6)}',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).textTheme.bodySmall?.color
-                    ?.withValues(alpha: 0.6),
+                color: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.color?.withValues(alpha: 0.6),
               ),
             ),
           ],
@@ -418,15 +463,7 @@ class _MapScreenState extends State<MapScreen> {
             MapWidget(
               key: const ValueKey('cycle_travels_map'),
               styleUri: MapboxStyles.STANDARD,
-              viewport: CameraViewportState(
-                center: Point(
-                  coordinates: Position(
-                    MapConfig.initialLng,
-                    MapConfig.initialLat,
-                  ),
-                ),
-                zoom: MapConfig.initialZoom,
-              ),
+              viewport: _viewport,
               onMapCreated: _onMapCreated,
               onStyleLoadedListener: _onStyleLoaded,
               onCameraChangeListener: _onCameraChange,
@@ -518,8 +555,9 @@ class _MapScreenState extends State<MapScreen> {
                 onZoomChanged: _setZoom,
                 leadingActions: [
                   PoiDownloadFab(
-                    onPressed:
-                        _isDownloadingPois ? null : _downloadPoisForCurrentView,
+                    onPressed: _isDownloadingPois
+                        ? null
+                        : _downloadPoisForCurrentView,
                     busy: _isDownloadingPois,
                     cached: _useCacheOnly,
                   ),
