@@ -90,14 +90,16 @@ class _YearChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Material(
-      color: selected ? color : Colors.transparent,
-      borderRadius: BorderRadius.circular(14),
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
+            color: selected
+                ? color
+                : (isDark ? Colors.white10 : const Color(0xFFF2F2F2)),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected

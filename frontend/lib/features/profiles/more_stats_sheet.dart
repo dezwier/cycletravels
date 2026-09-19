@@ -117,7 +117,10 @@ class MoreStatsSheet extends StatelessWidget {
                         ],
                       ),
                       padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
-                      child: RideHeatmap(heatmaps: stats.charts.heatmaps),
+                      child: RideHeatmap(
+                        series: stats.charts.years,
+                        heatmaps: stats.charts.heatmaps,
+                      ),
                     ),
                   ],
                 ),
