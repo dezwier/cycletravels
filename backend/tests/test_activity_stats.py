@@ -34,10 +34,7 @@ def test_empty_stats():
     assert payload["this_year"]["km"] == 0
     assert payload["charts"]["years"] == []
     assert payload["charts"]["today_doy"] == 262
-    assert payload["charts"]["heatmap"]["start"] == "2026-01-01"
-    assert payload["charts"]["heatmap"]["cells"][0] == 0.0
-    assert payload["charts"]["heatmap"]["cells"][261] == 0.0
-    assert payload["charts"]["heatmap"]["cells"][262] is None
+    assert payload["charts"]["heatmaps"] == []
 
 
 def test_year_split_and_all_time_includes_undated():
@@ -90,18 +87,21 @@ def test_cumulative_km_at_today_and_this_year_flattens():
     assert years[2025]["cumulative_km"][364] == 50.0
 
 
-def test_heatmap_current_year_only_future_null():
+def test_heatmap_per_year_and_future_null_only_this_year():
     today = datetime(2026, 9, 19).date()
     rides = [
         _ride(datetime(2026, 1, 1), distance_m=12500),
         _ride(datetime(2026, 1, 1), distance_m=7500),
         _ride(datetime(2025, 9, 19), distance_m=50000),
     ]
-    cells = build_stats(rides, today=today)["charts"]["heatmap"]["cells"]
-    assert cells[0] == 20.0
-    assert cells[261] == 0.0
-    assert cells[262] is None
-    assert len(cells) == 365
+    heatmaps = {row["year"]: row for row in build_stats(rides, today=today)["charts"]["heatmaps"]}
+    assert heatmaps[2026]["cells"][0] == 20.0
+    assert heatmaps[2026]["cells"][261] == 0.0
+    assert heatmaps[2026]["cells"][262] is None
+    assert len(heatmaps[2026]["cells"]) == 365
+    assert heatmaps[2025]["cells"][261] == 50.0
+    assert heatmaps[2025]["cells"][262] == 0.0
+    assert None not in heatmaps[2025]["cells"]
 
 
 def test_country_lookup_brussels():
