@@ -20,7 +20,7 @@ class ProfileApiService extends BaseApiService {
       );
       
       if (response.statusCode == 201) {
-        return jsonDecode(response.body) as Map<String, dynamic>;
+        return _unwrapAuth(jsonDecode(response.body) as Map<String, dynamic>);
       } else {
         throw handleError(response, 'create profile');
       }
@@ -46,7 +46,7 @@ class ProfileApiService extends BaseApiService {
       );
       
       if (response.statusCode == 200) {
-        return jsonDecode(response.body) as Map<String, dynamic>;
+        return _unwrapAuth(jsonDecode(response.body) as Map<String, dynamic>);
       } else {
         try {
           final error = jsonDecode(response.body);
@@ -122,5 +122,18 @@ class ProfileApiService extends BaseApiService {
       throw handleNetworkError(e);
     }
   }
+}
+
+Map<String, dynamic> _unwrapAuth(Map<String, dynamic> body) {
+  final token = body['access_token'];
+  final profile = body['profile'];
+  if (profile is Map<String, dynamic>) {
+    return {
+      ...profile,
+      if (token != null) 'access_token': token,
+      if (body['token_type'] != null) 'token_type': body['token_type'],
+    };
+  }
+  return body;
 }
 

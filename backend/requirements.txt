@@ -9,4 +9,7 @@ passlib[bcrypt]
 python-jose[cryptography]
 httpx
 python-multipart
+cryptography
+boto3
+gpxpy
 

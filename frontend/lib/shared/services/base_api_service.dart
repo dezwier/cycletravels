@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../core/config/app_config.dart';
+import 'auth_service.dart';
 
 /// Base class for API services with common functionality
 abstract class BaseApiService {
@@ -8,6 +9,24 @@ abstract class BaseApiService {
     // Use the configured base URL from AppConfig
     // This will automatically use Railway URL if useRailway is true
     return AppConfig.baseUrl;
+  }
+
+  static Map<String, String> jsonHeaders() {
+    final headers = <String, String>{'Content-Type': 'application/json'};
+    final token = AuthService.accessToken;
+    if (token != null && token.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $token';
+    }
+    return headers;
+  }
+
+  static Map<String, String> authHeaders() {
+    final headers = <String, String>{};
+    final token = AuthService.accessToken;
+    if (token != null && token.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $token';
+    }
+    return headers;
   }
 
   /// Handle common HTTP errors and throw appropriate exceptions
@@ -41,4 +60,3 @@ abstract class BaseApiService {
     return Exception('Network error: $e');
   }
 }
-

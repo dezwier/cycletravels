@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
-from app.api.v1 import profiles, routes, guides, stories, images, forums
+from app.api.v1 import profiles, routes, guides, stories, images, forums, integrations, activities
 from app.core.config import settings
 from app.startup import init_db
 import logging
@@ -26,8 +26,11 @@ async def lifespan(app: FastAPI):
         upload_path = Path(settings.IMAGE_STORAGE_PATH)
         upload_path.mkdir(parents=True, exist_ok=True)
         logger.info(f"Image upload directory initialized at: {upload_path.absolute()}")
+        gpx_path = Path(settings.GPX_STORAGE_PATH)
+        gpx_path.mkdir(parents=True, exist_ok=True)
+        logger.info(f"GPX storage directory initialized at: {gpx_path.absolute()}")
     except Exception as e:
-        logger.warning(f"Failed to create image upload directory: {e}")
+        logger.warning(f"Failed to create storage directories: {e}")
     
     yield
     # Cleanup if needed (nothing for now)
@@ -59,4 +62,6 @@ app.include_router(guides.router, prefix=settings.API_V1_STR, tags=["guides"])
 app.include_router(stories.router, prefix=settings.API_V1_STR, tags=["stories"])
 app.include_router(images.router, prefix=settings.API_V1_STR, tags=["images"])
 app.include_router(forums.router, prefix=settings.API_V1_STR, tags=["forums"])
+app.include_router(integrations.router, prefix=settings.API_V1_STR, tags=["integrations"])
+app.include_router(activities.router, prefix=settings.API_V1_STR, tags=["activities"])
 

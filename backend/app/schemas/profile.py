@@ -54,3 +54,9 @@ class Profile(ProfileBase):
 
     class Config:
         from_attributes = True
+
+
+class AuthResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    profile: Profile

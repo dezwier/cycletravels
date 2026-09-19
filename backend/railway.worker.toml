@@ -1,0 +1,12 @@
+# Railway activity-sync worker service.
+# In Railway dashboard: add a worker service with config file path backend/railway.worker.toml
+#
+# Share DATABASE_URL, SECRET_KEY, S3_*, and STRAVA_* with the web service.
+
+[build]
+builder = "NIXPACKS"
+
+[deploy]
+startCommand = "python -m app.workers.activity_sync_worker"
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10
