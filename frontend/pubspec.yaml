@@ -35,7 +35,6 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   http: ^1.5.0
-  latlong2: ^0.9.1
   mapbox_maps_flutter: 2.26.0
   geolocator: ^13.0.1
   flutter_markdown: ^0.6.18
