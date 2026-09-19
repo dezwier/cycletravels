@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
+import '../../shell/shell_overlay_panel.dart';
 import '../profiles/widgets/profile_section_wrapper.dart';
 import 'topic_create_form.dart';
 import 'topic_messages_page.dart';
@@ -19,8 +20,10 @@ class _ConnectPageState extends State<ConnectPage> {
   List<Map<String, dynamic>> _forums = [];
   String? _errorMessage;
   Map<String, bool> _expandedForums = {}; // Track which forums are expanded
-  Map<String, List<Map<String, dynamic>>> _forumTopics = {}; // Cache topics for each forum
-  Map<String, bool> _loadingTopics = {}; // Track which forums are loading topics
+  Map<String, List<Map<String, dynamic>>> _forumTopics =
+      {}; // Cache topics for each forum
+  Map<String, bool> _loadingTopics =
+      {}; // Track which forums are loading topics
   bool _isLoadingRecentTopics = true;
   List<Map<String, dynamic>> _recentTopics = [];
   Map<String, Color> _forumColorMap = {}; // Map forum titles to unique colors
@@ -103,7 +106,7 @@ class _ConnectPageState extends State<ConnectPage> {
         uniqueForumTitles.add(title);
       }
     }
-    
+
     _assignColorsToForums(uniqueForumTitles);
   }
 
@@ -116,9 +119,12 @@ class _ConnectPageState extends State<ConnectPage> {
         uniqueForumTitles.add(forumTitle);
       }
     }
-    
+
     // Merge with existing forums and reassign all colors consistently
-    final allForumTitles = <String>{..._forumColorMap.keys, ...uniqueForumTitles};
+    final allForumTitles = <String>{
+      ..._forumColorMap.keys,
+      ...uniqueForumTitles,
+    };
     if (allForumTitles.isNotEmpty) {
       _assignColorsToForums(allForumTitles);
     }
@@ -126,7 +132,8 @@ class _ConnectPageState extends State<ConnectPage> {
 
   void _assignColorsToForums(Set<String> forumTitles) {
     // Sort forums by title to ensure consistent color assignment
-    final sortedTitles = forumTitles.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final sortedTitles = forumTitles.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
 
     final colors = [
       AppTheme.darkGreen,
@@ -157,416 +164,668 @@ class _ConnectPageState extends State<ConnectPage> {
       body: _isLoadingForums
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.error_outline, size: 64, color: Colors.red),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Error loading forums',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w500,
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 32.0),
-                        child: Text(
-                          _errorMessage!,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: _loadForums,
-                        child: const Text('Retry'),
-                      ),
-                    ],
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.error_outline, size: 64, color: Colors.red),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Error loading forums',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w500,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                   ),
-                )
-              : RefreshIndicator(
-                  onRefresh: () async {
-                    await _loadForums();
-                    await _loadRecentTopics();
-                  },
-                  child: SingleChildScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(12.0),
-                    child: Column(
-                      children: [
-                        ProfileSectionWrapper(
-                          title: 'Recent Topics',
-                          child: Card(
-                            elevation: 2,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            color: isDark ? Colors.grey[900] : Colors.grey[100],
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-                              child: _isLoadingRecentTopics
-                                  ? const Padding(
-                                      padding: EdgeInsets.symmetric(vertical: 16.0),
-                                      child: Center(
-                                        child: SizedBox(
-                                          width: 20,
-                                          height: 20,
-                                          child: CircularProgressIndicator(strokeWidth: 2),
-                                        ),
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32.0),
+                    child: Text(
+                      _errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: _loadForums,
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: () async {
+                await _loadForums();
+                await _loadRecentTopics();
+              },
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                  12,
+                  12,
+                  12,
+                  ShellOverlayPanel.contentBottomInset(context),
+                ),
+                child: Column(
+                  children: [
+                    ProfileSectionWrapper(
+                      title: 'Recent Topics',
+                      child: Card(
+                        elevation: 2,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        color: isDark ? Colors.grey[900] : Colors.grey[100],
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16.0,
+                            vertical: 8.0,
+                          ),
+                          child: _isLoadingRecentTopics
+                              ? const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 16.0),
+                                  child: Center(
+                                    child: SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
                                       ),
-                                    )
-                                  : _recentTopics.isEmpty
-                                      ? Padding(
-                                          padding: const EdgeInsets.symmetric(vertical: 16.0),
-                                          child: Text(
-                                            'No recent topics',
-                                            style: TextStyle(
-                                              fontSize: 14,
-                                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                                            ),
-                                          ),
-                                        )
-                                  : Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: _recentTopics.asMap().entries.map((entry) {
-                                        final index = entry.key;
-                                        final topic = entry.value;
-                                        final topicId = topic['id'] as String? ?? '';
-                                        final topicTitle = topic['title'] as String? ?? 'Untitled';
-                                        final forumTitle = topic['forum_title'] as String? ?? 'Unknown Forum';
-                                        final messageCount = topic['message_count'] as int? ?? 0;
-                                        final forumColor = _getForumLabelColor(forumTitle);
+                                    ),
+                                  ),
+                                )
+                              : _recentTopics.isEmpty
+                              ? Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 16.0,
+                                  ),
+                                  child: Text(
+                                    'No recent topics',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withValues(alpha: 0.7),
+                                    ),
+                                  ),
+                                )
+                              : Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: _recentTopics.asMap().entries.map((
+                                    entry,
+                                  ) {
+                                    final index = entry.key;
+                                    final topic = entry.value;
+                                    final topicId =
+                                        topic['id'] as String? ?? '';
+                                    final topicTitle =
+                                        topic['title'] as String? ?? 'Untitled';
+                                    final forumTitle =
+                                        topic['forum_title'] as String? ??
+                                        'Unknown Forum';
+                                    final messageCount =
+                                        topic['message_count'] as int? ?? 0;
+                                    final forumColor = _getForumLabelColor(
+                                      forumTitle,
+                                    );
 
-                                        return Column(
-                                          children: [
-                                            if (index > 0)
-                                              Divider(
-                                                height: 1,
-                                                thickness: 1,
-                                                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.12),
-                                              ),
-                                            InkWell(
-                                              onTap: () {
-                                                Navigator.of(context).push(
-                                                  PageRouteBuilder(
-                                                    pageBuilder: (context, animation, secondaryAnimation) =>
-                                                        TopicMessagesPage(
+                                    return Column(
+                                      children: [
+                                        if (index > 0)
+                                          Divider(
+                                            height: 1,
+                                            thickness: 1,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurface
+                                                .withValues(alpha: 0.12),
+                                          ),
+                                        InkWell(
+                                          onTap: () {
+                                            Navigator.of(context).push(
+                                              PageRouteBuilder(
+                                                pageBuilder:
+                                                    (
+                                                      context,
+                                                      animation,
+                                                      secondaryAnimation,
+                                                    ) => TopicMessagesPage(
                                                       topicId: topicId,
                                                       topicTitle: topicTitle,
                                                     ),
-                                                    transitionsBuilder: (context, animation, secondaryAnimation, child) {
-                                                      const begin = Offset(1.0, 0.0);
+                                                transitionsBuilder:
+                                                    (
+                                                      context,
+                                                      animation,
+                                                      secondaryAnimation,
+                                                      child,
+                                                    ) {
+                                                      const begin = Offset(
+                                                        1.0,
+                                                        0.0,
+                                                      );
                                                       const end = Offset.zero;
                                                       const curve = Curves.ease;
 
-                                                      var tween = Tween(begin: begin, end: end).chain(
-                                                        CurveTween(curve: curve),
-                                                      );
+                                                      var tween =
+                                                          Tween(
+                                                            begin: begin,
+                                                            end: end,
+                                                          ).chain(
+                                                            CurveTween(
+                                                              curve: curve,
+                                                            ),
+                                                          );
 
                                                       return SlideTransition(
-                                                        position: animation.drive(tween),
+                                                        position: animation
+                                                            .drive(tween),
                                                         child: child,
                                                       );
                                                     },
+                                              ),
+                                            );
+                                          },
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 8.0,
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Row(
+                                                    children: [
+                                                      Flexible(
+                                                        child: Text(
+                                                          topicTitle,
+                                                          style: TextStyle(
+                                                            fontSize: 15,
+                                                            fontWeight:
+                                                                FontWeight.w500,
+                                                            color: isDark
+                                                                ? Colors.white
+                                                                : Colors
+                                                                      .black87,
+                                                          ),
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                        ),
+                                                      ),
+                                                      const SizedBox(width: 8),
+                                                      Container(
+                                                        padding:
+                                                            const EdgeInsets.symmetric(
+                                                              horizontal: 8,
+                                                              vertical: 4,
+                                                            ),
+                                                        decoration: BoxDecoration(
+                                                          color: forumColor
+                                                              .withValues(
+                                                                alpha: 0.2,
+                                                              ),
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                12,
+                                                              ),
+                                                        ),
+                                                        child: Text(
+                                                          forumTitle,
+                                                          style: TextStyle(
+                                                            fontSize: 11,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                            color: forumColor,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
                                                   ),
-                                                );
-                                              },
-                                              borderRadius: BorderRadius.circular(8),
-                                              child: Padding(
-                                                padding: const EdgeInsets.symmetric(vertical: 8.0),
-                                                child: Row(
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Container(
+                                                  constraints:
+                                                      const BoxConstraints(
+                                                        minWidth: 20,
+                                                        minHeight: 20,
+                                                      ),
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 6,
+                                                        vertical: 2,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .onSurface
+                                                        .withValues(alpha: 0.1),
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                  child: Center(
+                                                    child: Text(
+                                                      '$messageCount',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: Theme.of(context)
+                                                            .colorScheme
+                                                            .onSurface
+                                                            .withValues(
+                                                              alpha: 0.7,
+                                                            ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  }).toList(),
+                                ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ProfileSectionWrapper(
+                      title: 'All Forums',
+                      child: Card(
+                        elevation: 2,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        color: isDark ? Colors.grey[900] : Colors.grey[100],
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16.0,
+                            vertical: 8.0,
+                          ),
+                          child: _forums.isEmpty
+                              ? Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 16.0,
+                                  ),
+                                  child: Text(
+                                    'No forums available',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withValues(alpha: 0.7),
+                                    ),
+                                  ),
+                                )
+                              : Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: _forums.asMap().entries.map((
+                                    entry,
+                                  ) {
+                                    final index = entry.key;
+                                    final forum = entry.value;
+                                    final forumId =
+                                        forum['id'] as String? ?? '';
+                                    final title =
+                                        forum['title'] as String? ?? 'Untitled';
+                                    final description =
+                                        forum['description'] as String?;
+                                    final isExpanded =
+                                        _expandedForums[forumId] ?? false;
+                                    final topics = _forumTopics[forumId] ?? [];
+                                    final isLoadingTopics =
+                                        _loadingTopics[forumId] ?? false;
+
+                                    return Column(
+                                      children: [
+                                        if (index > 0)
+                                          Divider(
+                                            height: 1,
+                                            thickness: 1,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurface
+                                                .withValues(alpha: 0.12),
+                                          ),
+                                        InkWell(
+                                          onTap: () {
+                                            setState(() {
+                                              _expandedForums[forumId] =
+                                                  !isExpanded;
+                                              // Load topics if not already loaded
+                                              if (!isExpanded &&
+                                                  !_forumTopics.containsKey(
+                                                    forumId,
+                                                  )) {
+                                                _loadTopicsForForum(forumId);
+                                              }
+                                            });
+                                          },
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 8.0,
+                                            ),
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
                                                   children: [
                                                     Expanded(
-                                                      child: Row(
+                                                      child: Column(
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .start,
                                                         children: [
-                                                          Flexible(
-                                                            child: Text(
-                                                              topicTitle,
-                                                              style: TextStyle(
-                                                                fontSize: 15,
-                                                                fontWeight: FontWeight.w500,
-                                                                color: isDark ? Colors.white : Colors.black87,
-                                                              ),
-                                                              overflow: TextOverflow.ellipsis,
+                                                          Text(
+                                                            title,
+                                                            style: TextStyle(
+                                                              fontSize: 16,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                              color: isDark
+                                                                  ? Colors.white
+                                                                  : Colors
+                                                                        .black87,
                                                             ),
                                                           ),
-                                                          const SizedBox(width: 8),
-                                                          Container(
-                                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                                            decoration: BoxDecoration(
-                                                              color: forumColor.withValues(alpha: 0.2),
-                                                              borderRadius: BorderRadius.circular(12),
+                                                          if (description !=
+                                                                  null &&
+                                                              description
+                                                                  .isNotEmpty) ...[
+                                                            const SizedBox(
+                                                              height: 4,
                                                             ),
-                                                            child: Text(
-                                                              forumTitle,
+                                                            Text(
+                                                              description,
                                                               style: TextStyle(
-                                                                fontSize: 11,
-                                                                fontWeight: FontWeight.w600,
-                                                                color: forumColor,
+                                                                fontSize: 13,
+                                                                color:
+                                                                    Theme.of(
+                                                                          context,
+                                                                        )
+                                                                        .colorScheme
+                                                                        .onSurface
+                                                                        .withValues(
+                                                                          alpha:
+                                                                              0.7,
+                                                                        ),
                                                               ),
                                                             ),
-                                                          ),
+                                                          ],
                                                         ],
                                                       ),
                                                     ),
-                                                    const SizedBox(width: 8),
-                                                    Container(
-                                                      constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-                                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                      decoration: BoxDecoration(
-                                                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1),
-                                                        shape: BoxShape.circle,
-                                                      ),
-                                                      child: Center(
-                                                        child: Text(
-                                                          '$messageCount',
-                                                          style: TextStyle(
-                                                            fontSize: 12,
-                                                            fontWeight: FontWeight.w600,
-                                                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                                                    Icon(
+                                                      isExpanded
+                                                          ? Icons.expand_less
+                                                          : Icons.expand_more,
+                                                      color: Theme.of(context)
+                                                          .colorScheme
+                                                          .onSurface
+                                                          .withValues(
+                                                            alpha: 0.7,
                                                           ),
-                                                        ),
-                                                      ),
                                                     ),
                                                   ],
                                                 ),
-                                              ),
-                                            ),
-                                          ],
-                                        );
-                                      }).toList(),
-                                    ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        ProfileSectionWrapper(
-                          title: 'All Forums',
-                          child: Card(
-                            elevation: 2,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            color: isDark ? Colors.grey[900] : Colors.grey[100],
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-                              child: _forums.isEmpty
-                                  ? Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 16.0),
-                                      child: Text(
-                                        'No forums available',
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                                        ),
-                                      ),
-                                    )
-                                  : Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: _forums.asMap().entries.map((entry) {
-                                        final index = entry.key;
-                                        final forum = entry.value;
-                                        final forumId = forum['id'] as String? ?? '';
-                                        final title = forum['title'] as String? ?? 'Untitled';
-                                        final description = forum['description'] as String?;
-                                        final isExpanded = _expandedForums[forumId] ?? false;
-                                        final topics = _forumTopics[forumId] ?? [];
-                                        final isLoadingTopics = _loadingTopics[forumId] ?? false;
-
-                                        return Column(
-                                          children: [
-                                            if (index > 0)
-                                              Divider(
-                                                height: 1,
-                                                thickness: 1,
-                                                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.12),
-                                              ),
-                                            InkWell(
-                                              onTap: () {
-                                                setState(() {
-                                                  _expandedForums[forumId] = !isExpanded;
-                                                  // Load topics if not already loaded
-                                                  if (!isExpanded && !_forumTopics.containsKey(forumId)) {
-                                                    _loadTopicsForForum(forumId);
-                                                  }
-                                                });
-                                              },
-                                              borderRadius: BorderRadius.circular(8),
-                                              child: Padding(
-                                                padding: const EdgeInsets.symmetric(vertical: 8.0),
-                                                child: Column(
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                                  children: [
-                                                    Row(
-                                                      children: [
-                                                        Expanded(
-                                                          child: Column(
-                                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                                            children: [
-                                                              Text(
-                                                                title,
-                                                                style: TextStyle(
-                                                                  fontSize: 16,
-                                                                  fontWeight: FontWeight.w600,
-                                                                  color: isDark ? Colors.white : Colors.black87,
-                                                                ),
+                                                // Topics list (accordion content)
+                                                if (isExpanded) ...[
+                                                  const SizedBox(height: 6),
+                                                  if (isLoadingTopics)
+                                                    const Padding(
+                                                      padding:
+                                                          EdgeInsets.symmetric(
+                                                            vertical: 16.0,
+                                                          ),
+                                                      child: Center(
+                                                        child: SizedBox(
+                                                          width: 20,
+                                                          height: 20,
+                                                          child:
+                                                              CircularProgressIndicator(
+                                                                strokeWidth: 2,
                                                               ),
-                                                              if (description != null && description.isNotEmpty) ...[
-                                                                const SizedBox(height: 4),
-                                                                Text(
-                                                                  description,
-                                                                  style: TextStyle(
-                                                                    fontSize: 13,
-                                                                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                                                        ),
+                                                      ),
+                                                    )
+                                                  else if (topics.isEmpty)
+                                                    Padding(
+                                                      padding:
+                                                          const EdgeInsets.only(
+                                                            left: 20.0,
+                                                            top: 8.0,
+                                                            bottom: 8.0,
+                                                          ),
+                                                      child: Text(
+                                                        'No topics yet',
+                                                        style: TextStyle(
+                                                          fontSize: 13,
+                                                          color:
+                                                              Theme.of(context)
+                                                                  .colorScheme
+                                                                  .onSurface
+                                                                  .withValues(
+                                                                    alpha: 0.5,
+                                                                  ),
+                                                          fontStyle:
+                                                              FontStyle.italic,
+                                                        ),
+                                                      ),
+                                                    )
+                                                  else
+                                                    ...topics.map((topic) {
+                                                      final topicTitle =
+                                                          topic['title']
+                                                              as String? ??
+                                                          'Untitled';
+                                                      final messageCount =
+                                                          topic['message_count']
+                                                              as int? ??
+                                                          0;
+
+                                                      final topicId =
+                                                          topic['id']
+                                                              as String? ??
+                                                          '';
+
+                                                      return Padding(
+                                                        padding:
+                                                            const EdgeInsets.only(
+                                                              left: 20.0,
+                                                              top: 2.0,
+                                                              bottom: 2.0,
+                                                            ),
+                                                        child: InkWell(
+                                                          onTap: () {
+                                                            Navigator.of(
+                                                              context,
+                                                            ).push(
+                                                              PageRouteBuilder(
+                                                                pageBuilder:
+                                                                    (
+                                                                      context,
+                                                                      animation,
+                                                                      secondaryAnimation,
+                                                                    ) => TopicMessagesPage(
+                                                                      topicId:
+                                                                          topicId,
+                                                                      topicTitle:
+                                                                          topicTitle,
+                                                                    ),
+                                                                transitionsBuilder:
+                                                                    (
+                                                                      context,
+                                                                      animation,
+                                                                      secondaryAnimation,
+                                                                      child,
+                                                                    ) {
+                                                                      const begin =
+                                                                          Offset(
+                                                                            1.0,
+                                                                            0.0,
+                                                                          );
+                                                                      const end =
+                                                                          Offset
+                                                                              .zero;
+                                                                      const curve =
+                                                                          Curves
+                                                                              .ease;
+
+                                                                      var tween =
+                                                                          Tween(
+                                                                            begin:
+                                                                                begin,
+                                                                            end:
+                                                                                end,
+                                                                          ).chain(
+                                                                            CurveTween(
+                                                                              curve: curve,
+                                                                            ),
+                                                                          );
+
+                                                                      return SlideTransition(
+                                                                        position:
+                                                                            animation.drive(
+                                                                              tween,
+                                                                            ),
+                                                                        child:
+                                                                            child,
+                                                                      );
+                                                                    },
+                                                              ),
+                                                            );
+                                                          },
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                4,
+                                                              ),
+                                                          child: Padding(
+                                                            padding:
+                                                                const EdgeInsets.symmetric(
+                                                                  vertical: 4.0,
+                                                                ),
+                                                            child: Row(
+                                                              children: [
+                                                                Expanded(
+                                                                  child: Text(
+                                                                    topicTitle,
+                                                                    style: TextStyle(
+                                                                      fontSize:
+                                                                          13,
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .w500,
+                                                                      color:
+                                                                          isDark
+                                                                          ? Colors.white70
+                                                                          : Colors.black87,
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                                const SizedBox(
+                                                                  width: 8,
+                                                                ),
+                                                                Container(
+                                                                  constraints:
+                                                                      const BoxConstraints(
+                                                                        minWidth:
+                                                                            18,
+                                                                        minHeight:
+                                                                            18,
+                                                                      ),
+                                                                  padding:
+                                                                      const EdgeInsets.symmetric(
+                                                                        horizontal:
+                                                                            5,
+                                                                        vertical:
+                                                                            2,
+                                                                      ),
+                                                                  decoration: BoxDecoration(
+                                                                    color:
+                                                                        Theme.of(
+                                                                          context,
+                                                                        ).colorScheme.onSurface.withValues(
+                                                                          alpha:
+                                                                              0.1,
+                                                                        ),
+                                                                    shape: BoxShape
+                                                                        .circle,
+                                                                  ),
+                                                                  child: Center(
+                                                                    child: Text(
+                                                                      '$messageCount',
+                                                                      style: TextStyle(
+                                                                        fontSize:
+                                                                            11,
+                                                                        fontWeight:
+                                                                            FontWeight.w500,
+                                                                        color:
+                                                                            Theme.of(
+                                                                              context,
+                                                                            ).colorScheme.onSurface.withValues(
+                                                                              alpha: 0.7,
+                                                                            ),
+                                                                      ),
+                                                                    ),
                                                                   ),
                                                                 ),
                                                               ],
-                                                            ],
+                                                            ),
                                                           ),
                                                         ),
-                                                        Icon(
-                                                          isExpanded ? Icons.expand_less : Icons.expand_more,
-                                                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                    // Topics list (accordion content)
-                                                    if (isExpanded) ...[
-                                                      const SizedBox(height: 6),
-                                                      if (isLoadingTopics)
-                                                        const Padding(
-                                                          padding: EdgeInsets.symmetric(vertical: 16.0),
-                                                          child: Center(
-                                                            child: SizedBox(
-                                                              width: 20,
-                                                              height: 20,
-                                                              child: CircularProgressIndicator(strokeWidth: 2),
-                                                            ),
-                                                          ),
-                                                        )
-                                                      else if (topics.isEmpty)
-                                                        Padding(
-                                                          padding: const EdgeInsets.only(left: 20.0, top: 8.0, bottom: 8.0),
-                                                          child: Text(
-                                                            'No topics yet',
-                                                            style: TextStyle(
-                                                              fontSize: 13,
-                                                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
-                                                              fontStyle: FontStyle.italic,
-                                                            ),
-                                                          ),
-                                                        )
-                                                      else
-                                                        ...topics.map((topic) {
-                                                          final topicTitle = topic['title'] as String? ?? 'Untitled';
-                                                          final messageCount = topic['message_count'] as int? ?? 0;
-
-                                                          final topicId = topic['id'] as String? ?? '';
-
-                                                          return Padding(
-                                                            padding: const EdgeInsets.only(left: 20.0, top: 2.0, bottom: 2.0),
-                                                            child: InkWell(
-                                                              onTap: () {
-                                                                Navigator.of(context).push(
-                                                                  PageRouteBuilder(
-                                                                    pageBuilder: (context, animation, secondaryAnimation) =>
-                                                                        TopicMessagesPage(
-                                                                      topicId: topicId,
-                                                                      topicTitle: topicTitle,
-                                                                    ),
-                                                                    transitionsBuilder: (context, animation, secondaryAnimation, child) {
-                                                                      const begin = Offset(1.0, 0.0);
-                                                                      const end = Offset.zero;
-                                                                      const curve = Curves.ease;
-
-                                                                      var tween = Tween(begin: begin, end: end).chain(
-                                                                        CurveTween(curve: curve),
-                                                                      );
-
-                                                                      return SlideTransition(
-                                                                        position: animation.drive(tween),
-                                                                        child: child,
-                                                                      );
-                                                                    },
-                                                                  ),
-                                                                );
-                                                              },
-                                                              borderRadius: BorderRadius.circular(4),
-                                                              child: Padding(
-                                                                padding: const EdgeInsets.symmetric(vertical: 4.0),
-                                                                child: Row(
-                                                                  children: [
-                                                                    Expanded(
-                                                                      child: Text(
-                                                                        topicTitle,
-                                                                        style: TextStyle(
-                                                                          fontSize: 13,
-                                                                          fontWeight: FontWeight.w500,
-                                                                          color: isDark ? Colors.white70 : Colors.black87,
-                                                                        ),
-                                                                      ),
-                                                                    ),
-                                                                    const SizedBox(width: 8),
-                                                                    Container(
-                                                                      constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-                                                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                                                      decoration: BoxDecoration(
-                                                                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1),
-                                                                        shape: BoxShape.circle,
-                                                                      ),
-                                                                      child: Center(
-                                                                        child: Text(
-                                                                          '$messageCount',
-                                                                          style: TextStyle(
-                                                                            fontSize: 11,
-                                                                            fontWeight: FontWeight.w500,
-                                                                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                                                                          ),
-                                                                        ),
-                                                                      ),
-                                                                    ),
-                                                                  ],
-                                                                ),
-                                                              ),
-                                                            ),
-                                                          );
-                                                        }).toList(),
-                                                    ],
-                                                  ],
-                                                ),
-                                              ),
+                                                      );
+                                                    }).toList(),
+                                                ],
+                                              ],
                                             ),
-                                          ],
-                                        );
-                                      }).toList(),
-                                    ),
-                            ),
-                          ),
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  }).toList(),
+                                ),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-      floatingActionButton: FloatingActionButton.small(
-        onPressed: () {
-          if (!AuthService.isLoggedIn) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Please log in to create a topic'),
               ),
-            );
-            return;
-          }
-          _showCreateTopicDialog(context);
-        },
-        backgroundColor: AppTheme.darkGreen,
-        child: const Icon(Icons.add, color: Colors.white),
+            ),
+      floatingActionButton: Padding(
+        padding: EdgeInsets.only(
+          bottom: ShellOverlayPanel.bottomChromeHeight(context),
+        ),
+        child: FloatingActionButton.small(
+          onPressed: () {
+            if (!AuthService.isLoggedIn) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Please log in to create a topic'),
+                ),
+              );
+              return;
+            }
+            _showCreateTopicDialog(context);
+          },
+          backgroundColor: AppTheme.darkGreen,
+          child: const Icon(Icons.add, color: Colors.white),
+        ),
       ),
     );
   }
@@ -606,4 +865,3 @@ class _ConnectPageState extends State<ConnectPage> {
     );
   }
 }
-

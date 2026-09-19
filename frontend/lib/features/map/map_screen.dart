@@ -37,7 +37,8 @@ class _MapScreenState extends State<MapScreen> {
 
   Future<void> _onMapCreated(MapboxMap map) async {
     _map = map;
-    final scaleBottom = MapChromeInsets.fabBottom(context);
+    final scaleBottom = MapChromeInsets.scaleBarBottom(context);
+    final scaleLeft = MapChromeInsets.scaleBarLeft;
     if (mounted) {
       setState(() => _viewport = const IdleViewportState());
     }
@@ -48,7 +49,7 @@ class _MapScreenState extends State<MapScreen> {
           enabled: true,
           position: OrnamentPosition.BOTTOM_LEFT,
           marginBottom: scaleBottom,
-          marginLeft: 12,
+          marginLeft: scaleLeft,
         ),
       );
       await map.compass.updateSettings(CompassSettings(enabled: false));

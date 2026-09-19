@@ -18,4 +18,13 @@ class MapChromeInsets {
 
   static double fabBottom(BuildContext context) =>
       bottom(context) + fabChromeGap;
+
+  /// Same inset as the HUD from the screen edge; used for scale-to-bar gap
+  /// and scale-to-edge margin.
+  static double get scaleBarGap => bottomBarSidePad;
+
+  static double scaleBarBottom(BuildContext context) =>
+      bottom(context) + scaleBarGap;
+
+  static double get scaleBarLeft => scaleBarGap;
 }
