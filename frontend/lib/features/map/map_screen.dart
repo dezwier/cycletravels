@@ -153,7 +153,7 @@ class _MapScreenState extends State<MapScreen> {
           bearing: 0,
           pitch: 0,
         ),
-        MapAnimationOptions(duration: 1200),
+        MapAnimationOptions(duration: 500),
       );
     } on LocationException catch (error) {
       if (!mounted) return;

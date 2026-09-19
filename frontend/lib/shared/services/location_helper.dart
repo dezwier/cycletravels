@@ -20,13 +20,20 @@ class LocationFix {
 class LocationHelper {
   LocationHelper._();
 
+  static const _freshLastKnown = Duration(minutes: 2);
+
   static Future<LocationFix> currentFix() async {
-    final enabled = await Geolocator.isLocationServiceEnabled();
+    final checks = await Future.wait([
+      Geolocator.isLocationServiceEnabled(),
+      Geolocator.checkPermission(),
+    ]);
+    final enabled = checks[0] as bool;
+    var permission = checks[1] as LocationPermission;
+
     if (!enabled) {
       throw const LocationException('Location services are disabled.');
     }
 
-    var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
     }
@@ -39,15 +46,37 @@ class LocationHelper {
       );
     }
 
-    final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        timeLimit: Duration(seconds: 12),
-      ),
-    );
-    return LocationFix(
-      latitude: position.latitude,
-      longitude: position.longitude,
-    );
+    final lastKnown = await Geolocator.getLastKnownPosition();
+    if (lastKnown != null && _isFresh(lastKnown)) {
+      return LocationFix(
+        latitude: lastKnown.latitude,
+        longitude: lastKnown.longitude,
+      );
+    }
+
+    try {
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 5),
+        ),
+      );
+      return LocationFix(
+        latitude: position.latitude,
+        longitude: position.longitude,
+      );
+    } catch (_) {
+      if (lastKnown != null) {
+        return LocationFix(
+          latitude: lastKnown.latitude,
+          longitude: lastKnown.longitude,
+        );
+      }
+      rethrow;
+    }
+  }
+
+  static bool _isFresh(Position position) {
+    return DateTime.now().difference(position.timestamp) <= _freshLastKnown;
   }
 }

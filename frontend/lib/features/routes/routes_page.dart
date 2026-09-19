@@ -11,10 +11,10 @@ class RoutesPage extends StatefulWidget {
   const RoutesPage({super.key});
 
   @override
-  State<RoutesPage> createState() => _RoutesPageState();
+  State<RoutesPage> createState() => RoutesPageState();
 }
 
-class _RoutesPageState extends State<RoutesPage> {
+class RoutesPageState extends State<RoutesPage> {
   final ApiService _apiService = ApiService();
   bool _isLoadingRoutes = true;
   List<Map<String, dynamic>> _routes = [];
@@ -48,13 +48,10 @@ class _RoutesPageState extends State<RoutesPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        _isLoadingRoutes
-            ? const Center(child: CircularProgressIndicator())
-            : _errorMessage != null
-            ? Center(
+    return _isLoadingRoutes
+        ? const Center(child: CircularProgressIndicator())
+        : _errorMessage != null
+        ? Center(
                 child: Card(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
@@ -153,28 +150,18 @@ class _RoutesPageState extends State<RoutesPage> {
                     );
                   },
                 ),
-              ),
-        Positioned(
-          right: 16,
-          bottom: ShellOverlayPanel.bottomChromeHeight(context) + 16,
-          child: FloatingActionButton.small(
-            onPressed: () {
-              if (!AuthService.isLoggedIn) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Please log in to create a route'),
-                  ),
-                );
-                return;
-              }
-              _showAddRouteDialog(context);
-            },
-            backgroundColor: AppTheme.darkGreen,
-            child: const Icon(Icons.add, color: Colors.white),
-          ),
-        ),
-      ],
-    );
+              );
+  }
+
+  void create() {
+    if (!mounted) return;
+    if (!AuthService.isLoggedIn) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please log in to create a route')),
+      );
+      return;
+    }
+    _showAddRouteDialog(context);
   }
 
   void _showAddRouteDialog(BuildContext context) {

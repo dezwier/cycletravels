@@ -14,13 +14,13 @@ class ShellOverlayPanel extends StatelessWidget {
     required this.onClose,
     required this.child,
     this.opaque = true,
-    this.leading,
+    this.onCreate,
   });
 
   final VoidCallback onClose;
   final Widget child;
   final bool opaque;
-  final Widget? leading;
+  final VoidCallback? onCreate;
 
   static double bottomChromeHeight(BuildContext context) =>
       OverlayBottomChrome.height(context);
@@ -47,7 +47,13 @@ class ShellOverlayPanel extends StatelessWidget {
               ),
             SafeArea(bottom: false, child: child),
             OverlayBottomChrome(
-              leading: leading,
+              leading: onCreate == null
+                  ? null
+                  : OverlayChromeButton(
+                      onPressed: onCreate!,
+                      icon: Icons.add_rounded,
+                      label: 'New',
+                    ),
               child: OverlayChromeButton(
                 onPressed: onClose,
                 icon: Icons.close_rounded,
