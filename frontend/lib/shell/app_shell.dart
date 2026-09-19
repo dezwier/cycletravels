@@ -10,6 +10,7 @@ import '../features/stories/stories_page.dart';
 import '../shared/services/activity_api_service.dart';
 import '../shared/services/api_service.dart';
 import '../shared/services/auth_service.dart';
+import '../shared/services/profile_avatar_cache.dart';
 import '../shared/services/theme_service.dart';
 import 'map_bottom_chrome.dart';
 import 'map_top_chrome.dart';
@@ -29,6 +30,7 @@ class _AppShellState extends State<AppShell> {
   final ActivityApiService _activityApi = ActivityApiService();
 
   bool _profileOpen = false;
+  bool _profileMounted = false;
   bool _communityOpen = false;
   bool _routesOpen = false;
   bool _storiesOpen = false;
@@ -77,14 +79,16 @@ class _AppShellState extends State<AppShell> {
             : null;
         if (km != null) profile['km_ridden'] = km;
       } catch (_) {}
+      ProfileAvatarCache.retain((profile['image_url'] as String?) ?? '');
       if (mounted) setState(() => _hudProfile = profile);
     } catch (_) {
-      if (mounted) setState(() => _hudProfile = null);
+      if (mounted && _hudProfile == null) {
+        setState(() => _hudProfile = null);
+      }
     }
   }
 
   void _closeOverlays() {
-    final wasProfile = _profileOpen;
     setState(() {
       _profileOpen = false;
       _communityOpen = false;
@@ -92,7 +96,6 @@ class _AppShellState extends State<AppShell> {
       _storiesOpen = false;
       _guidesOpen = false;
     });
-    if (wasProfile) _loadHudProfile();
   }
 
   void _openOnly({
@@ -104,6 +107,7 @@ class _AppShellState extends State<AppShell> {
   }) {
     setState(() {
       _profileOpen = profile;
+      if (profile) _profileMounted = true;
       _communityOpen = community;
       _routesOpen = routes;
       _storiesOpen = stories;
@@ -113,6 +117,7 @@ class _AppShellState extends State<AppShell> {
 
   void _onAuthChanged() {
     setState(() => _profileRebuildKey++);
+    if (!AuthService.isLoggedIn) ProfileAvatarCache.release();
     _loadHudProfile();
   }
 
@@ -138,14 +143,21 @@ class _AppShellState extends State<AppShell> {
                 showControls: !_anyOverlayOpen,
                 freezeGestures: _anyOverlayOpen,
               ),
-              if (_profileOpen)
-                ShellOverlayPanel(
-                  onClose: _closeOverlays,
-                  child: ProfilePage(
-                    key: ValueKey(_profileRebuildKey),
-                    themeService: widget.themeService,
-                    onAuthSuccess: _onAuthChanged,
-                    onLogout: _onAuthChanged,
+              if (_profileMounted)
+                Offstage(
+                  offstage: !_profileOpen,
+                  child: TickerMode(
+                    enabled: _profileOpen,
+                    child: ShellOverlayPanel(
+                      onClose: _closeOverlays,
+                      child: ProfilePage(
+                        key: ValueKey(_profileRebuildKey),
+                        themeService: widget.themeService,
+                        onAuthSuccess: _onAuthChanged,
+                        onLogout: _onAuthChanged,
+                        onProfileUpdated: _loadHudProfile,
+                      ),
+                    ),
                   ),
                 ),
               if (_communityOpen)
@@ -177,17 +189,18 @@ class _AppShellState extends State<AppShell> {
                 ),
               if (!_anyOverlayOpen) ...[
                 const MapTopFade(),
-                MapTopChrome(
-                  profile: _hudProfile,
-                  onOpenProfile: () => _openOnly(profile: true),
-                  onOpenCommunity: () => _openOnly(community: true),
-                ),
                 MapBottomChrome(
                   onOpenRoutes: () => _openOnly(routes: true),
                   onOpenStories: () => _openOnly(stories: true),
                   onOpenGuides: () => _openOnly(guides: true),
                 ),
               ],
+              MapTopChrome(
+                visible: !_anyOverlayOpen,
+                profile: _hudProfile,
+                onOpenProfile: () => _openOnly(profile: true),
+                onOpenCommunity: () => _openOnly(community: true),
+              ),
             ],
           ),
         ),

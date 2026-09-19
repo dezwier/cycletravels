@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/themes/app_theme.dart';
+import '../../../shared/services/profile_avatar_cache.dart';
 import '../../../widgets/brand_logo.dart';
 
 class ProfileHeaderCard extends StatelessWidget {
@@ -23,19 +24,12 @@ class ProfileHeaderCard extends StatelessWidget {
   Widget _buildInfoRow(IconData icon, String text, Color textColor) {
     return Row(
       children: [
-        Icon(
-          icon,
-          size: 14,
-          color: textColor,
-        ),
+        Icon(icon, size: 14, color: textColor),
         const SizedBox(width: 6),
         Flexible(
           child: Text(
             text,
-            style: TextStyle(
-              fontSize: 13,
-              color: textColor,
-            ),
+            style: TextStyle(fontSize: 13, color: textColor),
             overflow: TextOverflow.ellipsis,
           ),
         ),
@@ -45,9 +39,8 @@ class ProfileHeaderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fullName = profile['full_name'] as String? ?? 
-                     profile['user'] as String? ?? 
-                     'User';
+    final fullName =
+        profile['full_name'] as String? ?? profile['user'] as String? ?? 'User';
     final username = profile['user'] as String?;
     final email = profile['email'] as String? ?? 'N/A';
     final bio = profile['bio'] as String?;
@@ -58,14 +51,10 @@ class ProfileHeaderCard extends StatelessWidget {
     return Card(
       elevation: 2,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       color: cardColor,
       child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
         child: Stack(
           children: [
             Padding(
@@ -87,9 +76,12 @@ class ProfileHeaderCard extends StatelessWidget {
                         ),
                         child: CircleAvatar(
                           radius: 45,
-                          backgroundColor: AppTheme.darkGreen.withValues(alpha: 0.1),
-                          backgroundImage: imageUrl != null && imageUrl.isNotEmpty
-                              ? NetworkImage(imageUrl)
+                          backgroundColor: AppTheme.darkGreen.withValues(
+                            alpha: 0.1,
+                          ),
+                          backgroundImage:
+                              imageUrl != null && imageUrl.isNotEmpty
+                              ? ProfileAvatarCache.providerFor(imageUrl)
                               : null,
                           child: imageUrl == null || imageUrl.isEmpty
                               ? const BrandLogo(size: 56)
@@ -202,4 +194,3 @@ class ProfileHeaderCard extends StatelessWidget {
     );
   }
 }
-
