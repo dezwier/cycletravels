@@ -23,8 +23,9 @@ from app.services.activity_list import (
     ActivityListFilters,
     activity_facets,
     list_activities,
+    map_activity_rows,
 )
-from app.services.activity_map import feature_collection, naive_utc
+from app.services.activity_map import feature_collection
 from app.services.activity_stats import get_activity_stats
 from app.services.gpx_parse import extract_gpx_files_from_zip
 from app.services.gpx_storage import get_gpx_storage
@@ -33,6 +34,28 @@ from app.services.sync_queue import job_to_dict, latest_jobs_by_provider
 router = APIRouter()
 
 UPLOAD_PROVIDERS = {"upload", "komoot", "strava"}
+
+
+def activity_list_filters(
+    name: str | None = Query(None),
+    started_after: datetime | None = Query(None),
+    started_before: datetime | None = Query(None),
+    min_distance_m: float | None = Query(None),
+    max_distance_m: float | None = Query(None),
+    min_duration_s: int | None = Query(None),
+    max_duration_s: int | None = Query(None),
+    sport_type: list[str] | None = Query(None),
+) -> ActivityListFilters:
+    return ActivityListFilters(
+        name=name,
+        started_after=started_after,
+        started_before=started_before,
+        min_distance_m=min_distance_m,
+        max_distance_m=max_distance_m,
+        min_duration_s=min_duration_s,
+        max_duration_s=max_duration_s,
+        sport_types=tuple(sport_type or ()),
+    )
 
 
 @router.get("/activities/facets", response_model=ActivityFacetsResponse)
@@ -47,14 +70,7 @@ def activity_facet_values(
 def activity_list(
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
     cursor: str | None = Query(None),
-    name: str | None = Query(None),
-    started_after: datetime | None = Query(None),
-    started_before: datetime | None = Query(None),
-    min_distance_m: float | None = Query(None),
-    max_distance_m: float | None = Query(None),
-    min_duration_s: int | None = Query(None),
-    max_duration_s: int | None = Query(None),
-    sport_type: list[str] | None = Query(None),
+    filters: ActivityListFilters = Depends(activity_list_filters),
     profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db),
 ):
@@ -62,16 +78,7 @@ def activity_list(
         return list_activities(
             db,
             profile.id,
-            ActivityListFilters(
-                name=name,
-                started_after=started_after,
-                started_before=started_before,
-                min_distance_m=min_distance_m,
-                max_distance_m=max_distance_m,
-                min_duration_s=min_duration_s,
-                max_duration_s=max_duration_s,
-                sport_types=tuple(sport_type or ()),
-            ),
+            filters,
             limit=limit,
             cursor=cursor,
         )
@@ -172,15 +179,9 @@ def delete_activities(
 @router.get("/activities/map")
 def map_activities(
     after: datetime | None = Query(None),
+    filters: ActivityListFilters = Depends(activity_list_filters),
     profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db),
 ):
-    q = db.query(UserActivity).filter(
-        UserActivity.profile_id == profile.id,
-        UserActivity.duplicate_of_id.is_(None),
-        UserActivity.geometry_simplified.isnot(None),
-    )
-    if after is not None:
-        q = q.filter(UserActivity.created_at > naive_utc(after))
-    rows = q.order_by(UserActivity.created_at.asc()).all()
+    rows = map_activity_rows(db, profile.id, filters, after=after)
     return feature_collection(rows)

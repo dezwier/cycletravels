@@ -11,12 +11,16 @@ class MapControlButtons extends StatelessWidget {
     required this.currentZoom,
     required this.onZoomChanged,
     required this.onCenterLocation,
+    this.onFilter,
+    this.filterActive = false,
     this.locationBusy = false,
   });
 
   final double currentZoom;
   final ValueChanged<double> onZoomChanged;
   final VoidCallback onCenterLocation;
+  final VoidCallback? onFilter;
+  final bool filterActive;
   final bool locationBusy;
 
   @override
@@ -45,6 +49,17 @@ class MapControlButtons extends StatelessWidget {
                   )
                 : const Icon(Icons.my_location),
           ),
+          if (onFilter != null) ...[
+            const SizedBox(height: 8),
+            ChromeFab(
+              heroTag: 'map_filter',
+              tooltip: 'Filter rides',
+              tone: ChromeFabTone.warm,
+              active: filterActive,
+              onPressed: onFilter,
+              child: const Icon(Icons.filter_alt_rounded),
+            ),
+          ],
         ],
       ),
     );

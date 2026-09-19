@@ -86,6 +86,32 @@ class RidesFilter {
       maxDurationS != null ||
       sportTypes.isNotEmpty;
 
+  @override
+  bool operator ==(Object other) {
+    return other is RidesFilter &&
+        other.name == name &&
+        other.startedAfter == startedAfter &&
+        other.startedBefore == startedBefore &&
+        other.minDistanceM == minDistanceM &&
+        other.maxDistanceM == maxDistanceM &&
+        other.minDurationS == minDurationS &&
+        other.maxDurationS == maxDurationS &&
+        other.sportTypes.length == sportTypes.length &&
+        other.sportTypes.containsAll(sportTypes);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    name,
+    startedAfter,
+    startedBefore,
+    minDistanceM,
+    maxDistanceM,
+    minDurationS,
+    maxDurationS,
+    Object.hashAllUnordered(sportTypes),
+  );
+
   RidesFilter copyWith({
     String? name,
     DateTime? startedAfter,
@@ -104,14 +130,24 @@ class RidesFilter {
   }) {
     return RidesFilter(
       name: name ?? this.name,
-      startedAfter: clearStartedAfter ? null : (startedAfter ?? this.startedAfter),
+      startedAfter: clearStartedAfter
+          ? null
+          : (startedAfter ?? this.startedAfter),
       startedBefore: clearStartedBefore
           ? null
           : (startedBefore ?? this.startedBefore),
-      minDistanceM: clearMinDistance ? null : (minDistanceM ?? this.minDistanceM),
-      maxDistanceM: clearMaxDistance ? null : (maxDistanceM ?? this.maxDistanceM),
-      minDurationS: clearMinDuration ? null : (minDurationS ?? this.minDurationS),
-      maxDurationS: clearMaxDuration ? null : (maxDurationS ?? this.maxDurationS),
+      minDistanceM: clearMinDistance
+          ? null
+          : (minDistanceM ?? this.minDistanceM),
+      maxDistanceM: clearMaxDistance
+          ? null
+          : (maxDistanceM ?? this.maxDistanceM),
+      minDurationS: clearMinDuration
+          ? null
+          : (minDurationS ?? this.minDurationS),
+      maxDurationS: clearMaxDuration
+          ? null
+          : (maxDurationS ?? this.maxDurationS),
       sportTypes: sportTypes ?? this.sportTypes,
     );
   }
@@ -177,7 +213,9 @@ class RidesFilter {
   }
 
   Future<void> persist() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(storageKey, jsonEncode(toJson()));
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(storageKey, jsonEncode(toJson()));
+    } catch (_) {}
   }
 }

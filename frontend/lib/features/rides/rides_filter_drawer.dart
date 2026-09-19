@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -5,6 +7,7 @@ import '../../core/themes/app_theme.dart';
 import '../../theme/map_chrome_theme.dart';
 import '../map/map_ride_info.dart';
 import 'rides_filter.dart';
+import 'rides_filter_store.dart';
 
 class RidesFilterDrawer extends StatefulWidget {
   const RidesFilterDrawer({
@@ -17,6 +20,42 @@ class RidesFilterDrawer extends StatefulWidget {
   final RidesFilter filter;
   final ActivityFacets facets;
   final ValueChanged<RidesFilter> onChanged;
+
+  static Future<void> show(BuildContext context) async {
+    final store = RidesFilterStore.instance;
+    await store.ensureLoaded();
+    unawaited(store.refreshFacets());
+    if (!context.mounted) return;
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Dismiss filters',
+      barrierColor: const Color(0x66000000),
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (ctx, animation, secondaryAnimation) {
+        return Align(
+          alignment: Alignment.centerRight,
+          child: ListenableBuilder(
+            listenable: store,
+            builder: (context, _) {
+              return RidesFilterDrawer(
+                filter: store.filter,
+                facets: store.facets,
+                onChanged: store.setFilter,
+              );
+            },
+          ),
+        );
+      },
+      transitionBuilder: (ctx, animation, secondaryAnimation, child) {
+        final offset =
+            Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero).animate(
+              CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+            );
+        return SlideTransition(position: offset, child: child);
+      },
+    );
+  }
 
   @override
   State<RidesFilterDrawer> createState() => _RidesFilterDrawerState();
@@ -53,109 +92,118 @@ class _RidesFilterDrawerState extends State<RidesFilterDrawer> {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    return Drawer(
-      width: width < 420 ? width * 0.88 : 360,
-      backgroundColor: MapChromeTheme.parchment,
-      child: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-          children: [
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Filter rides',
-                    style: TextStyle(
-                      color: MapChromeTheme.brownText,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
+    final size = MediaQuery.sizeOf(context);
+    final width = size.width < 420 ? size.width * 0.88 : 360.0;
+    return Material(
+      color: MapChromeTheme.parchment,
+      elevation: 16,
+      child: SizedBox(
+        width: width,
+        height: size.height,
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Filter rides',
+                      style: TextStyle(
+                        color: MapChromeTheme.brownText,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-                if (filter.hasActiveFilters)
-                  TextButton(
-                    onPressed: () {
-                      _name.clear();
-                      widget.onChanged(const RidesFilter());
-                    },
-                    child: const Text('Reset'),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _name,
-              decoration: const InputDecoration(
-                labelText: 'Name',
-                hintText: 'Search ride names',
-                isDense: true,
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (value) => widget.onChanged(filter.copyWith(name: value)),
-            ),
-            const SizedBox(height: 20),
-            _DateRange(
-              filter: filter,
-              facets: facets,
-              onChanged: widget.onChanged,
-            ),
-            const SizedBox(height: 16),
-            _DistanceRange(
-              filter: filter,
-              facets: facets,
-              onChanged: widget.onChanged,
-            ),
-            const SizedBox(height: 16),
-            _DurationRange(
-              filter: filter,
-              facets: facets,
-              onChanged: widget.onChanged,
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Bike type',
-              style: TextStyle(
-                color: MapChromeTheme.brownText,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (facets.sportTypes.isEmpty)
-              Text(
-                'No bike types yet',
-                style: TextStyle(
-                  color: MapChromeTheme.brownText.withValues(alpha: 0.65),
-                ),
-              )
-            else
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final sport in facets.sportTypes)
-                    FilterChip(
-                      label: Text(
-                        MapRideInfo.fromProperties({
-                          'id': sport,
-                          'sport_type': sport,
-                        }).sportLabel ?? sport,
-                      ),
-                      selected: filter.sportTypes.contains(sport),
-                      selectedColor: AppTheme.darkGreen.withValues(alpha: 0.25),
-                      onSelected: (selected) {
-                        final next = {...filter.sportTypes};
-                        if (selected) {
-                          next.add(sport);
-                        } else {
-                          next.remove(sport);
-                        }
-                        widget.onChanged(filter.copyWith(sportTypes: next));
+                  if (filter.hasActiveFilters)
+                    TextButton(
+                      onPressed: () {
+                        _name.clear();
+                        widget.onChanged(const RidesFilter());
                       },
+                      child: const Text('Reset'),
                     ),
                 ],
               ),
-          ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: _name,
+                decoration: const InputDecoration(
+                  labelText: 'Name',
+                  hintText: 'Search ride names',
+                  isDense: true,
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (value) =>
+                    widget.onChanged(filter.copyWith(name: value)),
+              ),
+              const SizedBox(height: 20),
+              _DateRange(
+                filter: filter,
+                facets: facets,
+                onChanged: widget.onChanged,
+              ),
+              const SizedBox(height: 16),
+              _DistanceRange(
+                filter: filter,
+                facets: facets,
+                onChanged: widget.onChanged,
+              ),
+              const SizedBox(height: 16),
+              _DurationRange(
+                filter: filter,
+                facets: facets,
+                onChanged: widget.onChanged,
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Bike type',
+                style: TextStyle(
+                  color: MapChromeTheme.brownText,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (facets.sportTypes.isEmpty)
+                Text(
+                  'No bike types yet',
+                  style: TextStyle(
+                    color: MapChromeTheme.brownText.withValues(alpha: 0.65),
+                  ),
+                )
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final sport in facets.sportTypes)
+                      FilterChip(
+                        label: Text(
+                          MapRideInfo.fromProperties({
+                                'id': sport,
+                                'sport_type': sport,
+                              }).sportLabel ??
+                              sport,
+                        ),
+                        selected: filter.sportTypes.contains(sport),
+                        selectedColor: AppTheme.darkGreen.withValues(
+                          alpha: 0.25,
+                        ),
+                        onSelected: (selected) {
+                          final next = {...filter.sportTypes};
+                          if (selected) {
+                            next.add(sport);
+                          } else {
+                            next.remove(sport);
+                          }
+                          widget.onChanged(filter.copyWith(sportTypes: next));
+                        },
+                      ),
+                  ],
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -185,17 +233,16 @@ class _DateRange extends StatelessWidget {
     if (maxMs <= minMs) {
       return _FacetLabel('Date', DateFormat('d MMM y').format(min.toLocal()));
     }
-    final start =
-        (filter.startedAfter ?? min).millisecondsSinceEpoch.toDouble().clamp(
-          minMs,
-          maxMs,
-        );
-    final end =
-        (filter.startedBefore ?? max).millisecondsSinceEpoch.toDouble().clamp(
-          minMs,
-          maxMs,
-        );
-    final values = RangeValues(start <= end ? start : minMs, start <= end ? end : maxMs);
+    final start = (filter.startedAfter ?? min).millisecondsSinceEpoch
+        .toDouble()
+        .clamp(minMs, maxMs);
+    final end = (filter.startedBefore ?? max).millisecondsSinceEpoch
+        .toDouble()
+        .clamp(minMs, maxMs);
+    final values = RangeValues(
+      start <= end ? start : minMs,
+      start <= end ? end : maxMs,
+    );
     return _RangeBlock(
       title: 'Date',
       subtitle:
@@ -252,19 +299,25 @@ class _DistanceRange extends StatelessWidget {
     final end = ((filter.maxDistanceM ?? maxM) / 1000)
         .clamp(minKm, maxKm)
         .toDouble();
-    final values = RangeValues(start <= end ? start : minKm, start <= end ? end : maxKm);
+    final values = RangeValues(
+      start <= end ? start : minKm,
+      start <= end ? end : maxKm,
+    );
     return _RangeBlock(
       title: 'Distance',
-      subtitle:
-          '${_kmLabel(values.start)} – ${_kmLabel(values.end)}',
+      subtitle: '${_kmLabel(values.start)} – ${_kmLabel(values.end)}',
       values: values,
       min: minKm.toDouble(),
       max: maxKm.toDouble(),
       onChanged: (next) {
         onChanged(
           filter.copyWith(
-            minDistanceM: (next.start - minKm).abs() < 0.05 ? null : next.start * 1000,
-            maxDistanceM: (next.end - maxKm).abs() < 0.05 ? null : next.end * 1000,
+            minDistanceM: (next.start - minKm).abs() < 0.05
+                ? null
+                : next.start * 1000,
+            maxDistanceM: (next.end - maxKm).abs() < 0.05
+                ? null
+                : next.end * 1000,
             clearMinDistance: (next.start - minKm).abs() < 0.05,
             clearMaxDistance: (next.end - maxKm).abs() < 0.05,
           ),
@@ -296,9 +349,18 @@ class _DurationRange extends StatelessWidget {
     var maxS = (facets.maxDurationS ?? 0).toDouble();
     if (maxS <= 0) return const _FacetLabel('Duration', 'No durations yet');
     if (maxS <= minS) maxS = minS + 60;
-    final start = (filter.minDurationS ?? minS).toDouble().clamp(minS, maxS).toDouble();
-    final end = (filter.maxDurationS ?? maxS).toDouble().clamp(minS, maxS).toDouble();
-    final values = RangeValues(start <= end ? start : minS, start <= end ? end : maxS);
+    final start = (filter.minDurationS ?? minS)
+        .toDouble()
+        .clamp(minS, maxS)
+        .toDouble();
+    final end = (filter.maxDurationS ?? maxS)
+        .toDouble()
+        .clamp(minS, maxS)
+        .toDouble();
+    final values = RangeValues(
+      start <= end ? start : minS,
+      start <= end ? end : maxS,
+    );
     return _RangeBlock(
       title: 'Duration',
       subtitle: '${_dur(values.start.round())} – ${_dur(values.end.round())}',
@@ -308,7 +370,9 @@ class _DurationRange extends StatelessWidget {
       onChanged: (next) {
         onChanged(
           filter.copyWith(
-            minDurationS: (next.start - minS).abs() < 1 ? null : next.start.round(),
+            minDurationS: (next.start - minS).abs() < 1
+                ? null
+                : next.start.round(),
             maxDurationS: (next.end - maxS).abs() < 1 ? null : next.end.round(),
             clearMinDuration: (next.start - minS).abs() < 1,
             clearMaxDuration: (next.end - maxS).abs() < 1,

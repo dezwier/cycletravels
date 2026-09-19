@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
@@ -6,6 +8,8 @@ import '../../core/config/mapbox_basemap_config.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/services/location_helper.dart';
 import '../../shell/map_chrome_insets.dart';
+import '../rides/rides_filter_drawer.dart';
+import '../rides/rides_filter_store.dart';
 import 'activity_info_overlay.dart';
 import 'map_control_buttons.dart';
 import 'map_ride_info.dart';
@@ -31,6 +35,9 @@ class MapScreenState extends State<MapScreen> {
     onSelectionChanged: _onRideSelected,
   );
   MapRideInfo? _selectedRide;
+  final RidesFilterStore _filters = RidesFilterStore.instance;
+  Timer? _filterDebounce;
+  int _heardFilterGeneration = -1;
 
   double _zoomLevel = MapConfig.initialZoom;
   bool _styleReady = false;
@@ -48,12 +55,16 @@ class MapScreenState extends State<MapScreen> {
     super.initState();
     AuthService.loginListenable.addListener(_onAuthChanged);
     RideMapRefresh.tick.addListener(_onRidesChanged);
+    _filters.addListener(_onFilterChanged);
+    unawaited(_filters.ensureLoaded());
   }
 
   @override
   void dispose() {
+    _filterDebounce?.cancel();
     AuthService.loginListenable.removeListener(_onAuthChanged);
     RideMapRefresh.tick.removeListener(_onRidesChanged);
+    _filters.removeListener(_onFilterChanged);
     _rides.dispose();
     super.dispose();
   }
@@ -72,6 +83,16 @@ class MapScreenState extends State<MapScreen> {
   }
 
   void _onRidesChanged() => _rides.scheduleRefresh(merge: RideMapRefresh.merge);
+
+  void _onFilterChanged() {
+    if (!mounted) return;
+    if (_heardFilterGeneration == _filters.generation) return;
+    _heardFilterGeneration = _filters.generation;
+    _filterDebounce?.cancel();
+    _filterDebounce = Timer(const Duration(milliseconds: 300), () {
+      _rides.refresh();
+    });
+  }
 
   Future<void> showRide(
     MapRideInfo ride, {
@@ -158,8 +179,7 @@ class MapScreenState extends State<MapScreen> {
     final coords = _rides.lineCoordinates(id);
     if (coords == null) return const [];
     return [
-      for (final pair in coords)
-        Point(coordinates: Position(pair[0], pair[1])),
+      for (final pair in coords) Point(coordinates: Position(pair[0], pair[1])),
     ];
   }
 
@@ -346,11 +366,18 @@ class MapScreenState extends State<MapScreen> {
             onClose: () => _rides.clearSelection(),
           ),
         if (widget.showControls)
-          MapControlButtons(
-            currentZoom: _zoomLevel,
-            onZoomChanged: _setZoom,
-            onCenterLocation: _centerOnLocation,
-            locationBusy: _centeringLocation,
+          ListenableBuilder(
+            listenable: _filters,
+            builder: (context, _) {
+              return MapControlButtons(
+                currentZoom: _zoomLevel,
+                onZoomChanged: _setZoom,
+                onCenterLocation: _centerOnLocation,
+                locationBusy: _centeringLocation,
+                filterActive: _filters.filter.hasActiveFilters,
+                onFilter: () => RidesFilterDrawer.show(context),
+              );
+            },
           ),
       ],
     );

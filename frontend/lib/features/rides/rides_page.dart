@@ -12,6 +12,7 @@ import '../../theme/map_chrome_theme.dart';
 import 'ride_list_tile.dart';
 import 'rides_filter.dart';
 import 'rides_filter_drawer.dart';
+import 'rides_filter_store.dart';
 
 class RidesPage extends StatefulWidget {
   const RidesPage({super.key, required this.onViewRide});
@@ -24,11 +25,9 @@ class RidesPage extends StatefulWidget {
 
 class RidesPageState extends State<RidesPage> {
   final ActivityApiService _api = ActivityApiService();
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final ScrollController _scroll = ScrollController();
+  final RidesFilterStore _filters = RidesFilterStore.instance;
 
-  RidesFilter _filter = const RidesFilter();
-  ActivityFacets _facets = const ActivityFacets();
   final List<ActivityListItem> _items = [];
   String? _nextCursor;
   int _total = 0;
@@ -37,6 +36,9 @@ class RidesPageState extends State<RidesPage> {
   String? _error;
   Timer? _debounce;
   int _requestId = 0;
+  int _appliedGeneration = -1;
+
+  RidesFilter get _filter => _filters.filter;
 
   @override
   void initState() {
@@ -44,6 +46,7 @@ class RidesPageState extends State<RidesPage> {
     _scroll.addListener(_onScroll);
     AuthService.loginListenable.addListener(_onAuthChanged);
     RideMapRefresh.tick.addListener(_onRidesChanged);
+    _filters.addListener(_onFilterChanged);
     _bootstrap();
   }
 
@@ -53,11 +56,12 @@ class RidesPageState extends State<RidesPage> {
     _scroll.dispose();
     AuthService.loginListenable.removeListener(_onAuthChanged);
     RideMapRefresh.tick.removeListener(_onRidesChanged);
+    _filters.removeListener(_onFilterChanged);
     super.dispose();
   }
 
   void openFilter() {
-    _scaffoldKey.currentState?.openEndDrawer();
+    unawaited(RidesFilterDrawer.show(context));
   }
 
   Future<void> upload() async {
@@ -119,16 +123,18 @@ class RidesPageState extends State<RidesPage> {
   }
 
   Future<void> _bootstrap() async {
-    _filter = await RidesFilter.load();
+    await _filters.ensureLoaded();
     await _reload(reset: true);
   }
 
   void _onAuthChanged() {
+    unawaited(_filters.refreshFacets());
     _reload(reset: true);
   }
 
   void _onRidesChanged() {
     if (!AuthService.isLoggedIn) return;
+    unawaited(_filters.refreshFacets());
     _reload(reset: true, silent: true);
   }
 
@@ -139,9 +145,10 @@ class RidesPageState extends State<RidesPage> {
     }
   }
 
-  void _onFilterChanged(RidesFilter next) {
-    setState(() => _filter = next);
-    unawaited(next.persist());
+  void _onFilterChanged() {
+    if (!mounted) return;
+    setState(() {});
+    if (_filters.generation == _appliedGeneration) return;
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () {
       _reload(reset: true);
@@ -161,6 +168,8 @@ class RidesPageState extends State<RidesPage> {
       return;
     }
     final id = ++_requestId;
+    final generation = _filters.generation;
+    final query = _filter.toQueryParameters();
     if (!silent) {
       setState(() {
         _loading = reset;
@@ -172,25 +181,17 @@ class RidesPageState extends State<RidesPage> {
       });
     }
     try {
-      final futures = <Future>[
-        _api.listActivities(
-          cursor: reset ? null : _nextCursor,
-          filters: _filter.toQueryParameters(),
-        ),
-        if (reset) _api.activityFacets(),
-      ];
-      final results = await Future.wait(futures);
+      final page = await _api.listActivities(
+        cursor: reset ? null : _nextCursor,
+        filters: query,
+      );
       if (!mounted || id != _requestId) return;
-      final page = results.first as Map<String, dynamic>;
+      _appliedGeneration = generation;
+      if (reset) unawaited(_filters.refreshFacets());
       final items = (page['items'] as List? ?? [])
           .whereType<Map>()
           .map((e) => ActivityListItem.fromJson(Map<String, dynamic>.from(e)))
           .toList();
-      if (reset && results.length > 1) {
-        _facets = ActivityFacets.fromJson(
-          Map<String, dynamic>.from(results[1] as Map),
-        );
-      }
       setState(() {
         if (reset) {
           _items
@@ -223,20 +224,16 @@ class RidesPageState extends State<RidesPage> {
 
   void _toast(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
     final bottom = ShellOverlayPanel.contentBottomInset(context);
     return Scaffold(
-      key: _scaffoldKey,
       backgroundColor: Colors.transparent,
-      endDrawer: RidesFilterDrawer(
-        filter: _filter,
-        facets: _facets,
-        onChanged: _onFilterChanged,
-      ),
       body: !AuthService.isLoggedIn
           ? _SignedOut(bottom: bottom)
           : _loading && _items.isEmpty

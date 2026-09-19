@@ -165,13 +165,18 @@ class ActivityApiService extends BaseApiService {
     }
   }
 
-  Future<Map<String, dynamic>> mapGeoJson({DateTime? after}) async {
+  Future<Map<String, dynamic>> mapGeoJson({
+    DateTime? after,
+    Map<String, dynamic>? filters,
+  }) async {
     try {
-      final uri = Uri.parse('${BaseApiService.baseUrl}/activities/map').replace(
-        queryParameters: after == null
-            ? null
-            : {'after': after.toUtc().toIso8601String()},
-      );
+      final params = <String, dynamic>{
+        if (after != null) 'after': after.toUtc().toIso8601String(),
+        ...?filters,
+      };
+      final uri = Uri.parse(
+        '${BaseApiService.baseUrl}/activities/map',
+      ).replace(queryParameters: params.isEmpty ? null : params);
       final response = await http.get(
         uri,
         headers: BaseApiService.jsonHeaders(),
