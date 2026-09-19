@@ -28,6 +28,7 @@ class SyncJobOut(BaseModel):
     skipped_non_cycling_count: int = 0
     failed_count: int = 0
     remaining_count: Optional[int] = None
+    phase: Optional[str] = None
     rate_limited_until: Optional[datetime] = None
     error_message: Optional[str] = None
     created_at: Optional[datetime] = None

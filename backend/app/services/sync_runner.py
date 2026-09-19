@@ -69,18 +69,20 @@ def _process_job_inner(db: Session, job: ActivitySyncJob) -> None:
 
     provider = get_provider(job.provider)
     access_token = _fresh_access_token(db, account, provider)
-    cursor = dict(job.cursor or account.cursor or {})
+    # New jobs must rediscover. Reusing a completed import cursor skipped the rest
+    # of Strava history after the first batch of already-imported rides.
+    cursor = dict(job.cursor or {})
     known_ids = _known_external_ids(db, job.profile_id, job.provider)
 
     if cursor.get("phase") != "import":
-        _discover(db, job, provider, access_token, cursor, known_ids)
+        _discover(db, job, account, provider, cursor, known_ids)
         cursor = dict(job.cursor or {})
         if _should_stop(db, job):
             return
 
     ids: list[dict] = list((job.cursor or {}).get("ids") or [])
     index = int((job.cursor or {}).get("index") or 0)
-    job.discovered_count = max(job.discovered_count, len(ids) + job.skipped_non_cycling_count)
+    job.discovered_count = max(job.discovered_count, len(ids) + job.skipped_duplicate_count)
     touch_job(db, job)
 
     while index < len(ids):
@@ -97,34 +99,39 @@ def _process_job_inner(db: Session, job: ActivitySyncJob) -> None:
             elevation_m=item.get("elevation_m"),
             is_cycling=True,
         )
-        try:
-            access_token = _fresh_access_token(db, account, provider)
-            track = provider.fetch_track(access_token, listed)
-            result = import_gpx(
-                db,
-                profile_id=job.profile_id,
-                provider=job.provider,
-                external_id=listed.external_id,
-                gpx_bytes=track.gpx_bytes,
-                name=track.name or listed.name,
-                sport_type=track.sport_type or listed.sport_type,
-                started_at=track.started_at or listed.started_at,
-                duration_s=track.duration_s if track.duration_s is not None else listed.duration_s,
-                distance_m=track.distance_m if track.distance_m is not None else listed.distance_m,
-                elevation_m=track.elevation_m if track.elevation_m is not None else listed.elevation_m,
-            )
-            if result.status == "imported":
-                job.imported_count += 1
-            else:
-                job.skipped_duplicate_count += 1
-        except RateLimitError:
-            job.cursor = {"phase": "import", "ids": ids, "index": index}
-            db.add(job)
-            db.commit()
-            raise
-        except Exception:
-            logger.exception("Failed importing %s activity %s", job.provider, listed.external_id)
-            job.failed_count += 1
+        if listed.external_id in known_ids:
+            job.skipped_duplicate_count += 1
+        else:
+            try:
+                access_token = _fresh_access_token(db, account, provider)
+                track = provider.fetch_track(access_token, listed)
+                result = import_gpx(
+                    db,
+                    profile_id=job.profile_id,
+                    provider=job.provider,
+                    external_id=listed.external_id,
+                    gpx_bytes=track.gpx_bytes,
+                    name=track.name or listed.name,
+                    sport_type=track.sport_type or listed.sport_type,
+                    started_at=track.started_at or listed.started_at,
+                    duration_s=track.duration_s if track.duration_s is not None else listed.duration_s,
+                    distance_m=track.distance_m if track.distance_m is not None else listed.distance_m,
+                    elevation_m=track.elevation_m if track.elevation_m is not None else listed.elevation_m,
+                )
+                if result.status == "imported":
+                    job.imported_count += 1
+                    known_ids.add(listed.external_id)
+                else:
+                    job.skipped_duplicate_count += 1
+                    known_ids.add(listed.external_id)
+            except RateLimitError:
+                job.cursor = {"phase": "import", "ids": ids, "index": index}
+                db.add(job)
+                db.commit()
+                raise
+            except Exception:
+                logger.exception("Failed importing %s activity %s", job.provider, listed.external_id)
+                job.failed_count += 1
 
         index += 1
         job.cursor = {"phase": "import", "ids": ids, "index": index}
@@ -133,7 +140,7 @@ def _process_job_inner(db: Session, job: ActivitySyncJob) -> None:
         db.commit()
         db.refresh(job)
 
-    account.cursor = job.cursor
+    account.cursor = None
     account.last_synced_at = _utcnow()
     db.add(account)
     job.status = STATUS_COMPLETED
@@ -146,21 +153,24 @@ def _process_job_inner(db: Session, job: ActivitySyncJob) -> None:
 def _discover(
     db: Session,
     job: ActivitySyncJob,
+    account: ConnectedAccount,
     provider,
-    access_token: str,
     cursor: dict,
     known_ids: set[str],
 ) -> None:
     ids: list[dict] = list(cursor.get("ids") or [])
     list_cursor = cursor.get("list_cursor")
+    cycling_seen = int(cursor.get("cycling_seen") or 0)
     while True:
         if _should_stop(db, job):
             return
+        access_token = _fresh_access_token(db, account, provider)
         page = provider.list_activities(access_token, list_cursor)
         for listed in page.activities:
             if not listed.is_cycling:
                 job.skipped_non_cycling_count += 1
                 continue
+            cycling_seen += 1
             payload = {
                 "external_id": listed.external_id,
                 "name": listed.name,
@@ -177,16 +187,23 @@ def _discover(
                 continue
             ids.append(payload)
         list_cursor = page.next_cursor
-        job.cursor = {"phase": "discover", "ids": ids, "list_cursor": list_cursor}
-        job.discovered_count = len(ids) + job.skipped_non_cycling_count
+        job.cursor = {
+            "phase": "discover",
+            "ids": ids,
+            "list_cursor": list_cursor,
+            "cycling_seen": cycling_seen,
+        }
+        job.discovered_count = cycling_seen
         job.updated_at = _utcnow()
         db.add(job)
         db.commit()
         db.refresh(job)
         if page.done:
             break
+        if not page.activities:
+            break
     job.cursor = {"phase": "import", "ids": ids, "index": 0}
-    job.discovered_count = len(ids) + job.skipped_non_cycling_count
+    job.discovered_count = cycling_seen
     job.updated_at = _utcnow()
     db.add(job)
     db.commit()

@@ -96,19 +96,35 @@ class StravaProvider:
         return self._tokens_from_payload(response.json())
 
     def list_activities(self, access_token: str, cursor: Optional[dict]) -> ActivityPage:
-        page = 1
-        if cursor:
-            page = int(cursor.get("page") or 1)
+        # Strava's page=N pagination silently stops after a few pages, which made
+        # sync look finished after skipping already-imported rides. Walk history
+        # with `before` until a page comes back empty.
+        params: dict = {"per_page": 200}
+        if cursor and cursor.get("before"):
+            params["before"] = int(cursor["before"])
         response = self._get(
             access_token,
             f"{STRAVA_API}/athlete/activities",
-            params={"page": page, "per_page": 200},
+            params=params,
         )
         rows = response.json()
+        if not isinstance(rows, list):
+            rows = []
         activities = [self._listed(row) for row in rows]
-        done = len(rows) < 200
-        next_cursor = None if done else {"page": page + 1}
-        return ActivityPage(activities=activities, next_cursor=next_cursor, done=done)
+        if not activities:
+            return ActivityPage(activities=[], next_cursor=None, done=True)
+        oldest = _oldest_epoch(activities)
+        if oldest is None:
+            return ActivityPage(activities=activities, next_cursor=None, done=True)
+        next_before = oldest
+        prev_before = int(cursor["before"]) if cursor and cursor.get("before") else None
+        if prev_before is not None and next_before >= prev_before:
+            next_before = prev_before - 1
+        return ActivityPage(
+            activities=activities,
+            next_cursor={"before": next_before},
+            done=False,
+        )
 
     def fetch_track(self, access_token: str, listed: ListedActivity) -> TrackPayload:
         response = self._get(
@@ -149,6 +165,8 @@ class StravaProvider:
         self._raise_for_rate_limit(response)
         if response.status_code == 401:
             raise ProviderAuthError("Strava access token rejected")
+        if response.status_code == 404:
+            raise ValueError("Activity has no GPS stream")
         if response.status_code >= 400:
             raise RuntimeError(f"Strava request failed ({response.status_code}): {response.text}")
         return response
@@ -204,6 +222,20 @@ class StravaProvider:
             else None,
             is_cycling=sport in CYCLING_SPORTS,
         )
+
+
+def _oldest_epoch(activities: list[ListedActivity]) -> Optional[int]:
+    oldest: Optional[int] = None
+    for listed in activities:
+        if listed.started_at is None:
+            continue
+        started = listed.started_at
+        if started.tzinfo is None:
+            started = started.replace(tzinfo=timezone.utc)
+        ts = int(started.timestamp())
+        if oldest is None or ts < oldest:
+            oldest = ts
+    return oldest
 
 
 def _stream_data(payload, key: str):

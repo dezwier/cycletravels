@@ -39,6 +39,28 @@ def enqueue_sync(db: Session, profile_id: UUID, provider: str) -> ActivitySyncJo
     )
     if existing:
         return existing
+    paused = (
+        db.query(ActivitySyncJob)
+        .filter(
+            ActivitySyncJob.profile_id == profile_id,
+            ActivitySyncJob.provider == provider,
+            ActivitySyncJob.status == STATUS_CANCELLED,
+        )
+        .order_by(ActivitySyncJob.created_at.desc())
+        .first()
+    )
+    if paused and paused.cursor:
+        paused.status = STATUS_PENDING
+        paused.cancel_requested = False
+        paused.finished_at = None
+        paused.worker_id = None
+        paused.error_message = None
+        paused.rate_limited_until = None
+        paused.updated_at = _utcnow()
+        db.add(paused)
+        db.commit()
+        db.refresh(paused)
+        return paused
     job = ActivitySyncJob(
         id=uuid4(),
         profile_id=profile_id,
@@ -176,8 +198,16 @@ def touch_job(db: Session, job: ActivitySyncJob) -> None:
 
 
 def job_to_dict(job: ActivitySyncJob) -> dict:
+    cursor = job.cursor or {}
+    phase = cursor.get("phase")
     remaining = None
-    if job.discovered_count:
+    if phase == "discover":
+        remaining = None
+    elif phase == "import":
+        ids = cursor.get("ids") or []
+        index = int(cursor.get("index") or 0)
+        remaining = max(0, len(ids) - index)
+    elif job.discovered_count:
         remaining = max(
             0,
             job.discovered_count
@@ -189,6 +219,7 @@ def job_to_dict(job: ActivitySyncJob) -> dict:
         "id": str(job.id),
         "provider": job.provider,
         "status": job.status,
+        "phase": phase,
         "cancel_requested": job.cancel_requested,
         "discovered_count": job.discovered_count,
         "imported_count": job.imported_count,
