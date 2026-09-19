@@ -10,6 +10,7 @@
 **/.vagrant/
 **/DerivedData/
 Icon?
+!**/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-*.png
 **/Pods/
 **/.symlinks/
 profile

@@ -40,11 +40,17 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
     _messageFocusNode.addListener(_handleFocusChange);
   }
 
+  void _dismissKeyboard() {
+    if (_messageFocusNode.hasFocus) {
+      FocusScope.of(context).unfocus();
+    }
+  }
+
   void _handleFocusChange() {
     if (_messageFocusNode.hasFocus) {
       // Wait for keyboard animation to complete, then scroll to bottom
       // The delay accounts for keyboard animation time (typically 250-300ms)
-      Future.delayed(const Duration(milliseconds: 200), () {
+      Future.delayed(const Duration(milliseconds: 270), () {
         if (mounted && _scrollController.hasClients) {
           // Use addPostFrameCallback to ensure layout is complete
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -449,7 +455,7 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
         body: GestureDetector(
           onTap: () {
             // Dismiss keyboard when tapping outside the text field
-            FocusScope.of(context).unfocus();
+            _dismissKeyboard();
           },
           behavior: HitTestBehavior.translucent,
           child: _isLoading

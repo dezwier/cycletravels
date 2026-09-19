@@ -16,6 +16,8 @@ class Settings(BaseSettings):
         # Railway provides DATABASE_URL - this is the primary source
         database_url = self.DATABASE_URL or os.getenv("DATABASE_URL")
         if database_url:
+            if database_url.startswith("postgres://"):
+                database_url = database_url.replace("postgres://", "postgresql://", 1)
             return database_url
         
         # Only use local database if explicitly set (for local development)

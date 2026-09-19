@@ -16,3 +16,5 @@ class Forum(ForumBase):
     class Config:
         from_attributes = True
 
+
+
