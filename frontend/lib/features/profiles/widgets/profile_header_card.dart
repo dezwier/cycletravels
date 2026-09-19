@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/themes/app_theme.dart';
+import '../../../widgets/brand_logo.dart';
 
 class ProfileHeaderCard extends StatelessWidget {
   final Map<String, dynamic> profile;
@@ -90,11 +91,7 @@ class ProfileHeaderCard extends StatelessWidget {
                               ? NetworkImage(imageUrl)
                               : null,
                           child: imageUrl == null || imageUrl.isEmpty
-                              ? Icon(
-                                  Icons.person,
-                                  size: 35,
-                                  color: AppTheme.darkGreen,
-                                )
+                              ? const BrandLogo(size: 56)
                               : null,
                         ),
                       ),

@@ -1,16 +1,55 @@
-# cycle_travels
+# Cycle Travels
 
-A new Flutter project.
+Flutter client for Cycle Travels. The map uses **Mapbox Standard** with floating
+leather chrome (profile HUD, community, Routes / Stories / Guides). There is no
+GPS / location tracking.
 
-## Getting Started
+## Mapbox
 
-This project is a starting point for a Flutter application.
+| Token | Purpose |
+| --- | --- |
+| Public `pk.*` | Runtime map loads (`MAPBOX_ACCESS_TOKEN`) |
+| Secret `sk.*` with **Downloads:Read** | Download native SDK binaries |
 
-A few resources to get you started if this is your first Flutter project:
+### 1. Public token (runtime)
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+Tokens live in gitignored [`.dart_defines.json`](.dart_defines.json). Copy
+[`.dart_defines.json.example`](.dart_defines.json.example) and add your public
+token (the same Mesozoica `pk.*` token works if that Mapbox account allows
+another app).
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+cd frontend
+./run.sh
+# or
+flutter run --dart-define-from-file=.dart_defines.json
+```
+
+`.dart_defines.json` shape:
+
+```json
+{
+  "MAPBOX_ACCESS_TOKEN": "pk.your_public_token"
+}
+```
+
+Cursor / VS Code: copy [`.vscode/launch.json.example`](.vscode/launch.json.example)
+→ `.vscode/launch.json` (gitignored) and use F5.
+
+### 2. Secret downloads token (build)
+
+**iOS** — add to `~/.netrc` (chmod 600):
+
+```
+machine api.mapbox.com
+  login mapbox
+  password sk.your_secret_downloads_token
+```
+
+**Android** — set env or `~/.gradle/gradle.properties`:
+
+```properties
+SDK_REGISTRY_TOKEN=sk.your_secret_downloads_token
+```
+
+(`MAPBOX_DOWNLOADS_TOKEN` is accepted as an alias.)

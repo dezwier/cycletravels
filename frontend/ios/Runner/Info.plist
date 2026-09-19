@@ -53,5 +53,7 @@
 	<string>Cycle Travels may save images you create for routes, guides, and stories.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>MBXAccessToken</key>
+	<string>$(MAPBOX_ACCESS_TOKEN)</string>
 </dict>
 </plist>

@@ -33,6 +33,11 @@ migrate_working_dir/
 /build/
 /coverage/
 
+# Local Mapbox / IDE secrets (keep tokens out of git)
+.vscode/launch.json
+.dart_defines.json
+ios/Flutter/MapboxSecrets.xcconfig
+
 # Symbolication related
 app.*.symbols
 
