@@ -3,9 +3,11 @@ import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
 import '../../core/config/map_config.dart';
 import '../../core/config/mapbox_basemap_config.dart';
+import '../../shared/services/auth_service.dart';
 import '../../shared/services/location_helper.dart';
 import '../../shell/map_chrome_insets.dart';
 import 'map_control_buttons.dart';
+import 'user_rides_layer.dart';
 
 class MapScreen extends StatefulWidget {
   const MapScreen({
@@ -23,6 +25,7 @@ class MapScreen extends StatefulWidget {
 
 class _MapScreenState extends State<MapScreen> {
   MapboxMap? _map;
+  final UserRidesLayer _rides = UserRidesLayer();
 
   double _zoomLevel = MapConfig.initialZoom;
   bool _styleReady = false;
@@ -34,6 +37,31 @@ class _MapScreenState extends State<MapScreen> {
     ),
     zoom: MapConfig.initialZoom,
   );
+
+  @override
+  void initState() {
+    super.initState();
+    AuthService.loginListenable.addListener(_onAuthChanged);
+    RideMapRefresh.tick.addListener(_onRidesChanged);
+  }
+
+  @override
+  void dispose() {
+    AuthService.loginListenable.removeListener(_onAuthChanged);
+    RideMapRefresh.tick.removeListener(_onRidesChanged);
+    _rides.dispose();
+    super.dispose();
+  }
+
+  void _onAuthChanged() {
+    if (AuthService.isLoggedIn) {
+      _rides.refresh();
+    } else {
+      _rides.clear();
+    }
+  }
+
+  void _onRidesChanged() => _rides.refresh();
 
   Future<void> _onMapCreated(MapboxMap map) async {
     _map = map;
@@ -103,6 +131,7 @@ class _MapScreenState extends State<MapScreen> {
   Future<void> _onStyleLoaded(StyleLoadedEventData _) async {
     if (!mounted) return;
     await _applyBasemapConfig(Theme.of(context).brightness);
+    await _rides.attach(_map!);
     if (mounted) {
       setState(() => _styleReady = true);
     }
@@ -197,6 +226,7 @@ class _MapScreenState extends State<MapScreen> {
           onMapCreated: _onMapCreated,
           onStyleLoadedListener: _onStyleLoaded,
           onCameraChangeListener: _onCameraChange,
+          onMapIdleListener: (_) => _rides.scheduleRefresh(),
         ),
         if (!_styleReady)
           const IgnorePointer(

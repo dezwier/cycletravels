@@ -40,12 +40,39 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "your-secret-key-here-change-in-production"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 8  # 8 days
-    
+
+    # Public API origin used in OAuth redirect URIs (falls back to the request host)
+    PUBLIC_BASE_URL: Optional[str] = None
+    APP_DEEP_LINK_SCHEME: str = "cycletravels"
+
+    # Strava OAuth
+    STRAVA_CLIENT_ID: Optional[str] = None
+    STRAVA_CLIENT_SECRET: Optional[str] = None
+
+    # Komoot OAuth (partner API — optional)
+    KOMOOT_CLIENT_ID: Optional[str] = None
+    KOMOOT_CLIENT_SECRET: Optional[str] = None
+
+    # GPX object storage (Railway Bucket / S3-compatible). Local disk is the fallback.
+    S3_ENDPOINT: Optional[str] = None
+    S3_BUCKET: Optional[str] = None
+    S3_ACCESS_KEY: Optional[str] = None
+    S3_SECRET_KEY: Optional[str] = None
+    S3_REGION: str = "auto"
+    GPX_STORAGE_PATH: str = os.getenv(
+        "GPX_STORAGE_PATH",
+        "/data/gpx" if os.path.exists("/data") else "./uploads/gpx",
+    )
+
     # Image storage
     # Railway volumes are mounted at /data, use that if available, otherwise use local storage
     IMAGE_STORAGE_PATH: str = os.getenv("IMAGE_STORAGE_PATH", "/data/uploads" if os.path.exists("/data") else "./uploads")
     MAX_IMAGE_SIZE_MB: int = 10
     ALLOWED_IMAGE_EXTENSIONS: list = [".jpg", ".jpeg", ".png", ".gif", ".webp"]
+
+    ACTIVITY_SYNC_POLL_INTERVAL_S: float = 5.0
+    ACTIVITY_SYNC_STALE_MINUTES: int = 20
+    MAX_GPX_UPLOAD_MB: int = 25
     
     class Config:
         env_file = ".env"

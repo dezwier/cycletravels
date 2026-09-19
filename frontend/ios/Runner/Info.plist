@@ -55,6 +55,19 @@
 	<string>Cycle Travels may save images you create for routes, guides, and stories.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>cycletravels.oauth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>cycletravels</string>
+			</array>
+		</dict>
+	</array>
 	<key>MBXAccessToken</key>
 	<string>$(MAPBOX_ACCESS_TOKEN)</string>
 </dict>

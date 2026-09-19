@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.core.dependencies import get_db
-from app.schemas.profile import Profile, ProfileCreate, ProfileLogin, ProfileUpdate
+from app.core.security import create_access_token
+from app.schemas.profile import AuthResponse, Profile, ProfileCreate, ProfileLogin, ProfileUpdate
 from app.services.profile import create_profile, get_profile, authenticate_profile, update_profile
 from uuid import UUID
 import logging
@@ -11,21 +12,25 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-@router.post("/profiles", response_model=Profile, status_code=201)
+@router.post("/profiles", response_model=AuthResponse, status_code=201)
 def create_profile_endpoint(
     profile: ProfileCreate,
     db: Session = Depends(get_db)
 ):
     """Create a new profile with email and password"""
     try:
-        return create_profile(db=db, profile=profile)
+        created = create_profile(db=db, profile=profile)
+        return AuthResponse(
+            access_token=create_access_token(created.id),
+            profile=created,
+        )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail="Failed to create profile")
 
 
-@router.post("/profiles/login", response_model=Profile)
+@router.post("/profiles/login", response_model=AuthResponse)
 def login_profile_endpoint(
     credentials: ProfileLogin,
     db: Session = Depends(get_db)
@@ -42,7 +47,10 @@ def login_profile_endpoint(
             logger.info(f"Login failed: Invalid credentials for email: {credentials.email}")
             raise HTTPException(status_code=401, detail="Invalid email or password")
         logger.info(f"Login successful for email: {credentials.email}, profile_id: {profile.id}")
-        return profile
+        return AuthResponse(
+            access_token=create_access_token(profile.id),
+            profile=profile,
+        )
     except HTTPException:
         raise
     except Exception as e:

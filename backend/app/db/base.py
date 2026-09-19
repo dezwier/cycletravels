@@ -11,4 +11,7 @@ from app.models.story_profile import StoryProfile
 from app.models.forum import Forum
 from app.models.topic import Topic
 from app.models.message import Message
+from app.models.connected_account import ConnectedAccount
+from app.models.user_activity import UserActivity
+from app.models.activity_sync_job import ActivitySyncJob
 

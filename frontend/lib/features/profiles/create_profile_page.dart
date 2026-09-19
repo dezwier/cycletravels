@@ -52,7 +52,10 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
 
       if (!mounted) return;
       final userId = result['id']?.toString() ?? '';
-      await AuthService.login(userId);
+      await AuthService.login(
+        userId,
+        accessToken: result['access_token']?.toString(),
+      );
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

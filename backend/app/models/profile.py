@@ -35,3 +35,13 @@ class Profile(Base):
     
     # One-to-many relationship with Message
     messages = relationship("Message", back_populates="profile", cascade="all, delete-orphan")
+
+    connected_accounts = relationship(
+        "ConnectedAccount", back_populates="profile", cascade="all, delete-orphan"
+    )
+    activities = relationship(
+        "UserActivity", back_populates="profile", cascade="all, delete-orphan"
+    )
+    sync_jobs = relationship(
+        "ActivitySyncJob", back_populates="profile", cascade="all, delete-orphan"
+    )

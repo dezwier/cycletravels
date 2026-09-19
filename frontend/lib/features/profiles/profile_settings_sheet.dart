@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/themes/app_theme.dart';
+import '../../shared/services/auth_service.dart';
 import '../../shared/services/theme_service.dart';
+import 'ride_import_section.dart';
 
-/// Dark mode and version for the profile Settings sheet.
+/// Dark mode, ride import, and version for the profile Settings sheet.
 class ProfileSettingsSheet extends StatelessWidget {
   const ProfileSettingsSheet({super.key, required this.themeService});
 
@@ -16,6 +18,7 @@ class ProfileSettingsSheet extends StatelessWidget {
   }) {
     return showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       builder: (context) => ProfileSettingsSheet(themeService: themeService),
     );
   }
@@ -27,36 +30,57 @@ class ProfileSettingsSheet extends StatelessWidget {
       builder: (context, _) {
         final isDark = themeService.isDarkMode;
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 12, 8, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SwitchListTile(
-                  title: const Text('Dark Mode'),
-                  secondary: const Icon(Icons.dark_mode_outlined),
-                  value: isDark,
-                  onChanged: (value) {
-                    themeService.setThemeMode(
-                      value ? ThemeMode.dark : ThemeMode.light,
-                    );
-                  },
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Version ${AppConfig.appVersion}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(
-                          context,
-                        ).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.88,
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(8, 12, 8, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SwitchListTile(
+                    title: const Text('Dark Mode'),
+                    secondary: const Icon(Icons.dark_mode_outlined),
+                    value: isDark,
+                    onChanged: (value) {
+                      themeService.setThemeMode(
+                        value ? ThemeMode.dark : ThemeMode.light,
+                      );
+                    },
+                  ),
+                  if (AuthService.isLoggedIn) ...[
+                    const Divider(height: 16),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Ride import',
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const RideImportSection(),
+                  ],
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Version ${AppConfig.appVersion}',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(
+                            context,
+                          ).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );

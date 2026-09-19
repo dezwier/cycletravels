@@ -1,0 +1,235 @@
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+from typing import Optional
+from urllib.parse import urlencode
+
+import httpx
+
+from app.core.config import settings
+from app.services.gpx_parse import gpx_from_streams
+from app.services.providers.base import (
+    ActivityPage,
+    ListedActivity,
+    OAuthTokens,
+    ProviderAuthError,
+    ProviderNotConfigured,
+    RateLimitError,
+    TrackPayload,
+)
+
+STRAVA_AUTHORIZE = "https://www.strava.com/oauth/authorize"
+STRAVA_TOKEN = "https://www.strava.com/oauth/token"
+STRAVA_API = "https://www.strava.com/api/v3"
+
+CYCLING_SPORTS = {
+    "Ride",
+    "EBikeRide",
+    "EMountainBikeRide",
+    "GravelRide",
+    "MountainBikeRide",
+    "VirtualRide",
+    "Handcycle",
+    "Velomobile",
+}
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+class StravaProvider:
+    slug = "strava"
+
+    @property
+    def is_configured(self) -> bool:
+        return bool(settings.STRAVA_CLIENT_ID and settings.STRAVA_CLIENT_SECRET)
+
+    def _require_configured(self) -> None:
+        if not self.is_configured:
+            raise ProviderNotConfigured("Strava is not configured")
+
+    def authorize_url(self, state: str, redirect_uri: str) -> str:
+        self._require_configured()
+        query = urlencode(
+            {
+                "client_id": settings.STRAVA_CLIENT_ID,
+                "redirect_uri": redirect_uri,
+                "response_type": "code",
+                "approval_prompt": "auto",
+                "scope": "read,activity:read_all",
+                "state": state,
+            }
+        )
+        return f"{STRAVA_AUTHORIZE}?{query}"
+
+    def exchange_code(self, code: str, redirect_uri: str) -> OAuthTokens:
+        self._require_configured()
+        with httpx.Client(timeout=30) as client:
+            response = client.post(
+                STRAVA_TOKEN,
+                data={
+                    "client_id": settings.STRAVA_CLIENT_ID,
+                    "client_secret": settings.STRAVA_CLIENT_SECRET,
+                    "code": code,
+                    "grant_type": "authorization_code",
+                },
+            )
+        if response.status_code >= 400:
+            raise ProviderAuthError(f"Strava token exchange failed: {response.text}")
+        return self._tokens_from_payload(response.json())
+
+    def refresh(self, refresh_token: str) -> OAuthTokens:
+        self._require_configured()
+        with httpx.Client(timeout=30) as client:
+            response = client.post(
+                STRAVA_TOKEN,
+                data={
+                    "client_id": settings.STRAVA_CLIENT_ID,
+                    "client_secret": settings.STRAVA_CLIENT_SECRET,
+                    "refresh_token": refresh_token,
+                    "grant_type": "refresh_token",
+                },
+            )
+        if response.status_code >= 400:
+            raise ProviderAuthError(f"Strava token refresh failed: {response.text}")
+        return self._tokens_from_payload(response.json())
+
+    def list_activities(self, access_token: str, cursor: Optional[dict]) -> ActivityPage:
+        page = 1
+        if cursor:
+            page = int(cursor.get("page") or 1)
+        response = self._get(
+            access_token,
+            f"{STRAVA_API}/athlete/activities",
+            params={"page": page, "per_page": 200},
+        )
+        rows = response.json()
+        activities = [self._listed(row) for row in rows]
+        done = len(rows) < 200
+        next_cursor = None if done else {"page": page + 1}
+        return ActivityPage(activities=activities, next_cursor=next_cursor, done=done)
+
+    def fetch_track(self, access_token: str, listed: ListedActivity) -> TrackPayload:
+        response = self._get(
+            access_token,
+            f"{STRAVA_API}/activities/{listed.external_id}/streams",
+            params={"keys": "latlng,altitude,time", "key_by_type": "true"},
+        )
+        payload = response.json()
+        latlng = _stream_data(payload, "latlng") or []
+        altitude = _stream_data(payload, "altitude")
+        times = _stream_data(payload, "time")
+        if not latlng:
+            raise ValueError("Activity has no GPS stream")
+        gpx_bytes = gpx_from_streams(
+            name=listed.name,
+            latlng=latlng,
+            altitude=altitude,
+            times=times,
+            started_at=listed.started_at,
+        )
+        return TrackPayload(
+            gpx_bytes=gpx_bytes,
+            name=listed.name,
+            sport_type=listed.sport_type,
+            started_at=listed.started_at,
+            duration_s=listed.duration_s,
+            distance_m=listed.distance_m,
+            elevation_m=listed.elevation_m,
+        )
+
+    def _get(self, access_token: str, url: str, params: Optional[dict] = None) -> httpx.Response:
+        with httpx.Client(timeout=45) as client:
+            response = client.get(
+                url,
+                params=params,
+                headers={"Authorization": f"Bearer {access_token}"},
+            )
+        self._raise_for_rate_limit(response)
+        if response.status_code == 401:
+            raise ProviderAuthError("Strava access token rejected")
+        if response.status_code >= 400:
+            raise RuntimeError(f"Strava request failed ({response.status_code}): {response.text}")
+        return response
+
+    def _raise_for_rate_limit(self, response: httpx.Response) -> None:
+        if response.status_code != 429 and not _quota_exhausted(response):
+            return
+        retry_after = response.headers.get("Retry-After")
+        if retry_after:
+            try:
+                retry_at = _utcnow() + timedelta(seconds=int(retry_after))
+            except ValueError:
+                retry_at = _utcnow() + timedelta(minutes=15)
+        else:
+            retry_at = _utcnow() + timedelta(minutes=15)
+        raise RateLimitError(retry_at)
+
+    def _tokens_from_payload(self, data: dict) -> OAuthTokens:
+        athlete = data.get("athlete") or {}
+        expires_at = None
+        if data.get("expires_at"):
+            expires_at = datetime.fromtimestamp(int(data["expires_at"]), tz=timezone.utc).replace(
+                tzinfo=None
+            )
+        first = athlete.get("firstname") or ""
+        last = athlete.get("lastname") or ""
+        display = " ".join(part for part in (first, last) if part) or athlete.get("username")
+        return OAuthTokens(
+            access_token=data["access_token"],
+            refresh_token=data.get("refresh_token"),
+            expires_at=expires_at,
+            scopes=data.get("scope") or "read,activity:read_all",
+            external_user_id=str(athlete.get("id")) if athlete.get("id") is not None else None,
+            display_name=display,
+        )
+
+    def _listed(self, row: dict) -> ListedActivity:
+        sport = row.get("sport_type") or row.get("type") or ""
+        started = None
+        if row.get("start_date"):
+            started = datetime.fromisoformat(row["start_date"].replace("Z", "+00:00")).replace(
+                tzinfo=None
+            )
+        return ListedActivity(
+            external_id=str(row["id"]),
+            name=row.get("name") or "Ride",
+            sport_type=sport,
+            started_at=started,
+            duration_s=row.get("moving_time") or row.get("elapsed_time"),
+            distance_m=float(row["distance"]) if row.get("distance") is not None else None,
+            elevation_m=float(row["total_elevation_gain"])
+            if row.get("total_elevation_gain") is not None
+            else None,
+            is_cycling=sport in CYCLING_SPORTS,
+        )
+
+
+def _stream_data(payload, key: str):
+    if isinstance(payload, dict):
+        item = payload.get(key)
+        if isinstance(item, dict):
+            return item.get("data")
+        return None
+    if isinstance(payload, list):
+        for item in payload:
+            if item.get("type") == key:
+                return item.get("data")
+    return None
+
+
+def _quota_exhausted(response: httpx.Response) -> bool:
+    usage = response.headers.get("X-RateLimit-Usage")
+    limit = response.headers.get("X-RateLimit-Limit")
+    if not usage or not limit:
+        return False
+    try:
+        used = [int(part.strip()) for part in usage.split(",")]
+        limits = [int(part.strip()) for part in limit.split(",")]
+    except ValueError:
+        return False
+    for u, lim in zip(used, limits):
+        if lim and u >= lim:
+            return True
+    return False
