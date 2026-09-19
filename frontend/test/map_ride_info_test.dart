@@ -20,6 +20,7 @@ void main() {
     expect(ride.id, 'abc');
     expect(ride.title, 'Morning loop');
     expect(ride.dateLabel, '19 Sep 2026');
+    expect(ride.dateTimeLabel, '19 Sep 2026 · 07:30');
     expect(ride.sportLabel, 'Mountain Bike Ride');
     expect(ride.distanceLabel, '42 km');
     expect(ride.durationLabel, '2h 15m');

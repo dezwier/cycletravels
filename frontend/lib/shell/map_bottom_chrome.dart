@@ -4,15 +4,17 @@ import '../theme/map_chrome_decorations.dart';
 import '../theme/map_chrome_theme.dart';
 import 'map_chrome_insets.dart';
 
-/// Dark pastel-green bottom entry points: Routes, Stories, Guides.
+/// Dark pastel-green bottom entry points: Rides, Routes, Stories, Guides.
 class MapBottomChrome extends StatelessWidget {
   const MapBottomChrome({
     super.key,
+    required this.onOpenRides,
     required this.onOpenRoutes,
     required this.onOpenStories,
     required this.onOpenGuides,
   });
 
+  final VoidCallback onOpenRides;
   final VoidCallback onOpenRoutes;
   final VoidCallback onOpenStories;
   final VoidCallback onOpenGuides;
@@ -57,9 +59,17 @@ class MapBottomChrome extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
                       children: [
+                        Expanded(
+                          child: _NavItem(
+                            label: 'RIDES',
+                            icon: Icons.directions_bike,
+                            onTap: onOpenRides,
+                          ),
+                        ),
+                        const _NavSeparator(),
                         Expanded(
                           child: _NavItem(
                             label: 'ROUTES',
@@ -102,11 +112,11 @@ class _NavSeparator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const SizedBox(
-      width: 12,
+      width: 8,
       child: Center(
         child: SizedBox(
           width: 2.5,
-          height: 36,
+          height: 26,
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.all(Radius.circular(1.25)),
@@ -175,7 +185,7 @@ class _NavItemState extends State<_NavItem> {
                   height: MapChromeInsets.bottomIconSize,
                   child: Icon(
                     widget.icon,
-                    size: 28,
+                    size: MapChromeInsets.bottomIconGlyphSize,
                     color: _pressed
                         ? MapChromeTheme.brownText
                         : MapChromeTheme.cream,

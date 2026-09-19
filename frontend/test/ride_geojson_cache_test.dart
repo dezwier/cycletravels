@@ -28,7 +28,8 @@ void main() {
       _feature('a', createdAt: '2026-09-19T10:00:00.000Z'),
       _feature('b', createdAt: '2026-09-19T11:00:00.000Z'),
     ]);
-    expect(cache.length, 2);
+    expect(cache.featureById('a')?['properties']['name'], 'Ride');
+    expect(cache.features.length, 2);
     expect(cache.latestCreatedAt, DateTime.parse('2026-09-19T11:00:00.000Z'));
 
     cache.merge([
@@ -49,6 +50,7 @@ void main() {
     cache.replace([_feature('a', createdAt: '2026-09-19T10:00:00.000Z')]);
     cache.clear();
     expect(cache.isEmpty, isTrue);
+    expect(cache.featureById('a'), isNull);
     expect(cache.latestCreatedAt, isNull);
     expect(cache.toGeoJson()['features'], isEmpty);
   });

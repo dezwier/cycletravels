@@ -5,6 +5,8 @@ import '../features/connect/connect_page.dart';
 import '../features/guides/guides_page.dart';
 import '../features/map/map_screen.dart';
 import '../features/profiles/profile_page.dart';
+import '../features/rides/ride_list_tile.dart';
+import '../features/rides/rides_page.dart';
 import '../features/routes/routes_page.dart';
 import '../features/stories/stories_page.dart';
 import '../shared/services/activity_api_service.dart';
@@ -12,6 +14,7 @@ import '../shared/services/api_service.dart';
 import '../shared/services/auth_service.dart';
 import '../shared/services/profile_avatar_cache.dart';
 import '../shared/services/theme_service.dart';
+import '../widgets/overlay_chrome_button.dart';
 import 'map_bottom_chrome.dart';
 import 'map_top_chrome.dart';
 import 'shell_overlay_panel.dart';
@@ -35,6 +38,8 @@ class _AppShellState extends State<AppShell> {
   bool _routesOpen = false;
   bool _storiesOpen = false;
   bool _guidesOpen = false;
+  bool _ridesOpen = false;
+  bool _ridesMounted = false;
 
   int _profileRebuildKey = 0;
   Map<String, dynamic>? _hudProfile;
@@ -42,13 +47,16 @@ class _AppShellState extends State<AppShell> {
   final GlobalKey<RoutesPageState> _routesKey = GlobalKey<RoutesPageState>();
   final GlobalKey<StoriesPageState> _storiesKey = GlobalKey<StoriesPageState>();
   final GlobalKey<GuidesPageState> _guidesKey = GlobalKey<GuidesPageState>();
+  final GlobalKey<RidesPageState> _ridesKey = GlobalKey<RidesPageState>();
+  final GlobalKey<MapScreenState> _mapKey = GlobalKey<MapScreenState>();
 
   bool get _anyOverlayOpen =>
       _profileOpen ||
       _communityOpen ||
       _routesOpen ||
       _storiesOpen ||
-      _guidesOpen;
+      _guidesOpen ||
+      _ridesOpen;
 
   @override
   void initState() {
@@ -95,6 +103,7 @@ class _AppShellState extends State<AppShell> {
       _routesOpen = false;
       _storiesOpen = false;
       _guidesOpen = false;
+      _ridesOpen = false;
     });
   }
 
@@ -104,6 +113,7 @@ class _AppShellState extends State<AppShell> {
     bool routes = false,
     bool stories = false,
     bool guides = false,
+    bool rides = false,
   }) {
     setState(() {
       _profileOpen = profile;
@@ -112,6 +122,8 @@ class _AppShellState extends State<AppShell> {
       _routesOpen = routes;
       _storiesOpen = stories;
       _guidesOpen = guides;
+      _ridesOpen = rides;
+      if (rides) _ridesMounted = true;
     });
   }
 
@@ -119,6 +131,17 @@ class _AppShellState extends State<AppShell> {
     setState(() => _profileRebuildKey++);
     if (!AuthService.isLoggedIn) ProfileAvatarCache.release();
     _loadHudProfile();
+  }
+
+  void _viewRide(ActivityListItem item) {
+    _closeOverlays();
+    _mapKey.currentState?.showRide(
+      item.ride,
+      minLat: item.minLat,
+      maxLat: item.maxLat,
+      minLng: item.minLng,
+      maxLng: item.maxLng,
+    );
   }
 
   @override
@@ -140,6 +163,7 @@ class _AppShellState extends State<AppShell> {
             fit: StackFit.expand,
             children: [
               MapScreen(
+                key: _mapKey,
                 showControls: !_anyOverlayOpen,
                 freezeGestures: _anyOverlayOpen,
               ),
@@ -188,9 +212,47 @@ class _AppShellState extends State<AppShell> {
                   onCreate: () => _guidesKey.currentState?.create(),
                   child: GuidesPage(key: _guidesKey),
                 ),
+              if (_ridesMounted)
+                Offstage(
+                  offstage: !_ridesOpen,
+                  child: TickerMode(
+                    enabled: _ridesOpen,
+                    child: ShellOverlayPanel(
+                      opaque: false,
+                      onClose: _closeOverlays,
+                      actions: [
+                        OverlayChromeButton(
+                          onPressed: () => _ridesKey.currentState?.upload(),
+                          icon: Icons.upload_rounded,
+                          label: 'Upload',
+                        ),
+                        OverlayChromeButton(
+                          onPressed: () => _ridesKey.currentState?.sync(),
+                          icon: Icons.sync_rounded,
+                          label: 'Sync',
+                        ),
+                        OverlayChromeButton(
+                          onPressed: () => _ridesKey.currentState?.openFilter(),
+                          icon: Icons.filter_alt_rounded,
+                          label: 'Filter',
+                        ),
+                        OverlayChromeButton(
+                          onPressed: _closeOverlays,
+                          icon: Icons.close_rounded,
+                          label: 'Close',
+                        ),
+                      ],
+                      child: RidesPage(
+                        key: _ridesKey,
+                        onViewRide: _viewRide,
+                      ),
+                    ),
+                  ),
+                ),
               if (!_anyOverlayOpen) ...[
                 const MapTopFade(),
                 MapBottomChrome(
+                  onOpenRides: () => _openOnly(rides: true),
                   onOpenRoutes: () => _openOnly(routes: true),
                   onOpenStories: () => _openOnly(stories: true),
                   onOpenGuides: () => _openOnly(guides: true),

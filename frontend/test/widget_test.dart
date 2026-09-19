@@ -8,8 +8,14 @@ void main() {
     await tester.pump();
 
     expect(find.text('Guest'), findsOneWidget);
+    expect(find.text('RIDES'), findsOneWidget);
     expect(find.text('ROUTES'), findsOneWidget);
     expect(find.text('STORIES'), findsOneWidget);
     expect(find.text('GUIDES'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('RIDES')).dx <
+          tester.getTopLeft(find.text('ROUTES')).dx,
+      isTrue,
+    );
   });
 }

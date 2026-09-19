@@ -6,8 +6,8 @@ import 'shell_overlay_scope.dart';
 
 export 'shell_overlay_scope.dart';
 
-/// Fullscreen panel that hosts Profile, Community, Routes, Stories, or Guides
-/// over the map.
+/// Fullscreen panel that hosts Profile, Community, Routes, Stories, Guides,
+/// or Rides over the map.
 class ShellOverlayPanel extends StatelessWidget {
   const ShellOverlayPanel({
     super.key,
@@ -15,12 +15,14 @@ class ShellOverlayPanel extends StatelessWidget {
     required this.child,
     this.opaque = true,
     this.onCreate,
+    this.actions,
   });
 
   final VoidCallback onClose;
   final Widget child;
   final bool opaque;
   final VoidCallback? onCreate;
+  final List<Widget>? actions;
 
   static double bottomChromeHeight(BuildContext context) =>
       OverlayBottomChrome.height(context);
@@ -32,6 +34,21 @@ class ShellOverlayPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final chromeActions =
+        actions ??
+        [
+          if (onCreate != null)
+            OverlayChromeButton(
+              onPressed: onCreate!,
+              icon: Icons.add_rounded,
+              label: 'New',
+            ),
+          OverlayChromeButton(
+            onPressed: onClose,
+            icon: Icons.close_rounded,
+            label: 'Close',
+          ),
+        ];
 
     return ShellOverlayScope(
       onClose: onClose,
@@ -46,20 +63,7 @@ class ShellOverlayPanel extends StatelessWidget {
                 child: ColoredBox(color: Color(0x8A000000)),
               ),
             SafeArea(bottom: false, child: child),
-            OverlayBottomChrome(
-              leading: onCreate == null
-                  ? null
-                  : OverlayChromeButton(
-                      onPressed: onCreate!,
-                      icon: Icons.add_rounded,
-                      label: 'New',
-                    ),
-              child: OverlayChromeButton(
-                onPressed: onClose,
-                icon: Icons.close_rounded,
-                label: 'Close',
-              ),
-            ),
+            OverlayBottomChrome(actions: chromeActions),
           ],
         ),
       ),

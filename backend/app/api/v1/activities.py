@@ -10,8 +10,20 @@ from app.core.config import settings
 from app.core.dependencies import get_current_profile, get_db
 from app.models.profile import Profile
 from app.models.user_activity import UserActivity
-from app.schemas.activity import ActivityStatsResponse, UploadResult
+from app.schemas.activity import (
+    ActivityFacetsResponse,
+    ActivityListResponse,
+    ActivityStatsResponse,
+    UploadResult,
+)
 from app.services.activity_import import import_gpx
+from app.services.activity_list import (
+    DEFAULT_LIMIT,
+    MAX_LIMIT,
+    ActivityListFilters,
+    activity_facets,
+    list_activities,
+)
 from app.services.activity_map import feature_collection, naive_utc
 from app.services.activity_stats import get_activity_stats
 from app.services.gpx_parse import extract_gpx_files_from_zip
@@ -21,6 +33,50 @@ from app.services.sync_queue import job_to_dict, latest_jobs_by_provider
 router = APIRouter()
 
 UPLOAD_PROVIDERS = {"upload", "komoot", "strava"}
+
+
+@router.get("/activities/facets", response_model=ActivityFacetsResponse)
+def activity_facet_values(
+    profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
+):
+    return activity_facets(db, profile.id)
+
+
+@router.get("/activities", response_model=ActivityListResponse)
+def activity_list(
+    limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    cursor: str | None = Query(None),
+    name: str | None = Query(None),
+    started_after: datetime | None = Query(None),
+    started_before: datetime | None = Query(None),
+    min_distance_m: float | None = Query(None),
+    max_distance_m: float | None = Query(None),
+    min_duration_s: int | None = Query(None),
+    max_duration_s: int | None = Query(None),
+    sport_type: list[str] | None = Query(None),
+    profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
+):
+    try:
+        return list_activities(
+            db,
+            profile.id,
+            ActivityListFilters(
+                name=name,
+                started_after=started_after,
+                started_before=started_before,
+                min_distance_m=min_distance_m,
+                max_distance_m=max_distance_m,
+                min_duration_s=min_duration_s,
+                max_duration_s=max_duration_s,
+                sport_types=tuple(sport_type or ()),
+            ),
+            limit=limit,
+            cursor=cursor,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.get("/activities/stats", response_model=ActivityStatsResponse)
