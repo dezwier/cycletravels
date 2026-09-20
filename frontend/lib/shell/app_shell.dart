@@ -63,16 +63,24 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     RideMapRefresh.tick.addListener(_onRidesChanged);
+    RideViewRequest.tick.addListener(_onRideViewRequest);
     _loadHudProfile();
   }
 
   @override
   void dispose() {
     RideMapRefresh.tick.removeListener(_onRidesChanged);
+    RideViewRequest.tick.removeListener(_onRideViewRequest);
     super.dispose();
   }
 
   void _onRidesChanged() => _loadHudProfile();
+
+  void _onRideViewRequest() {
+    final item = RideViewRequest.item;
+    if (item == null) return;
+    _viewRide(item);
+  }
 
   Future<void> _loadHudProfile() async {
     if (!AuthService.isLoggedIn || AuthService.userId == null) {

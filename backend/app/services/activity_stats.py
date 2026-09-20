@@ -200,3 +200,28 @@ def fetch_canonical_rides(db: Session, profile_id: UUID) -> list[RideRow]:
 def get_activity_stats(db: Session, profile_id: UUID, today: Optional[date] = None) -> dict:
     backfill_country_codes(db, profile_id)
     return build_stats(fetch_canonical_rides(db, profile_id), today=today)
+
+
+def fetch_story_rides(db: Session, story_id: UUID) -> list[RideRow]:
+    rows = (
+        db.query(UserActivity)
+        .filter(
+            UserActivity.story_id == story_id,
+            UserActivity.duplicate_of_id.is_(None),
+        )
+        .all()
+    )
+    return [
+        RideRow(
+            started_at=row.started_at,
+            duration_s=row.duration_s,
+            distance_m=row.distance_m,
+            elevation_m=row.elevation_m,
+            country_code=row.country_code,
+        )
+        for row in rows
+    ]
+
+
+def get_story_stats(db: Session, story_id: UUID) -> dict:
+    return _period_stats(fetch_story_rides(db, story_id))

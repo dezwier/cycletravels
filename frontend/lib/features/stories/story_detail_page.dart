@@ -3,8 +3,12 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
+import '../profiles/ride_stats.dart';
+import '../rides/ride_list_tile.dart';
+import '../rides/ride_stat_metric_card.dart';
 import 'story_drawer_header.dart';
 import 'story_edit_form.dart';
+import 'story_hero_layout.dart';
 import 'story_route_map.dart';
 
 Future<void> showStoryDrawer(
@@ -42,24 +46,33 @@ class StoryDetailPage extends StatefulWidget {
 }
 
 class _StoryDetailPageState extends State<StoryDetailPage> {
+  static const _previewRideCount = 5;
+
   final ApiService _apiService = ApiService();
   bool _isLoading = true;
   bool _isDeleting = false;
   Map<String, dynamic>? _story;
   String? _errorMessage;
+  RidePeriodStats _stats = RidePeriodStats.empty;
+  final List<ActivityListItem> _rides = [];
+  String? _ridesCursor;
+  int _ridesTotal = 0;
+  bool _ridesExpanded = false;
+  bool _ridesLoading = false;
+  bool _mapInteracting = false;
 
   @override
   void initState() {
     super.initState();
-    // Use initial data if available, otherwise fetch
     if (widget.initialStoryData != null) {
       _story = widget.initialStoryData;
       _isLoading = false;
-      // Still fetch full story in background to get complete data
       _loadStory();
     } else {
       _loadStory();
     }
+    _loadRides();
+    _loadStats();
   }
 
   Future<void> _loadStory() async {
@@ -73,20 +86,93 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
       setState(() {
         _story = story;
         _isLoading = false;
-        _errorMessage = null; // Clear any previous errors
+        _errorMessage = null;
       });
     } catch (e) {
       setState(() {
-        // Only set error if we don't have initial data to fall back to
         if (_story == null) {
           _errorMessage = e.toString();
         } else {
-          // If we have initial data, show a warning but don't block the UI
           _errorMessage = 'Failed to refresh story data: ${e.toString()}';
         }
         _isLoading = false;
       });
     }
+  }
+
+  Future<void> _loadStats() async {
+    try {
+      final json = await _apiService.storyStats(widget.storyId);
+      if (!mounted) return;
+      setState(() {
+        _stats = RidePeriodStats.fromJson(json);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      _applyStatsFromRides();
+    }
+  }
+
+  void _applyStatsFromRides() {
+    if (_rides.isEmpty) return;
+    setState(() {
+      _stats = RidePeriodStats.fromRides(
+        _rides.map(
+          (item) => (
+            startedAt: item.ride.startedAt,
+            distanceM: item.ride.distanceM,
+            durationS: item.ride.durationS,
+            elevationM: item.ride.elevationM,
+          ),
+        ),
+      );
+    });
+  }
+
+  Future<void> _loadRides({bool reset = true}) async {
+    if (_ridesLoading) return;
+    setState(() => _ridesLoading = true);
+    try {
+      final page = await _apiService.listStoryActivities(
+        storyId: widget.storyId,
+        limit: 30,
+        cursor: reset ? null : _ridesCursor,
+      );
+      if (!mounted) return;
+      final items = (page['items'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => ActivityListItem.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      setState(() {
+        if (reset) {
+          _rides
+            ..clear()
+            ..addAll(items);
+        } else {
+          _rides.addAll(items);
+        }
+        _ridesCursor = page['next_cursor'] as String?;
+        _ridesTotal = (page['total'] as num?)?.toInt() ?? _rides.length;
+        _ridesLoading = false;
+      });
+      if (_stats.trips == 0) _applyStatsFromRides();
+    } catch (_) {
+      if (mounted) setState(() => _ridesLoading = false);
+    }
+  }
+
+  Future<void> _showMoreRides() async {
+    setState(() => _ridesExpanded = true);
+    while (_ridesCursor != null && mounted) {
+      final before = _ridesCursor;
+      await _loadRides(reset: false);
+      if (_ridesCursor == before) break;
+    }
+  }
+
+  void _openRide(ActivityListItem item) {
+    Navigator.of(context).pop();
+    RideViewRequest.show(item);
   }
 
   Future<void> _showEditStoryDialog() async {
@@ -102,13 +188,14 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
         onSaved: (updatedStory) {
           Navigator.of(context).pop();
           setState(() {
-            // Merge updated story data, preserving existing fields that might not be in response
             _story = {
               ..._story!,
               ...updatedStory,
             };
           });
-          _loadStory(); // Reload to get complete updated data including image_url
+          _loadStory();
+          _loadRides();
+          _loadStats();
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Story updated successfully!'),
@@ -129,12 +216,13 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
   }
 
   Future<void> _deleteStory() async {
-    // Show confirmation dialog
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Story'),
-        content: const Text('Are you sure you want to delete this story? This action cannot be undone.'),
+        content: const Text(
+          'Are you sure you want to delete this story? This action cannot be undone.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -142,9 +230,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.red,
-            ),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: const Text('Delete'),
           ),
         ],
@@ -160,8 +246,8 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
     try {
       await _apiService.deleteStory(widget.storyId);
       if (mounted) {
-        Navigator.of(context).pop(); // Close the bottom sheet
-        widget.onDeleted?.call(); // Notify parent to refresh
+        Navigator.of(context).pop();
+        widget.onDeleted?.call();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Story deleted successfully'),
@@ -200,6 +286,13 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
     return title;
   }
 
+  String? get _imageUrl {
+    final imageUrl = _story?['image_url'];
+    if (imageUrl == null) return null;
+    final urlStr = imageUrl.toString().trim();
+    return urlStr.isEmpty ? null : urlStr;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -210,7 +303,6 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
       ),
       child: Column(
         children: [
-          // Handle bar
           Container(
             margin: const EdgeInsets.only(top: 12),
             width: 40,
@@ -231,297 +323,327 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
             onDelete: _deleteStory,
             onDismiss: () => Navigator.of(context).pop(),
           ),
-          const SizedBox(height: 12),
-          const Divider(height: 1),
-          // Content
+          const SizedBox(height: 8),
           Expanded(
             child: _isLoading && _story == null
                 ? const Center(child: CircularProgressIndicator())
                 : _errorMessage != null && _story == null
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.error_outline, size: 64, color: Colors.red),
-                            const SizedBox(height: 16),
-                            Text(
-                              'Error loading story',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w500,
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 32.0),
-                              child: Text(
-                                _errorMessage!,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            ElevatedButton(
-                              onPressed: _loadStory,
-                              child: const Text('Retry'),
-                            ),
-                          ],
-                        ),
-                      )
+                    ? _buildError()
                     : _story == null
-                        ? const Center(
-                            child: Text('Story not found'),
-                          )
-                        : RefreshIndicator(
-                            onRefresh: _loadStory,
-                            child: SingleChildScrollView(
-                              padding: const EdgeInsets.fromLTRB(22.0, 16.0, 22.0, 22.0),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (_errorMessage != null && _story != null) ...[
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                      margin: const EdgeInsets.only(bottom: 16),
-                                      decoration: BoxDecoration(
-                                        color: Colors.orange.withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(
-                                          color: Colors.orange.withValues(alpha: 0.3),
-                                          width: 1,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Icon(Icons.warning_amber_rounded, color: Colors.orange[700], size: 20),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: Text(
-                                              _errorMessage!,
-                                              style: TextStyle(
-                                                fontSize: 14,
-                                                color: Colors.orange[700],
-                                              ),
-                                            ),
-                                          ),
-                                          IconButton(
-                                            icon: const Icon(Icons.close, size: 18),
-                                            onPressed: () {
-                                              setState(() {
-                                                _errorMessage = null;
-                                              });
-                                            },
-                                            padding: EdgeInsets.zero,
-                                            constraints: const BoxConstraints(),
-                                            color: Colors.orange[700],
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: _buildStoryImage(_story!['image_url']),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  StoryRouteMap(
-                                    storyId: widget.storyId,
-                                    routeColor: _story!['route_color'] as String?,
-                                  ),
-                                  const SizedBox(height: 22),
-                                  // Summary with better styling
-                                  if (_story!['summary'] != null &&
-                                      (_story!['summary'] as String).isNotEmpty) ...[
-                                    Container(
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(
-                                        color: AppTheme.darkGreen.withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(
-                                          color: AppTheme.darkGreen.withValues(alpha: 0.3),
-                                          width: 1,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        _story!['summary'] as String,
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w500,
-                                          height: 1.5,
-                                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.9),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                  ],
-                                  // Full text with markdown rendering
-                                  if (_story!['text'] != null &&
-                                      (_story!['text'] as String).isNotEmpty) ...[
-                                    MarkdownBody(
-                                      data: _story!['text'] as String,
-                                      styleSheet: MarkdownStyleSheet(
-                                        p: TextStyle(
-                                          fontSize: 16,
-                                          height: 1.7,
-                                          color: Theme.of(context).colorScheme.onSurface,
-                                        ),
-                                        h1: TextStyle(
-                                          fontSize: 28,
-                                          fontWeight: FontWeight.bold,
-                                          color: Theme.of(context).colorScheme.onSurface,
-                                        ),
-                                        h1Padding: const EdgeInsets.only(top: 32, bottom: 0),
-                                        h2: TextStyle(
-                                          fontSize: 24,
-                                          fontWeight: FontWeight.bold,
-                                          color: Theme.of(context).colorScheme.onSurface,
-                                        ),
-                                        h2Padding: const EdgeInsets.only(top: 12, bottom: 0),
-                                        h3: TextStyle(
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.bold,
-                                          color: Theme.of(context).colorScheme.onSurface,
-                                        ),
-                                        h3Padding: const EdgeInsets.only(top: 9, bottom: 0),
-                                        strong: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          color: Theme.of(context).colorScheme.onSurface,
-                                        ),
-                                        em: TextStyle(
-                                          fontStyle: FontStyle.italic,
-                                          color: Theme.of(context).colorScheme.onSurface,
-                                        ),
-                                        code: TextStyle(
-                                          fontFamily: 'monospace',
-                                          fontSize: 14,
-                                          backgroundColor: Theme.of(context).brightness == Brightness.dark
-                                              ? Colors.grey[800]
-                                              : Colors.grey[200],
-                                        ),
-                                        codeblockDecoration: BoxDecoration(
-                                          color: Theme.of(context).brightness == Brightness.dark
-                                              ? Colors.grey[800]
-                                              : Colors.grey[200],
-                                          borderRadius: BorderRadius.circular(4),
-                                        ),
-                                        blockquote: TextStyle(
-                                          fontStyle: FontStyle.italic,
-                                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
-                                        ),
-                                        blockquoteDecoration: BoxDecoration(
-                                          border: Border(
-                                            left: BorderSide(
-                                              color: AppTheme.darkGreen,
-                                              width: 4,
-                                            ),
-                                          ),
-                                        ),
-                                        listBullet: TextStyle(
-                                          color: Theme.of(context).colorScheme.onSurface,
-                                        ),
-                                        listBulletPadding: const EdgeInsets.only(top: 9, bottom: 0, left: 0),
-                                        horizontalRuleDecoration: BoxDecoration(
-                                          border: Border(
-                                            top: BorderSide(
-                                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.2),
-                                              width: 1,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ] else if (_story!['summary'] == null ||
-                                      (_story!['summary'] as String).isEmpty) ...[
-                                    Center(
-                                      child: Text(
-                                        'No content available',
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-                                          fontStyle: FontStyle.italic,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
+                        ? const Center(child: Text('Story not found'))
+                        : _buildBody(),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildStoryImage(dynamic imageUrl) {
-    // Handle both String? and dynamic types, normalize to string
-    String? imageUrlString;
-    if (imageUrl == null) {
-      imageUrlString = null;
-    } else {
-      final urlStr = imageUrl.toString().trim();
-      imageUrlString = urlStr.isEmpty ? null : urlStr;
-    }
-    
-    // Only show placeholder if imageUrl is null or empty/whitespace
-    if (imageUrlString == null) {
-      return _buildImagePlaceholder(context);
-    }
-    
-    // Show image if we have a valid URL
-    return Image.network(
-      imageUrlString,
-      width: double.infinity,
-      fit: BoxFit.cover,
-      headers: const {
-        'Accept': 'image/*',
-      },
-      errorBuilder: (context, error, stackTrace) {
-        return _buildImagePlaceholder(context);
-      },
-      loadingBuilder: (context, child, loadingProgress) {
-        if (loadingProgress == null) return child;
-        return _buildImageLoadingPlaceholder(context);
-      },
-    );
-  }
-
-  Widget _buildImagePlaceholder(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      height: 200,
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Icon(
-        Icons.image,
-        size: 50,
-        color: isDark ? Colors.grey[600]! : Colors.grey[500]!,
+  Widget _buildError() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.error_outline, size: 64, color: Colors.red),
+          const SizedBox(height: 16),
+          Text(
+            'Error loading story',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w500,
+              color: Theme.of(context).colorScheme.error,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32.0),
+            child: Text(
+              _errorMessage!,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Theme.of(context)
+                    .colorScheme
+                    .onSurface
+                    .withValues(alpha: 0.7),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton(
+            onPressed: _loadStory,
+            child: const Text('Retry'),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildImageLoadingPlaceholder(BuildContext context) {
+  Widget _buildBody() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark ? Colors.grey[900]! : Colors.grey[100]!;
+    final textColor = isDark ? Colors.white : Colors.black87;
+    final textSecondaryColor = isDark ? Colors.white70 : Colors.black54;
+    final imageUrl = _imageUrl;
+    final visibleRides = _ridesExpanded
+        ? _rides
+        : _rides.take(_previewRideCount).toList();
+    final canShowMore =
+        !_ridesExpanded && (_rides.length > _previewRideCount || _ridesTotal > _previewRideCount);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final hero = StoryHeroLayout.sizes(
+          width: constraints.maxWidth,
+          viewportHeight: constraints.maxHeight,
+          hasImage: imageUrl != null,
+        );
+        return RefreshIndicator(
+          onRefresh: () async {
+            await Future.wait([_loadStory(), _loadRides(), _loadStats()]);
+          },
+          child: CustomScrollView(
+            physics: _mapInteracting
+                ? const NeverScrollableScrollPhysics()
+                : const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              if (_errorMessage != null && _story != null)
+                SliverToBoxAdapter(child: _refreshWarning()),
+              if (imageUrl != null)
+                SliverToBoxAdapter(
+                  child: StoryBannerImage(
+                    imageUrl: imageUrl,
+                    height: hero.bannerHeight,
+                  ),
+                ),
+              if (hero.mapHeight > 0)
+                SliverToBoxAdapter(
+                  child: StoryRouteMap(
+                    storyId: widget.storyId,
+                    routeColor: _story!['route_color'] as String?,
+                    height: hero.mapHeight,
+                    borderRadius: 0,
+                    onInteracting: (active) {
+                      if (_mapInteracting == active) return;
+                      setState(() => _mapInteracting = active);
+                    },
+                  ),
+                ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                sliver: SliverToBoxAdapter(
+                  child: RidePeriodStatsGrid(
+                    period: _stats,
+                    cardColor: cardColor,
+                    textColor: textColor,
+                    textSecondaryColor: textSecondaryColor,
+                  ),
+                ),
+              ),
+              if (visibleRides.isNotEmpty)
+                SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final item = visibleRides[index];
+                      return RideListTile(
+                        item: item,
+                        showStory: false,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
+                        ),
+                        onView: () => _openRide(item),
+                      );
+                    },
+                    childCount: visibleRides.length,
+                  ),
+                ),
+              if (canShowMore)
+                SliverToBoxAdapter(
+                  child: Center(
+                    child: TextButton(
+                      onPressed: _ridesLoading ? null : _showMoreRides,
+                      child: Text(
+                        _ridesLoading ? 'Loading…' : 'Show more',
+                      ),
+                    ),
+                  ),
+                ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(22, 8, 22, 32),
+                sliver: SliverToBoxAdapter(child: _buildText()),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _refreshWarning() {
     return Container(
-      height: 200,
-      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       decoration: BoxDecoration(
-        color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
+        color: Colors.orange.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
-      ),
-      child: Center(
-        child: CircularProgressIndicator(
-          color: Theme.of(context).colorScheme.primary,
+        border: Border.all(
+          color: Colors.orange.withValues(alpha: 0.3),
+          width: 1,
         ),
       ),
+      child: Row(
+        children: [
+          Icon(Icons.warning_amber_rounded, color: Colors.orange[700], size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              _errorMessage!,
+              style: TextStyle(fontSize: 14, color: Colors.orange[700]),
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.close, size: 18),
+            onPressed: () {
+              setState(() {
+                _errorMessage = null;
+              });
+            },
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            color: Colors.orange[700],
+          ),
+        ],
+      ),
     );
   }
 
+  Widget _buildText() {
+    final summary = (_story!['summary'] as String?)?.trim() ?? '';
+    final text = (_story!['text'] as String?)?.trim() ?? '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (summary.isNotEmpty) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppTheme.darkGreen.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: AppTheme.darkGreen.withValues(alpha: 0.3),
+                width: 1,
+              ),
+            ),
+            child: Text(
+              summary,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+                height: 1.5,
+                color: Theme.of(context)
+                    .colorScheme
+                    .onSurface
+                    .withValues(alpha: 0.9),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (text.isNotEmpty)
+          MarkdownBody(
+            data: text,
+            styleSheet: MarkdownStyleSheet(
+              p: TextStyle(
+                fontSize: 16,
+                height: 1.7,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+              h1: TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+              h1Padding: const EdgeInsets.only(top: 32, bottom: 0),
+              h2: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+              h2Padding: const EdgeInsets.only(top: 12, bottom: 0),
+              h3: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+              h3Padding: const EdgeInsets.only(top: 12, bottom: 0),
+              strong: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+              em: TextStyle(
+                fontStyle: FontStyle.italic,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+              code: TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 14,
+                backgroundColor: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.grey[800]
+                    : Colors.grey[200],
+              ),
+              codeblockDecoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.grey[800]
+                    : Colors.grey[200],
+                borderRadius: BorderRadius.circular(4),
+              ),
+              blockquote: TextStyle(
+                fontStyle: FontStyle.italic,
+                color: Theme.of(context)
+                    .colorScheme
+                    .onSurface
+                    .withValues(alpha: 0.8),
+              ),
+              blockquoteDecoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(
+                    color: AppTheme.darkGreen,
+                    width: 4,
+                  ),
+                ),
+              ),
+              listBullet: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+              listBulletPadding:
+                  const EdgeInsets.only(top: 9, bottom: 0, left: 0),
+              horizontalRuleDecoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withValues(alpha: 0.2),
+                    width: 1,
+                  ),
+                ),
+              ),
+            ),
+          )
+        else if (summary.isEmpty)
+          Center(
+            child: Text(
+              'No content available',
+              style: TextStyle(
+                fontSize: 16,
+                color: Theme.of(context)
+                    .colorScheme
+                    .onSurface
+                    .withValues(alpha: 0.6),
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }
-

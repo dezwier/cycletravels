@@ -43,6 +43,48 @@ class RidePeriodStats {
       avgKmh: _asDouble(json['avg_kmh']),
     );
   }
+
+  factory RidePeriodStats.fromRides(
+    Iterable<({DateTime? startedAt, double? distanceM, int? durationS, double? elevationM})>
+        rides,
+  ) {
+    var trips = 0;
+    var distanceM = 0.0;
+    var elevationM = 0.0;
+    var durationS = 0;
+    var timedDistanceM = 0.0;
+    final days = <String>{};
+    for (final ride in rides) {
+      trips += 1;
+      final meters = ride.distanceM ?? 0;
+      distanceM += meters;
+      elevationM += ride.elevationM ?? 0;
+      final seconds = ride.durationS ?? 0;
+      if (seconds > 0) {
+        durationS += seconds;
+        timedDistanceM += meters;
+      }
+      final started = ride.startedAt;
+      if (started != null) {
+        final utc = started.toUtc();
+        days.add('${utc.year}-${utc.month}-${utc.day}');
+      }
+    }
+    final km = distanceM / 1000.0;
+    final avgKmh = durationS > 0
+        ? (timedDistanceM / 1000.0) / (durationS / 3600.0)
+        : 0.0;
+    return RidePeriodStats(
+      trips: trips,
+      km: double.parse(km.toStringAsFixed(1)),
+      elevationM: double.parse(elevationM.toStringAsFixed(1)),
+      countries: 0,
+      days: days.length,
+      tiles: 0,
+      durationS: durationS,
+      avgKmh: double.parse(avgKmh.toStringAsFixed(1)),
+    );
+  }
 }
 
 class YearCumulative {

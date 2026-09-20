@@ -382,10 +382,8 @@ def _apply_cursor(query: Any, cursor: str) -> Any:
     )
 
 
-def list_activities(
-    db: Any,
-    profile_id: UUID,
-    filters: ActivityListFilters,
+def _paginated_activity_items(
+    filtered_query: Any,
     *,
     limit: int = DEFAULT_LIMIT,
     cursor: Optional[str] = None,
@@ -395,9 +393,8 @@ def list_activities(
     from app.models.user_activity import UserActivity
 
     limit = clamp_limit(limit)
-    filtered = apply_filters(_canonical_query(db, profile_id), filters)
-    total = filtered.with_entities(func.count(UserActivity.id)).scalar() or 0
-    page_query = filtered.options(joinedload(UserActivity.story)).order_by(
+    total = filtered_query.with_entities(func.count(UserActivity.id)).scalar() or 0
+    page_query = filtered_query.options(joinedload(UserActivity.story)).order_by(
         nullslast(desc(UserActivity.started_at)),
         desc(UserActivity.id),
     )
@@ -414,6 +411,34 @@ def list_activities(
         "next_cursor": next_cursor,
         "total": int(total),
     }
+
+
+def list_activities(
+    db: Any,
+    profile_id: UUID,
+    filters: ActivityListFilters,
+    *,
+    limit: int = DEFAULT_LIMIT,
+    cursor: Optional[str] = None,
+) -> dict:
+    filtered = apply_filters(_canonical_query(db, profile_id), filters)
+    return _paginated_activity_items(filtered, limit=limit, cursor=cursor)
+
+
+def list_story_activities(
+    db: Any,
+    story_id: UUID,
+    *,
+    limit: int = DEFAULT_LIMIT,
+    cursor: Optional[str] = None,
+) -> dict:
+    from app.models.user_activity import UserActivity
+
+    filtered = db.query(UserActivity).filter(
+        UserActivity.story_id == story_id,
+        UserActivity.duplicate_of_id.is_(None),
+    )
+    return _paginated_activity_items(filtered, limit=limit, cursor=cursor)
 
 
 def map_rows(

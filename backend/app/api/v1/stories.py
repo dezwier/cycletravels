@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from app.core.dependencies import get_current_profile, get_db
 from app.models.profile import Profile
+from app.schemas.activity import ActivityListResponse, RidePeriodStats
 from app.schemas.story import (
     Story,
     StoryCreate,
@@ -12,7 +13,9 @@ from app.schemas.story import (
     StoryActivitiesAssignResult,
 )
 from app.schemas.story_profile import StoryProfileCreate
+from app.services.activity_list import DEFAULT_LIMIT, MAX_LIMIT, list_story_activities
 from app.services.activity_map import feature_collection
+from app.services.activity_stats import get_story_stats
 from app.services.story import (
     assign_activities_to_story,
     create_story,
@@ -89,6 +92,33 @@ def get_story_map_endpoint(
     if not story:
         raise HTTPException(status_code=404, detail="Story not found")
     return feature_collection(story_map_rows(db, story_id))
+
+
+@router.get("/stories/{story_id}/stats", response_model=RidePeriodStats)
+def get_story_stats_endpoint(
+    story_id: UUID,
+    db: Session = Depends(get_db),
+):
+    story = get_story_with_author(db=db, story_id=story_id)
+    if not story:
+        raise HTTPException(status_code=404, detail="Story not found")
+    return get_story_stats(db, story_id)
+
+
+@router.get("/stories/{story_id}/activities", response_model=ActivityListResponse)
+def get_story_activities_endpoint(
+    story_id: UUID,
+    limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    cursor: str | None = Query(None),
+    db: Session = Depends(get_db),
+):
+    story = get_story_with_author(db=db, story_id=story_id)
+    if not story:
+        raise HTTPException(status_code=404, detail="Story not found")
+    try:
+        return list_story_activities(db, story_id, limit=limit, cursor=cursor)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post(

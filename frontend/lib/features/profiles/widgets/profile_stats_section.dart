@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/themes/app_theme.dart';
+import '../../rides/ride_stat_metric_card.dart';
 import '../more_stats_sheet.dart';
 import '../ride_stats.dart';
 import 'profile_section_wrapper.dart';
@@ -61,44 +62,12 @@ class _ProfileStatsSectionState extends State<ProfileStatsSection> {
             ],
           ),
           const SizedBox(height: 10),
-          GridView.count(
-            crossAxisCount: 3,
-            shrinkWrap: true,
-            padding: EdgeInsets.zero,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 8,
-            mainAxisSpacing: 8,
-            childAspectRatio: 1.25,
-            children: [
-              _metric(
-                Icons.route,
-                'Trips',
-                formatRideNumber(period.trips, decimals: 0),
-              ),
-              _metric(Icons.straighten, 'Distance', '${period.km.round()} km'),
-              _metric(
-                Icons.trending_up,
-                'Elevation',
-                formatRideElevation(period.elevationM),
-              ),
-              _metric(
-                Icons.schedule,
-                'Time',
-                formatRideDuration(period.durationS),
-              ),
-              _metric(Icons.speed, 'Avg km/h', formatRideNumber(period.avgKmh)),
-              _metric(
-                Icons.calendar_month,
-                'Days',
-                formatRideNumber(period.days, decimals: 0),
-              ),
-              _metric(
-                Icons.public,
-                'Countries',
-                formatRideNumber(period.countries, decimals: 0),
-              ),
-              _metric(Icons.map, 'Tiles', '—'),
-            ],
+          RidePeriodStatsGrid(
+            period: period,
+            cardColor: widget.cardColor,
+            textColor: widget.textColor,
+            textSecondaryColor: widget.textSecondaryColor,
+            includeExtended: true,
           ),
         ],
       ),
@@ -147,49 +116,4 @@ class _ProfileStatsSectionState extends State<ProfileStatsSection> {
     );
   }
 
-  Widget _metric(IconData icon, String label, String value) {
-    return Card(
-      elevation: 2,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      color: widget.cardColor,
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: AppTheme.darkGreen, size: 22),
-            const SizedBox(height: 4),
-            Flexible(
-              child: Text(
-                value,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: widget.textColor,
-                ),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Flexible(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 10,
-                  color: widget.textSecondaryColor,
-                ),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

@@ -16,11 +16,15 @@ class StoryRouteMap extends StatefulWidget {
     required this.storyId,
     this.routeColor,
     this.height = 180,
+    this.onInteracting,
+    this.borderRadius = 8,
   });
 
   final String storyId;
   final String? routeColor;
   final double height;
+  final ValueChanged<bool>? onInteracting;
+  final double borderRadius;
 
   @override
   State<StoryRouteMap> createState() => _StoryRouteMapState();
@@ -90,23 +94,47 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
 
   @override
   Widget build(BuildContext context) {
-    if (!MapConfig.hasMapboxAccessToken || (!_loading && !_hasFeatures)) {
-      return const SizedBox.shrink();
-    }
-    if (_loading && !_hasFeatures) {
-      return const SizedBox.shrink();
-    }
+    final mapChild = !MapConfig.hasMapboxAccessToken || (!_loading && !_hasFeatures)
+        ? _placeholder(context)
+        : (_loading && !_hasFeatures)
+            ? _placeholder(context, loading: true)
+            : MapWidget(
+                key: ValueKey('story-map-${widget.storyId}'),
+                styleUri: MapboxStyles.STANDARD,
+                onMapCreated: _onMapCreated,
+                onStyleLoadedListener: (_) => unawaited(_onStyleLoaded()),
+              );
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(widget.borderRadius),
       child: SizedBox(
         height: widget.height,
         width: double.infinity,
-        child: MapWidget(
-          key: ValueKey('story-map-${widget.storyId}'),
-          styleUri: MapboxStyles.STANDARD,
-          onMapCreated: _onMapCreated,
-          onStyleLoadedListener: (_) => unawaited(_onStyleLoaded()),
+        child: Listener(
+          onPointerDown: (_) => widget.onInteracting?.call(true),
+          onPointerUp: (_) => widget.onInteracting?.call(false),
+          onPointerCancel: (_) => widget.onInteracting?.call(false),
+          child: mapChild,
         ),
+      ),
+    );
+  }
+
+  Widget _placeholder(BuildContext context, {bool loading = false}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return ColoredBox(
+      color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFE8E4DC),
+      child: Center(
+        child: loading
+            ? const SizedBox(
+                width: 28,
+                height: 28,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Icon(
+                Icons.map_outlined,
+                size: 40,
+                color: isDark ? Colors.white38 : Colors.black38,
+              ),
       ),
     );
   }
