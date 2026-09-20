@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'story_image_cache.dart';
+
 class StoryHeroSizes {
   const StoryHeroSizes({required this.bannerHeight, required this.mapHeight});
 
@@ -55,19 +57,14 @@ class StoryBannerImage extends StatelessWidget {
       width: double.infinity,
       child: ColoredBox(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        child: Image.network(
-          imageUrl,
+        child: StoryCachedImage(
+          imageUrl: imageUrl,
           width: double.infinity,
           height: height,
-          fit: BoxFit.cover,
-          alignment: Alignment.center,
-          headers: const {'Accept': 'image/*'},
-          errorBuilder: (context, error, stackTrace) =>
+          errorWidget: (context, url, error) =>
               _StoryBannerPlaceholder(height: height),
-          loadingBuilder: (context, child, loadingProgress) {
-            if (loadingProgress == null) return child;
-            return _StoryBannerPlaceholder(height: height, loading: true);
-          },
+          placeholder: (context, url) =>
+              _StoryBannerPlaceholder(height: height, loading: true),
         ),
       ),
     );
@@ -75,10 +72,7 @@ class StoryBannerImage extends StatelessWidget {
 }
 
 class _StoryBannerPlaceholder extends StatelessWidget {
-  const _StoryBannerPlaceholder({
-    required this.height,
-    this.loading = false,
-  });
+  const _StoryBannerPlaceholder({required this.height, this.loading = false});
 
   final double height;
   final bool loading;

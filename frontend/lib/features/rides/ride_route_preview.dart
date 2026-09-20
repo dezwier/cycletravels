@@ -3,19 +3,31 @@ import 'package:flutter/material.dart';
 import '../map/ride_line_style.dart';
 import '../stories/story_route_color_picker.dart';
 
-/// Bare polyline sketch for ride list rows — no map tiles.
+/// Bare polyline sketch for ride list rows and story cards — no map tiles.
 class RideRoutePreview extends StatelessWidget {
   const RideRoutePreview({
     super.key,
-    required this.points,
+    this.points = const [],
+    this.polylines = const [],
     this.colorHex,
+    this.paintWidth,
+    this.paintHeight,
   });
 
   final List<List<double>> points;
+  final List<List<List<double>>> polylines;
   final String? colorHex;
+  final double? paintWidth;
+  final double? paintHeight;
 
   static const double width = 76;
   static const double height = 52;
+
+  List<List<List<double>>> get resolvedPolylines {
+    if (polylines.isNotEmpty) return polylines;
+    if (points.length >= 2) return [points];
+    return const [];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,44 +35,46 @@ class RideRoutePreview extends StatelessWidget {
         ? colorFromHex(colorHex!.trim())
         : RideLineStyle.defaultColor;
     return SizedBox(
-      width: width,
-      height: height,
+      width: paintWidth ?? width,
+      height: paintHeight ?? height,
       child: CustomPaint(
-        painter: _RideRoutePainter(points: points, color: color),
+        painter: RideRoutePainter(polylines: resolvedPolylines, color: color),
       ),
     );
   }
 }
 
-class _RideRoutePainter extends CustomPainter {
-  const _RideRoutePainter({
-    required this.points,
-    required this.color,
-  });
+class RideRoutePainter extends CustomPainter {
+  const RideRoutePainter({required this.polylines, required this.color});
 
-  final List<List<double>> points;
+  final List<List<List<double>>> polylines;
   final Color color;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (points.length < 2) return;
+  static List<Path> pathsFor(List<List<List<double>>> polylines, Size size) {
+    final lines = [
+      for (final line in polylines)
+        if (line.length >= 2) line,
+    ];
+    if (lines.isEmpty) return const [];
 
-    var minLng = points.first[0];
+    var minLng = lines.first.first[0];
     var maxLng = minLng;
-    var minLat = points.first[1];
+    var minLat = lines.first.first[1];
     var maxLat = minLat;
-    for (final point in points) {
-      final lng = point[0];
-      final lat = point[1];
-      if (lng < minLng) minLng = lng;
-      if (lng > maxLng) maxLng = lng;
-      if (lat < minLat) minLat = lat;
-      if (lat > maxLat) maxLat = lat;
+    for (final line in lines) {
+      for (final point in line) {
+        final lng = point[0];
+        final lat = point[1];
+        if (lng < minLng) minLng = lng;
+        if (lng > maxLng) maxLng = lng;
+        if (lat < minLat) minLat = lat;
+        if (lat > maxLat) maxLat = lat;
+      }
     }
 
     const pad = 5.0;
     final inner = Size(size.width - pad * 2, size.height - pad * 2);
-    if (inner.width <= 0 || inner.height <= 0) return;
+    if (inner.width <= 0 || inner.height <= 0) return const [];
 
     final spanLng = (maxLng - minLng).abs();
     final spanLat = (maxLat - minLat).abs();
@@ -69,9 +83,9 @@ class _RideRoutePainter extends CustomPainter {
     final scale = scaleX == 0
         ? scaleY
         : scaleY == 0
-            ? scaleX
-            : (scaleX < scaleY ? scaleX : scaleY);
-    if (scale <= 0) return;
+        ? scaleX
+        : (scaleX < scaleY ? scaleX : scaleY);
+    if (scale <= 0) return const [];
 
     final drawnWidth = spanLng * scale;
     final drawnHeight = spanLat * scale;
@@ -84,12 +98,22 @@ class _RideRoutePainter extends CustomPainter {
       return Offset(dx, dy);
     }
 
-    final path = Path()..moveTo(toOffset(points.first).dx, toOffset(points.first).dy);
-    for (var i = 1; i < points.length; i++) {
-      final offset = toOffset(points[i]);
-      path.lineTo(offset.dx, offset.dy);
+    Path pathFor(List<List<double>> line) {
+      final path = Path();
+      final first = toOffset(line.first);
+      path.moveTo(first.dx, first.dy);
+      for (var i = 1; i < line.length; i++) {
+        final offset = toOffset(line[i]);
+        path.lineTo(offset.dx, offset.dy);
+      }
+      return path;
     }
 
+    return [for (final line in lines) pathFor(line)];
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
@@ -97,11 +121,13 @@ class _RideRoutePainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..isAntiAlias = true;
-    canvas.drawPath(path, paint);
+    for (final path in pathsFor(polylines, size)) {
+      canvas.drawPath(path, paint);
+    }
   }
 
   @override
-  bool shouldRepaint(covariant _RideRoutePainter oldDelegate) {
-    return oldDelegate.color != color || oldDelegate.points != points;
+  bool shouldRepaint(covariant RideRoutePainter oldDelegate) {
+    return oldDelegate.color != color || oldDelegate.polylines != polylines;
   }
 }

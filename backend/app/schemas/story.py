@@ -1,4 +1,4 @@
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional
 from datetime import datetime
 from uuid import UUID
@@ -74,6 +74,9 @@ class AuthorInfo(BaseModel):
 
 class StoryWithAuthor(Story):
     author: Optional[AuthorInfo] = None
+    sort_order: Optional[int] = None
+    last_activity_at: Optional[datetime] = None
+    preview: list[list[list[float]]] = Field(default_factory=list)
 
     class Config:
         from_attributes = True
@@ -83,6 +86,10 @@ class StoryListResponse(BaseModel):
     items: list[StoryWithAuthor]
     next_cursor: Optional[str] = None
     total: int = 0
+
+
+class StoryOrderUpdate(BaseModel):
+    ids: list[UUID]
 
 
 class ActivityAssignFilters(BaseModel):

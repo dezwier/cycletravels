@@ -258,6 +258,10 @@ class ApiService {
     return _storyService.deleteStory(storyId);
   }
 
+  Future<void> reorderStories(List<String> ids) {
+    return _storyService.reorderStories(ids);
+  }
+
   Future<Map<String, dynamic>> assignActivities({
     required String storyId,
     required Map<String, dynamic> payload,

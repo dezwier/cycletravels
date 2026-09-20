@@ -1,4 +1,4 @@
-from sqlalchemy import desc, func, and_, or_
+from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload, subqueryload
 from app.models.story import Story
 from app.models.story_profile import StoryProfile
@@ -16,13 +16,17 @@ from app.services.activity_list import (
     ActivityListFilters,
     apply_filters,
     _canonical_query,
+    preview_polylines,
 )
 from app.services.story_select import (
     DEFAULT_STORY_LIMIT,
     MAX_STORY_LIMIT,
     clamp_story_limit,
-    decode_story_cursor,
     encode_story_cursor,
+    ranked_story_ids,
+    story_comes_after_cursor,
+    story_list_sort_key,
+    story_preview_from_geometries,
 )
 from uuid import UUID
 from typing import List, Optional, Any
@@ -66,19 +70,49 @@ def get_all_stories_with_authors(db: Session) -> List[Story]:
     return stories
 
 
-def _apply_story_cursor(query: Any, cursor: str) -> Any:
-    cursor_updated, cursor_id = decode_story_cursor(cursor)
-    if cursor_updated is not None:
-        return query.filter(
-            or_(
-                Story.time_updated < cursor_updated,
-                and_(
-                    Story.time_updated == cursor_updated,
-                    Story.id < cursor_id,
-                ),
-            )
+def _last_activity_subquery(db: Session) -> Any:
+    return (
+        db.query(
+            UserActivity.story_id.label("story_id"),
+            func.max(UserActivity.started_at).label("last_activity_at"),
         )
-    return query.filter(Story.id < cursor_id)
+        .filter(
+            UserActivity.duplicate_of_id.is_(None),
+            UserActivity.story_id.isnot(None),
+        )
+        .group_by(UserActivity.story_id)
+        .subquery()
+    )
+
+
+def story_previews_for_ids(
+    db: Session, story_ids: list[UUID]
+) -> dict[UUID, list[list[list[float]]]]:
+    if not story_ids:
+        return {}
+    rows = (
+        db.query(
+            UserActivity.story_id,
+            UserActivity.geometry_simplified,
+            UserActivity.created_at,
+        )
+        .filter(
+            UserActivity.story_id.in_(story_ids),
+            UserActivity.duplicate_of_id.is_(None),
+            UserActivity.geometry_simplified.isnot(None),
+        )
+        .order_by(UserActivity.created_at.asc())
+        .all()
+    )
+    grouped: dict[UUID, list[Any]] = {}
+    for story_id, geometry, _created_at in rows:
+        grouped.setdefault(story_id, []).append(geometry)
+    return {
+        story_id: story_preview_from_geometries(
+            geometries, preview_polylines=preview_polylines
+        )
+        for story_id, geometries in grouped.items()
+    }
 
 
 def list_stories_with_authors(
@@ -95,30 +129,56 @@ def list_stories_with_authors(
             Story.profiles.any(StoryProfile.profile_id == profile_id)
         )
     total = count_query.scalar() or 0
-    query = db.query(Story).options(
-        subqueryload(Story.profiles).joinedload(StoryProfile.profile)
+    last_activity = _last_activity_subquery(db)
+    query = (
+        db.query(Story, last_activity.c.last_activity_at)
+        .options(subqueryload(Story.profiles).joinedload(StoryProfile.profile))
+        .outerjoin(last_activity, last_activity.c.story_id == Story.id)
     )
     if profile_id is not None:
         query = query.filter(
             Story.profiles.any(StoryProfile.profile_id == profile_id)
         )
-    page_query = query.order_by(desc(Story.time_updated), desc(Story.id))
+    pairs = list(query.all())
+    pairs.sort(
+        key=lambda item: story_list_sort_key(
+            item[0].sort_order, item[1], item[0].id
+        )
+    )
     if cursor:
-        page_query = _apply_story_cursor(page_query, cursor)
-    rows = page_query.limit(limit + 1).all()
+        pairs = [
+            item
+            for item in pairs
+            if story_comes_after_cursor(
+                item[0].sort_order, item[1], item[0].id, cursor
+            )
+        ]
     next_cursor = None
-    if len(rows) > limit:
-        last = rows[limit - 1]
-        next_cursor = encode_story_cursor(last.time_updated, last.id)
-        rows = rows[:limit]
+    if len(pairs) > limit:
+        last = pairs[limit - 1]
+        next_cursor = encode_story_cursor(last[0].sort_order, last[1], last[0].id)
+        pairs = pairs[:limit]
+    previews = story_previews_for_ids(db, [story.id for story, _ in pairs])
     return {
-        "items": [story_to_with_author(story) for story in rows],
+        "items": [
+            story_to_with_author(
+                story,
+                last_activity_at=last_at,
+                preview=previews.get(story.id, []),
+            )
+            for story, last_at in pairs
+        ],
         "next_cursor": next_cursor,
         "total": int(total),
     }
 
 
-def story_to_with_author(story: Story) -> StoryWithAuthor:
+def story_to_with_author(
+    story: Story,
+    *,
+    last_activity_at: Optional[Any] = None,
+    preview: Optional[list[list[list[float]]]] = None,
+) -> StoryWithAuthor:
     author = None
     if story.profiles:
         profile = story.profiles[0].profile
@@ -139,7 +199,20 @@ def story_to_with_author(story: Story) -> StoryWithAuthor:
         image_url=story.image_url,
         route_color=story.route_color,
         author=author,
+        sort_order=getattr(story, "sort_order", None),
+        last_activity_at=last_activity_at,
+        preview=preview or [],
     )
+
+
+def reorder_stories(db: Session, ids: list[UUID]) -> None:
+    existing = {row[0] for row in db.query(Story.id).all()}
+    ranks = ranked_story_ids(ids, existing)
+    stories = db.query(Story).filter(Story.id.in_(ids)).all()
+    by_id = {story.id: story for story in stories}
+    for story_id, index in ranks:
+        by_id[story_id].sort_order = index
+    db.commit()
 
 
 def update_story(db: Session, story_id: UUID, story_update: StoryUpdate) -> Story:

@@ -64,9 +64,10 @@ def test_route_color_normalizes_and_rejects_invalid():
 def test_story_cursor_roundtrip():
     story_id = uuid4()
     updated = datetime(2026, 9, 20, 8, 0)
-    cursor = encode_story_cursor(updated, story_id)
-    decoded_time, decoded_id = decode_story_cursor(cursor)
+    cursor = encode_story_cursor(2, updated, story_id)
+    decoded_order, decoded_time, decoded_id = decode_story_cursor(cursor)
     assert decoded_id == story_id
+    assert decoded_order == 2
     assert decoded_time == updated
 
 
