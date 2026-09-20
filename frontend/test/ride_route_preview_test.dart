@@ -72,6 +72,20 @@ void main() {
     );
   });
 
+  test('expandWest keeps the original east edge and grows west', () {
+    const bounds = RoutePreviewBounds(
+      minLng: 10,
+      minLat: 40,
+      maxLng: 20,
+      maxLat: 50,
+    );
+    final expanded = bounds.expandWest(0.5);
+    expect(expanded.maxLng, 20);
+    expect(expanded.minLat, 40);
+    expect(expanded.maxLat, 50);
+    expect(expanded.minLng, closeTo(5, 1e-9));
+  });
+
   testWidgets('legacy points still render a preview', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(

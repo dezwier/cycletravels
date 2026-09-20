@@ -21,6 +21,7 @@ class RoutePreviewBounds {
   static RoutePreviewBounds? fromPolylines(
     List<List<List<double>>> polylines, {
     double padFraction = 0.18,
+    double extraPadWestFraction = 0,
   }) {
     final lines = [
       for (final line in polylines)
@@ -47,11 +48,26 @@ class RoutePreviewBounds {
     if (spanLat < 1e-5) spanLat = 0.02;
     final padLng = spanLng * padFraction;
     final padLat = spanLat * padFraction;
+    final extraWest = spanLng * extraPadWestFraction;
     return RoutePreviewBounds(
-      minLng: (minLng - padLng).clamp(-180.0, 180.0),
+      minLng: (minLng - padLng - extraWest).clamp(-180.0, 180.0),
       minLat: (minLat - padLat).clamp(-85.0, 85.0),
       maxLng: (maxLng + padLng).clamp(-180.0, 180.0),
       maxLat: (maxLat + padLat).clamp(-85.0, 85.0),
+    );
+  }
+
+  /// Grow the western edge so extra map can sit under a left-hand photo fade
+  /// while the original bbox stays in the remaining (right) part of the pane.
+  RoutePreviewBounds expandWest(double widthFraction) {
+    if (widthFraction <= 0) return this;
+    final span = (maxLng - minLng).abs();
+    if (span < 1e-12) return this;
+    return RoutePreviewBounds(
+      minLng: (minLng - span * widthFraction).clamp(-180.0, 180.0),
+      minLat: minLat,
+      maxLng: maxLng,
+      maxLat: maxLat,
     );
   }
 
