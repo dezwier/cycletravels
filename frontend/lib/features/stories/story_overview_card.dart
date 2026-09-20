@@ -131,7 +131,7 @@ class StoryOverviewCard extends StatelessWidget {
     final preview = storyPreviewFromJson(story['preview']);
     final visibleBounds = RoutePreviewBounds.fromPolylines(
       preview,
-      padFraction: 0.42,
+      padFraction: 0.26,
     );
     final routeColor = story['route_color'] as String?;
     final storyId = story['id'] as String?;
@@ -173,8 +173,10 @@ class StoryOverviewCard extends StatelessWidget {
               const edgePad = 12.0;
               final mapVisible = width * _mapFraction;
               final mapPaneWidth = width - (fadeStart - edgePad);
+              // Center in the clear map plus only the map-side half of the fade.
+              final targetWidth = mapVisible - fadeWidth / 4;
               final mapBounds = visibleBounds?.expandWest(
-                (mapPaneWidth - mapVisible) / mapVisible,
+                (mapPaneWidth - targetWidth) / targetWidth,
               );
               final photo = _CoverWithTitle(
                 imageUrl: imageUrl,
