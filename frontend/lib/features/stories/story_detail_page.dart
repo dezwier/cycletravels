@@ -20,7 +20,7 @@ Future<void> showStoryDrawer(
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    enableDrag: false,
+    enableDrag: true,
     backgroundColor: Colors.transparent,
     builder: (context) => StoryDetailPage(
       storyId: storyId,
@@ -328,6 +328,12 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
     return urlStr.isEmpty ? null : urlStr;
   }
 
+  bool get _hasStoryText {
+    final summary = (_story?['summary'] as String?)?.trim() ?? '';
+    final text = (_story?['text'] as String?)?.trim() ?? '';
+    return summary.isNotEmpty || text.isNotEmpty;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -338,13 +344,21 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
       ),
       child: Column(
         children: [
-          Container(
-            margin: const EdgeInsets.only(top: 12, bottom: 8),
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: Colors.grey[300],
-              borderRadius: BorderRadius.circular(2),
+          SizedBox(
+            width: double.infinity,
+            height: 36,
+            child: ColoredBox(
+              color: const Color(0x00000000),
+              child: Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey[300],
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
             ),
           ),
           Expanded(
@@ -444,7 +458,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(
                       StoryHeroLayout.cardEdgeInset,
-                      8,
+                      16,
                       StoryHeroLayout.cardEdgeInset,
                       0,
                     ),
@@ -473,7 +487,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                   StoryHeroLayout.cardEdgeInset,
                   16,
                   StoryHeroLayout.cardEdgeInset,
-                  8,
+                  16,
                 ),
                 sliver: SliverToBoxAdapter(
                   child: RidePeriodStatsGrid(
@@ -508,10 +522,11 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                     ),
                   ),
                 ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(22, 8, 22, 32),
-                sliver: SliverToBoxAdapter(child: _buildText()),
-              ),
+              if (_hasStoryText)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 32),
+                  sliver: SliverToBoxAdapter(child: _buildText()),
+                ),
             ],
           ),
         );
@@ -668,19 +683,6 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                     width: 1,
                   ),
                 ),
-              ),
-            ),
-          )
-        else if (summary.isEmpty)
-          Center(
-            child: Text(
-              'No content available',
-              style: TextStyle(
-                fontSize: 16,
-                color: Theme.of(
-                  context,
-                ).colorScheme.onSurface.withValues(alpha: 0.6),
-                fontStyle: FontStyle.italic,
               ),
             ),
           ),
