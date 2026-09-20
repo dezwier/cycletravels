@@ -2,6 +2,13 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+class ActivityStoryFacet {
+  const ActivityStoryFacet({required this.id, required this.title});
+
+  final String id;
+  final String title;
+}
+
 class ActivityFacets {
   const ActivityFacets({
     this.minStartedAt,
@@ -11,6 +18,7 @@ class ActivityFacets {
     this.minDurationS,
     this.maxDurationS,
     this.sportTypes = const [],
+    this.stories = const [],
   });
 
   final DateTime? minStartedAt;
@@ -20,6 +28,7 @@ class ActivityFacets {
   final int? minDurationS;
   final int? maxDurationS;
   final List<String> sportTypes;
+  final List<ActivityStoryFacet> stories;
 
   factory ActivityFacets.fromJson(Map<String, dynamic> json) {
     return ActivityFacets(
@@ -33,7 +42,21 @@ class ActivityFacets {
           .map((e) => '$e'.trim())
           .where((e) => e.isNotEmpty)
           .toList(),
+      stories: _asStories(json['stories']),
     );
+  }
+
+  static List<ActivityStoryFacet> _asStories(Object? raw) {
+    if (raw is! List) return const [];
+    final stories = <ActivityStoryFacet>[];
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final id = '${item['id'] ?? ''}'.trim();
+      final title = '${item['title'] ?? ''}'.trim();
+      if (id.isEmpty || title.isEmpty) continue;
+      stories.add(ActivityStoryFacet(id: id, title: title));
+    }
+    return stories;
   }
 
   static DateTime? _asDate(Object? value) {
@@ -63,6 +86,7 @@ class RidesFilter {
     this.minDurationS,
     this.maxDurationS,
     this.sportTypes = const {},
+    this.storyIds = const {},
   });
 
   static const storageKey = 'rides_filter_v1';
@@ -75,6 +99,7 @@ class RidesFilter {
   final int? minDurationS;
   final int? maxDurationS;
   final Set<String> sportTypes;
+  final Set<String> storyIds;
 
   bool get hasActiveFilters =>
       name.trim().isNotEmpty ||
@@ -84,7 +109,8 @@ class RidesFilter {
       maxDistanceM != null ||
       minDurationS != null ||
       maxDurationS != null ||
-      sportTypes.isNotEmpty;
+      sportTypes.isNotEmpty ||
+      storyIds.isNotEmpty;
 
   @override
   bool operator ==(Object other) {
@@ -97,7 +123,9 @@ class RidesFilter {
         other.minDurationS == minDurationS &&
         other.maxDurationS == maxDurationS &&
         other.sportTypes.length == sportTypes.length &&
-        other.sportTypes.containsAll(sportTypes);
+        other.sportTypes.containsAll(sportTypes) &&
+        other.storyIds.length == storyIds.length &&
+        other.storyIds.containsAll(storyIds);
   }
 
   @override
@@ -110,6 +138,7 @@ class RidesFilter {
     minDurationS,
     maxDurationS,
     Object.hashAllUnordered(sportTypes),
+    Object.hashAllUnordered(storyIds),
   );
 
   RidesFilter copyWith({
@@ -121,6 +150,7 @@ class RidesFilter {
     int? minDurationS,
     int? maxDurationS,
     Set<String>? sportTypes,
+    Set<String>? storyIds,
     bool clearStartedAfter = false,
     bool clearStartedBefore = false,
     bool clearMinDistance = false,
@@ -149,6 +179,7 @@ class RidesFilter {
           ? null
           : (maxDurationS ?? this.maxDurationS),
       sportTypes: sportTypes ?? this.sportTypes,
+      storyIds: storyIds ?? this.storyIds,
     );
   }
 
@@ -164,6 +195,7 @@ class RidesFilter {
       if (minDurationS != null) 'min_duration_s': '$minDurationS',
       if (maxDurationS != null) 'max_duration_s': '$maxDurationS',
       if (sportTypes.isNotEmpty) 'sport_type': sportTypes.toList(),
+      if (storyIds.isNotEmpty) 'story_id': storyIds.toList(),
     };
   }
 
@@ -179,6 +211,7 @@ class RidesFilter {
       if (minDurationS != null) 'min_duration_s': minDurationS,
       if (maxDurationS != null) 'max_duration_s': maxDurationS,
       if (sportTypes.isNotEmpty) 'sport_type': sportTypes.toList(),
+      if (storyIds.isNotEmpty) 'story_id': storyIds.toList(),
     };
   }
 
@@ -192,11 +225,13 @@ class RidesFilter {
       'min_duration_s': minDurationS,
       'max_duration_s': maxDurationS,
       'sport_types': sportTypes.toList(),
+      'story_ids': storyIds.toList(),
     };
   }
 
   factory RidesFilter.fromJson(Map<String, dynamic> json) {
     final sports = json['sport_types'];
+    final stories = json['story_ids'];
     return RidesFilter(
       name: '${json['name'] ?? ''}',
       startedAfter: ActivityFacets._asDate(json['started_after']),
@@ -208,6 +243,11 @@ class RidesFilter {
       sportTypes: {
         if (sports is List)
           for (final item in sports)
+            if ('$item'.trim().isNotEmpty) '$item'.trim(),
+      },
+      storyIds: {
+        if (stories is List)
+          for (final item in stories)
             if ('$item'.trim().isNotEmpty) '$item'.trim(),
       },
     );

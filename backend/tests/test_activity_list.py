@@ -210,6 +210,7 @@ def test_duplicates_excluded_from_match_and_facets():
     assert matches_filters(duplicate, ActivityListFilters()) is False
     facets = facets_from_rows([canonical, duplicate])
     assert facets["sport_types"] == ["Ride"]
+    assert facets["stories"] == []
     assert facets["max_distance_m"] == 10000
     assert facets["max_duration_s"] == 1000
     assert "2030" not in (facets["max_started_at"] or "")
@@ -260,6 +261,28 @@ def test_list_item_includes_preview_and_story_color():
     assert item["route_color"] == "#E53935"
     assert item["story_id"] == str(story_id)
     assert item["story_title"] == "Alps By Bike"
+
+
+def test_story_filter_and_facets():
+    first = uuid4()
+    second = uuid4()
+    alps = _row(name="Alps", started_at=datetime(2026, 9, 19))
+    alps.story_id = first
+    alps.story = SimpleNamespace(id=first, title="Alps By Bike")
+    coast = _row(name="Coast", started_at=datetime(2026, 9, 18))
+    coast.story_id = second
+    coast.story = SimpleNamespace(id=second, title="Coast Ride")
+    loose = _row(name="Loose", started_at=datetime(2026, 9, 17))
+    page = paginate_rows(
+        [alps, coast, loose], ActivityListFilters(story_ids=(first,))
+    )
+    assert page["total"] == 1
+    assert page["items"][0]["name"] == "Alps"
+    facets = facets_from_rows([alps, coast, loose])
+    assert [story["title"] for story in facets["stories"]] == [
+        "Alps By Bike",
+        "Coast Ride",
+    ]
 
 
 def test_preview_downsamples_long_lines():

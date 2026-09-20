@@ -33,6 +33,7 @@ class ActivityListFilters:
     min_duration_s: Optional[int] = None
     max_duration_s: Optional[int] = None
     sport_types: tuple[str, ...] = field(default_factory=tuple)
+    story_ids: tuple[UUID, ...] = field(default_factory=tuple)
 
 
 def clamp_limit(limit: Optional[int]) -> int:
@@ -105,6 +106,13 @@ def matches_filters(row: Any, filters: ActivityListFilters) -> bool:
     if filters.sport_types:
         sport = (getattr(row, "sport_type", None) or "").strip()
         if sport not in filters.sport_types:
+            return False
+    if filters.story_ids:
+        story_id = getattr(row, "story_id", None)
+        if story_id is None:
+            return False
+        allowed = {str(value) for value in filters.story_ids}
+        if str(story_id) not in allowed:
             return False
     return True
 
@@ -276,6 +284,7 @@ def facets_from_rows(rows: Iterable[Any]) -> dict:
     distances: list[float] = []
     durations: list[int] = []
     sports: set[str] = set()
+    stories: dict[str, str] = {}
     for row in rows:
         if getattr(row, "duplicate_of_id", None) is not None:
             continue
@@ -291,6 +300,13 @@ def facets_from_rows(rows: Iterable[Any]) -> dict:
         sport = (getattr(row, "sport_type", None) or "").strip()
         if sport:
             sports.add(sport)
+        story_id = getattr(row, "story_id", None)
+        if story_id is not None:
+            story = getattr(row, "story", None)
+            title = getattr(story, "title", None) if story is not None else None
+            if not isinstance(title, str) or not title.strip():
+                title = "Untitled"
+            stories[str(story_id)] = title.strip()
     return {
         "min_started_at": isoformat_utc(min(started) if started else None),
         "max_started_at": isoformat_utc(max(started) if started else None),
@@ -299,6 +315,10 @@ def facets_from_rows(rows: Iterable[Any]) -> dict:
         "min_duration_s": min(durations) if durations else None,
         "max_duration_s": max(durations) if durations else None,
         "sport_types": sorted(sports),
+        "stories": sorted(
+            ({"id": story_id, "title": title} for story_id, title in stories.items()),
+            key=lambda item: item["title"].lower(),
+        ),
     }
 
 
@@ -333,6 +353,8 @@ def apply_filters(query: Any, filters: ActivityListFilters) -> Any:
         query = query.filter(UserActivity.duration_s <= filters.max_duration_s)
     if filters.sport_types:
         query = query.filter(UserActivity.sport_type.in_(list(filters.sport_types)))
+    if filters.story_ids:
+        query = query.filter(UserActivity.story_id.in_(list(filters.story_ids)))
     return query
 
 
@@ -441,6 +463,7 @@ def map_activity_rows(
 
 def activity_facets(db: Any, profile_id: UUID) -> dict:
     from sqlalchemy import func
+    from app.models.story import Story
     from app.models.user_activity import UserActivity
 
     base = _canonical_query(db, profile_id)
@@ -461,6 +484,13 @@ def activity_facets(db: Any, profile_id: UUID) -> dict:
         .distinct()
         .all()
     )
+    story_rows = (
+        base.join(Story, Story.id == UserActivity.story_id)
+        .with_entities(Story.id, Story.title)
+        .distinct()
+        .order_by(Story.title.asc())
+        .all()
+    )
     return {
         "min_started_at": isoformat_utc(stats[0]),
         "max_started_at": isoformat_utc(stats[1]),
@@ -469,5 +499,10 @@ def activity_facets(db: Any, profile_id: UUID) -> dict:
         "min_duration_s": int(stats[4]) if stats[4] is not None else None,
         "max_duration_s": int(stats[5]) if stats[5] is not None else None,
         "sport_types": sorted({row[0] for row in sports if row[0]}),
+        "stories": [
+            {"id": str(row[0]), "title": row[1]}
+            for row in story_rows
+            if row[0] is not None and row[1]
+        ],
     }
 
