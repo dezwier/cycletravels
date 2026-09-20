@@ -443,9 +443,9 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(
-                      StoryHeroLayout.mapEdgeInset,
+                      StoryHeroLayout.cardEdgeInset,
                       8,
-                      StoryHeroLayout.mapEdgeInset,
+                      StoryHeroLayout.cardEdgeInset,
                       0,
                     ),
                     child: Card(
@@ -470,9 +470,9 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                 ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(
-                  StoryHeroLayout.statsEdgeInset,
+                  StoryHeroLayout.cardEdgeInset,
                   16,
-                  StoryHeroLayout.statsEdgeInset,
+                  StoryHeroLayout.cardEdgeInset,
                   8,
                 ),
                 sliver: SliverToBoxAdapter(

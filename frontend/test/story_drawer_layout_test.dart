@@ -6,12 +6,8 @@ import 'package:cycle_travels/features/rides/ride_stat_metric_card.dart';
 import 'package:cycle_travels/features/stories/story_hero_layout.dart';
 
 void main() {
-  test('map card sits closer to the screen edge than the stats grid', () {
-    expect(StoryHeroLayout.mapEdgeInset, isNot(StoryHeroLayout.statsEdgeInset));
-    expect(
-      StoryHeroLayout.mapEdgeInset,
-      lessThan(StoryHeroLayout.statsEdgeInset),
-    );
+  test('map and stats cards use the same screen edge inset', () {
+    expect(StoryHeroLayout.cardEdgeInset, 16);
   });
 
   test('banner is landscape and leftover map is roughly square', () {
