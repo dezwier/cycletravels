@@ -43,6 +43,7 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
   bool _ready = false;
   bool _loading = true;
   bool _hasFeatures = false;
+  int _pointers = 0;
 
   @override
   void initState() {
@@ -96,34 +97,38 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
 
   @override
   Widget build(BuildContext context) {
-    final mapChild = !MapConfig.hasMapboxAccessToken || (!_loading && !_hasFeatures)
+    final mapChild =
+        !MapConfig.hasMapboxAccessToken || (!_loading && !_hasFeatures)
         ? _placeholder(context)
         : (_loading && !_hasFeatures)
-            ? _placeholder(context, loading: true)
-            : MapWidget(
-                key: ValueKey('story-map-${widget.storyId}'),
-                styleUri: MapboxStyles.STANDARD,
-                gestureRecognizers: {
-                  Factory<OneSequenceGestureRecognizer>(
-                    () => EagerGestureRecognizer(),
-                  ),
-                },
-                onMapCreated: _onMapCreated,
-                onStyleLoadedListener: (_) => unawaited(_onStyleLoaded()),
-              );
+        ? _placeholder(context, loading: true)
+        : MapWidget(
+            key: ValueKey('story-map-${widget.storyId}'),
+            styleUri: MapboxStyles.STANDARD,
+            gestureRecognizers: {
+              Factory<ScaleGestureRecognizer>(() => ScaleGestureRecognizer()),
+            },
+            onMapCreated: _onMapCreated,
+            onStyleLoadedListener: (_) => unawaited(_onStyleLoaded()),
+          );
     return ClipRRect(
       borderRadius: BorderRadius.circular(widget.borderRadius),
       child: SizedBox(
         height: widget.height,
         width: double.infinity,
         child: Listener(
-          onPointerDown: (_) => widget.onInteracting?.call(true),
-          onPointerUp: (_) => widget.onInteracting?.call(false),
-          onPointerCancel: (_) => widget.onInteracting?.call(false),
+          onPointerDown: (_) => _handlePointerChange(1),
+          onPointerUp: (_) => _handlePointerChange(-1),
+          onPointerCancel: (_) => _handlePointerChange(-1),
           child: mapChild,
         ),
       ),
     );
+  }
+
+  void _handlePointerChange(int delta) {
+    _pointers = (_pointers + delta).clamp(0, 8).toInt();
+    widget.onInteracting?.call(_pointers >= 2);
   }
 
   Widget _placeholder(BuildContext context, {bool loading = false}) {
@@ -153,12 +158,12 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
         GesturesSettings(
           rotateEnabled: false,
           pitchEnabled: false,
-          scrollEnabled: true,
+          scrollEnabled: false,
           pinchToZoomEnabled: true,
           pinchPanEnabled: true,
           doubleTapToZoomInEnabled: true,
           doubleTouchToZoomOutEnabled: true,
-          quickZoomEnabled: true,
+          quickZoomEnabled: false,
           simultaneousRotateAndPinchToZoomEnabled: false,
         ),
       );

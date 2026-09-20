@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:intl/intl.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../profiles/ride_stats.dart';
 import '../rides/ride_list_tile.dart';
 import '../rides/ride_stat_metric_card.dart';
-import 'story_drawer_header.dart';
 import 'story_edit_form.dart';
 import 'story_hero_layout.dart';
 import 'story_route_map.dart';
@@ -189,10 +189,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
         onSaved: (updatedStory) {
           Navigator.of(context).pop();
           setState(() {
-            _story = {
-              ..._story!,
-              ...updatedStory,
-            };
+            _story = {..._story!, ...updatedStory};
           });
           _loadStory();
           _loadRides();
@@ -287,6 +284,43 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
     return title;
   }
 
+  String get _bannerSubtitle {
+    final distance = _story?['distance_m'];
+    final km = distance is num ? distance.toDouble() / 1000.0 : null;
+    final kmLabel = (km == null || km <= 0)
+        ? ''
+        : km >= 10
+        ? '${km.round()} km'
+        : '${km.toStringAsFixed(1)} km';
+    DateTime? parseDate(Object? raw) {
+      if (raw is DateTime) return raw;
+      if (raw is String && raw.trim().isNotEmpty) {
+        return DateTime.tryParse(raw.trim());
+      }
+      return null;
+    }
+
+    final first = parseDate(_story?['first_activity_at']);
+    final last = parseDate(_story?['last_activity_at']);
+    var range = '';
+    if (first != null || last != null) {
+      final a = first ?? last!;
+      final b = last ?? first!;
+      final start = a.isBefore(b) ? a : b;
+      final end = a.isBefore(b) ? b : a;
+      if (start.year == end.year && start.month == end.month) {
+        range = DateFormat('MMM y').format(start);
+      } else if (start.year == end.year) {
+        range =
+            '${DateFormat('MMM').format(start)} - ${DateFormat('MMM y').format(end)}';
+      } else {
+        range =
+            '${DateFormat('MMM y').format(start)} - ${DateFormat('MMM y').format(end)}';
+      }
+    }
+    return [kmLabel, range].where((part) => part.isNotEmpty).join(' · ');
+  }
+
   String? get _imageUrl {
     final imageUrl = _story?['image_url'];
     if (imageUrl == null) return null;
@@ -305,7 +339,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
       child: Column(
         children: [
           Container(
-            margin: const EdgeInsets.only(top: 12),
+            margin: const EdgeInsets.only(top: 12, bottom: 8),
             width: 40,
             height: 4,
             decoration: BoxDecoration(
@@ -313,26 +347,14 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
               borderRadius: BorderRadius.circular(2),
             ),
           ),
-          StoryDrawerHeader(
-            title: _headerTitle,
-            timeUpdated: _story?['time_updated'] as String?,
-            authorName: (_story?['author'] as Map<String, dynamic>?)?['name']
-                as String?,
-            showOwnerActions: _isCurrentUserAuthor(),
-            isDeleting: _isDeleting,
-            onEdit: _showEditStoryDialog,
-            onDelete: _deleteStory,
-            onDismiss: () => Navigator.of(context).pop(),
-          ),
-          const SizedBox(height: 8),
           Expanded(
             child: _isLoading && _story == null
                 ? const Center(child: CircularProgressIndicator())
                 : _errorMessage != null && _story == null
-                    ? _buildError()
-                    : _story == null
-                        ? const Center(child: Text('Story not found'))
-                        : _buildBody(),
+                ? _buildError()
+                : _story == null
+                ? const Center(child: Text('Story not found'))
+                : _buildBody(),
           ),
         ],
       ),
@@ -361,18 +383,14 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
               _errorMessage!,
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Theme.of(context)
-                    .colorScheme
-                    .onSurface
-                    .withValues(alpha: 0.7),
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.7),
               ),
             ),
           ),
           const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: _loadStory,
-            child: const Text('Retry'),
-          ),
+          ElevatedButton(onPressed: _loadStory, child: const Text('Retry')),
         ],
       ),
     );
@@ -388,14 +406,15 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
         ? _rides
         : _rides.take(_previewRideCount).toList();
     final canShowMore =
-        !_ridesExpanded && (_rides.length > _previewRideCount || _ridesTotal > _previewRideCount);
+        !_ridesExpanded &&
+        (_rides.length > _previewRideCount || _ridesTotal > _previewRideCount);
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final hero = StoryHeroLayout.sizes(
           width: constraints.maxWidth,
           viewportHeight: constraints.maxHeight,
-          hasImage: imageUrl != null,
+          hasImage: true,
         );
         return RefreshIndicator(
           onRefresh: () async {
@@ -408,28 +427,54 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
             slivers: [
               if (_errorMessage != null && _story != null)
                 SliverToBoxAdapter(child: _refreshWarning()),
-              if (imageUrl != null)
-                SliverToBoxAdapter(
-                  child: StoryBannerImage(
-                    imageUrl: imageUrl,
-                    height: hero.bannerHeight,
-                  ),
+              SliverToBoxAdapter(
+                child: StoryBannerImage(
+                  imageUrl: imageUrl,
+                  height: hero.bannerHeight,
+                  title: _headerTitle,
+                  subtitle: _bannerSubtitle,
+                  showOwnerActions: _isCurrentUserAuthor(),
+                  isDeleting: _isDeleting,
+                  onEdit: _showEditStoryDialog,
+                  onDelete: _deleteStory,
                 ),
+              ),
               if (hero.mapHeight > 0)
                 SliverToBoxAdapter(
-                  child: StoryRouteMap(
-                    storyId: widget.storyId,
-                    routeColor: _story!['route_color'] as String?,
-                    height: hero.mapHeight,
-                    borderRadius: 0,
-                    onInteracting: (active) {
-                      if (_mapInteracting == active) return;
-                      setState(() => _mapInteracting = active);
-                    },
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      StoryHeroLayout.mapEdgeInset,
+                      8,
+                      StoryHeroLayout.mapEdgeInset,
+                      0,
+                    ),
+                    child: Card(
+                      elevation: 2,
+                      margin: EdgeInsets.zero,
+                      clipBehavior: Clip.antiAlias,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: StoryRouteMap(
+                        storyId: widget.storyId,
+                        routeColor: _story!['route_color'] as String?,
+                        height: hero.mapHeight,
+                        borderRadius: 0,
+                        onInteracting: (active) {
+                          if (_mapInteracting == active) return;
+                          setState(() => _mapInteracting = active);
+                        },
+                      ),
+                    ),
                   ),
                 ),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                padding: const EdgeInsets.fromLTRB(
+                  StoryHeroLayout.statsEdgeInset,
+                  16,
+                  StoryHeroLayout.statsEdgeInset,
+                  8,
+                ),
                 sliver: SliverToBoxAdapter(
                   child: RidePeriodStatsGrid(
                     period: _stats,
@@ -441,30 +486,25 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
               ),
               if (visibleRides.isNotEmpty)
                 SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final item = visibleRides[index];
-                      return RideListTile(
-                        item: item,
-                        showStory: false,
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                        cardColor: cardColor,
-                        textColor: textColor,
-                        textSecondaryColor: textSecondaryColor,
-                        onView: () => _openRide(item),
-                      );
-                    },
-                    childCount: visibleRides.length,
-                  ),
+                  delegate: SliverChildBuilderDelegate((context, index) {
+                    final item = visibleRides[index];
+                    return RideListTile(
+                      item: item,
+                      showStory: false,
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      cardColor: cardColor,
+                      textColor: textColor,
+                      textSecondaryColor: textSecondaryColor,
+                      onView: () => _openRide(item),
+                    );
+                  }, childCount: visibleRides.length),
                 ),
               if (canShowMore)
                 SliverToBoxAdapter(
                   child: Center(
                     child: TextButton(
                       onPressed: _ridesLoading ? null : _showMoreRides,
-                      child: Text(
-                        _ridesLoading ? 'Loading…' : 'Show more',
-                      ),
+                      child: Text(_ridesLoading ? 'Loading…' : 'Show more'),
                     ),
                   ),
                 ),
@@ -493,7 +533,11 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
       ),
       child: Row(
         children: [
-          Icon(Icons.warning_amber_rounded, color: Colors.orange[700], size: 20),
+          Icon(
+            Icons.warning_amber_rounded,
+            color: Colors.orange[700],
+            size: 20,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -540,10 +584,9 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                 fontSize: 16,
                 fontWeight: FontWeight.w500,
                 height: 1.5,
-                color: Theme.of(context)
-                    .colorScheme
-                    .onSurface
-                    .withValues(alpha: 0.9),
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.9),
               ),
             ),
           ),
@@ -599,31 +642,29 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
               ),
               blockquote: TextStyle(
                 fontStyle: FontStyle.italic,
-                color: Theme.of(context)
-                    .colorScheme
-                    .onSurface
-                    .withValues(alpha: 0.8),
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.8),
               ),
               blockquoteDecoration: BoxDecoration(
                 border: Border(
-                  left: BorderSide(
-                    color: AppTheme.darkGreen,
-                    width: 4,
-                  ),
+                  left: BorderSide(color: AppTheme.darkGreen, width: 4),
                 ),
               ),
               listBullet: TextStyle(
                 color: Theme.of(context).colorScheme.onSurface,
               ),
-              listBulletPadding:
-                  const EdgeInsets.only(top: 9, bottom: 0, left: 0),
+              listBulletPadding: const EdgeInsets.only(
+                top: 9,
+                bottom: 0,
+                left: 0,
+              ),
               horizontalRuleDecoration: BoxDecoration(
                 border: Border(
                   top: BorderSide(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withValues(alpha: 0.2),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.2),
                     width: 1,
                   ),
                 ),
@@ -636,10 +677,9 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
               'No content available',
               style: TextStyle(
                 fontSize: 16,
-                color: Theme.of(context)
-                    .colorScheme
-                    .onSurface
-                    .withValues(alpha: 0.6),
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.6),
                 fontStyle: FontStyle.italic,
               ),
             ),
