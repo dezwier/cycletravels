@@ -7,6 +7,9 @@ import 'story_detail_page.dart';
 import 'story_image_cache.dart';
 
 const storyOverviewCardHeight = 168.0;
+const _imageFraction = 2 / 3;
+const _mapFraction = 1 / 3;
+const _blendWidth = 28.0;
 
 List<T> reorderItems<T>(List<T> items, int oldIndex, int newIndex) {
   final next = List<T>.from(items);
@@ -105,11 +108,13 @@ class StoryOverviewCard extends StatelessWidget {
     required this.story,
     this.onDeleted,
     this.cardColor,
+    this.onSelect,
   });
 
   final Map<String, dynamic> story;
   final VoidCallback? onDeleted;
   final Color? cardColor;
+  final VoidCallback? onSelect;
 
   @override
   Widget build(BuildContext context) {
@@ -140,6 +145,10 @@ class StoryOverviewCard extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: InkWell(
         onTap: () {
+          if (onSelect != null) {
+            onSelect!();
+            return;
+          }
           if (storyId == null) return;
           showStoryDrawer(
             context,
@@ -153,8 +162,8 @@ class StoryOverviewCard extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.maxWidth;
-              final imageWidth = width * 0.66;
-              final mapWidth = width * 0.58;
+              final imageWidth = width * _imageFraction + _blendWidth;
+              final mapWidth = width * _mapFraction + _blendWidth;
               return Stack(
                 fit: StackFit.expand,
                 children: [
@@ -164,7 +173,7 @@ class StoryOverviewCard extends StatelessWidget {
                       top: 0,
                       bottom: 0,
                       width: mapWidth,
-                      child: _MapFade(
+                      child: _MapPane(
                         polylines: preview,
                         bounds: bounds,
                         routeColor: routeColor,
@@ -186,12 +195,16 @@ class StoryOverviewCard extends StatelessWidget {
                     top: 0,
                     bottom: 0,
                     width: imageWidth,
-                    child: _CoverFade(imageUrl: imageUrl, isDark: isDark),
+                    child: _CoverFade(
+                      imageUrl: imageUrl,
+                      isDark: isDark,
+                      fadeWidth: _blendWidth,
+                    ),
                   ),
                   Positioned(
                     left: 0,
                     bottom: 0,
-                    width: imageWidth * 0.94,
+                    width: width * _imageFraction,
                     child: DecoratedBox(
                       decoration: const BoxDecoration(
                         gradient: LinearGradient(
@@ -258,8 +271,8 @@ class StoryOverviewCard extends StatelessWidget {
   }
 }
 
-class _MapFade extends StatelessWidget {
-  const _MapFade({
+class _MapPane extends StatelessWidget {
+  const _MapPane({
     required this.polylines,
     required this.bounds,
     required this.routeColor,
@@ -273,59 +286,53 @@ class _MapFade extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ShaderMask(
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (rect) {
-        return const LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [Colors.transparent, Colors.white, Colors.white],
-          stops: [0.0, 0.38, 1.0],
-        ).createShader(rect);
-      },
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final height = constraints.maxHeight;
-          final url = bounds == null
-              ? null
-              : storyStaticMapUrl(
-                  bounds: bounds!,
-                  width: width.round().clamp(1, 1280),
-                  height: height.round().clamp(1, 1280),
-                  brightness: isDark ? Brightness.dark : Brightness.light,
-                );
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              if (url != null)
-                StoryCachedImage(
-                  imageUrl: url,
-                  width: width,
-                  height: height,
-                  fit: BoxFit.cover,
-                ),
-              RideRoutePreview(
-                polylines: polylines,
-                colorHex: routeColor,
-                paintWidth: width,
-                paintHeight: height,
-                mercator: true,
-                bounds: bounds,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final height = constraints.maxHeight;
+        final url = bounds == null
+            ? null
+            : storyStaticMapUrl(
+                bounds: bounds!,
+                width: width.round().clamp(1, 1280),
+                height: height.round().clamp(1, 1280),
+                brightness: isDark ? Brightness.dark : Brightness.light,
+              );
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            if (url != null)
+              StoryCachedImage(
+                imageUrl: url,
+                width: width,
+                height: height,
+                fit: BoxFit.cover,
               ),
-            ],
-          );
-        },
-      ),
+            RideRoutePreview(
+              polylines: polylines,
+              colorHex: routeColor,
+              paintWidth: width,
+              paintHeight: height,
+              mercator: true,
+              bounds: bounds,
+            ),
+          ],
+        );
+      },
     );
   }
 }
 
 class _CoverFade extends StatelessWidget {
-  const _CoverFade({required this.imageUrl, required this.isDark});
+  const _CoverFade({
+    required this.imageUrl,
+    required this.isDark,
+    required this.fadeWidth,
+  });
 
   final String? imageUrl;
   final bool isDark;
+  final double fadeWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -348,17 +355,27 @@ class _CoverFade extends StatelessWidget {
               ),
             ),
           );
-    return ShaderMask(
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (rect) {
-        return const LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [Colors.white, Colors.white, Colors.transparent],
-          stops: [0.0, 0.42, 1.0],
-        ).createShader(rect);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final start = (1.0 - fadeWidth / constraints.maxWidth).clamp(0.0, 1.0);
+        return ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (rect) {
+            return LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: const [
+                Colors.white,
+                Colors.white,
+                Color(0x88FFFFFF),
+                Colors.transparent,
+              ],
+              stops: [0.0, start, (start + 1.0) / 2, 1.0],
+            ).createShader(rect);
+          },
+          child: child,
+        );
       },
-      child: child,
     );
   }
 }
