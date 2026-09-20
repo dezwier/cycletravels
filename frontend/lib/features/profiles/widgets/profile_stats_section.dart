@@ -101,6 +101,7 @@ class _ProfileStatsSectionState extends State<ProfileStatsSection> {
                 _range = allTime ? StatsRange.allTime : StatsRange.thisYear;
               });
             },
+            activeTrackColor: AppTheme.darkGreen,
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
         ),
