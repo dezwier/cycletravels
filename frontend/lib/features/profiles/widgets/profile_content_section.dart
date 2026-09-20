@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import '../../../core/themes/app_theme.dart';
 import '../../../shared/widgets/media_card_shell.dart';
 import '../../../shared/widgets/route_card.dart';
-import '../../../shared/widgets/story_card.dart';
 import '../../../shared/widgets/guide_card.dart';
+import '../../stories/story_overview_card.dart';
 import 'profile_section_wrapper.dart';
 
 /// A reusable widget for displaying routes, stories, or guides in a grid
@@ -136,21 +136,54 @@ class ProfileStoriesSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ProfileContentSection(
-      title: 'Stories',
-      isLoading: isLoading,
-      items: stories,
-      emptyIcon: Icons.book,
-      emptyMessage: 'No stories yet',
-      itemBuilder: (context, story, index) {
-        return StoryCard(
-          story: story,
-          onDeleted: onDeleted,
-          showAuthor: false,
-          cardColor: cardColor,
-        );
-      },
-    );
+    Widget content;
+    if (isLoading) {
+      content = const Center(
+        child: Padding(
+          padding: EdgeInsets.all(16.0),
+          child: CircularProgressIndicator(color: AppTheme.darkGreen),
+        ),
+      );
+    } else if (stories.isEmpty) {
+      content = Card(
+        elevation: 2,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        color: cardColor,
+        child: const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Center(
+            child: Column(
+              children: [
+                Icon(Icons.book, size: 28, color: Colors.grey),
+                SizedBox(height: 4),
+                Text(
+                  'No stories yet',
+                  style: TextStyle(fontSize: 13, color: Colors.grey),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    } else {
+      content = ListView.separated(
+        shrinkWrap: true,
+        padding: EdgeInsets.zero,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: stories.length,
+        separatorBuilder: (context, index) => const SizedBox(height: 8),
+        itemBuilder: (context, index) {
+          return StoryOverviewCard(
+            story: stories[index],
+            onDeleted: onDeleted,
+            cardColor: cardColor,
+          );
+        },
+      );
+    }
+
+    return ProfileSectionWrapper(title: 'Stories', child: content);
   }
 }
 

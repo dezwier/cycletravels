@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/services/story_api_service.dart';
-import '../../shared/widgets/media_card_shell.dart';
-import '../../shared/widgets/story_card.dart';
+import 'story_overview_card.dart';
 
 class StoryPickerSheet extends StatefulWidget {
   const StoryPickerSheet({super.key});
@@ -160,16 +159,11 @@ class _StoryPickerSheetState extends State<StoryPickerSheet> {
       );
     }
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return GridView.builder(
+    return ListView.separated(
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-        childAspectRatio: MediaCardShell.catalogAspectRatio,
-      ),
       itemCount: _stories.length + (_loadingMore ? 1 : 0),
+      separatorBuilder: (context, index) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         if (index >= _stories.length) {
           return const Center(
@@ -183,9 +177,8 @@ class _StoryPickerSheetState extends State<StoryPickerSheet> {
             ),
           );
         }
-        return StoryCard(
+        return StoryOverviewCard(
           story: _stories[index],
-          showAuthor: false,
           cardColor: isDark ? Colors.grey[900]! : Colors.grey[100]!,
           onSelect: () {
             final id = _stories[index]['id'] as String?;
