@@ -92,125 +92,109 @@ class RideListTile extends StatelessWidget {
         ),
         child: Material(
           type: MaterialType.transparency,
-          child: InkWell(
-            onTap: onToggleSelect,
-            borderRadius: BorderRadius.circular(14),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 12, 8, 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 12, 8, 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                if (onToggleSelect != null)
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (onToggleSelect != null)
-                          SizedBox(
-                            width: 28,
-                            height: 28,
-                            child: Checkbox(
-                              value: selected,
-                              onChanged: (_) => onToggleSelect?.call(),
-                              side: BorderSide(
-                                color: MapChromeTheme.brownText.withValues(
-                                  alpha: 0.32,
-                                ),
-                                width: 1.4,
-                              ),
-                              fillColor: WidgetStateProperty.resolveWith(
-                                (states) {
-                                  if (states.contains(WidgetState.selected)) {
-                                    return MapChromeTheme.leather.withValues(
-                                      alpha: 0.45,
-                                    );
-                                  }
-                                  return Colors.transparent;
-                                },
-                              ),
-                              checkColor: MapChromeTheme.parchment,
-                              visualDensity: VisualDensity.compact,
-                              materialTapTargetSize:
-                                  MaterialTapTargetSize.shrinkWrap,
-                            ),
+                    child: SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: Checkbox(
+                        value: selected,
+                        onChanged: (_) => onToggleSelect?.call(),
+                        side: BorderSide(
+                          color: MapChromeTheme.brownText.withValues(
+                            alpha: 0.32,
                           ),
-                        IconButton(
-                          onPressed: onView,
-                          tooltip: 'View',
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 28,
-                            minHeight: 28,
-                          ),
-                          visualDensity: VisualDensity.compact,
-                          splashRadius: 16,
-                          icon: Icon(
-                            Icons.visibility_outlined,
-                            size: 18,
-                            color: MapChromeTheme.brownText.withValues(
-                              alpha: 0.38,
-                            ),
-                          ),
+                          width: 1.4,
                         ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          ride.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: MapChromeTheme.brownText,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            height: 1.2,
-                          ),
+                        fillColor: WidgetStateProperty.resolveWith(
+                          (states) {
+                            if (states.contains(WidgetState.selected)) {
+                              return MapChromeTheme.leather.withValues(
+                                alpha: 0.45,
+                              );
+                            }
+                            return Colors.transparent;
+                          },
                         ),
-                        if (meta.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            meta.join(' · '),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: MapChromeTheme.brownText.withValues(
-                                alpha: 0.7,
-                              ),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                        if (stats.isNotEmpty) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            stats.join('  ·  '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: MapChromeTheme.leather,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (item.preview.length >= 2)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: RideRoutePreview(
-                        points: item.preview,
-                        colorHex: item.routeColor,
+                        checkColor: MapChromeTheme.parchment,
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize:
+                            MaterialTapTargetSize.shrinkWrap,
                       ),
                     ),
-                ],
-              ),
+                  ),
+                Expanded(
+                  child: InkWell(
+                    onTap: onView,
+                    borderRadius: BorderRadius.circular(10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                ride.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: MapChromeTheme.brownText,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.2,
+                                ),
+                              ),
+                              if (meta.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  meta.join(' · '),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: MapChromeTheme.brownText.withValues(
+                                      alpha: 0.7,
+                                    ),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                              if (stats.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  stats.join('  ·  '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: MapChromeTheme.leather,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        if (item.preview.length >= 2)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: RideRoutePreview(
+                              points: item.preview,
+                              colorHex: item.routeColor,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

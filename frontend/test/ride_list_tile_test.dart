@@ -23,9 +23,10 @@ void main() {
     ]);
   });
 
-  testWidgets('view sits under the checkbox and route sketch is on the right',
+  testWidgets('tapping the card views the ride; checkbox still selects',
       (tester) async {
     var viewed = false;
+    var selected = false;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -39,25 +40,22 @@ void main() {
               ],
             ),
             onView: () => viewed = true,
-            onToggleSelect: () {},
+            onToggleSelect: () => selected = true,
           ),
         ),
       ),
     );
 
     expect(find.text('View'), findsNothing);
-    expect(find.byTooltip('View'), findsOneWidget);
+    expect(find.byTooltip('View'), findsNothing);
     expect(find.byType(Checkbox), findsOneWidget);
     expect(find.byType(RideRoutePreview), findsOneWidget);
 
-    final checkbox = tester.getCenter(find.byType(Checkbox));
-    final view = tester.getCenter(find.byTooltip('View'));
-    final preview = tester.getCenter(find.byType(RideRoutePreview));
-    expect(view.dy, greaterThan(checkbox.dy));
-    expect((view.dx - checkbox.dx).abs(), lessThan(8));
-    expect(preview.dx, greaterThan(view.dx));
-
-    await tester.tap(find.byTooltip('View'));
+    await tester.tap(find.text('Canal ride'));
     expect(viewed, isTrue);
+    expect(selected, isFalse);
+
+    await tester.tap(find.byType(Checkbox));
+    expect(selected, isTrue);
   });
 }
