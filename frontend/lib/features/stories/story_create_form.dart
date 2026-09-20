@@ -4,6 +4,9 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
+import '../map/ride_line_style.dart';
+import 'story_route_color_picker.dart';
+import 'story_title.dart';
 
 class StoryCreateForm extends StatefulWidget {
   final Function() onSaved;
@@ -26,11 +29,10 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
   late final TextEditingController _summaryController;
   late final TextEditingController _textController;
   late final TextEditingController _imageUrlController;
-  late final TextEditingController _latitudeController;
-  late final TextEditingController _longitudeController;
   bool _isLoading = false;
   File? _selectedImage;
   bool _isUploadingImage = false;
+  String _routeColor = RideLineStyle.defaultColorHex;
 
   @override
   void initState() {
@@ -39,8 +41,6 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
     _summaryController = TextEditingController();
     _textController = TextEditingController();
     _imageUrlController = TextEditingController();
-    _latitudeController = TextEditingController(text: '0.0');
-    _longitudeController = TextEditingController(text: '0.0');
   }
 
   @override
@@ -49,8 +49,6 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
     _summaryController.dispose();
     _textController.dispose();
     _imageUrlController.dispose();
-    _latitudeController.dispose();
-    _longitudeController.dispose();
     super.dispose();
   }
 
@@ -73,9 +71,6 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
     });
 
     try {
-      final latitude = double.tryParse(_latitudeController.text.trim()) ?? 0.0;
-      final longitude = double.tryParse(_longitudeController.text.trim()) ?? 0.0;
-
       // Upload image if selected, otherwise use URL if provided
       String? imageUrl;
       if (_selectedImage != null) {
@@ -106,17 +101,18 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
       }
 
       await _apiService.createStory(
-        title: _titleController.text.trim(),
+        title: storyTitleCase(_titleController.text.trim()),
         summary: _summaryController.text.replaceAll(RegExp(r'\s+$'), '').isEmpty
             ? null
             : _summaryController.text.replaceAll(RegExp(r'\s+$'), ''),
         text: _textController.text.trim().isEmpty
             ? null
             : _textController.text.trim(),
-        latitude: latitude,
-        longitude: longitude,
+        latitude: 0.0,
+        longitude: 0.0,
         imageUrl: imageUrl,
         profileId: AuthService.userId!,
+        routeColor: _routeColor,
       );
 
       if (mounted) {
@@ -302,6 +298,8 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
                     // Title field with better styling
                     TextFormField(
                       controller: _titleController,
+                      textCapitalization: TextCapitalization.words,
+                      inputFormatters: const [StoryTitleCaseFormatter()],
                       style: TextStyle(
                         fontSize: 32,
                         fontWeight: FontWeight.bold,
@@ -437,55 +435,9 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
                       },
                     ),
                     const SizedBox(height: 22),
-                    // Location fields
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _latitudeController,
-                            decoration: InputDecoration(
-                              labelText: 'Latitude',
-                              hintText: '0.0',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            keyboardType: TextInputType.numberWithOptions(decimal: true),
-                            validator: (value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Required';
-                              }
-                              if (double.tryParse(value.trim()) == null) {
-                                return 'Invalid number';
-                              }
-                              return null;
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _longitudeController,
-                            decoration: InputDecoration(
-                              labelText: 'Longitude',
-                              hintText: '0.0',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            keyboardType: TextInputType.numberWithOptions(decimal: true),
-                            validator: (value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Required';
-                              }
-                              if (double.tryParse(value.trim()) == null) {
-                                return 'Invalid number';
-                              }
-                              return null;
-                            },
-                          ),
-                        ),
-                      ],
+                    StoryRouteColorPicker(
+                      value: _routeColor,
+                      onChanged: (hex) => setState(() => _routeColor = hex),
                     ),
                     const SizedBox(height: 22),
                     // Summary field with better styling
