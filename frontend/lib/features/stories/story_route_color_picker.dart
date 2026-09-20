@@ -76,23 +76,35 @@ class StoryRouteColorPicker extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            for (final hex in storyRouteColorPalette)
-              _ColorSwatch(
-                hex: hex,
-                selected: value == hex,
-                onTap: () => onChanged(hex),
-              ),
-            _ColorSwatch(
-              hex: _isCustom ? value : null,
-              selected: _isCustom,
-              onTap: () => _pickCustom(context),
-              custom: true,
-            ),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const count = 9;
+            const spacing = 8.0;
+            final swatch = ((constraints.maxWidth - spacing * (count - 1)) /
+                    count)
+                .clamp(22.0, 32.0);
+            return Row(
+              children: [
+                for (var i = 0; i < storyRouteColorPalette.length; i++) ...[
+                  if (i > 0) SizedBox(width: spacing),
+                  _ColorSwatch(
+                    size: swatch,
+                    hex: storyRouteColorPalette[i],
+                    selected: value == storyRouteColorPalette[i],
+                    onTap: () => onChanged(storyRouteColorPalette[i]),
+                  ),
+                ],
+                SizedBox(width: spacing),
+                _ColorSwatch(
+                  size: swatch,
+                  hex: _isCustom ? value : null,
+                  selected: _isCustom,
+                  onTap: () => _pickCustom(context),
+                  custom: true,
+                ),
+              ],
+            );
+          },
         ),
       ],
     );
@@ -105,12 +117,14 @@ class _ColorSwatch extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.custom = false,
+    this.size = 32,
   });
 
   final String? hex;
   final bool selected;
   final VoidCallback onTap;
   final bool custom;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -119,8 +133,8 @@ class _ColorSwatch extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        width: 32,
-        height: 32,
+        width: size,
+        height: size,
         decoration: BoxDecoration(
           color: fill,
           gradient: fill == null
@@ -146,7 +160,7 @@ class _ColorSwatch extends StatelessWidget {
         child: custom
             ? Icon(
                 Icons.colorize_rounded,
-                size: 16,
+                size: size * 0.5,
                 color: fill == null || fill.computeLuminance() < 0.45
                     ? Colors.white
                     : Colors.black87,
