@@ -47,6 +47,7 @@ class RidesPageState extends State<RidesPage> {
   int _requestId = 0;
   int _appliedGeneration = -1;
   final RideSelection _selection = RideSelection();
+  bool _selecting = false;
 
   RidesFilter get _filter => _filters.filter;
 
@@ -90,6 +91,7 @@ class RidesPageState extends State<RidesPage> {
       );
       final count = (result['assigned'] as num?)?.toInt() ?? selectedCount;
       _selection.clear();
+      _selecting = false;
       _notifySelection();
       RideMapRefresh.notify();
       _toast('Added $count ${count == 1 ? 'ride' : 'rides'} to story');
@@ -113,13 +115,19 @@ class RidesPageState extends State<RidesPage> {
     _notifySelection();
   }
 
+  void _startSelecting() {
+    setState(() => _selecting = true);
+  }
+
   void _selectAllMatching() {
     _selection.selectAll();
+    _selecting = true;
     _notifySelection();
   }
 
   void _clearSelection() {
     _selection.clear();
+    _selecting = false;
     _notifySelection();
   }
 
@@ -218,6 +226,7 @@ class RidesPageState extends State<RidesPage> {
     if (!AuthService.isLoggedIn) {
       if (!mounted) return;
       _selection.clear();
+      _selecting = false;
       widget.onSelectionCountChanged?.call(0);
       setState(() {
         _items.clear();
@@ -239,6 +248,7 @@ class RidesPageState extends State<RidesPage> {
           _items.clear();
           _nextCursor = null;
           _selection.clear();
+          _selecting = false;
         }
       });
       if (reset) widget.onSelectionCountChanged?.call(0);
@@ -339,11 +349,15 @@ class RidesPageState extends State<RidesPage> {
                             GestureDetector(
                               onTap: _selection.hasSelection
                                   ? _clearSelection
-                                  : _selectAllMatching,
+                                  : _selecting
+                                  ? _selectAllMatching
+                                  : _startSelecting,
                               child: Text(
                                 _selection.hasSelection
                                     ? 'Clear'
-                                    : 'Select all',
+                                    : _selecting
+                                    ? 'Select all'
+                                    : 'Select',
                                 style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.62),
                                   fontSize: 13,
@@ -372,7 +386,9 @@ class RidesPageState extends State<RidesPage> {
                   return RideListTile(
                     item: item,
                     selected: _selection.isSelected(item.ride.id),
-                    onToggleSelect: () => _toggleSelect(item.ride.id),
+                    onToggleSelect: _selecting
+                        ? () => _toggleSelect(item.ride.id)
+                        : null,
                     onView: () => widget.onViewRide(item),
                     onStoryTap: item.ride.hasCollection
                         ? () => showStoryDrawer(
