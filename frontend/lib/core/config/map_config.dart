@@ -6,8 +6,8 @@ class MapConfig {
   static const double minZoom = 2.0;
   static const double maxZoom = 18.0;
 
-  /// Street-level zoom when centering on the user from a far-out view.
-  static const double locationZoom = 15.0;
+  /// Regional zoom when centering on the user from a far-out view.
+  static const double locationZoom = 8.0;
 
   /// Fallback when the user's location is unavailable. Belgium / Netherlands.
   static const double initialLat = 51.0;
