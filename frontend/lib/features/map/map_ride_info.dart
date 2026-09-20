@@ -80,6 +80,14 @@ class MapRideInfo {
   String? get sportLabel {
     final raw = sportType?.trim() ?? '';
     if (raw.isEmpty) return null;
+    final key = raw.replaceAll(RegExp(r'[\s_]'), '').toLowerCase();
+    const aliases = {
+      'mountainbikeride': 'Mtb',
+      'emountainbikeride': 'E-Mtb',
+      'mtb': 'Mtb',
+    };
+    final alias = aliases[key];
+    if (alias != null) return alias;
     return raw
         .replaceAllMapped(RegExp(r'([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]}')
         .replaceAll('_', ' ');

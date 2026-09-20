@@ -21,7 +21,12 @@ void main() {
     expect(ride.title, 'Morning loop');
     expect(ride.dateLabel, '19 Sep 2026');
     expect(ride.dateTimeLabel, '19 Sep 2026 · 07:30');
-    expect(ride.sportLabel, 'Mountain Bike Ride');
+    expect(ride.sportLabel, 'Mtb');
+    expect(
+      MapRideInfo.fromProperties({'id': 'e', 'sport_type': 'EMountainBikeRide'})
+          .sportLabel,
+      'E-Mtb',
+    );
     expect(ride.distanceLabel, '42 km');
     expect(ride.durationLabel, '2h 15m');
     expect(ride.elevationLabel, '380 m');
