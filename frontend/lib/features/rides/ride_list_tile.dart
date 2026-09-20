@@ -130,21 +130,15 @@ class RideListTile extends StatelessWidget {
                   value: selected,
                   onChanged: (_) => onToggleSelect?.call(),
                   side: BorderSide(
-                    color: MapChromeTheme.brownText.withValues(
-                      alpha: 0.32,
-                    ),
+                    color: MapChromeTheme.brownText.withValues(alpha: 0.32),
                     width: 1.4,
                   ),
-                  fillColor: WidgetStateProperty.resolveWith(
-                    (states) {
-                      if (states.contains(WidgetState.selected)) {
-                        return MapChromeTheme.leather.withValues(
-                          alpha: 0.45,
-                        );
-                      }
-                      return Colors.transparent;
-                    },
-                  ),
+                  fillColor: WidgetStateProperty.resolveWith((states) {
+                    if (states.contains(WidgetState.selected)) {
+                      return MapChromeTheme.leather.withValues(alpha: 0.45);
+                    }
+                    return Colors.transparent;
+                  }),
                   checkColor: MapChromeTheme.parchment,
                   visualDensity: VisualDensity.compact,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -197,7 +191,8 @@ class RideListTile extends StatelessWidget {
                                     ),
                                   ),
                                 if (stats.isNotEmpty) ...[
-                                  if (meta.isNotEmpty) const SizedBox(height: 6),
+                                  if (meta.isNotEmpty)
+                                    const SizedBox(height: 6),
                                   Text(
                                     stats.join('  ·  '),
                                     maxLines: 1,
@@ -215,7 +210,7 @@ class RideListTile extends StatelessWidget {
                           if (item.preview.length >= 2)
                             Padding(
                               padding: const EdgeInsets.only(left: 8),
-                              child: RideRoutePreview(
+                              child: RideRouteMiniMap(
                                 points: item.preview,
                                 colorHex: item.routeColor,
                               ),
@@ -246,10 +241,7 @@ class RideListTile extends StatelessWidget {
               decoration: MapChromeDecorations.parchmentPanel(
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Material(
-                type: MaterialType.transparency,
-                child: inner,
-              ),
+              child: Material(type: MaterialType.transparency, child: inner),
             ),
     );
   }

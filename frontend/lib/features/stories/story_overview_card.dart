@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
 
-import '../../core/config/map_config.dart';
 import '../rides/ride_route_preview.dart';
 import 'story_detail_page.dart';
 import 'story_image_cache.dart';
@@ -93,14 +92,12 @@ String? storyStaticMapUrl({
   required int height,
   required Brightness brightness,
 }) {
-  final token = MapConfig.mapboxAccessToken;
-  if (token.isEmpty) return null;
-  final w = width.clamp(1, 1280);
-  final h = height.clamp(1, 1280);
-  final style = brightness == Brightness.dark ? 'dark-v11' : 'light-v11';
-  return 'https://api.mapbox.com/styles/v1/mapbox/$style/static/'
-      '${bounds.mapboxBbox}/${w}x$h@2x'
-      '?access_token=$token&attribution=false&logo=false';
+  return routePreviewStaticMapUrl(
+    bounds: bounds,
+    width: width,
+    height: height,
+    brightness: brightness,
+  );
 }
 
 class StoryOverviewCard extends StatelessWidget {
