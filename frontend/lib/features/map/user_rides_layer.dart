@@ -86,14 +86,16 @@ class UserRidesLayer {
       filter: filter,
       lineColor: color.toARGB32(),
       lineOpacity: opacity,
-      lineWidth: width,
-      // Screen pixels so globe perspective does not shrink the stroke.
+      lineWidthExpression: _scaledWidth(width),
+      // Tile pixels scaled by latitude so globe un-projection stays even.
       lineWidthUnit: LineWidthUnit.PIXELS,
       lineEmissiveStrength: 1,
       lineElevationReference: LineElevationReference.NONE,
       lineCap: LineCap.ROUND,
       lineJoin: LineJoin.ROUND,
-      lineBorderWidth: id == _selectedLayerId ? 1.4 : 0.8,
+      lineBorderWidthExpression: _scaledWidth(
+        id == _selectedLayerId ? 1.4 : 0.8,
+      ),
       lineBorderColor: const Color(0xFFF2F7F4).toARGB32(),
     );
     final hasLayer = await map.style.styleLayerExists(id);
@@ -103,6 +105,16 @@ class UserRidesLayer {
       await map.style.addLayer(layer);
     }
   }
+
+  static List<Object> _scaledWidth(double width) => [
+    '*',
+    width,
+    [
+      'coalesce',
+      ['get', RideGeoJsonCache.widthScaleProperty],
+      1,
+    ],
+  ];
 
   void _bindTaps(MapboxMap map) {
     map.removeInteraction(_rideTapId);
