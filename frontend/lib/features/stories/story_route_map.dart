@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
@@ -44,6 +44,15 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
   bool _loading = true;
   bool _hasFeatures = false;
   int _pointers = 0;
+
+  CameraState? _gestureCamera;
+  Offset? _gestureStartFocal;
+  Offset? _gestureFocal;
+  double _gestureScale = 1;
+  double _gestureWidth = 0;
+  double _gestureHeight = 0;
+  bool _cameraBusy = false;
+  CameraOptions? _pendingCamera;
 
   @override
   void initState() {
@@ -102,17 +111,27 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
         ? _placeholder(context)
         : (_loading && !_hasFeatures)
         ? _placeholder(context, loading: true)
-        : MapWidget(
-            key: ValueKey('story-map-${widget.storyId}'),
-            styleUri: MapboxStyles.STANDARD,
-            gestureRecognizers: {
-              Factory<ScaleGestureRecognizer>(() => ScaleGestureRecognizer()),
-              Factory<_TwoFingerEagerGestureRecognizer>(
-                () => _TwoFingerEagerGestureRecognizer(),
-              ),
+        : RawGestureDetector(
+            gestures: {
+              _TwoFingerMapGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<
+                    _TwoFingerMapGestureRecognizer
+                  >(
+                    () => _TwoFingerMapGestureRecognizer(),
+                    (_TwoFingerMapGestureRecognizer instance) {
+                      instance
+                        ..onStart = _onTwoFingerStart
+                        ..onUpdate = _onTwoFingerUpdate
+                        ..onEnd = _onTwoFingerEnd;
+                    },
+                  ),
             },
-            onMapCreated: _onMapCreated,
-            onStyleLoadedListener: (_) => unawaited(_onStyleLoaded()),
+            child: MapWidget(
+              key: ValueKey('story-map-${widget.storyId}'),
+              styleUri: MapboxStyles.STANDARD,
+              onMapCreated: _onMapCreated,
+              onStyleLoadedListener: (_) => unawaited(_onStyleLoaded()),
+            ),
           );
     return ClipRRect(
       borderRadius: BorderRadius.circular(widget.borderRadius),
@@ -132,6 +151,103 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
   void _handlePointerChange(int delta) {
     _pointers = (_pointers + delta).clamp(0, 8).toInt();
     widget.onInteracting?.call(_pointers >= 2);
+  }
+
+  void _onTwoFingerStart(Offset focal) {
+    _gestureStartFocal = focal;
+    _gestureFocal = focal;
+    _gestureScale = 1;
+    final size = context.size;
+    _gestureWidth = size?.width ?? 0;
+    _gestureHeight = size?.height ?? 0;
+    unawaited(_captureGestureCamera());
+  }
+
+  void _onTwoFingerUpdate(Offset focal, double scale) {
+    _gestureFocal = focal;
+    _gestureScale = scale;
+    _applyTwoFingerCamera();
+  }
+
+  void _onTwoFingerEnd() {
+    _gestureCamera = null;
+    _gestureStartFocal = null;
+    _gestureFocal = null;
+    _gestureScale = 1;
+    _pendingCamera = null;
+    final map = _map;
+    if (map != null) {
+      unawaited(map.setGestureInProgress(false));
+    }
+  }
+
+  Future<void> _captureGestureCamera() async {
+    final map = _map;
+    if (map == null) return;
+    try {
+      _gestureCamera = await map.getCameraState();
+      await map.setGestureInProgress(true);
+      _applyTwoFingerCamera();
+    } catch (_) {
+      _gestureCamera = null;
+    }
+  }
+
+  void _applyTwoFingerCamera() {
+    final map = _map;
+    final start = _gestureCamera;
+    final startFocal = _gestureStartFocal;
+    final focal = _gestureFocal;
+    if (map == null ||
+        start == null ||
+        startFocal == null ||
+        focal == null ||
+        _gestureWidth <= 0 ||
+        _gestureHeight <= 0) {
+      return;
+    }
+    final next = StoryMapTwoFingerCamera.apply(
+      startLng: start.center.coordinates.lng.toDouble(),
+      startLat: start.center.coordinates.lat.toDouble(),
+      startZoom: start.zoom,
+      width: _gestureWidth,
+      height: _gestureHeight,
+      startFocal: startFocal,
+      currentFocal: focal,
+      scale: _gestureScale,
+      padLeft: start.padding.left,
+      padTop: start.padding.top,
+      padRight: start.padding.right,
+      padBottom: start.padding.bottom,
+    );
+    _enqueueCamera(
+      CameraOptions(
+        center: Point(coordinates: Position(next.lng, next.lat)),
+        zoom: next.zoom,
+        bearing: 0,
+        pitch: 0,
+      ),
+    );
+  }
+
+  void _enqueueCamera(CameraOptions options) {
+    _pendingCamera = options;
+    if (_cameraBusy) return;
+    unawaited(_flushCamera());
+  }
+
+  Future<void> _flushCamera() async {
+    final map = _map;
+    if (map == null) return;
+    _cameraBusy = true;
+    while (_pendingCamera != null && mounted) {
+      final next = _pendingCamera!;
+      _pendingCamera = null;
+      try {
+        await map.setCamera(next);
+      } catch (_) {}
+    }
+    _cameraBusy = false;
   }
 
   Widget _placeholder(BuildContext context, {bool loading = false}) {
@@ -162,10 +278,10 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
           rotateEnabled: false,
           pitchEnabled: false,
           scrollEnabled: false,
-          pinchToZoomEnabled: true,
-          pinchPanEnabled: true,
-          doubleTapToZoomInEnabled: true,
-          doubleTouchToZoomOutEnabled: true,
+          pinchToZoomEnabled: false,
+          pinchPanEnabled: false,
+          doubleTapToZoomInEnabled: false,
+          doubleTouchToZoomOutEnabled: false,
           quickZoomEnabled: false,
           simultaneousRotateAndPinchToZoomEnabled: false,
         ),
@@ -263,37 +379,195 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
   }
 }
 
-/// Wins the gesture arena once two fingers are down so the map can pan/zoom
-/// without stealing one-finger scrolling from the parent list.
-class _TwoFingerEagerGestureRecognizer extends OneSequenceGestureRecognizer {
-  int _pointers = 0;
+/// Mapbox native pan is one-finger (`scrollEnabled`). Two fingers moving in
+/// parallel never start a pinch, so pinch-pan does not cover this. Flutter
+/// drives both two-finger pan and zoom via [setCamera].
+class _TwoFingerMapGestureRecognizer extends OneSequenceGestureRecognizer {
+  VoidCallback? onEnd;
+  void Function(Offset focal)? onStart;
+  void Function(Offset focal, double scale)? onUpdate;
+
+  final Map<int, Offset> _pointers = {};
+  Offset _startFocal = Offset.zero;
+  double _startSpan = 1;
+  bool _started = false;
 
   @override
   void addAllowedPointer(PointerDownEvent event) {
     startTrackingPointer(event.pointer, event.transform);
-    _pointers++;
-    if (_pointers >= 2) {
+    _pointers[event.pointer] = event.localPosition;
+    if (_pointers.length >= 2) {
       resolve(GestureDisposition.accepted);
     }
   }
 
   @override
   void handleEvent(PointerEvent event) {
-    if (event is PointerUpEvent || event is PointerCancelEvent) {
+    if (event is PointerDownEvent || event is PointerMoveEvent) {
+      _pointers[event.pointer] = event.localPosition;
+      if (_started && _pointers.length >= 2) {
+        onUpdate?.call(_focal(), _span() / _startSpan);
+      }
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _pointers.remove(event.pointer);
       stopTrackingPointer(event.pointer);
+      if (_started && _pointers.length < 2) {
+        _finish();
+      }
     }
   }
 
   @override
-  void didStopTrackingLastPointer(int pointer) {
-    _pointers = 0;
+  void acceptGesture(int pointer) {
+    if (_started || _pointers.length < 2) return;
+    _started = true;
+    _startFocal = _focal();
+    _startSpan = math.max(_span(), 1);
+    onStart?.call(_startFocal);
   }
 
   @override
   void rejectGesture(int pointer) {
     stopTrackingPointer(pointer);
+    _pointers.remove(pointer);
+    if (_started && _pointers.length < 2) {
+      _finish();
+    }
   }
 
   @override
-  String get debugDescription => 'two-finger-eager';
+  void didStopTrackingLastPointer(int pointer) {
+    _pointers.clear();
+    _finish();
+  }
+
+  void _finish() {
+    if (!_started) return;
+    _started = false;
+    onEnd?.call();
+  }
+
+  Offset _focal() {
+    var sum = Offset.zero;
+    for (final point in _pointers.values) {
+      sum += point;
+    }
+    return sum / _pointers.length.toDouble();
+  }
+
+  double _span() {
+    final focal = _focal();
+    var total = 0.0;
+    for (final point in _pointers.values) {
+      total += (point - focal).distance;
+    }
+    return total / _pointers.length;
+  }
+
+  @override
+  String get debugDescription => 'two-finger-map';
+}
+
+/// Web-Mercator camera update for a two-finger pan + pinch on an untilted map.
+@visibleForTesting
+class StoryMapTwoFingerCamera {
+  StoryMapTwoFingerCamera._();
+
+  static const double tileSize = 512;
+
+  static ({double lng, double lat, double zoom}) apply({
+    required double startLng,
+    required double startLat,
+    required double startZoom,
+    required double width,
+    required double height,
+    required Offset startFocal,
+    required Offset currentFocal,
+    required double scale,
+    double padLeft = 0,
+    double padTop = 0,
+    double padRight = 0,
+    double padBottom = 0,
+  }) {
+    final zoom = MapConfig.clampZoom(
+      startZoom + math.log(scale.clamp(1 / 32, 32)) / math.ln2,
+    );
+    final center = Offset(
+      padLeft + (width - padLeft - padRight) / 2,
+      padTop + (height - padTop - padBottom) / 2,
+    );
+    final startWorld = tileSize * math.pow(2.0, startZoom);
+    final newWorld = tileSize * math.pow(2.0, zoom);
+    final startMx = _lngToX(startLng);
+    final startMy = _latToY(startLat);
+    final focalMx = startMx + (startFocal.dx - center.dx) / startWorld;
+    final focalMy = startMy + (startFocal.dy - center.dy) / startWorld;
+    return (
+      lng: _xToLng(focalMx - (currentFocal.dx - center.dx) / newWorld),
+      lat: _yToLat(focalMy - (currentFocal.dy - center.dy) / newWorld),
+      zoom: zoom,
+    );
+  }
+
+  static Offset lngLatToScreen({
+    required double lng,
+    required double lat,
+    required double centerLng,
+    required double centerLat,
+    required double zoom,
+    required double width,
+    required double height,
+    double padLeft = 0,
+    double padTop = 0,
+    double padRight = 0,
+    double padBottom = 0,
+  }) {
+    final center = Offset(
+      padLeft + (width - padLeft - padRight) / 2,
+      padTop + (height - padTop - padBottom) / 2,
+    );
+    final world = tileSize * math.pow(2.0, zoom);
+    return Offset(
+      center.dx + (_lngToX(lng) - _lngToX(centerLng)) * world,
+      center.dy + (_latToY(lat) - _latToY(centerLat)) * world,
+    );
+  }
+
+  static ({double lng, double lat}) screenToLngLat({
+    required Offset screen,
+    required double centerLng,
+    required double centerLat,
+    required double zoom,
+    required double width,
+    required double height,
+    double padLeft = 0,
+    double padTop = 0,
+    double padRight = 0,
+    double padBottom = 0,
+  }) {
+    final center = Offset(
+      padLeft + (width - padLeft - padRight) / 2,
+      padTop + (height - padTop - padBottom) / 2,
+    );
+    final world = tileSize * math.pow(2.0, zoom);
+    return (
+      lng: _xToLng(_lngToX(centerLng) + (screen.dx - center.dx) / world),
+      lat: _yToLat(_latToY(centerLat) + (screen.dy - center.dy) / world),
+    );
+  }
+
+  static double _lngToX(double lng) => (lng + 180.0) / 360.0;
+
+  static double _latToY(double lat) {
+    final clamped = lat.clamp(-85.051129, 85.051129);
+    final sin = math.sin(clamped * math.pi / 180.0);
+    return 0.5 - math.log((1 + sin) / (1 - sin)) / (4 * math.pi);
+  }
+
+  static double _xToLng(double x) => x * 360.0 - 180.0;
+
+  static double _yToLat(double y) {
+    final n = math.pi - 2 * math.pi * y;
+    return 180.0 / math.pi * math.atan(0.5 * (math.exp(n) - math.exp(-n)));
+  }
 }
