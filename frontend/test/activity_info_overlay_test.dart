@@ -37,12 +37,18 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('Canal ride'), findsOneWidget);
+    expect(find.text('Canal ride'), findsOneWidget);
     expect(find.text('Alps By Bike'), findsOneWidget);
     expect(find.text('19 Sep 2026'), findsOneWidget);
     expect(find.textContaining('32 km'), findsOneWidget);
     expect(find.textContaining('1h 30m'), findsOneWidget);
     expect(find.byType(RideRoutePreview), findsOneWidget);
     expect(find.byTooltip('Close'), findsNothing);
+
+    final title = tester.getCenter(find.text('Canal ride'));
+    final preview = tester.getCenter(find.byType(RideRoutePreview));
+    final stats = tester.getCenter(find.textContaining('32 km'));
+    expect(preview.dy, greaterThan(title.dy));
+    expect(preview.dx, greaterThan(stats.dx));
   });
 }

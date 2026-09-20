@@ -24,7 +24,7 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('Canal ride'), findsOneWidget);
+    expect(find.text('Canal ride'), findsOneWidget);
     expect(find.text('Alps By Bike'), findsOneWidget);
     expect(find.textContaining('·'), findsOneWidget);
 

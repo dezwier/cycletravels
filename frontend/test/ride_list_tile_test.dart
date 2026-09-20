@@ -61,6 +61,11 @@ void main() {
     expect(find.byType(RideRoutePreview), findsOneWidget);
     expect(find.text('Alps By Bike'), findsOneWidget);
 
+    final title = tester.getCenter(find.text('Canal ride'));
+    final preview = tester.getCenter(find.byType(RideRoutePreview));
+    expect(preview.dy, greaterThan(title.dy));
+    expect(preview.dx, greaterThan(title.dx));
+
     await tester.tap(find.byType(RideRoutePreview));
     expect(viewed, isTrue);
     expect(selected, isFalse);
