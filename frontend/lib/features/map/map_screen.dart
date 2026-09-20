@@ -35,6 +35,10 @@ class MapScreenState extends State<MapScreen> {
     onSelectionChanged: _onRideSelected,
   );
   MapRideInfo? _selectedRide;
+  List<List<double>> _overlayPreview = const [];
+  String? _overlayRouteColor;
+  List<List<double>>? _pendingPreview;
+  String? _pendingRouteColor;
   final RidesFilterStore _filters = RidesFilterStore.instance;
   Timer? _filterDebounce;
   int _heardFilterGeneration = -1;
@@ -79,7 +83,22 @@ class MapScreenState extends State<MapScreen> {
 
   void _onRideSelected(MapRideInfo? ride) {
     if (!mounted) return;
-    setState(() => _selectedRide = ride);
+    setState(() {
+      _selectedRide = ride;
+      if (ride == null) {
+        _overlayPreview = const [];
+        _overlayRouteColor = null;
+        _pendingPreview = null;
+        _pendingRouteColor = null;
+        return;
+      }
+      _overlayPreview =
+          _rides.lineCoordinates(ride.id) ?? _pendingPreview ?? const [];
+      _overlayRouteColor =
+          _rides.routeColor(ride.id) ?? _pendingRouteColor;
+      _pendingPreview = null;
+      _pendingRouteColor = null;
+    });
   }
 
   void _onRidesChanged() => _rides.scheduleRefresh(merge: RideMapRefresh.merge);
@@ -100,7 +119,11 @@ class MapScreenState extends State<MapScreen> {
     double? maxLat,
     double? minLng,
     double? maxLng,
+    List<List<double>>? preview,
+    String? routeColor,
   }) async {
+    _pendingPreview = preview;
+    _pendingRouteColor = routeColor;
     await _rides.selectRide(ride);
     if (!mounted) return;
     await _fitRide(
@@ -363,7 +386,8 @@ class MapScreenState extends State<MapScreen> {
         if (_selectedRide != null && widget.showControls)
           ActivityInfoOverlay(
             ride: _selectedRide!,
-            onClose: () => _rides.clearSelection(),
+            preview: _overlayPreview,
+            routeColor: _overlayRouteColor,
           ),
         if (widget.showControls)
           ListenableBuilder(

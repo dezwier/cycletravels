@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../shell/map_chrome_insets.dart';
 import '../../theme/map_chrome_decorations.dart';
 import '../../theme/map_chrome_theme.dart';
+import '../rides/ride_route_preview.dart';
 import 'map_ride_info.dart';
 
 /// Compact card shown when a ride line is selected on the map.
@@ -10,11 +11,13 @@ class ActivityInfoOverlay extends StatelessWidget {
   const ActivityInfoOverlay({
     super.key,
     required this.ride,
-    required this.onClose,
+    this.preview = const [],
+    this.routeColor,
   });
 
   final MapRideInfo ride;
-  final VoidCallback onClose;
+  final List<List<double>> preview;
+  final String? routeColor;
 
   @override
   Widget build(BuildContext context) {
@@ -31,9 +34,9 @@ class ActivityInfoOverlay extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
           ),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 6, 12),
+            padding: const EdgeInsets.fromLTRB(14, 10, 12, 12),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
                   child: Column(
@@ -82,21 +85,14 @@ class ActivityInfoOverlay extends StatelessWidget {
                     ],
                   ),
                 ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: 32,
-                    minHeight: 32,
+                if (preview.length >= 2)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: RideRoutePreview(
+                      points: preview,
+                      colorHex: routeColor,
+                    ),
                   ),
-                  tooltip: 'Close',
-                  onPressed: onClose,
-                  icon: Icon(
-                    Icons.close,
-                    size: 18,
-                    color: MapChromeTheme.brownText.withValues(alpha: 0.7),
-                  ),
-                ),
               ],
             ),
           ),

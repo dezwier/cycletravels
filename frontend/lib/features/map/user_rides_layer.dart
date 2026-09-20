@@ -165,6 +165,15 @@ class UserRidesLayer {
     return points.isEmpty ? null : points;
   }
 
+  String? routeColor(String id) {
+    final feature = _cache.featureById(id);
+    final props = feature?['properties'];
+    if (props is! Map) return null;
+    final color = props['route_color'];
+    if (color is String && color.trim().isNotEmpty) return color.trim();
+    return null;
+  }
+
   Future<void> clearSelection() async {
     if (_selectedId == null) {
       onSelectionChanged?.call(null);
