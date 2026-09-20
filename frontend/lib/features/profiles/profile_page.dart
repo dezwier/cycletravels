@@ -174,15 +174,9 @@ class _ProfilePageState extends State<ProfilePage> {
     });
 
     try {
-      final allStories = await _apiService.getAllStories();
-      final userId = AuthService.userId!;
-
-      // Filter stories by the current user's profile ID
-      final userStories = allStories.where((story) {
-        final author = story['author'] as Map<String, dynamic>?;
-        final authorId = author?['id'] as String?;
-        return authorId != null && authorId.toString() == userId;
-      }).toList();
+      final userStories = await _apiService.getAllStories(
+        profileId: AuthService.userId,
+      );
 
       setState(() {
         _userStories = userStories;

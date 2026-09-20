@@ -1,15 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
-import '../../core/themes/app_theme.dart';
 import '../../shared/services/activity_api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../rides/rides_filter_store.dart';
 import 'map_ride_info.dart';
 import 'ride_geojson_cache.dart';
+import 'ride_line_style.dart';
 
 const _sourceId = 'user-rides';
 const _layerId = 'user-rides-line';
@@ -19,8 +19,8 @@ const _rideTapId = 'user-rides-tap';
 const _selectedTapId = 'user-rides-selected-tap';
 const _mapTapId = 'user-rides-map-tap';
 
-const _lineWidth = 4.0;
-const _selectedLineWidth = 8.0;
+const _lineWidth = RideLineStyle.lineWidth;
+const _selectedLineWidth = RideLineStyle.selectedLineWidth;
 
 class UserRidesLayer {
   UserRidesLayer({ActivityApiService? api, this.onSelectionChanged})
@@ -53,14 +53,12 @@ class UserRidesLayer {
         id: _layerId,
         width: _lineWidth,
         opacity: 0.92,
-        color: AppTheme.darkGreen,
       );
       await _upsertLineLayer(
         map,
         id: _selectedLayerId,
         width: _selectedLineWidth,
         opacity: 1,
-        color: const Color(0xFF2C4A3C),
         filter: _idFilter(_selectedId),
       );
       _bindTaps(map);
@@ -76,7 +74,6 @@ class UserRidesLayer {
     required String id,
     required double width,
     required double opacity,
-    required Color color,
     List<Object>? filter,
   }) async {
     final layer = LineLayer(
@@ -84,19 +81,19 @@ class UserRidesLayer {
       sourceId: _sourceId,
       slot: LayerSlot.TOP,
       filter: filter,
-      lineColor: color.toARGB32(),
+      lineColorExpression: RideLineStyle.colorExpression(),
       lineOpacity: opacity,
-      lineWidthExpression: _scaledWidth(width),
+      lineWidthExpression: RideLineStyle.scaledWidth(width),
       // Tile pixels scaled by latitude so globe un-projection stays even.
       lineWidthUnit: LineWidthUnit.PIXELS,
       lineEmissiveStrength: 1,
       lineElevationReference: LineElevationReference.NONE,
       lineCap: LineCap.ROUND,
       lineJoin: LineJoin.ROUND,
-      lineBorderWidthExpression: _scaledWidth(
+      lineBorderWidthExpression: RideLineStyle.scaledWidth(
         id == _selectedLayerId ? 1.4 : 0.8,
       ),
-      lineBorderColor: const Color(0xFFF2F7F4).toARGB32(),
+      lineBorderColor: RideLineStyle.borderColor.toARGB32(),
     );
     final hasLayer = await map.style.styleLayerExists(id);
     if (hasLayer) {
@@ -105,16 +102,6 @@ class UserRidesLayer {
       await map.style.addLayer(layer);
     }
   }
-
-  static List<Object> _scaledWidth(double width) => [
-    '*',
-    width,
-    [
-      'coalesce',
-      ['get', RideGeoJsonCache.widthScaleProperty],
-      1,
-    ],
-  ];
 
   void _bindTaps(MapboxMap map) {
     map.removeInteraction(_rideTapId);

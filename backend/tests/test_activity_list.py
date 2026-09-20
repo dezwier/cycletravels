@@ -238,3 +238,4 @@ def test_list_item_includes_bbox():
     assert item["min_lat"] == 50.0
     assert item["max_lng"] == 4.0
     assert "geometry" not in item
+    assert item["story_id"] is None

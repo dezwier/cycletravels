@@ -8,6 +8,7 @@ class StoryCard extends StatelessWidget {
   final VoidCallback? onDeleted;
   final bool showAuthor;
   final Color? cardColor;
+  final VoidCallback? onSelect;
 
   const StoryCard({
     super.key,
@@ -15,6 +16,7 @@ class StoryCard extends StatelessWidget {
     this.onDeleted,
     this.showAuthor = true,
     this.cardColor,
+    this.onSelect,
   });
 
   @override
@@ -29,6 +31,10 @@ class StoryCard extends StatelessWidget {
     return MediaCardShell(
       cardColor: cardColor,
       onTap: () {
+        if (onSelect != null) {
+          onSelect!();
+          return;
+        }
         final storyId = story['id'] as String?;
         if (storyId == null) return;
         showModalBottomSheet(

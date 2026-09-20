@@ -195,6 +195,7 @@ class ApiService {
     String? imageUrl,
     required String profileId,
     String? routeId,
+    String? routeColor,
   }) {
     return _storyService.createStory(
       title: title,
@@ -205,11 +206,24 @@ class ApiService {
       imageUrl: imageUrl,
       profileId: profileId,
       routeId: routeId,
+      routeColor: routeColor,
     );
   }
 
-  Future<List<Map<String, dynamic>>> getAllStories() {
-    return _storyService.getAllStories();
+  Future<Map<String, dynamic>> listStories({
+    int limit = 20,
+    String? cursor,
+    String? profileId,
+  }) {
+    return _storyService.listStories(
+      limit: limit,
+      cursor: cursor,
+      profileId: profileId,
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getAllStories({String? profileId}) {
+    return _storyService.getAllStories(profileId: profileId);
   }
 
   Future<Map<String, dynamic>> getStory(String storyId) {
@@ -225,6 +239,7 @@ class ApiService {
     double? longitude,
     String? imageUrl,
     String? routeId,
+    String? routeColor,
   }) {
     return _storyService.updateStory(
       storyId: storyId,
@@ -235,11 +250,23 @@ class ApiService {
       longitude: longitude,
       imageUrl: imageUrl,
       routeId: routeId,
+      routeColor: routeColor,
     );
   }
 
   Future<void> deleteStory(String storyId) {
     return _storyService.deleteStory(storyId);
+  }
+
+  Future<Map<String, dynamic>> assignActivities({
+    required String storyId,
+    required Map<String, dynamic> payload,
+  }) {
+    return _storyService.assignActivities(storyId: storyId, payload: payload);
+  }
+
+  Future<Map<String, dynamic>> storyMapGeoJson(String storyId) {
+    return _storyService.storyMapGeoJson(storyId);
   }
 
   // Image methods

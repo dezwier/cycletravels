@@ -1,7 +1,22 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from typing import Optional
 from datetime import datetime
 from uuid import UUID
+import re
+
+
+_ROUTE_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+
+def normalize_route_color(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    if not _ROUTE_COLOR.fullmatch(text):
+        raise ValueError("route_color must be #RRGGBB")
+    return text.upper()
 
 
 class StoryBase(BaseModel):
@@ -12,6 +27,12 @@ class StoryBase(BaseModel):
     longitude: float
     route_id: Optional[UUID] = None
     image_url: Optional[str] = None
+    route_color: Optional[str] = None
+
+    @field_validator("route_color")
+    @classmethod
+    def _route_color(cls, value: Optional[str]) -> Optional[str]:
+        return normalize_route_color(value)
 
 
 class StoryCreate(StoryBase):
@@ -26,6 +47,12 @@ class StoryUpdate(BaseModel):
     longitude: Optional[float] = None
     route_id: Optional[UUID] = None
     image_url: Optional[str] = None
+    route_color: Optional[str] = None
+
+    @field_validator("route_color")
+    @classmethod
+    def _route_color(cls, value: Optional[str]) -> Optional[str]:
+        return normalize_route_color(value)
 
 
 class Story(StoryBase):
@@ -51,3 +78,30 @@ class StoryWithAuthor(Story):
     class Config:
         from_attributes = True
 
+
+class StoryListResponse(BaseModel):
+    items: list[StoryWithAuthor]
+    next_cursor: Optional[str] = None
+    total: int = 0
+
+
+class ActivityAssignFilters(BaseModel):
+    name: Optional[str] = None
+    started_after: Optional[datetime] = None
+    started_before: Optional[datetime] = None
+    min_distance_m: Optional[float] = None
+    max_distance_m: Optional[float] = None
+    min_duration_s: Optional[int] = None
+    max_duration_s: Optional[int] = None
+    sport_type: list[str] = []
+
+
+class StoryActivitiesAssign(BaseModel):
+    activity_ids: list[UUID] = []
+    select_all: bool = False
+    exclude_ids: list[UUID] = []
+    filters: Optional[ActivityAssignFilters] = None
+
+
+class StoryActivitiesAssignResult(BaseModel):
+    assigned: int

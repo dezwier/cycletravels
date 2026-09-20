@@ -17,20 +17,28 @@ def isoformat_utc(value: Optional[datetime]) -> Optional[str]:
 
 
 def activity_to_map_feature(row: Any) -> dict:
+    story = getattr(row, "story", None)
+    route_color = getattr(story, "route_color", None) if story is not None else None
+    properties = {
+        "id": str(row.id),
+        "name": row.name,
+        "provider": row.provider,
+        "sport_type": row.sport_type,
+        "started_at": isoformat_utc(row.started_at),
+        "created_at": isoformat_utc(row.created_at),
+        "distance_m": row.distance_m,
+        "duration_s": row.duration_s,
+        "elevation_m": row.elevation_m,
+    }
+    story_id = getattr(row, "story_id", None)
+    if story_id is not None:
+        properties["story_id"] = str(story_id)
+    if route_color:
+        properties["route_color"] = route_color
     return {
         "type": "Feature",
         "id": str(row.id),
-        "properties": {
-            "id": str(row.id),
-            "name": row.name,
-            "provider": row.provider,
-            "sport_type": row.sport_type,
-            "started_at": isoformat_utc(row.started_at),
-            "created_at": isoformat_utc(row.created_at),
-            "distance_m": row.distance_m,
-            "duration_s": row.duration_s,
-            "elevation_m": row.elevation_m,
-        },
+        "properties": properties,
         "geometry": row.geometry_simplified,
     }
 

@@ -40,10 +40,18 @@ class ActivityListItem {
 }
 
 class RideListTile extends StatelessWidget {
-  const RideListTile({super.key, required this.item, required this.onView});
+  const RideListTile({
+    super.key,
+    required this.item,
+    required this.onView,
+    this.selected = false,
+    this.onToggleSelect,
+  });
 
   final ActivityListItem item;
   final VoidCallback onView;
+  final bool selected;
+  final VoidCallback? onToggleSelect;
 
   @override
   Widget build(BuildContext context) {
@@ -63,66 +71,84 @@ class RideListTile extends StatelessWidget {
         decoration: MapChromeDecorations.parchmentPanel(
           borderRadius: BorderRadius.circular(14),
         ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 8, 10),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      ride.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: MapChromeTheme.brownText,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        height: 1.2,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onToggleSelect,
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 12, 8, 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (onToggleSelect != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2, right: 4),
+                      child: Checkbox(
+                        value: selected,
+                        onChanged: (_) => onToggleSelect?.call(),
+                        activeColor: AppTheme.darkGreen,
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                     ),
-                    if (meta.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        meta.join(' · '),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: MapChromeTheme.brownText.withValues(
-                            alpha: 0.7,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          ride.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: MapChromeTheme.brownText,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            height: 1.2,
                           ),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
                         ),
-                      ),
-                    ],
-                    if (stats.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        stats.join('  ·  '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: MapChromeTheme.leather,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+                        if (meta.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            meta.join(' · '),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: MapChromeTheme.brownText.withValues(
+                                alpha: 0.7,
+                              ),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                        if (stats.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            stats.join('  ·  '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: MapChromeTheme.leather,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: onView,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppTheme.darkGreen,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    child: const Text('View'),
+                  ),
+                ],
               ),
-              TextButton(
-                onPressed: onView,
-                style: TextButton.styleFrom(
-                  foregroundColor: AppTheme.darkGreen,
-                  visualDensity: VisualDensity.compact,
-                ),
-                child: const Text('View'),
-              ),
-            ],
+            ),
           ),
         ),
       ),

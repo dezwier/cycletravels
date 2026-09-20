@@ -106,6 +106,7 @@ class ActivityListItem(BaseModel):
     max_lat: Optional[float] = None
     min_lng: Optional[float] = None
     max_lng: Optional[float] = None
+    story_id: Optional[UUID] = None
 
 
 class ActivityListResponse(BaseModel):

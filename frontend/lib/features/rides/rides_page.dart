@@ -5,19 +5,27 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../shared/services/activity_api_service.dart';
+import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shell/shell_overlay_panel.dart';
 import '../../theme/map_chrome_decorations.dart';
 import '../../theme/map_chrome_theme.dart';
 import 'ride_list_tile.dart';
+import 'ride_selection.dart';
 import 'rides_filter.dart';
 import 'rides_filter_drawer.dart';
 import 'rides_filter_store.dart';
+import '../stories/story_picker_sheet.dart';
 
 class RidesPage extends StatefulWidget {
-  const RidesPage({super.key, required this.onViewRide});
+  const RidesPage({
+    super.key,
+    required this.onViewRide,
+    this.onSelectionCountChanged,
+  });
 
   final void Function(ActivityListItem item) onViewRide;
+  final ValueChanged<int>? onSelectionCountChanged;
 
   @override
   State<RidesPage> createState() => RidesPageState();
@@ -37,8 +45,11 @@ class RidesPageState extends State<RidesPage> {
   Timer? _debounce;
   int _requestId = 0;
   int _appliedGeneration = -1;
+  final RideSelection _selection = RideSelection();
 
   RidesFilter get _filter => _filters.filter;
+
+  int get selectedCount => _selection.selectedCount(_total);
 
   @override
   void initState() {
@@ -62,6 +73,53 @@ class RidesPageState extends State<RidesPage> {
 
   void openFilter() {
     unawaited(RidesFilterDrawer.show(context));
+  }
+
+  Future<void> addToStory() async {
+    if (selectedCount <= 0) return;
+    final assigned = await StoryPickerSheet.show(context);
+    if (assigned == null || !mounted) return;
+    try {
+      final payload = _selection.toAssignPayload(
+        filters: _filter.toAssignFilters(),
+      );
+      final result = await ApiService().assignActivities(
+        storyId: assigned,
+        payload: payload,
+      );
+      final count = (result['assigned'] as num?)?.toInt() ?? selectedCount;
+      _selection.clear();
+      _notifySelection();
+      RideMapRefresh.notify();
+      _toast('Added $count ${count == 1 ? 'ride' : 'rides'} to story');
+      await _reload(reset: true, silent: true);
+    } catch (e) {
+      _toast(e.toString());
+    }
+  }
+
+  void _notifySelection() {
+    widget.onSelectionCountChanged?.call(selectedCount);
+    if (mounted) setState(() {});
+  }
+
+  void _toggleSelect(String id) {
+    _selection.toggle(id);
+    if (_selection.selectAllMatchingFilter &&
+        _selection.selectedCount(_total) <= 0) {
+      _selection.clear();
+    }
+    _notifySelection();
+  }
+
+  void _selectAllMatching() {
+    _selection.selectAll();
+    _notifySelection();
+  }
+
+  void _clearSelection() {
+    _selection.clear();
+    _notifySelection();
   }
 
   Future<void> upload() async {
@@ -158,6 +216,8 @@ class RidesPageState extends State<RidesPage> {
   Future<void> _reload({required bool reset, bool silent = false}) async {
     if (!AuthService.isLoggedIn) {
       if (!mounted) return;
+      _selection.clear();
+      widget.onSelectionCountChanged?.call(0);
       setState(() {
         _items.clear();
         _nextCursor = null;
@@ -177,8 +237,10 @@ class RidesPageState extends State<RidesPage> {
         if (reset) {
           _items.clear();
           _nextCursor = null;
+          _selection.clear();
         }
       });
+      if (reset) widget.onSelectionCountChanged?.call(0);
     }
     try {
       final page = await _api.listActivities(
@@ -255,14 +317,40 @@ class RidesPageState extends State<RidesPage> {
                 itemCount: _items.length + 1 + (_loadingMore ? 1 : 0),
                 itemBuilder: (context, index) {
                   if (index == 0) {
+                    final count = selectedCount;
+                    final title = count > 0
+                        ? (count == 1 ? '1 selected' : '$count selected')
+                        : (_total == 1 ? '1 ride' : '$_total rides');
                     return Padding(
                       padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                      child: Text(
-                        _total == 1 ? '1 ride' : '$_total rides',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.86),
-                          fontWeight: FontWeight.w600,
-                        ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              title,
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.86),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          if (_items.isNotEmpty)
+                            GestureDetector(
+                              onTap: _selection.hasSelection
+                                  ? _clearSelection
+                                  : _selectAllMatching,
+                              child: Text(
+                                _selection.hasSelection
+                                    ? 'Clear'
+                                    : 'Select all',
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.62),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     );
                   }
@@ -282,6 +370,8 @@ class RidesPageState extends State<RidesPage> {
                   final item = _items[rideIndex];
                   return RideListTile(
                     item: item,
+                    selected: _selection.isSelected(item.ride.id),
+                    onToggleSelect: () => _toggleSelect(item.ride.id),
                     onView: () => widget.onViewRide(item),
                   );
                 },

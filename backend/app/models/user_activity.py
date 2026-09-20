@@ -44,6 +44,13 @@ class UserActivity(Base):
     duplicate_of_id = Column(UUID(as_uuid=True), ForeignKey("user_activity.id"), nullable=True)
     visibility = Column(String(16), nullable=False, default="private")
     created_at = Column(DateTime, default=utcnow, nullable=False)
+    story_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("stories.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
 
     profile = relationship("Profile", back_populates="activities")
     duplicate_of = relationship("UserActivity", remote_side=[id], uselist=False)
+    story = relationship("Story", back_populates="activities")
