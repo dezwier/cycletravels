@@ -63,6 +63,25 @@ def _ensure_story_activity_link():
     logger.info("Added user_activity.story_id")
 
 
+def _ensure_story_sort_order():
+    inspector = inspect(engine)
+    if "stories" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("stories")}
+    if "sort_order" in columns:
+        return
+    with engine.begin() as connection:
+        connection.execute(text("ALTER TABLE stories ADD COLUMN sort_order INTEGER"))
+        if engine.dialect.name == "postgresql":
+            connection.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_stories_sort_order "
+                    "ON stories (sort_order)"
+                )
+            )
+    logger.info("Added stories.sort_order")
+
+
 def init_db():
     """Create all database tables if they don't exist"""
     try:
@@ -70,6 +89,7 @@ def init_db():
         Base.metadata.create_all(bind=engine)
         _ensure_activity_country_code()
         _ensure_story_activity_link()
+        _ensure_story_sort_order()
         logger.info("Database tables created successfully!")
     except Exception as e:
         logger.error(f"Error creating database tables: {e}")
