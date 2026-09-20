@@ -41,10 +41,9 @@ class MapboxBasemapConfig {
     } catch (_) {
       // Standard import config is optional.
     }
-    // Standard defaults to globe, which tapers overlay lines toward the
-    // far/north edge of the view. Mercator keeps stroke width even.
+    // Standard is globe; set it explicitly in case a prior session left Mercator.
     await map.style.setProjection(
-      StyleProjection(name: StyleProjectionName.mercator),
+      StyleProjection(name: StyleProjectionName.globe),
     );
   }
 }

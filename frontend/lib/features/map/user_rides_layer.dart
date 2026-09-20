@@ -87,6 +87,7 @@ class UserRidesLayer {
       lineColor: color.toARGB32(),
       lineOpacity: opacity,
       lineWidth: width,
+      // Screen pixels so globe perspective does not shrink the stroke.
       lineWidthUnit: LineWidthUnit.PIXELS,
       lineEmissiveStrength: 1,
       lineElevationReference: LineElevationReference.NONE,
