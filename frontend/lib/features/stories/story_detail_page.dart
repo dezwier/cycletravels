@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
-import 'package:intl/intl.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
+import 'story_drawer_header.dart';
 import 'story_edit_form.dart';
 import 'story_route_map.dart';
 
@@ -175,6 +174,14 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
     return authorId != null && authorId == AuthService.userId;
   }
 
+  String get _headerTitle {
+    final title = (_story?['title'] as String?)?.trim();
+    if (title == null || title.isEmpty) {
+      return _story == null ? '' : 'Untitled';
+    }
+    return title;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -195,51 +202,18 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
               borderRadius: BorderRadius.circular(2),
             ),
           ),
-          // Header
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Story',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? Colors.white
-                          : Colors.black87,
-                    ),
-                  ),
-                ),
-                if (_isCurrentUserAuthor() && !_isDeleting)
-                  IconButton(
-                    icon: const Icon(Icons.edit_outlined),
-                    onPressed: _showEditStoryDialog,
-                    tooltip: 'Edit story',
-                  ),
-                if (_isCurrentUserAuthor() && !_isDeleting)
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.red),
-                    onPressed: _deleteStory,
-                    tooltip: 'Delete story',
-                  ),
-                if (_isDeleting)
-                  const Padding(
-                    padding: EdgeInsets.all(8.0),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
+          StoryDrawerHeader(
+            title: _headerTitle,
+            timeUpdated: _story?['time_updated'] as String?,
+            authorName: (_story?['author'] as Map<String, dynamic>?)?['name']
+                as String?,
+            showOwnerActions: _isCurrentUserAuthor(),
+            isDeleting: _isDeleting,
+            onEdit: _showEditStoryDialog,
+            onDelete: _deleteStory,
+            onDismiss: () => Navigator.of(context).pop(),
           ),
+          const SizedBox(height: 12),
           const Divider(height: 1),
           // Content
           Expanded(
@@ -286,11 +260,10 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                         : RefreshIndicator(
                             onRefresh: _loadStory,
                             child: SingleChildScrollView(
-                              padding: const EdgeInsets.all(22.0),
+                              padding: const EdgeInsets.fromLTRB(22.0, 16.0, 22.0, 22.0),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  // Error banner if refresh failed but we have data
                                   if (_errorMessage != null && _story != null) ...[
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -331,42 +304,6 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                                       ),
                                     ),
                                   ],
-                                  // Title and Author in a Row
-                                  Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          _story!['title'] as String? ?? 'Untitled',
-                                          style: TextStyle(
-                                            fontSize: 32,
-                                            fontWeight: FontWeight.bold,
-                                            height: 1.2,
-                                            color: Theme.of(context).brightness == Brightness.dark
-                                                ? Colors.white
-                                                : Colors.black87,
-                                          ),
-                                        ),
-                                      ),
-                                      if (_story!['author'] != null) ...[
-                                        const SizedBox(width: 16),
-                                        _buildAuthorInfoCompact(_story!['author'] as Map<String, dynamic>),
-                                      ],
-                                    ],
-                                  ),
-                                  // Time updated
-                                  if (_story!['time_updated'] != null) ...[
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      _formatTimeUpdated(_story!['time_updated'] as String?),
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-                                      ),
-                                    ),
-                                  ],
-                                  // Image below title (always show, placeholder if null)
-                                  const SizedBox(height: 16),
                                   ClipRRect(
                                     borderRadius: BorderRadius.circular(8),
                                     child: _buildStoryImage(_story!['image_url']),
@@ -501,16 +438,6 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
     );
   }
 
-  String _formatTimeUpdated(String? timeUpdated) {
-    if (timeUpdated == null) return '';
-    try {
-      final dateTime = DateTime.parse(timeUpdated);
-      return DateFormat('MMM d, y').format(dateTime);
-    } catch (e) {
-      return timeUpdated;
-    }
-  }
-
   Widget _buildStoryImage(dynamic imageUrl) {
     // Handle both String? and dynamic types, normalize to string
     String? imageUrlString;
@@ -578,40 +505,5 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
     );
   }
 
-  Widget _buildAuthorInfoCompact(Map<String, dynamic> author) {
-    final authorName = author['name'] ?? 'Unknown Author';
-    final authorImageUrl = author['image_url'] as String?;
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (authorImageUrl != null)
-          CircleAvatar(
-            radius: 16,
-            backgroundImage: NetworkImage(authorImageUrl),
-            onBackgroundImageError: (_, __) {},
-          )
-        else
-          CircleAvatar(
-            radius: 16,
-            backgroundColor: AppTheme.darkGreen.withValues(alpha: 0.2),
-            child: Icon(
-              Icons.person,
-              color: AppTheme.darkGreen,
-              size: 16,
-            ),
-          ),
-        const SizedBox(width: 8),
-        Text(
-          authorName,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-          ),
-        ),
-      ],
-    );
-  }
 }
 

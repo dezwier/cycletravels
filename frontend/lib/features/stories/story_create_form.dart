@@ -28,7 +28,6 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
   late final TextEditingController _titleController;
   late final TextEditingController _summaryController;
   late final TextEditingController _textController;
-  late final TextEditingController _imageUrlController;
   bool _isLoading = false;
   File? _selectedImage;
   bool _isUploadingImage = false;
@@ -40,7 +39,6 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
     _titleController = TextEditingController();
     _summaryController = TextEditingController();
     _textController = TextEditingController();
-    _imageUrlController = TextEditingController();
   }
 
   @override
@@ -48,7 +46,6 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
     _titleController.dispose();
     _summaryController.dispose();
     _textController.dispose();
-    _imageUrlController.dispose();
     super.dispose();
   }
 
@@ -71,7 +68,6 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
     });
 
     try {
-      // Upload image if selected, otherwise use URL if provided
       String? imageUrl;
       if (_selectedImage != null) {
         setState(() {
@@ -96,8 +92,6 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
         setState(() {
           _isUploadingImage = false;
         });
-      } else if (_imageUrlController.text.trim().isNotEmpty) {
-        imageUrl = _imageUrlController.text.trim();
       }
 
       await _apiService.createStory(
@@ -170,7 +164,6 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
       if (image != null) {
         setState(() {
           _selectedImage = File(image.path);
-          _imageUrlController.clear(); // Clear URL when image is selected
         });
       }
     } catch (e) {
@@ -362,25 +355,11 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
                                     fit: BoxFit.cover,
                                   ),
                                 )
-                              : _imageUrlController.text.trim().isNotEmpty
-                                  ? ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: Image.network(
-                                        _imageUrlController.text.trim(),
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (context, error, stackTrace) {
-                                          return Icon(
-                                            Icons.broken_image,
-                                            color: Colors.grey[600],
-                                          );
-                                        },
-                                      ),
-                                    )
-                                  : Icon(
-                                      Icons.image,
-                                      size: 40,
-                                      color: Colors.grey[600],
-                                    ),
+                              : Icon(
+                                  Icons.image,
+                                  size: 40,
+                                  color: Colors.grey[600],
+                                ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -401,7 +380,6 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
                                 onPressed: () {
                                   setState(() {
                                     _selectedImage = null;
-                                    _imageUrlController.clear();
                                   });
                                 },
                                 icon: const Icon(Icons.clear),
@@ -411,28 +389,6 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
                           ),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 12),
-                    // Image URL field (for external URLs)
-                    TextFormField(
-                      controller: _imageUrlController,
-                      decoration: InputDecoration(
-                        labelText: 'Or enter image URL (optional)',
-                        hintText: 'https://example.com/image.jpg',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      keyboardType: TextInputType.url,
-                      textInputAction: TextInputAction.next,
-                      onChanged: (value) {
-                        setState(() {
-                          // Clear selected image when URL is entered
-                          if (value.isNotEmpty) {
-                            _selectedImage = null;
-                          }
-                        });
-                      },
                     ),
                     const SizedBox(height: 22),
                     StoryRouteColorPicker(
