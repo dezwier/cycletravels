@@ -42,7 +42,6 @@ class ProfileHeaderCard extends StatelessWidget {
     final fullName =
         profile['full_name'] as String? ?? profile['user'] as String? ?? 'User';
     final username = profile['user'] as String?;
-    final email = profile['email'] as String? ?? 'N/A';
     final bio = profile['bio'] as String?;
     final location = profile['location'] as String?;
     final imageUrl = profile['image_url'] as String?;
@@ -108,20 +107,13 @@ class ProfileHeaderCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 6),
-                            // Username, Email, Joined Since, Location
-                            if (username != null && username.isNotEmpty) ...[
+                            // Username, joined since, location
+                            if (username != null && username.isNotEmpty)
                               _buildInfoRow(
                                 Icons.person_outline,
                                 username,
                                 textSecondaryColor,
                               ),
-                              const SizedBox(height: 4),
-                            ],
-                            _buildInfoRow(
-                              Icons.email_outlined,
-                              email,
-                              textSecondaryColor,
-                            ),
                             if (joinedSince != null) ...[
                               const SizedBox(height: 4),
                               _buildInfoRow(
