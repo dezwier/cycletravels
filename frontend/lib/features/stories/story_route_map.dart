@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
@@ -101,6 +103,11 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
             : MapWidget(
                 key: ValueKey('story-map-${widget.storyId}'),
                 styleUri: MapboxStyles.STANDARD,
+                gestureRecognizers: {
+                  Factory<OneSequenceGestureRecognizer>(
+                    () => EagerGestureRecognizer(),
+                  ),
+                },
                 onMapCreated: _onMapCreated,
                 onStyleLoadedListener: (_) => unawaited(_onStyleLoaded()),
               );
@@ -149,9 +156,9 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
           scrollEnabled: true,
           pinchToZoomEnabled: true,
           pinchPanEnabled: true,
-          doubleTapToZoomInEnabled: false,
-          doubleTouchToZoomOutEnabled: false,
-          quickZoomEnabled: false,
+          doubleTapToZoomInEnabled: true,
+          doubleTouchToZoomOutEnabled: true,
+          quickZoomEnabled: true,
           simultaneousRotateAndPinchToZoomEnabled: false,
         ),
       );
