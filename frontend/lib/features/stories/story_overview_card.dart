@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
+import '../../core/config/map_config.dart';
 import '../rides/ride_route_preview.dart';
 import 'story_detail_page.dart';
 import 'story_image_cache.dart';
 
-const storyOverviewCardHeight = 152.0;
+const storyOverviewCardHeight = 168.0;
 
 List<T> reorderItems<T>(List<T> items, int oldIndex, int newIndex) {
   final next = List<T>.from(items);
@@ -38,6 +40,65 @@ double? _asDouble(Object? value) {
   return double.tryParse('$value');
 }
 
+DateTime? storyDateFromJson(Object? raw) {
+  if (raw is DateTime) return raw;
+  if (raw is String && raw.trim().isNotEmpty) {
+    return DateTime.tryParse(raw.trim());
+  }
+  return null;
+}
+
+String storyKmLabel(double? distanceM) {
+  if (distanceM == null || distanceM <= 0) return '';
+  final km = distanceM / 1000.0;
+  if (km >= 100) return '${km.round()} km';
+  if (km >= 10) return '${km.toStringAsFixed(0)} km';
+  return '${km.toStringAsFixed(1)} km';
+}
+
+String storyDateRangeLabel(DateTime? start, DateTime? end) {
+  if (start == null && end == null) return '';
+  final first = start ?? end!;
+  final last = end ?? start!;
+  final a = first.isBefore(last) ? first : last;
+  final b = first.isBefore(last) ? last : first;
+  if (a.year == b.year && a.month == b.month) {
+    return DateFormat('MMM y').format(a);
+  }
+  if (a.year == b.year) {
+    return '${DateFormat('MMM').format(a)} - ${DateFormat('MMM y').format(b)}';
+  }
+  return '${DateFormat('MMM y').format(a)} - ${DateFormat('MMM y').format(b)}';
+}
+
+String storyOverviewSubtitle({
+  double? distanceM,
+  DateTime? firstActivityAt,
+  DateTime? lastActivityAt,
+}) {
+  final parts = <String>[
+    storyKmLabel(distanceM),
+    storyDateRangeLabel(firstActivityAt, lastActivityAt),
+  ].where((part) => part.isNotEmpty).toList();
+  return parts.join(' · ');
+}
+
+String? storyStaticMapUrl({
+  required RoutePreviewBounds bounds,
+  required int width,
+  required int height,
+  required Brightness brightness,
+}) {
+  final token = MapConfig.mapboxAccessToken;
+  if (token.isEmpty) return null;
+  final w = width.clamp(1, 1280);
+  final h = height.clamp(1, 1280);
+  final style = brightness == Brightness.dark ? 'dark-v11' : 'light-v11';
+  return 'https://api.mapbox.com/styles/v1/mapbox/$style/static/'
+      '${bounds.mapboxBbox}/${w}x$h@2x'
+      '?access_token=$token&attribution=false&logo=false';
+}
+
 class StoryOverviewCard extends StatelessWidget {
   const StoryOverviewCard({
     super.key,
@@ -62,8 +123,14 @@ class StoryOverviewCard extends StatelessWidget {
         ? imageUrlRaw.toString().trim()
         : null;
     final preview = storyPreviewFromJson(story['preview']);
+    final bounds = RoutePreviewBounds.fromPolylines(preview);
     final routeColor = story['route_color'] as String?;
     final storyId = story['id'] as String?;
+    final subtitle = storyOverviewSubtitle(
+      distanceM: _asDouble(story['distance_m']),
+      firstActivityAt: storyDateFromJson(story['first_activity_at']),
+      lastActivityAt: storyDateFromJson(story['last_activity_at']),
+    );
 
     return Card(
       elevation: 2,
@@ -86,8 +153,8 @@ class StoryOverviewCard extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.maxWidth;
-              final imageWidth = width * 0.68;
-              final contourWidth = width * 0.46;
+              final imageWidth = width * 0.66;
+              final mapWidth = width * 0.58;
               return Stack(
                 fit: StackFit.expand,
                 children: [
@@ -96,15 +163,12 @@ class StoryOverviewCard extends StatelessWidget {
                       right: 0,
                       top: 0,
                       bottom: 0,
-                      width: contourWidth,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 12, 12, 12),
-                        child: RideRoutePreview(
-                          polylines: preview,
-                          colorHex: routeColor,
-                          paintWidth: contourWidth - 20,
-                          paintHeight: storyOverviewCardHeight - 24,
-                        ),
+                      width: mapWidth,
+                      child: _MapFade(
+                        polylines: preview,
+                        bounds: bounds,
+                        routeColor: routeColor,
+                        isDark: isDark,
                       ),
                     )
                   else
@@ -127,30 +191,59 @@ class StoryOverviewCard extends StatelessWidget {
                   Positioned(
                     left: 0,
                     bottom: 0,
-                    width: imageWidth * 0.92,
+                    width: imageWidth * 0.94,
                     child: DecoratedBox(
                       decoration: const BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.bottomCenter,
                           end: Alignment.topCenter,
-                          colors: [Color(0xA8000000), Color(0x00000000)],
+                          colors: [Color(0xB3000000), Color(0x00000000)],
                         ),
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 28, 16, 12),
-                        child: Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            height: 1.2,
-                            shadows: [
-                              Shadow(color: Color(0x66000000), blurRadius: 6),
+                        padding: const EdgeInsets.fromLTRB(12, 28, 16, 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                height: 1.2,
+                                shadows: [
+                                  Shadow(
+                                    color: Color(0x66000000),
+                                    blurRadius: 6,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (subtitle.isNotEmpty) ...[
+                              const SizedBox(height: 3),
+                              Text(
+                                subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Color(0xE6FFFFFF),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.2,
+                                  shadows: [
+                                    Shadow(
+                                      color: Color(0x66000000),
+                                      blurRadius: 4,
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ],
-                          ),
+                          ],
                         ),
                       ),
                     ),
@@ -160,6 +253,69 @@ class StoryOverviewCard extends StatelessWidget {
             },
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _MapFade extends StatelessWidget {
+  const _MapFade({
+    required this.polylines,
+    required this.bounds,
+    required this.routeColor,
+    required this.isDark,
+  });
+
+  final List<List<List<double>>> polylines;
+  final RoutePreviewBounds? bounds;
+  final String? routeColor;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (rect) {
+        return const LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [Colors.transparent, Colors.white, Colors.white],
+          stops: [0.0, 0.38, 1.0],
+        ).createShader(rect);
+      },
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final height = constraints.maxHeight;
+          final url = bounds == null
+              ? null
+              : storyStaticMapUrl(
+                  bounds: bounds!,
+                  width: width.round().clamp(1, 1280),
+                  height: height.round().clamp(1, 1280),
+                  brightness: isDark ? Brightness.dark : Brightness.light,
+                );
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              if (url != null)
+                StoryCachedImage(
+                  imageUrl: url,
+                  width: width,
+                  height: height,
+                  fit: BoxFit.cover,
+                ),
+              RideRoutePreview(
+                polylines: polylines,
+                colorHex: routeColor,
+                paintWidth: width,
+                paintHeight: height,
+                mercator: true,
+                bounds: bounds,
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -184,16 +340,7 @@ class _CoverFade extends StatelessWidget {
             imageUrl: imageUrl!,
             width: double.infinity,
             height: double.infinity,
-            placeholder: (context, url) => ColoredBox(
-              color: placeholderColor,
-              child: const Center(
-                child: SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
-            ),
+            placeholder: (context, url) => ColoredBox(color: placeholderColor),
             errorWidget: (context, url, error) => ColoredBox(
               color: placeholderColor,
               child: Center(
@@ -208,7 +355,7 @@ class _CoverFade extends StatelessWidget {
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
           colors: [Colors.white, Colors.white, Colors.transparent],
-          stops: [0.0, 0.55, 1.0],
+          stops: [0.0, 0.42, 1.0],
         ).createShader(rect);
       },
       child: child,

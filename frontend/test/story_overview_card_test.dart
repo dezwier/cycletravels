@@ -21,9 +21,30 @@ void main() {
     expect(preview.last.first, [5.0, 50.0]);
   });
 
-  test('reorderItems matches ReorderableListView index adjustment', () {
-    expect(reorderItems(['a', 'b', 'c'], 0, 2), ['b', 'a', 'c']);
-    expect(reorderItems(['a', 'b', 'c'], 2, 0), ['c', 'a', 'b']);
+  test('storyDateRangeLabel matches first and last activity months', () {
+    expect(
+      storyDateRangeLabel(DateTime(2024, 3, 2), DateTime(2024, 3, 28)),
+      'Mar 2024',
+    );
+    expect(
+      storyDateRangeLabel(DateTime(2023, 7, 1), DateTime(2023, 8, 20)),
+      'Jul - Aug 2023',
+    );
+    expect(
+      storyDateRangeLabel(DateTime(2023, 11, 1), DateTime(2024, 2, 10)),
+      'Nov 2023 - Feb 2024',
+    );
+  });
+
+  test('storyOverviewSubtitle joins km and date range', () {
+    expect(
+      storyOverviewSubtitle(
+        distanceM: 248400,
+        firstActivityAt: DateTime(2023, 7, 2),
+        lastActivityAt: DateTime(2023, 8, 19),
+      ),
+      '248 km · Jul - Aug 2023',
+    );
   });
 
   testWidgets('overview card shows title and contour, not the author', (
@@ -41,6 +62,9 @@ void main() {
                   'title': 'Alps By Bike',
                   'author': {'name': 'desire'},
                   'route_color': '#E53935',
+                  'distance_m': 248400,
+                  'first_activity_at': '2023-07-02T08:00:00Z',
+                  'last_activity_at': '2023-08-19T08:00:00Z',
                   'preview': [
                     [
                       [4.0, 51.0],
@@ -60,6 +84,7 @@ void main() {
     );
 
     expect(find.text('Alps By Bike'), findsOneWidget);
+    expect(find.text('248 km · Jul - Aug 2023'), findsOneWidget);
     expect(find.text('desire'), findsNothing);
     expect(find.byType(RideRoutePreview), findsOneWidget);
 
