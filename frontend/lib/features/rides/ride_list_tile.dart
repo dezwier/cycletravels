@@ -133,7 +133,12 @@ class RideListTile extends StatelessWidget {
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 12, 12, 10),
+              padding: EdgeInsets.fromLTRB(
+                onToggleSelect != null ? 10 : 16,
+                12,
+                12,
+                10,
+              ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
