@@ -34,7 +34,7 @@ async def proxy_image(
                 content=response.content,
                 media_type=content_type,
                 headers={
-                    'Cache-Control': 'public, max-age=3600',  # Cache for 1 hour
+                    'Cache-Control': 'public, max-age=2592000, immutable',
                     'Access-Control-Allow-Origin': '*',
                 }
             )
@@ -108,6 +108,9 @@ async def get_uploaded_image(filename: str):
     
     return FileResponse(
         file_path,
-        media_type="image/jpeg"  # Default, actual type will be detected
+        media_type="image/jpeg",
+        headers={
+            "Cache-Control": "public, max-age=2592000, immutable",
+        },
     )
 

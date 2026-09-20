@@ -11,6 +11,7 @@ from app.schemas.story import (
     StoryListResponse,
     StoryActivitiesAssign,
     StoryActivitiesAssignResult,
+    StoryOrderUpdate,
 )
 from app.schemas.story_profile import StoryProfileCreate
 from app.services.activity_list import DEFAULT_LIMIT, MAX_LIMIT, list_story_activities
@@ -22,6 +23,7 @@ from app.services.story import (
     create_story_profile,
     get_story_with_author,
     list_stories_with_authors,
+    reorder_stories,
     story_map_rows,
     story_to_with_author,
     update_story,
@@ -69,6 +71,19 @@ def get_all_stories_endpoint(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.put("/stories/order", status_code=204)
+def reorder_stories_endpoint(
+    payload: StoryOrderUpdate,
+    _profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
+):
+    try:
+        reorder_stories(db, payload.ids)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return None
 
 
 @router.get("/stories/{story_id}", response_model=StoryWithAuthor)

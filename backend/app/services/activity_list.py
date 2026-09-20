@@ -228,6 +228,28 @@ def preview_coordinates(
     return sampled
 
 
+def preview_polylines(
+    geometry: Any, max_points: int = PREVIEW_POINT_CAP
+) -> list[list[list[float]]]:
+    """Downsample each line separately so MultiLineString rides stay unstitched."""
+    lines: list[Any] = []
+    if isinstance(geometry, dict):
+        raw = geometry.get("coordinates")
+        geom_type = geometry.get("type")
+        if geom_type == "LineString":
+            lines = [raw]
+        elif geom_type == "MultiLineString" and isinstance(raw, list):
+            lines = raw
+    result: list[list[list[float]]] = []
+    for line in lines:
+        sampled = preview_coordinates(
+            {"type": "LineString", "coordinates": line}, max_points
+        )
+        if sampled:
+            result.append(sampled)
+    return result
+
+
 def activity_to_list_item(row: Any) -> dict:
     story = getattr(row, "story", None)
     route_color = getattr(story, "route_color", None) if story is not None else None

@@ -77,7 +77,11 @@ class StoryApiService extends BaseApiService {
     final all = <Map<String, dynamic>>[];
     String? cursor;
     do {
-      final page = await listStories(limit: 50, cursor: cursor, profileId: profileId);
+      final page = await listStories(
+        limit: 50,
+        cursor: cursor,
+        profileId: profileId,
+      );
       final items = (page['items'] as List? ?? [])
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
@@ -104,7 +108,9 @@ class StoryApiService extends BaseApiService {
           final error = jsonDecode(response.body);
           throw Exception(error['detail'] ?? 'Failed to fetch story');
         } catch (_) {
-          throw Exception('Failed to fetch story. Status: ${response.statusCode}');
+          throw Exception(
+            'Failed to fetch story. Status: ${response.statusCode}',
+          );
         }
       }
     } catch (e) {
@@ -170,8 +176,26 @@ class StoryApiService extends BaseApiService {
           final error = jsonDecode(response.body);
           throw Exception(error['detail'] ?? 'Failed to delete story');
         } catch (_) {
-          throw Exception('Failed to delete story. Status: ${response.statusCode}');
+          throw Exception(
+            'Failed to delete story. Status: ${response.statusCode}',
+          );
         }
+      }
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw handleNetworkError(e);
+    }
+  }
+
+  Future<void> reorderStories(List<String> ids) async {
+    try {
+      final response = await http.put(
+        Uri.parse('${BaseApiService.baseUrl}/stories/order'),
+        headers: BaseApiService.jsonHeaders(),
+        body: jsonEncode({'ids': ids}),
+      );
+      if (response.statusCode != 204) {
+        throw handleError(response, 'save story order');
       }
     } catch (e) {
       if (e is Exception) rethrow;

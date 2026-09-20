@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Text, Float, DateTime, ForeignKey
+from sqlalchemy import Column, String, Text, Float, DateTime, ForeignKey, Integer
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import UUID
 from app.db.session import Base
@@ -24,6 +24,7 @@ class Story(Base):
     route_id = Column(UUID(as_uuid=True), ForeignKey("routes.id"), nullable=True)
     image_url = Column(String(500), nullable=True)
     route_color = Column(String(7), nullable=True)
+    sort_order = Column(Integer, nullable=True, index=True)
 
     # Many-to-many relationship with Profile
     profiles = relationship("StoryProfile", back_populates="story", cascade="all, delete-orphan")
