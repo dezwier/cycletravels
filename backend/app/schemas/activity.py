@@ -107,6 +107,8 @@ class ActivityListItem(BaseModel):
     min_lng: Optional[float] = None
     max_lng: Optional[float] = None
     story_id: Optional[UUID] = None
+    route_color: Optional[str] = None
+    preview: Optional[list[list[float]]] = None
 
 
 class ActivityListResponse(BaseModel):

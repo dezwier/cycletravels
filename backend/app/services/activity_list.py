@@ -175,7 +175,44 @@ def _comes_after_cursor(row: Any, cursor_started: Optional[datetime], cursor_id:
     return row_id < cursor_id
 
 
+PREVIEW_POINT_CAP = 36
+
+
+def preview_coordinates(
+    geometry: Any, max_points: int = PREVIEW_POINT_CAP
+) -> Optional[list[list[float]]]:
+    coords = None
+    if isinstance(geometry, dict):
+        raw = geometry.get("coordinates")
+        geom_type = geometry.get("type")
+        if geom_type == "LineString":
+            coords = raw
+        elif geom_type == "MultiLineString" and isinstance(raw, list):
+            coords = [point for line in raw if isinstance(line, list) for point in line]
+    if not isinstance(coords, list):
+        return None
+    cleaned: list[list[float]] = []
+    for point in coords:
+        if not isinstance(point, (list, tuple)) or len(point) < 2:
+            continue
+        try:
+            cleaned.append([float(point[0]), float(point[1])])
+        except (TypeError, ValueError):
+            continue
+    if len(cleaned) < 2:
+        return None
+    if len(cleaned) <= max_points:
+        return cleaned
+    last_index = len(cleaned) - 1
+    step = last_index / (max_points - 1)
+    sampled = [cleaned[round(index * step)] for index in range(max_points - 1)]
+    sampled.append(cleaned[-1])
+    return sampled
+
+
 def activity_to_list_item(row: Any) -> dict:
+    story = getattr(row, "story", None)
+    route_color = getattr(story, "route_color", None) if story is not None else None
     return {
         "id": str(row.id),
         "name": row.name,
@@ -190,6 +227,8 @@ def activity_to_list_item(row: Any) -> dict:
         "min_lng": getattr(row, "min_lng", None),
         "max_lng": getattr(row, "max_lng", None),
         "story_id": str(row.story_id) if getattr(row, "story_id", None) else None,
+        "route_color": route_color,
+        "preview": preview_coordinates(getattr(row, "geometry_simplified", None)),
     }
 
 
@@ -319,12 +358,13 @@ def list_activities(
     cursor: Optional[str] = None,
 ) -> dict:
     from sqlalchemy import desc, func, nullslast
+    from sqlalchemy.orm import joinedload
     from app.models.user_activity import UserActivity
 
     limit = clamp_limit(limit)
     filtered = apply_filters(_canonical_query(db, profile_id), filters)
     total = filtered.with_entities(func.count(UserActivity.id)).scalar() or 0
-    page_query = filtered.order_by(
+    page_query = filtered.options(joinedload(UserActivity.story)).order_by(
         nullslast(desc(UserActivity.started_at)),
         desc(UserActivity.id),
     )

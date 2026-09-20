@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../map/map_ride_info.dart';
-import '../../core/themes/app_theme.dart';
 import '../../theme/map_chrome_decorations.dart';
 import '../../theme/map_chrome_theme.dart';
+import 'ride_route_preview.dart';
 
 class ActivityListItem {
   const ActivityListItem({
@@ -12,6 +12,8 @@ class ActivityListItem {
     this.maxLat,
     this.minLng,
     this.maxLng,
+    this.routeColor,
+    this.preview = const [],
   });
 
   final MapRideInfo ride;
@@ -19,6 +21,8 @@ class ActivityListItem {
   final double? maxLat;
   final double? minLng;
   final double? maxLng;
+  final String? routeColor;
+  final List<List<double>> preview;
 
   bool get hasBounds =>
       minLat != null && maxLat != null && minLng != null && maxLng != null;
@@ -30,7 +34,22 @@ class ActivityListItem {
       maxLat: _asDouble(json['max_lat']),
       minLng: _asDouble(json['min_lng']),
       maxLng: _asDouble(json['max_lng']),
+      routeColor: (json['route_color'] as String?)?.trim(),
+      preview: _asPreview(json['preview']),
     );
+  }
+
+  static List<List<double>> _asPreview(Object? raw) {
+    if (raw is! List) return const [];
+    final points = <List<double>>[];
+    for (final item in raw) {
+      if (item is! List || item.length < 2) continue;
+      final lng = _asDouble(item[0]);
+      final lat = _asDouble(item[1]);
+      if (lng == null || lat == null) continue;
+      points.add([lng, lat]);
+    }
+    return points;
   }
 
   static double? _asDouble(Object? value) {
@@ -79,19 +98,63 @@ class RideListTile extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(10, 12, 8, 10),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  if (onToggleSelect != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2, right: 4),
-                      child: Checkbox(
-                        value: selected,
-                        onChanged: (_) => onToggleSelect?.call(),
-                        activeColor: AppTheme.darkGreen,
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (onToggleSelect != null)
+                          SizedBox(
+                            width: 28,
+                            height: 28,
+                            child: Checkbox(
+                              value: selected,
+                              onChanged: (_) => onToggleSelect?.call(),
+                              side: BorderSide(
+                                color: MapChromeTheme.brownText.withValues(
+                                  alpha: 0.32,
+                                ),
+                                width: 1.4,
+                              ),
+                              fillColor: WidgetStateProperty.resolveWith(
+                                (states) {
+                                  if (states.contains(WidgetState.selected)) {
+                                    return MapChromeTheme.leather.withValues(
+                                      alpha: 0.45,
+                                    );
+                                  }
+                                  return Colors.transparent;
+                                },
+                              ),
+                              checkColor: MapChromeTheme.parchment,
+                              visualDensity: VisualDensity.compact,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                        IconButton(
+                          onPressed: onView,
+                          tooltip: 'View',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 28,
+                            minHeight: 28,
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          splashRadius: 16,
+                          icon: Icon(
+                            Icons.visibility_outlined,
+                            size: 18,
+                            color: MapChromeTheme.brownText.withValues(
+                              alpha: 0.38,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
+                  ),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -138,14 +201,14 @@ class RideListTile extends StatelessWidget {
                       ],
                     ),
                   ),
-                  TextButton(
-                    onPressed: onView,
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.darkGreen,
-                      visualDensity: VisualDensity.compact,
+                  if (item.preview.length >= 2)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: RideRoutePreview(
+                        points: item.preview,
+                        colorHex: item.routeColor,
+                      ),
                     ),
-                    child: const Text('View'),
-                  ),
                 ],
               ),
             ),

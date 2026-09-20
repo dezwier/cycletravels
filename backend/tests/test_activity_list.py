@@ -239,3 +239,34 @@ def test_list_item_includes_bbox():
     assert item["max_lng"] == 4.0
     assert "geometry" not in item
     assert item["story_id"] is None
+    assert item["preview"] is None
+    assert item["route_color"] is None
+
+
+def test_list_item_includes_preview_and_story_color():
+    story_id = uuid4()
+    row = _row(
+        geometry_simplified={
+            "type": "LineString",
+            "coordinates": [[4.0, 51.0], [4.05, 51.02], [4.1, 51.1]],
+        }
+    )
+    row.story_id = story_id
+    row.story = SimpleNamespace(id=story_id, route_color="#E53935")
+    item = paginate_rows([row], ActivityListFilters())["items"][0]
+    assert item["preview"][0] == [4.0, 51.0]
+    assert item["preview"][-1] == [4.1, 51.1]
+    assert item["route_color"] == "#E53935"
+    assert item["story_id"] == str(story_id)
+
+
+def test_preview_downsamples_long_lines():
+    coords = [[float(i), float(i) / 10] for i in range(200)]
+    preview = activity_list.preview_coordinates(
+        {"type": "LineString", "coordinates": coords},
+        max_points=36,
+    )
+    assert preview is not None
+    assert len(preview) == 36
+    assert preview[0] == [0.0, 0.0]
+    assert preview[-1] == [199.0, 19.9]
