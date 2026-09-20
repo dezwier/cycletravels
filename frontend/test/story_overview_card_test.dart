@@ -91,5 +91,10 @@ void main() {
     final title = tester.getCenter(find.text('Alps By Bike'));
     final contour = tester.getCenter(find.byType(RideRoutePreview));
     expect(contour.dx, greaterThan(title.dx));
+
+    final cardRect = tester.getRect(find.byType(StoryOverviewCard));
+    final contourSize = tester.getSize(find.byType(RideRoutePreview));
+    expect(contourSize.width, greaterThan(cardRect.width / 3 + 20));
+    expect(contour.dx, greaterThan(cardRect.left + cardRect.width * 0.55));
   });
 }

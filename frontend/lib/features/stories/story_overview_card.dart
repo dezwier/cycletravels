@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/config/map_config.dart';
@@ -9,7 +10,7 @@ import 'story_image_cache.dart';
 const storyOverviewCardHeight = 168.0;
 const _imageFraction = 2 / 3;
 const _mapFraction = 1 / 3;
-const _blendWidth = 28.0;
+const _fadeFraction = 0.16;
 
 List<T> reorderItems<T>(List<T> items, int oldIndex, int newIndex) {
   final next = List<T>.from(items);
@@ -128,7 +129,10 @@ class StoryOverviewCard extends StatelessWidget {
         ? imageUrlRaw.toString().trim()
         : null;
     final preview = storyPreviewFromJson(story['preview']);
-    final bounds = RoutePreviewBounds.fromPolylines(preview);
+    final visibleBounds = RoutePreviewBounds.fromPolylines(
+      preview,
+      padFraction: 0.42,
+    );
     final routeColor = story['route_color'] as String?;
     final storyId = story['id'] as String?;
     final subtitle = storyOverviewSubtitle(
@@ -162,25 +166,27 @@ class StoryOverviewCard extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.maxWidth;
-              final imageWidth = width * _imageFraction + _blendWidth;
-              final mapWidth = width * _mapFraction + _blendWidth;
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (preview.isNotEmpty)
-                    Positioned(
-                      right: 0,
-                      top: 0,
-                      bottom: 0,
-                      width: mapWidth,
-                      child: _MapPane(
-                        polylines: preview,
-                        bounds: bounds,
-                        routeColor: routeColor,
-                        isDark: isDark,
-                      ),
-                    )
-                  else
+              final junction = width * _imageFraction;
+              final fadeWidth = (width * _fadeFraction).clamp(48.0, 72.0);
+              final fadeStart = junction - fadeWidth / 2;
+              final fadeEnd = junction + fadeWidth / 2;
+              const edgePad = 12.0;
+              final mapVisible = width * _mapFraction;
+              final mapPaneWidth = width - (fadeStart - edgePad);
+              final mapBounds = visibleBounds?.expandWest(
+                (mapPaneWidth - mapVisible) / mapVisible,
+              );
+              final photo = _CoverWithTitle(
+                imageUrl: imageUrl,
+                isDark: isDark,
+                title: title,
+                subtitle: subtitle,
+              );
+              if (preview.isEmpty) {
+                return Stack(
+                  fit: StackFit.expand,
+                  clipBehavior: Clip.none,
+                  children: [
                     Positioned(
                       right: 16,
                       top: 0,
@@ -190,78 +196,50 @@ class StoryOverviewCard extends StatelessWidget {
                         color: isDark ? Colors.grey[700] : Colors.grey[400],
                       ),
                     ),
-                  Positioned(
-                    left: 0,
-                    top: 0,
-                    bottom: 0,
-                    width: imageWidth,
-                    child: _CoverFade(
-                      imageUrl: imageUrl,
-                      isDark: isDark,
-                      fadeWidth: _blendWidth,
-                    ),
-                  ),
-                  Positioned(
-                    left: 0,
-                    bottom: 0,
-                    width: width * _imageFraction,
-                    child: DecoratedBox(
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.bottomCenter,
-                          end: Alignment.topCenter,
-                          colors: [Color(0xB3000000), Color(0x00000000)],
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 28, 16, 10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                height: 1.2,
-                                shadows: [
-                                  Shadow(
-                                    color: Color(0x66000000),
-                                    blurRadius: 6,
-                                  ),
-                                ],
-                              ),
+                    photo,
+                  ],
+                );
+              }
+              return _IsolateLayer(
+                child: Stack(
+                  fit: StackFit.expand,
+                  clipBehavior: Clip.none,
+                  children: [
+                    _PlusLayer(
+                      child: _HorizontalFade(
+                        fadeStart: fadeStart,
+                        fadeEnd: fadeEnd,
+                        opaqueOnLeft: false,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: SizedBox(
+                            width: mapPaneWidth,
+                            child: _MapPane(
+                              polylines: preview,
+                              bounds: mapBounds,
+                              routeColor: routeColor,
+                              isDark: isDark,
                             ),
-                            if (subtitle.isNotEmpty) ...[
-                              const SizedBox(height: 3),
-                              Text(
-                                subtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Color(0xE6FFFFFF),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  height: 1.2,
-                                  shadows: [
-                                    Shadow(
-                                      color: Color(0x66000000),
-                                      blurRadius: 4,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                    _PlusLayer(
+                      child: _HorizontalFade(
+                        fadeStart: fadeStart,
+                        fadeEnd: fadeEnd,
+                        opaqueOnLeft: true,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: SizedBox(
+                            width: fadeEnd + edgePad,
+                            child: photo,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               );
             },
           ),
@@ -306,7 +284,7 @@ class _MapPane extends StatelessWidget {
                 imageUrl: url,
                 width: width,
                 height: height,
-                fit: BoxFit.cover,
+                fit: BoxFit.fill,
               ),
             RideRoutePreview(
               polylines: polylines,
@@ -323,59 +301,236 @@ class _MapPane extends StatelessWidget {
   }
 }
 
-class _CoverFade extends StatelessWidget {
-  const _CoverFade({
-    required this.imageUrl,
-    required this.isDark,
-    required this.fadeWidth,
+class _HorizontalFade extends StatelessWidget {
+  const _HorizontalFade({
+    required this.child,
+    required this.fadeStart,
+    required this.fadeEnd,
+    required this.opaqueOnLeft,
   });
 
-  final String? imageUrl;
-  final bool isDark;
-  final double fadeWidth;
+  final Widget child;
+  final double fadeStart;
+  final double fadeEnd;
+  final bool opaqueOnLeft;
+
+  static double _smootherstep(double x) {
+    final t = x.clamp(0.0, 1.0);
+    return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+  }
+
+  static Color _alpha(double opacity) {
+    return Color.fromARGB(
+      (255.0 * opacity.clamp(0.0, 1.0)).round(),
+      255,
+      255,
+      255,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final placeholderColor = isDark ? Colors.grey[800]! : Colors.grey[300]!;
-    final iconColor = isDark ? Colors.grey[600]! : Colors.grey[500]!;
-    final child = imageUrl == null
-        ? ColoredBox(
-            color: placeholderColor,
-            child: Center(child: Icon(Icons.image, size: 36, color: iconColor)),
-          )
-        : StoryCachedImage(
-            imageUrl: imageUrl!,
-            width: double.infinity,
-            height: double.infinity,
-            placeholder: (context, url) => ColoredBox(color: placeholderColor),
-            errorWidget: (context, url, error) => ColoredBox(
-              color: placeholderColor,
-              child: Center(
-                child: Icon(Icons.broken_image, size: 36, color: iconColor),
-              ),
-            ),
-          );
     return LayoutBuilder(
       builder: (context, constraints) {
-        final start = (1.0 - fadeWidth / constraints.maxWidth).clamp(0.0, 1.0);
+        final width = constraints.maxWidth;
+        final startT = (fadeStart / width).clamp(0.0, 0.999);
+        final endT = (fadeEnd / width).clamp(startT + 0.001, 1.0);
+        const samples = 18;
+        final stops = <double>[0.0];
+        final colors = <Color>[_alpha(opaqueOnLeft ? 1 : 0)];
+        void addStop(double stop, double opacity) {
+          if (stop - stops.last < 0.0008) return;
+          stops.add(stop);
+          colors.add(_alpha(opacity));
+        }
+
+        addStop(startT, opaqueOnLeft ? 1 : 0);
+        for (var i = 1; i <= samples; i++) {
+          final u = i / samples;
+          final opacity = opaqueOnLeft
+              ? 1 - _smootherstep(u)
+              : _smootherstep(u);
+          addStop(startT + (endT - startT) * u, opacity);
+        }
+        addStop(1.0, opaqueOnLeft ? 0 : 1);
         return ShaderMask(
           blendMode: BlendMode.dstIn,
           shaderCallback: (rect) {
             return LinearGradient(
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
-              colors: const [
-                Colors.white,
-                Colors.white,
-                Color(0x88FFFFFF),
-                Colors.transparent,
-              ],
-              stops: [0.0, start, (start + 1.0) / 2, 1.0],
+              colors: colors,
+              stops: stops,
             ).createShader(rect);
           },
           child: child,
         );
       },
+    );
+  }
+}
+
+class _CoverWithTitle extends StatelessWidget {
+  const _CoverWithTitle({
+    required this.imageUrl,
+    required this.isDark,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final String? imageUrl;
+  final bool isDark;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _CoverImage(imageUrl: imageUrl, isDark: isDark),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (rect) {
+              return const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  Color(0xFFFFFFFF),
+                  Color(0xFFFFFFFF),
+                  Color(0x99FFFFFF),
+                  Color(0x00FFFFFF),
+                ],
+                stops: [0.0, 0.38, 0.68, 1.0],
+              ).createShader(rect);
+            },
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: [Color(0xB3000000), Color(0x00FFFFFF)],
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 28, 16, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
+                        shadows: [
+                          Shadow(color: Color(0x66000000), blurRadius: 6),
+                        ],
+                      ),
+                    ),
+                    if (subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xE6FFFFFF),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          height: 1.2,
+                          shadows: [
+                            Shadow(color: Color(0x66000000), blurRadius: 4),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _IsolateLayer extends SingleChildRenderObjectWidget {
+  const _IsolateLayer({required Widget child}) : super(child: child);
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderIsolateLayer();
+}
+
+class _RenderIsolateLayer extends RenderProxyBox {
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    context.canvas.saveLayer(offset & size, Paint());
+    super.paint(context, offset);
+    context.canvas.restore();
+  }
+}
+
+class _PlusLayer extends SingleChildRenderObjectWidget {
+  const _PlusLayer({required Widget child}) : super(child: child);
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderPlusLayer();
+}
+
+class _RenderPlusLayer extends RenderProxyBox {
+  @override
+  bool get alwaysNeedsCompositing => true;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    context.canvas.saveLayer(
+      offset & size,
+      Paint()..blendMode = BlendMode.plus,
+    );
+    super.paint(context, offset);
+    context.canvas.restore();
+  }
+}
+
+class _CoverImage extends StatelessWidget {
+  const _CoverImage({required this.imageUrl, required this.isDark});
+
+  final String? imageUrl;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final placeholderColor = isDark ? Colors.grey[800]! : Colors.grey[300]!;
+    final iconColor = isDark ? Colors.grey[600]! : Colors.grey[500]!;
+    if (imageUrl == null) {
+      return ColoredBox(
+        color: placeholderColor,
+        child: Center(child: Icon(Icons.image, size: 36, color: iconColor)),
+      );
+    }
+    return StoryCachedImage(
+      imageUrl: imageUrl!,
+      width: double.infinity,
+      height: double.infinity,
+      fit: BoxFit.cover,
+      placeholder: (context, url) => ColoredBox(color: placeholderColor),
+      errorWidget: (context, url, error) => ColoredBox(
+        color: placeholderColor,
+        child: Center(
+          child: Icon(Icons.broken_image, size: 36, color: iconColor),
+        ),
+      ),
     );
   }
 }
