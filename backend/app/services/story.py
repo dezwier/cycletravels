@@ -70,11 +70,13 @@ def get_all_stories_with_authors(db: Session) -> List[Story]:
     return stories
 
 
-def _last_activity_subquery(db: Session) -> Any:
+def _story_activity_stats_subquery(db: Session) -> Any:
     return (
         db.query(
             UserActivity.story_id.label("story_id"),
             func.max(UserActivity.started_at).label("last_activity_at"),
+            func.min(UserActivity.started_at).label("first_activity_at"),
+            func.coalesce(func.sum(UserActivity.distance_m), 0).label("distance_m"),
         )
         .filter(
             UserActivity.duplicate_of_id.is_(None),
@@ -129,9 +131,14 @@ def list_stories_with_authors(
             Story.profiles.any(StoryProfile.profile_id == profile_id)
         )
     total = count_query.scalar() or 0
-    last_activity = _last_activity_subquery(db)
+    last_activity = _story_activity_stats_subquery(db)
     query = (
-        db.query(Story, last_activity.c.last_activity_at)
+        db.query(
+            Story,
+            last_activity.c.last_activity_at,
+            last_activity.c.first_activity_at,
+            last_activity.c.distance_m,
+        )
         .options(subqueryload(Story.profiles).joinedload(StoryProfile.profile))
         .outerjoin(last_activity, last_activity.c.story_id == Story.id)
     )
@@ -158,15 +165,17 @@ def list_stories_with_authors(
         last = pairs[limit - 1]
         next_cursor = encode_story_cursor(last[0].sort_order, last[1], last[0].id)
         pairs = pairs[:limit]
-    previews = story_previews_for_ids(db, [story.id for story, _ in pairs])
+    previews = story_previews_for_ids(db, [story.id for story, *_ in pairs])
     return {
         "items": [
             story_to_with_author(
                 story,
                 last_activity_at=last_at,
+                first_activity_at=first_at,
+                distance_m=distance_m,
                 preview=previews.get(story.id, []),
             )
-            for story, last_at in pairs
+            for story, last_at, first_at, distance_m in pairs
         ],
         "next_cursor": next_cursor,
         "total": int(total),
@@ -177,6 +186,8 @@ def story_to_with_author(
     story: Story,
     *,
     last_activity_at: Optional[Any] = None,
+    first_activity_at: Optional[Any] = None,
+    distance_m: Optional[Any] = None,
     preview: Optional[list[list[list[float]]]] = None,
 ) -> StoryWithAuthor:
     author = None
@@ -201,6 +212,8 @@ def story_to_with_author(
         author=author,
         sort_order=getattr(story, "sort_order", None),
         last_activity_at=last_activity_at,
+        first_activity_at=first_activity_at,
+        distance_m=None if distance_m is None else float(distance_m),
         preview=preview or [],
     )
 

@@ -76,6 +76,8 @@ class StoryWithAuthor(Story):
     author: Optional[AuthorInfo] = None
     sort_order: Optional[int] = None
     last_activity_at: Optional[datetime] = None
+    first_activity_at: Optional[datetime] = None
+    distance_m: Optional[float] = None
     preview: list[list[list[float]]] = Field(default_factory=list)
 
     class Config:

@@ -33,6 +33,45 @@ void main() {
     expect(lastOf(paths.first) == firstOf(paths.last), isFalse);
   });
 
+  test('mercator fit keeps a square geographic bbox from stretching', () {
+    const size = Size(120, 80);
+    final paths = RideRoutePainter.pathsFor(
+      const [
+        [
+          [0.0, 0.0],
+          [1.0, 0.0],
+          [1.0, 1.0],
+          [0.0, 1.0],
+        ],
+      ],
+      size,
+      mercator: true,
+      bounds: const RoutePreviewBounds(
+        minLng: 0,
+        minLat: 0,
+        maxLng: 1,
+        maxLat: 1,
+      ),
+    );
+    expect(paths, hasLength(1));
+    final metrics = paths.first.computeMetrics().toList();
+    expect(metrics, isNotEmpty);
+    Offset at(double fraction) {
+      final metric = metrics.first;
+      return metric.getTangentForOffset(metric.length * fraction)!.position;
+    }
+
+    final west = at(0);
+    final east = at(0.33);
+    final north = at(0.66);
+    expect((east.dx - west.dx).abs(), greaterThan((east.dy - west.dy).abs()));
+    expect((north.dy - east.dy).abs(), greaterThan((north.dx - east.dx).abs()));
+    expect(
+      ((east.dx - west.dx).abs() - (north.dy - east.dy).abs()).abs(),
+      lessThan(8),
+    );
+  });
+
   testWidgets('legacy points still render a preview', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(

@@ -1,7 +1,74 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../map/ride_line_style.dart';
 import '../stories/story_route_color_picker.dart';
+
+class RoutePreviewBounds {
+  const RoutePreviewBounds({
+    required this.minLng,
+    required this.minLat,
+    required this.maxLng,
+    required this.maxLat,
+  });
+
+  final double minLng;
+  final double minLat;
+  final double maxLng;
+  final double maxLat;
+
+  static RoutePreviewBounds? fromPolylines(
+    List<List<List<double>>> polylines, {
+    double padFraction = 0.18,
+  }) {
+    final lines = [
+      for (final line in polylines)
+        if (line.length >= 2) line,
+    ];
+    if (lines.isEmpty) return null;
+    var minLng = lines.first.first[0];
+    var maxLng = minLng;
+    var minLat = lines.first.first[1];
+    var maxLat = minLat;
+    for (final line in lines) {
+      for (final point in line) {
+        final lng = point[0];
+        final lat = point[1];
+        if (lng < minLng) minLng = lng;
+        if (lng > maxLng) maxLng = lng;
+        if (lat < minLat) minLat = lat;
+        if (lat > maxLat) maxLat = lat;
+      }
+    }
+    var spanLng = (maxLng - minLng).abs();
+    var spanLat = (maxLat - minLat).abs();
+    if (spanLng < 1e-5) spanLng = 0.02;
+    if (spanLat < 1e-5) spanLat = 0.02;
+    final padLng = spanLng * padFraction;
+    final padLat = spanLat * padFraction;
+    return RoutePreviewBounds(
+      minLng: (minLng - padLng).clamp(-180.0, 180.0),
+      minLat: (minLat - padLat).clamp(-85.0, 85.0),
+      maxLng: (maxLng + padLng).clamp(-180.0, 180.0),
+      maxLat: (maxLat + padLat).clamp(-85.0, 85.0),
+    );
+  }
+
+  String get mapboxBbox => '[$minLng,$minLat,$maxLng,$maxLat]';
+
+  @override
+  bool operator ==(Object other) {
+    return other is RoutePreviewBounds &&
+        other.minLng == minLng &&
+        other.minLat == minLat &&
+        other.maxLng == maxLng &&
+        other.maxLat == maxLat;
+  }
+
+  @override
+  int get hashCode => Object.hash(minLng, minLat, maxLng, maxLat);
+}
 
 /// Bare polyline sketch for ride list rows and story cards — no map tiles.
 class RideRoutePreview extends StatelessWidget {
@@ -12,6 +79,8 @@ class RideRoutePreview extends StatelessWidget {
     this.colorHex,
     this.paintWidth,
     this.paintHeight,
+    this.mercator = false,
+    this.bounds,
   });
 
   final List<List<double>> points;
@@ -19,6 +88,8 @@ class RideRoutePreview extends StatelessWidget {
   final String? colorHex;
   final double? paintWidth;
   final double? paintHeight;
+  final bool mercator;
+  final RoutePreviewBounds? bounds;
 
   static const double width = 76;
   static const double height = 52;
@@ -38,48 +109,67 @@ class RideRoutePreview extends StatelessWidget {
       width: paintWidth ?? width,
       height: paintHeight ?? height,
       child: CustomPaint(
-        painter: RideRoutePainter(polylines: resolvedPolylines, color: color),
+        painter: RideRoutePainter(
+          polylines: resolvedPolylines,
+          color: color,
+          mercator: mercator,
+          bounds: bounds,
+        ),
       ),
     );
   }
 }
 
 class RideRoutePainter extends CustomPainter {
-  const RideRoutePainter({required this.polylines, required this.color});
+  const RideRoutePainter({
+    required this.polylines,
+    required this.color,
+    this.mercator = false,
+    this.bounds,
+  });
 
   final List<List<List<double>>> polylines;
   final Color color;
+  final bool mercator;
+  final RoutePreviewBounds? bounds;
 
-  static List<Path> pathsFor(List<List<List<double>>> polylines, Size size) {
+  static double mercatorY(double lat) {
+    final latRad = (lat.clamp(-85.0, 85.0)) * math.pi / 180.0;
+    return math.log(math.tan(math.pi / 4 + latRad / 2));
+  }
+
+  static List<Path> pathsFor(
+    List<List<List<double>>> polylines,
+    Size size, {
+    bool mercator = false,
+    RoutePreviewBounds? bounds,
+  }) {
     final lines = [
       for (final line in polylines)
         if (line.length >= 2) line,
     ];
     if (lines.isEmpty) return const [];
 
-    var minLng = lines.first.first[0];
-    var maxLng = minLng;
-    var minLat = lines.first.first[1];
-    var maxLat = minLat;
-    for (final line in lines) {
-      for (final point in line) {
-        final lng = point[0];
-        final lat = point[1];
-        if (lng < minLng) minLng = lng;
-        if (lng > maxLng) maxLng = lng;
-        if (lat < minLat) minLat = lat;
-        if (lat > maxLat) maxLat = lat;
-      }
-    }
+    final view =
+        bounds ?? RoutePreviewBounds.fromPolylines(polylines, padFraction: 0);
+    if (view == null) return const [];
 
-    const pad = 5.0;
+    double projectX(double lng) => mercator ? lng * math.pi / 180.0 : lng;
+    double projectY(double lat) => mercator ? mercatorY(lat) : lat;
+
+    final minX = projectX(view.minLng);
+    final maxX = projectX(view.maxLng);
+    final minY = projectY(view.minLat);
+    final maxY = projectY(view.maxLat);
+
+    const pad = 0.0;
     final inner = Size(size.width - pad * 2, size.height - pad * 2);
     if (inner.width <= 0 || inner.height <= 0) return const [];
 
-    final spanLng = (maxLng - minLng).abs();
-    final spanLat = (maxLat - minLat).abs();
-    final scaleX = spanLng < 1e-9 ? 0.0 : inner.width / spanLng;
-    final scaleY = spanLat < 1e-9 ? 0.0 : inner.height / spanLat;
+    final spanX = (maxX - minX).abs();
+    final spanY = (maxY - minY).abs();
+    final scaleX = spanX < 1e-12 ? 0.0 : inner.width / spanX;
+    final scaleY = spanY < 1e-12 ? 0.0 : inner.height / spanY;
     final scale = scaleX == 0
         ? scaleY
         : scaleY == 0
@@ -87,14 +177,14 @@ class RideRoutePainter extends CustomPainter {
         : (scaleX < scaleY ? scaleX : scaleY);
     if (scale <= 0) return const [];
 
-    final drawnWidth = spanLng * scale;
-    final drawnHeight = spanLat * scale;
+    final drawnWidth = spanX * scale;
+    final drawnHeight = spanY * scale;
     final originX = pad + (inner.width - drawnWidth) / 2;
     final originY = pad + (inner.height - drawnHeight) / 2;
 
     Offset toOffset(List<double> point) {
-      final dx = originX + (point[0] - minLng) * scale;
-      final dy = originY + (maxLat - point[1]) * scale;
+      final dx = originX + (projectX(point[0]) - minX) * scale;
+      final dy = originY + (maxY - projectY(point[1])) * scale;
       return Offset(dx, dy);
     }
 
@@ -117,17 +207,25 @@ class RideRoutePainter extends CustomPainter {
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
+      ..strokeWidth = 2.4
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..isAntiAlias = true;
-    for (final path in pathsFor(polylines, size)) {
+    for (final path in pathsFor(
+      polylines,
+      size,
+      mercator: mercator,
+      bounds: bounds,
+    )) {
       canvas.drawPath(path, paint);
     }
   }
 
   @override
   bool shouldRepaint(covariant RideRoutePainter oldDelegate) {
-    return oldDelegate.color != color || oldDelegate.polylines != polylines;
+    return oldDelegate.color != color ||
+        oldDelegate.polylines != polylines ||
+        oldDelegate.mercator != mercator ||
+        oldDelegate.bounds != bounds;
   }
 }
