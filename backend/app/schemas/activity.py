@@ -118,6 +118,11 @@ class ActivityListResponse(BaseModel):
     total: int = 0
 
 
+class ActivityStoryFacet(BaseModel):
+    id: UUID
+    title: str
+
+
 class ActivityFacetsResponse(BaseModel):
     min_started_at: Optional[datetime] = None
     max_started_at: Optional[datetime] = None
@@ -126,3 +131,4 @@ class ActivityFacetsResponse(BaseModel):
     min_duration_s: Optional[int] = None
     max_duration_s: Optional[int] = None
     sport_types: list[str] = []
+    stories: list[ActivityStoryFacet] = []

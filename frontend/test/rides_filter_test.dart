@@ -11,6 +11,7 @@ void main() {
       startedAfter: DateTime.utc(2026, 3, 1),
       minDistanceM: 10000,
       sportTypes: {'Ride', 'mtb'},
+      storyIds: {'story-1'},
     );
     final params = filter.toQueryParameters();
     expect(params['name'], 'loop');
@@ -19,6 +20,7 @@ void main() {
     expect(params.containsKey('max_distance_m'), isFalse);
     expect(params.containsKey('started_before'), isFalse);
     expect(params['sport_type'], unorderedEquals(['Ride', 'mtb']));
+    expect(params['story_id'], ['story-1']);
   });
 
   test('empty filter sends no query params', () {
@@ -32,13 +34,26 @@ void main() {
       startedBefore: DateTime.utc(2026, 9, 19, 12),
       maxDurationS: 3600,
       sportTypes: {'MountainBikeRide'},
+      storyIds: {'story-9'},
     );
     final restored = RidesFilter.fromJson(original.toJson());
     expect(restored.name, 'Hill');
     expect(restored.startedBefore, DateTime.utc(2026, 9, 19, 12));
     expect(restored.maxDurationS, 3600);
     expect(restored.sportTypes, {'MountainBikeRide'});
+    expect(restored.storyIds, {'story-9'});
     expect(restored, original);
+  });
+
+  test('parses story facets from the filter payload', () {
+    final facets = ActivityFacets.fromJson({
+      'sport_types': ['Ride'],
+      'stories': [
+        {'id': 'story-1', 'title': 'Alps By Bike'},
+        {'id': 'story-2', 'title': 'Coast Ride'},
+      ],
+    });
+    expect(facets.stories.map((s) => s.title), ['Alps By Bike', 'Coast Ride']);
   });
 
   test('store shares filter updates with listeners', () async {

@@ -94,6 +94,7 @@ class ActivityAssignFilters(BaseModel):
     min_duration_s: Optional[int] = None
     max_duration_s: Optional[int] = None
     sport_type: list[str] = []
+    story_id: list[UUID] = []
 
 
 class StoryActivitiesAssign(BaseModel):

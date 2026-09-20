@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
@@ -45,6 +46,7 @@ def activity_list_filters(
     min_duration_s: int | None = Query(None),
     max_duration_s: int | None = Query(None),
     sport_type: list[str] | None = Query(None),
+    story_id: list[UUID] | None = Query(None),
 ) -> ActivityListFilters:
     return ActivityListFilters(
         name=name,
@@ -55,6 +57,7 @@ def activity_list_filters(
         min_duration_s=min_duration_s,
         max_duration_s=max_duration_s,
         sport_types=tuple(sport_type or ()),
+        story_ids=tuple(story_id or ()),
     )
 
 

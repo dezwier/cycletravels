@@ -139,6 +139,18 @@ class _RidesFilterDrawerState extends State<RidesFilterDrawer> {
                     widget.onChanged(filter.copyWith(name: value)),
               ),
               const SizedBox(height: 20),
+              _ChipFilter(
+                title: 'Stories',
+                emptyLabel: 'No stories yet',
+                options: [
+                  for (final story in facets.stories)
+                    (id: story.id, label: story.title),
+                ],
+                selected: filter.storyIds,
+                onChanged: (next) =>
+                    widget.onChanged(filter.copyWith(storyIds: next)),
+              ),
+              const SizedBox(height: 20),
               _DateRange(
                 filter: filter,
                 facets: facets,
@@ -157,55 +169,90 @@ class _RidesFilterDrawerState extends State<RidesFilterDrawer> {
                 onChanged: widget.onChanged,
               ),
               const SizedBox(height: 20),
-              const Text(
-                'Bike type',
-                style: TextStyle(
-                  color: MapChromeTheme.brownText,
-                  fontWeight: FontWeight.w600,
-                ),
+              _ChipFilter(
+                title: 'Bike type',
+                emptyLabel: 'No bike types yet',
+                options: [
+                  for (final sport in facets.sportTypes)
+                    (
+                      id: sport,
+                      label: MapRideInfo.fromProperties({
+                            'id': sport,
+                            'sport_type': sport,
+                          }).sportLabel ??
+                          sport,
+                    ),
+                ],
+                selected: filter.sportTypes,
+                onChanged: (next) =>
+                    widget.onChanged(filter.copyWith(sportTypes: next)),
               ),
-              const SizedBox(height: 8),
-              if (facets.sportTypes.isEmpty)
-                Text(
-                  'No bike types yet',
-                  style: TextStyle(
-                    color: MapChromeTheme.brownText.withValues(alpha: 0.65),
-                  ),
-                )
-              else
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final sport in facets.sportTypes)
-                      FilterChip(
-                        label: Text(
-                          MapRideInfo.fromProperties({
-                                'id': sport,
-                                'sport_type': sport,
-                              }).sportLabel ??
-                              sport,
-                        ),
-                        selected: filter.sportTypes.contains(sport),
-                        selectedColor: AppTheme.darkGreen.withValues(
-                          alpha: 0.25,
-                        ),
-                        onSelected: (selected) {
-                          final next = {...filter.sportTypes};
-                          if (selected) {
-                            next.add(sport);
-                          } else {
-                            next.remove(sport);
-                          }
-                          widget.onChanged(filter.copyWith(sportTypes: next));
-                        },
-                      ),
-                  ],
-                ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ChipFilter extends StatelessWidget {
+  const _ChipFilter({
+    required this.title,
+    required this.emptyLabel,
+    required this.options,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String emptyLabel;
+  final List<({String id, String label})> options;
+  final Set<String> selected;
+  final ValueChanged<Set<String>> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            color: MapChromeTheme.brownText,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (options.isEmpty)
+          Text(
+            emptyLabel,
+            style: TextStyle(
+              color: MapChromeTheme.brownText.withValues(alpha: 0.65),
+            ),
+          )
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final option in options)
+                FilterChip(
+                  label: Text(option.label),
+                  selected: selected.contains(option.id),
+                  selectedColor: AppTheme.darkGreen.withValues(alpha: 0.25),
+                  onSelected: (isSelected) {
+                    final next = {...selected};
+                    if (isSelected) {
+                      next.add(option.id);
+                    } else {
+                      next.remove(option.id);
+                    }
+                    onChanged(next);
+                  },
+                ),
+            ],
+          ),
+      ],
     );
   }
 }

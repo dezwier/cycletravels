@@ -180,6 +180,7 @@ def assign_filters_from_payload(payload: Optional[ActivityAssignFilters]) -> Act
         min_duration_s=payload.min_duration_s,
         max_duration_s=payload.max_duration_s,
         sport_types=tuple(payload.sport_type or ()),
+        story_ids=tuple(payload.story_id or ()),
     )
 
 
