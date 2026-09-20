@@ -33,6 +33,10 @@ def activity_to_map_feature(row: Any) -> dict:
     story_id = getattr(row, "story_id", None)
     if story_id is not None:
         properties["story_id"] = str(story_id)
+    if story is not None:
+        title = getattr(story, "title", None)
+        if isinstance(title, str) and title.strip():
+            properties["story_title"] = title.strip()
     if route_color:
         properties["route_color"] = route_color
     return {

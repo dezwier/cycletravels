@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../map/map_ride_info.dart';
 import '../../theme/map_chrome_decorations.dart';
 import '../../theme/map_chrome_theme.dart';
+import '../stories/story_detail_page.dart';
 import 'ride_route_preview.dart';
+import 'ride_title_line.dart';
 
 class ActivityListItem {
   const ActivityListItem({
@@ -140,11 +142,18 @@ class RideListTile extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                ride.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                              RideTitleLine(
+                                title: ride.title,
+                                storyTitle: ride.hasCollection
+                                    ? ride.storyTitle
+                                    : null,
+                                onStoryTap: ride.hasCollection
+                                    ? () => showStoryDrawer(
+                                          context,
+                                          storyId: ride.storyId!,
+                                        )
+                                    : null,
+                                titleStyle: const TextStyle(
                                   color: MapChromeTheme.brownText,
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,

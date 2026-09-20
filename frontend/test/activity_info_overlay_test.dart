@@ -22,6 +22,8 @@ void main() {
                   'started_at': '2026-09-19T07:30:00',
                   'distance_m': 32000,
                   'duration_s': 5400,
+                  'story_id': 'story-1',
+                  'story_title': 'Alps By Bike',
                 }),
                 preview: const [
                   [4.0, 51.0],
@@ -35,7 +37,8 @@ void main() {
       ),
     );
 
-    expect(find.text('Canal ride'), findsOneWidget);
+    expect(find.textContaining('Canal ride'), findsOneWidget);
+    expect(find.text('Alps By Bike'), findsOneWidget);
     expect(find.text('19 Sep 2026'), findsOneWidget);
     expect(find.textContaining('32 km'), findsOneWidget);
     expect(find.textContaining('1h 30m'), findsOneWidget);

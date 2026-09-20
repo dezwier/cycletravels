@@ -4,6 +4,8 @@ import '../../shell/map_chrome_insets.dart';
 import '../../theme/map_chrome_decorations.dart';
 import '../../theme/map_chrome_theme.dart';
 import '../rides/ride_route_preview.dart';
+import '../rides/ride_title_line.dart';
+import '../stories/story_detail_page.dart';
 import 'map_ride_info.dart';
 
 /// Compact card shown when a ride line is selected on the map.
@@ -43,11 +45,17 @@ class ActivityInfoOverlay extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        ride.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                      RideTitleLine(
+                        title: ride.title,
+                        storyTitle:
+                            ride.hasCollection ? ride.storyTitle : null,
+                        onStoryTap: ride.hasCollection
+                            ? () => showStoryDrawer(
+                                  context,
+                                  storyId: ride.storyId!,
+                                )
+                            : null,
+                        titleStyle: const TextStyle(
                           color: MapChromeTheme.brownText,
                           fontSize: 15,
                           fontWeight: FontWeight.w700,

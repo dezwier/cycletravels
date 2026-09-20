@@ -178,6 +178,16 @@ def _comes_after_cursor(row: Any, cursor_started: Optional[datetime], cursor_id:
 PREVIEW_POINT_CAP = 36
 
 
+def _story_title(story: Any) -> Optional[str]:
+    if story is None:
+        return None
+    title = getattr(story, "title", None)
+    if not isinstance(title, str):
+        return None
+    trimmed = title.strip()
+    return trimmed or None
+
+
 def preview_coordinates(
     geometry: Any, max_points: int = PREVIEW_POINT_CAP
 ) -> Optional[list[list[float]]]:
@@ -227,6 +237,7 @@ def activity_to_list_item(row: Any) -> dict:
         "min_lng": getattr(row, "min_lng", None),
         "max_lng": getattr(row, "max_lng", None),
         "story_id": str(row.story_id) if getattr(row, "story_id", None) else None,
+        "story_title": _story_title(story),
         "route_color": route_color,
         "preview": preview_coordinates(getattr(row, "geometry_simplified", None)),
     }

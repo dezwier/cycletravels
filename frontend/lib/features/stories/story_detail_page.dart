@@ -7,6 +7,24 @@ import 'story_drawer_header.dart';
 import 'story_edit_form.dart';
 import 'story_route_map.dart';
 
+Future<void> showStoryDrawer(
+  BuildContext context, {
+  required String storyId,
+  Map<String, dynamic>? initialStoryData,
+  VoidCallback? onDeleted,
+}) {
+  return showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (context) => StoryDetailPage(
+      storyId: storyId,
+      initialStoryData: initialStoryData,
+      onDeleted: onDeleted,
+    ),
+  );
+}
+
 class StoryDetailPage extends StatefulWidget {
   final String storyId;
   final Map<String, dynamic>? initialStoryData;
