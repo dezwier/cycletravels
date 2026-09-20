@@ -5,6 +5,8 @@ import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../map/ride_line_style.dart';
+import 'story_route_color_picker.dart';
+import 'story_title.dart';
 
 class StoryEditForm extends StatefulWidget {
   final String storyId;
@@ -31,8 +33,6 @@ class _StoryEditFormState extends State<StoryEditForm> {
   late final TextEditingController _summaryController;
   late final TextEditingController _textController;
   late final TextEditingController _imageUrlController;
-  late final TextEditingController _latitudeController;
-  late final TextEditingController _longitudeController;
   bool _isUpdating = false;
   File? _selectedImage;
   bool _isUploadingImage = false;
@@ -41,19 +41,15 @@ class _StoryEditFormState extends State<StoryEditForm> {
   @override
   void initState() {
     super.initState();
-    final titleText = (widget.story['title'] as String? ?? '').trim();
+    final titleText = storyTitleCase(
+      (widget.story['title'] as String? ?? '').trim(),
+    );
     // Remove trailing newlines and whitespace from summary
     final summaryText = (widget.story['summary'] as String? ?? '').replaceAll(RegExp(r'\s+$'), '');
     _titleController = TextEditingController(text: titleText);
     _summaryController = TextEditingController(text: summaryText);
     _textController = TextEditingController(text: widget.story['text'] as String? ?? '');
     _imageUrlController = TextEditingController(text: widget.story['image_url'] as String? ?? '');
-    _latitudeController = TextEditingController(
-      text: (widget.story['latitude'] as num? ?? 0.0).toString(),
-    );
-    _longitudeController = TextEditingController(
-      text: (widget.story['longitude'] as num? ?? 0.0).toString(),
-    );
     final existingColor = (widget.story['route_color'] as String?)?.trim();
     _routeColor = (existingColor != null && existingColor.isNotEmpty)
         ? existingColor.toUpperCase()
@@ -66,8 +62,6 @@ class _StoryEditFormState extends State<StoryEditForm> {
     _summaryController.dispose();
     _textController.dispose();
     _imageUrlController.dispose();
-    _latitudeController.dispose();
-    _longitudeController.dispose();
     super.dispose();
   }
 
@@ -81,9 +75,6 @@ class _StoryEditFormState extends State<StoryEditForm> {
     });
 
     try {
-      final latitude = double.tryParse(_latitudeController.text.trim()) ?? 0.0;
-      final longitude = double.tryParse(_longitudeController.text.trim()) ?? 0.0;
-
       // Upload image if selected, otherwise use URL if provided
       String? imageUrl;
       if (_selectedImage != null) {
@@ -115,15 +106,13 @@ class _StoryEditFormState extends State<StoryEditForm> {
 
       final updatedStory = await _apiService.updateStory(
         storyId: widget.storyId,
-        title: _titleController.text.trim(),
+        title: storyTitleCase(_titleController.text.trim()),
         summary: _summaryController.text.trim().isEmpty
             ? null
             : _summaryController.text.trim(),
         text: _textController.text.trim().isEmpty
             ? null
             : _textController.text.trim(),
-        latitude: latitude,
-        longitude: longitude,
         imageUrl: imageUrl,
         routeColor: _routeColor,
       );
@@ -313,6 +302,8 @@ class _StoryEditFormState extends State<StoryEditForm> {
                     // Title field with better styling
                     TextFormField(
                       controller: _titleController,
+                      textCapitalization: TextCapitalization.words,
+                      inputFormatters: const [StoryTitleCaseFormatter()],
                       style: TextStyle(
                         fontSize: 32,
                         fontWeight: FontWeight.bold,
@@ -448,77 +439,9 @@ class _StoryEditFormState extends State<StoryEditForm> {
                       },
                     ),
                     const SizedBox(height: 22),
-                    Text(
-                      'Route color',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        for (final hex in _routeColorPalette)
-                          _ColorSwatch(
-                            hex: hex,
-                            selected: _routeColor == hex,
-                            onTap: () => setState(() => _routeColor = hex),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
-                    // Location fields
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _latitudeController,
-                            decoration: InputDecoration(
-                              labelText: 'Latitude',
-                              hintText: '0.0',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            keyboardType: TextInputType.numberWithOptions(decimal: true),
-                            validator: (value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Required';
-                              }
-                              if (double.tryParse(value.trim()) == null) {
-                                return 'Invalid number';
-                              }
-                              return null;
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _longitudeController,
-                            decoration: InputDecoration(
-                              labelText: 'Longitude',
-                              hintText: '0.0',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            keyboardType: TextInputType.numberWithOptions(decimal: true),
-                            validator: (value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Required';
-                              }
-                              if (double.tryParse(value.trim()) == null) {
-                                return 'Invalid number';
-                              }
-                              return null;
-                            },
-                          ),
-                        ),
-                      ],
+                    StoryRouteColorPicker(
+                      value: _routeColor,
+                      onChanged: (hex) => setState(() => _routeColor = hex),
                     ),
                     const SizedBox(height: 22),
                     // Summary field with better styling
@@ -631,54 +554,4 @@ class _StoryEditFormState extends State<StoryEditForm> {
   }
 }
 
-const _routeColorPalette = [
-  RideLineStyle.defaultColorHex,
-  '#C45C26',
-  '#3D5A80',
-  '#9B2226',
-  '#6D597A',
-  '#1D3557',
-  '#2A9D8F',
-  '#BC6C25',
-];
-
-class _ColorSwatch extends StatelessWidget {
-  const _ColorSwatch({
-    required this.hex,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String hex;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = _colorFromHex(hex);
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: selected
-                ? Theme.of(context).colorScheme.onSurface
-                : Colors.black26,
-            width: selected ? 3 : 1,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-Color _colorFromHex(String hex) {
-  final raw = hex.replaceFirst('#', '');
-  return Color(int.parse('FF$raw', radix: 16));
-}
 
