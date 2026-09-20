@@ -1,58 +1,80 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:cycle_travels/features/stories/story_drawer_header.dart';
+import 'package:cycle_travels/features/stories/story_hero_layout.dart';
 
 void main() {
-  testWidgets('shows story title, date and author, with owner action badge',
-      (tester) async {
-    var dismissed = false;
+  testWidgets('banner shows title and subtitle on the image', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
+      const MaterialApp(
         home: Scaffold(
-          body: StoryDrawerHeader(
+          body: StoryBannerImage(
+            height: 180,
             title: 'Alps By Bike',
-            timeUpdated: '2026-09-20T10:00:00',
-            authorName: 'Desire',
-            showOwnerActions: true,
-            isDeleting: false,
-            onEdit: () {},
-            onDelete: () {},
-            onDismiss: () => dismissed = true,
+            subtitle: '248 km · Jul - Aug 2023',
           ),
         ),
       ),
     );
 
-    expect(find.text('Story'), findsNothing);
     expect(find.text('Alps By Bike'), findsOneWidget);
-    expect(find.text('Sep 20, 2026 • Desire'), findsOneWidget);
-    expect(find.byTooltip('Edit story'), findsOneWidget);
-    expect(find.byTooltip('Delete story'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Close'));
-    expect(dismissed, isTrue);
+    expect(find.text('248 km · Jul - Aug 2023'), findsOneWidget);
+    expect(find.text('Story'), findsNothing);
+    expect(find.byTooltip('Close'), findsNothing);
+    expect(find.byTooltip('Edit story'), findsNothing);
   });
 
-  testWidgets('hides edit and delete when not the author', (tester) async {
+  testWidgets('long press reveals owner edit and delete on the image', (
+    tester,
+  ) async {
+    var edited = false;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: StoryDrawerHeader(
+          body: StoryBannerImage(
+            height: 180,
             title: 'Alps By Bike',
-            authorName: 'Desire',
-            showOwnerActions: false,
-            isDeleting: false,
-            onEdit: () {},
+            showOwnerActions: true,
+            onEdit: () => edited = true,
             onDelete: () {},
-            onDismiss: () {},
           ),
         ),
       ),
     );
 
+    expect(find.byTooltip('Edit story'), findsOneWidget);
+    expect(
+      tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
+      0,
+    );
+
+    await tester.longPress(find.text('Alps By Bike'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
+      1,
+    );
+    await tester.tap(find.byTooltip('Edit story'));
+    expect(edited, isTrue);
+  });
+
+  testWidgets('long press does nothing when not the author', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: StoryBannerImage(
+            height: 180,
+            title: 'Alps By Bike',
+            showOwnerActions: false,
+          ),
+        ),
+      ),
+    );
+
+    await tester.longPress(find.text('Alps By Bike'));
+    await tester.pumpAndSettle();
     expect(find.byTooltip('Edit story'), findsNothing);
     expect(find.byTooltip('Delete story'), findsNothing);
-    expect(find.byTooltip('Close'), findsOneWidget);
   });
 }
