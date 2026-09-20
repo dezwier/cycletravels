@@ -20,6 +20,7 @@ Future<void> showStoryDrawer(
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    enableDrag: false,
     backgroundColor: Colors.transparent,
     builder: (context) => StoryDetailPage(
       storyId: storyId,
@@ -446,10 +447,10 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                       return RideListTile(
                         item: item,
                         showStory: false,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 6,
-                        ),
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        cardColor: cardColor,
+                        textColor: textColor,
+                        textSecondaryColor: textSecondaryColor,
                         onView: () => _openRide(item),
                       );
                     },

@@ -37,15 +37,11 @@ class StoryCard extends StatelessWidget {
         }
         final storyId = story['id'] as String?;
         if (storyId == null) return;
-        showModalBottomSheet(
-          context: context,
-          isScrollControlled: true,
-          backgroundColor: Colors.transparent,
-          builder: (context) => StoryDetailPage(
-            storyId: storyId,
-            initialStoryData: story,
-            onDeleted: onDeleted,
-          ),
+        showStoryDrawer(
+          context,
+          storyId: storyId,
+          initialStoryData: story,
+          onDeleted: onDeleted,
         );
       },
       title: story['title'] as String? ?? 'Untitled',

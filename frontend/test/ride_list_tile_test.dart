@@ -73,4 +73,26 @@ void main() {
     await tester.tap(find.byType(Checkbox));
     expect(selected, isTrue);
   });
+
+  testWidgets('themed story tiles use a stats-style card', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RideListTile(
+            item: ActivityListItem(
+              ride: const MapRideInfo(id: 'ride-1', name: 'Canal ride'),
+            ),
+            onView: () {},
+            cardColor: Colors.grey.shade100,
+            textColor: Colors.black87,
+            textSecondaryColor: Colors.black54,
+          ),
+        ),
+      ),
+    );
+
+    final card = tester.widget<Card>(find.byType(Card));
+    expect(card.color, Colors.grey.shade100);
+    expect(card.elevation, 2);
+  });
 }

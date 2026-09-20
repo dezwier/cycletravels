@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../map/map_ride_info.dart';
+import '../../core/themes/app_theme.dart';
 import '../../theme/map_chrome_decorations.dart';
 import '../../theme/map_chrome_theme.dart';
+import '../map/map_ride_info.dart';
 import 'ride_route_preview.dart';
 import 'ride_title_line.dart';
 
@@ -80,6 +81,9 @@ class RideListTile extends StatelessWidget {
     this.showStory = true,
     this.onStoryTap,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+    this.cardColor,
+    this.textColor,
+    this.textSecondaryColor,
   });
 
   final ActivityListItem item;
@@ -89,6 +93,9 @@ class RideListTile extends StatelessWidget {
   final bool showStory;
   final VoidCallback? onStoryTap;
   final EdgeInsetsGeometry padding;
+  final Color? cardColor;
+  final Color? textColor;
+  final Color? textSecondaryColor;
 
   @override
   Widget build(BuildContext context) {
@@ -102,135 +109,148 @@ class RideListTile extends StatelessWidget {
       if (ride.durationLabel != null) ride.durationLabel!,
       if (ride.elevationLabel != null) ride.elevationLabel!,
     ];
-    return Padding(
-      padding: padding,
-      child: DecoratedBox(
-        decoration: MapChromeDecorations.parchmentPanel(
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 12, 8, 10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                if (onToggleSelect != null)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: SizedBox(
-                      width: 28,
-                      height: 28,
-                      child: Checkbox(
-                        value: selected,
-                        onChanged: (_) => onToggleSelect?.call(),
-                        side: BorderSide(
-                          color: MapChromeTheme.brownText.withValues(
-                            alpha: 0.32,
-                          ),
-                          width: 1.4,
-                        ),
-                        fillColor: WidgetStateProperty.resolveWith(
-                          (states) {
-                            if (states.contains(WidgetState.selected)) {
-                              return MapChromeTheme.leather.withValues(
-                                alpha: 0.45,
-                              );
-                            }
-                            return Colors.transparent;
-                          },
-                        ),
-                        checkColor: MapChromeTheme.parchment,
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize:
-                            MaterialTapTargetSize.shrinkWrap,
-                      ),
+    final titleColor = textColor ?? MapChromeTheme.brownText;
+    final metaColor =
+        textSecondaryColor ?? MapChromeTheme.brownText.withValues(alpha: 0.7);
+    final statsColor = textColor != null
+        ? AppTheme.darkGreen
+        : MapChromeTheme.leather;
+    final inner = Padding(
+      padding: const EdgeInsets.fromLTRB(10, 12, 8, 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (onToggleSelect != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: SizedBox(
+                width: 28,
+                height: 28,
+                child: Checkbox(
+                  value: selected,
+                  onChanged: (_) => onToggleSelect?.call(),
+                  side: BorderSide(
+                    color: MapChromeTheme.brownText.withValues(
+                      alpha: 0.32,
+                    ),
+                    width: 1.4,
+                  ),
+                  fillColor: WidgetStateProperty.resolveWith(
+                    (states) {
+                      if (states.contains(WidgetState.selected)) {
+                        return MapChromeTheme.leather.withValues(
+                          alpha: 0.45,
+                        );
+                      }
+                      return Colors.transparent;
+                    },
+                  ),
+                  checkColor: MapChromeTheme.parchment,
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ),
+          Expanded(
+            child: InkWell(
+              onTap: onView,
+              borderRadius: BorderRadius.circular(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  RideTitleLine(
+                    title: ride.title,
+                    storyTitle: showStory && ride.hasCollection
+                        ? ride.storyTitle
+                        : null,
+                    onStoryTap: showStory && ride.hasCollection
+                        ? onStoryTap
+                        : null,
+                    titleStyle: TextStyle(
+                      color: titleColor,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      height: 1.2,
                     ),
                   ),
-                Expanded(
-                  child: InkWell(
-                    onTap: onView,
-                    borderRadius: BorderRadius.circular(10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        RideTitleLine(
-                          title: ride.title,
-                          storyTitle: showStory && ride.hasCollection
-                              ? ride.storyTitle
-                              : null,
-                          onStoryTap: showStory && ride.hasCollection
-                              ? onStoryTap
-                              : null,
-                          titleStyle: const TextStyle(
-                            color: MapChromeTheme.brownText,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            height: 1.2,
-                          ),
-                        ),
-                        if (meta.isNotEmpty ||
-                            stats.isNotEmpty ||
-                            item.preview.length >= 2)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
+                  if (meta.isNotEmpty ||
+                      stats.isNotEmpty ||
+                      item.preview.length >= 2)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      if (meta.isNotEmpty)
-                                        Text(
-                                          meta.join(' · '),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: MapChromeTheme.brownText
-                                                .withValues(alpha: 0.7),
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                        ),
-                                      if (stats.isNotEmpty) ...[
-                                        if (meta.isNotEmpty)
-                                          const SizedBox(height: 6),
-                                        Text(
-                                          stats.join('  ·  '),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: MapChromeTheme.leather,
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                                if (item.preview.length >= 2)
-                                  Padding(
-                                    padding: const EdgeInsets.only(left: 8),
-                                    child: RideRoutePreview(
-                                      points: item.preview,
-                                      colorHex: item.routeColor,
+                                if (meta.isNotEmpty)
+                                  Text(
+                                    meta.join(' · '),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: metaColor,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
                                     ),
                                   ),
+                                if (stats.isNotEmpty) ...[
+                                  if (meta.isNotEmpty) const SizedBox(height: 6),
+                                  Text(
+                                    stats.join('  ·  '),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: statsColor,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
-                      ],
+                          if (item.preview.length >= 2)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 8),
+                              child: RideRoutePreview(
+                                points: item.preview,
+                                colorHex: item.routeColor,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
+        ],
       ),
+    );
+    return Padding(
+      padding: padding,
+      child: cardColor != null
+          ? Card(
+              elevation: 2,
+              margin: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              color: cardColor,
+              child: inner,
+            )
+          : DecoratedBox(
+              decoration: MapChromeDecorations.parchmentPanel(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: inner,
+              ),
+            ),
     );
   }
 }
