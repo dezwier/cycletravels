@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/config/map_config.dart';
 import '../map/ride_line_style.dart';
 import '../stories/story_route_color_picker.dart';
 
@@ -86,6 +88,22 @@ class RoutePreviewBounds {
   int get hashCode => Object.hash(minLng, minLat, maxLng, maxLat);
 }
 
+String? routePreviewStaticMapUrl({
+  required RoutePreviewBounds bounds,
+  required int width,
+  required int height,
+  required Brightness brightness,
+}) {
+  final token = MapConfig.mapboxAccessToken;
+  if (token.isEmpty) return null;
+  final w = width.clamp(1, 1280);
+  final h = height.clamp(1, 1280);
+  final style = brightness == Brightness.dark ? 'dark-v11' : 'light-v11';
+  return 'https://api.mapbox.com/styles/v1/mapbox/$style/static/'
+      '${bounds.mapboxBbox}/${w}x$h@2x'
+      '?access_token=$token&attribution=false&logo=false';
+}
+
 /// Bare polyline sketch for ride list rows and story cards — no map tiles.
 class RideRoutePreview extends StatelessWidget {
   const RideRoutePreview({
@@ -130,6 +148,80 @@ class RideRoutePreview extends StatelessWidget {
           color: color,
           mercator: mercator,
           bounds: bounds,
+        ),
+      ),
+    );
+  }
+}
+
+/// Static map plus contour for ride list rows, faded into the card on the left.
+class RideRouteMiniMap extends StatelessWidget {
+  const RideRouteMiniMap({super.key, this.points = const [], this.colorHex});
+
+  final List<List<double>> points;
+  final String? colorHex;
+
+  static const double width = 92;
+  static const double height = 62;
+
+  @override
+  Widget build(BuildContext context) {
+    if (points.length < 2) return const SizedBox.shrink();
+    final polylines = [points];
+    final bounds = RoutePreviewBounds.fromPolylines(
+      polylines,
+      padFraction: 0.28,
+    );
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final url = bounds == null
+        ? null
+        : routePreviewStaticMapUrl(
+            bounds: bounds,
+            width: width.round(),
+            height: height.round(),
+            brightness: isDark ? Brightness.dark : Brightness.light,
+          );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (rect) {
+            return const LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [
+                Color(0x00FFFFFF),
+                Color(0x88FFFFFF),
+                Color(0xFFFFFFFF),
+                Color(0xFFFFFFFF),
+              ],
+              stops: [0.0, 0.18, 0.42, 1.0],
+            ).createShader(rect);
+          },
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (url != null)
+                CachedNetworkImage(
+                  imageUrl: url,
+                  fit: BoxFit.fill,
+                  fadeInDuration: Duration.zero,
+                  errorWidget: (context, url, error) => const SizedBox.shrink(),
+                  placeholder: (context, url) => const SizedBox.shrink(),
+                ),
+              RideRoutePreview(
+                points: points,
+                colorHex: colorHex,
+                paintWidth: width,
+                paintHeight: height,
+                mercator: true,
+                bounds: bounds,
+              ),
+            ],
+          ),
         ),
       ),
     );

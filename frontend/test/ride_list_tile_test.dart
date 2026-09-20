@@ -27,8 +27,9 @@ void main() {
     ]);
   });
 
-  testWidgets('tapping the card views the ride; checkbox still selects',
-      (tester) async {
+  testWidgets('tapping the card views the ride; checkbox still selects', (
+    tester,
+  ) async {
     var viewed = false;
     var selected = false;
     await tester.pumpWidget(
@@ -59,6 +60,7 @@ void main() {
     expect(find.byTooltip('View'), findsNothing);
     expect(find.byType(Checkbox), findsOneWidget);
     expect(find.byType(RideRoutePreview), findsOneWidget);
+    expect(find.byType(RideRouteMiniMap), findsOneWidget);
     expect(find.text('Alps By Bike'), findsOneWidget);
 
     final title = tester.getCenter(find.text('Canal ride'));
