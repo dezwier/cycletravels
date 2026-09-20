@@ -167,26 +167,31 @@ class RideRouteMiniMap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (points.length < 2) return const SizedBox.shrink();
-    final polylines = [points];
-    final bounds = RoutePreviewBounds.fromPolylines(
-      polylines,
-      padFraction: 0.28,
-    );
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final url = bounds == null
-        ? null
-        : routePreviewStaticMapUrl(
-            bounds: bounds,
-            width: width.round(),
-            height: height.round(),
-            brightness: isDark ? Brightness.dark : Brightness.light,
-          );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
-      child: SizedBox(
-        width: width,
-        height: height,
-        child: ShaderMask(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final paneWidth =
+            constraints.maxWidth.isFinite && constraints.maxWidth > 0
+            ? constraints.maxWidth
+            : width;
+        final paneHeight =
+            constraints.maxHeight.isFinite && constraints.maxHeight > 0
+            ? constraints.maxHeight
+            : height;
+        final polylines = [points];
+        final bounds = RoutePreviewBounds.fromPolylines(
+          polylines,
+          padFraction: 0.28,
+        );
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final url = bounds == null
+            ? null
+            : routePreviewStaticMapUrl(
+                bounds: bounds,
+                width: paneWidth.round().clamp(1, 1280),
+                height: paneHeight.round().clamp(1, 1280),
+                brightness: isDark ? Brightness.dark : Brightness.light,
+              );
+        return ShaderMask(
           blendMode: BlendMode.dstIn,
           shaderCallback: (rect) {
             return const LinearGradient(
@@ -215,15 +220,15 @@ class RideRouteMiniMap extends StatelessWidget {
               RideRoutePreview(
                 points: points,
                 colorHex: colorHex,
-                paintWidth: width,
-                paintHeight: height,
+                paintWidth: paneWidth,
+                paintHeight: paneHeight,
                 mercator: true,
                 bounds: bounds,
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

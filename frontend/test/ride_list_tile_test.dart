@@ -65,10 +65,15 @@ void main() {
 
     final title = tester.getCenter(find.text('Canal ride'));
     final preview = tester.getCenter(find.byType(RideRoutePreview));
-    expect(preview.dy, greaterThan(title.dy));
     expect(preview.dx, greaterThan(title.dx));
 
-    await tester.tap(find.byType(RideRoutePreview));
+    final tileRect = tester.getRect(find.byType(RideListTile));
+    final mapRect = tester.getRect(find.byType(RideRouteMiniMap));
+    expect(mapRect.right, closeTo(tileRect.right - 16, 1.5));
+    expect(mapRect.top, closeTo(tileRect.top + 6, 1.5));
+    expect(mapRect.bottom, closeTo(tileRect.bottom - 6, 1.5));
+
+    await tester.tap(find.text('Canal ride'));
     expect(viewed, isTrue);
     expect(selected, isFalse);
 

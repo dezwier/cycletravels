@@ -115,67 +115,80 @@ class RideListTile extends StatelessWidget {
     final statsColor = textColor != null
         ? AppTheme.darkGreen
         : MapChromeTheme.leather;
-    final inner = Padding(
-      padding: const EdgeInsets.fromLTRB(10, 12, 8, 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (onToggleSelect != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: SizedBox(
-                width: 28,
-                height: 28,
-                child: Checkbox(
-                  value: selected,
-                  onChanged: (_) => onToggleSelect?.call(),
-                  side: BorderSide(
-                    color: MapChromeTheme.brownText.withValues(alpha: 0.32),
-                    width: 1.4,
-                  ),
-                  fillColor: WidgetStateProperty.resolveWith((states) {
-                    if (states.contains(WidgetState.selected)) {
-                      return MapChromeTheme.leather.withValues(alpha: 0.45);
-                    }
-                    return Colors.transparent;
-                  }),
-                  checkColor: MapChromeTheme.parchment,
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    final inner = Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onView,
+        child: Stack(
+          children: [
+            if (item.preview.length >= 2)
+              Positioned(
+                top: 0,
+                right: 0,
+                bottom: 0,
+                width: 132,
+                child: RideRouteMiniMap(
+                  points: item.preview,
+                  colorHex: item.routeColor,
                 ),
               ),
-            ),
-          Expanded(
-            child: InkWell(
-              onTap: onView,
-              borderRadius: BorderRadius.circular(10),
-              child: Column(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 12, 12, 10),
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  RideTitleLine(
-                    title: ride.title,
-                    storyTitle: showStory && ride.hasCollection
-                        ? ride.storyTitle
-                        : null,
-                    onStoryTap: showStory && ride.hasCollection
-                        ? onStoryTap
-                        : null,
-                    titleStyle: TextStyle(
-                      color: titleColor,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      height: 1.2,
-                    ),
-                  ),
-                  if (meta.isNotEmpty ||
-                      stats.isNotEmpty ||
-                      item.preview.length >= 2)
+                  if (onToggleSelect != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Expanded(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: SizedBox(
+                        width: 28,
+                        height: 28,
+                        child: Checkbox(
+                          value: selected,
+                          onChanged: (_) => onToggleSelect?.call(),
+                          side: BorderSide(
+                            color: MapChromeTheme.brownText.withValues(
+                              alpha: 0.32,
+                            ),
+                            width: 1.4,
+                          ),
+                          fillColor: WidgetStateProperty.resolveWith((states) {
+                            if (states.contains(WidgetState.selected)) {
+                              return MapChromeTheme.leather.withValues(
+                                alpha: 0.45,
+                              );
+                            }
+                            return Colors.transparent;
+                          }),
+                          checkColor: MapChromeTheme.parchment,
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        RideTitleLine(
+                          title: ride.title,
+                          storyTitle: showStory && ride.hasCollection
+                              ? ride.storyTitle
+                              : null,
+                          onStoryTap: showStory && ride.hasCollection
+                              ? onStoryTap
+                              : null,
+                          titleStyle: TextStyle(
+                            color: titleColor,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            height: 1.2,
+                          ),
+                        ),
+                        if (meta.isNotEmpty || stats.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -207,22 +220,14 @@ class RideListTile extends StatelessWidget {
                               ],
                             ),
                           ),
-                          if (item.preview.length >= 2)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 8),
-                              child: RideRouteMiniMap(
-                                points: item.preview,
-                                colorHex: item.routeColor,
-                              ),
-                            ),
-                        ],
-                      ),
+                      ],
                     ),
+                  ),
                 ],
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
     return Padding(
@@ -231,6 +236,7 @@ class RideListTile extends StatelessWidget {
           ? Card(
               elevation: 2,
               margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
               ),
@@ -241,7 +247,10 @@ class RideListTile extends StatelessWidget {
               decoration: MapChromeDecorations.parchmentPanel(
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Material(type: MaterialType.transparency, child: inner),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Material(type: MaterialType.transparency, child: inner),
+              ),
             ),
     );
   }
