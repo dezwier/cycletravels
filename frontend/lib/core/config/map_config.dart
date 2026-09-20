@@ -9,7 +9,7 @@ class MapConfig {
   /// Street-level zoom when centering on the user from a far-out view.
   static const double locationZoom = 15.0;
 
-  /// Default to Belgium / Netherlands.
+  /// Fallback when the user's location is unavailable. Belgium / Netherlands.
   static const double initialLat = 51.0;
   static const double initialLng = 4.0;
 

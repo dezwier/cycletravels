@@ -43,10 +43,10 @@ class MapScreenState extends State<MapScreen> {
   Timer? _filterDebounce;
   int _heardFilterGeneration = -1;
 
-  double _zoomLevel = MapConfig.initialZoom;
   bool _styleReady = false;
   Brightness? _appliedBrightness;
   bool _centeringLocation = false;
+  late final Future<LocationFix?> _startupFix;
   ViewportState _viewport = CameraViewportState(
     center: Point(
       coordinates: Position(MapConfig.initialLng, MapConfig.initialLat),
@@ -61,6 +61,15 @@ class MapScreenState extends State<MapScreen> {
     RideMapRefresh.tick.addListener(_onRidesChanged);
     _filters.addListener(_onFilterChanged);
     unawaited(_filters.ensureLoaded());
+    _startupFix = _loadStartupFix();
+  }
+
+  Future<LocationFix?> _loadStartupFix() async {
+    try {
+      return await LocationHelper.currentFix();
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
@@ -166,10 +175,6 @@ class MapScreenState extends State<MapScreen> {
         MapConfig.maxZoom,
         null,
       );
-      final zoom = camera.zoom;
-      if (zoom != null) {
-        setState(() => _zoomLevel = MapConfig.clampZoom(zoom));
-      }
       await map.flyTo(camera, MapAnimationOptions(duration: 600));
     } catch (_) {}
   }
@@ -213,6 +218,22 @@ class MapScreenState extends State<MapScreen> {
     if (mounted) {
       setState(() => _viewport = const IdleViewportState());
     }
+    try {
+      final fix = await _startupFix;
+      await map.setCamera(
+        CameraOptions(
+          center: Point(
+            coordinates: Position(
+              fix?.longitude ?? MapConfig.initialLng,
+              fix?.latitude ?? MapConfig.initialLat,
+            ),
+          ),
+          zoom: MapConfig.initialZoom,
+          bearing: 0,
+          pitch: 0,
+        ),
+      );
+    } catch (_) {}
     await _applyGestureMode();
     try {
       await map.scaleBar.updateSettings(
@@ -291,21 +312,6 @@ class MapScreenState extends State<MapScreen> {
     }
   }
 
-  void _onCameraChange(CameraChangedEventData data) {
-    final zoom = MapConfig.clampZoom(data.cameraState.zoom);
-    if ((zoom - _zoomLevel).abs() > 0.01) {
-      setState(() => _zoomLevel = zoom);
-    }
-  }
-
-  Future<void> _setZoom(double zoom) async {
-    final map = _map;
-    if (map == null) return;
-    final clamped = MapConfig.clampZoom(zoom);
-    setState(() => _zoomLevel = clamped);
-    await map.setCamera(CameraOptions(zoom: clamped));
-  }
-
   Future<void> _centerOnLocation() async {
     if (_centeringLocation) return;
     final map = _map;
@@ -314,10 +320,12 @@ class MapScreenState extends State<MapScreen> {
     try {
       final fix = await LocationHelper.currentFix();
       if (!mounted) return;
-      final zoom = _zoomLevel < MapConfig.locationZoom
+      final currentZoom = MapConfig.clampZoom(
+        (await map.getCameraState()).zoom,
+      );
+      final zoom = currentZoom < MapConfig.locationZoom
           ? MapConfig.locationZoom
-          : _zoomLevel;
-      setState(() => _zoomLevel = zoom);
+          : currentZoom;
       await map.flyTo(
         CameraOptions(
           center: Point(coordinates: Position(fix.longitude, fix.latitude)),
@@ -368,7 +376,6 @@ class MapScreenState extends State<MapScreen> {
           viewport: _viewport,
           onMapCreated: _onMapCreated,
           onStyleLoadedListener: _onStyleLoaded,
-          onCameraChangeListener: _onCameraChange,
         ),
         if (!_styleReady)
           const IgnorePointer(
@@ -394,8 +401,6 @@ class MapScreenState extends State<MapScreen> {
             listenable: _filters,
             builder: (context, _) {
               return MapControlButtons(
-                currentZoom: _zoomLevel,
-                onZoomChanged: _setZoom,
                 onCenterLocation: _centerOnLocation,
                 locationBusy: _centeringLocation,
                 filterActive: _filters.filter.hasActiveFilters,

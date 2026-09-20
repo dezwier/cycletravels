@@ -2,22 +2,17 @@ import 'package:flutter/material.dart';
 
 import '../../shell/map_chrome_insets.dart';
 import '../../widgets/chrome_fab.dart';
-import '../../widgets/zoom_slider.dart';
 
-/// Right-side zoom slider and location center FAB.
+/// Right-side location center FAB and optional ride filter.
 class MapControlButtons extends StatelessWidget {
   const MapControlButtons({
     super.key,
-    required this.currentZoom,
-    required this.onZoomChanged,
     required this.onCenterLocation,
     this.onFilter,
     this.filterActive = false,
     this.locationBusy = false,
   });
 
-  final double currentZoom;
-  final ValueChanged<double> onZoomChanged;
   final VoidCallback onCenterLocation;
   final VoidCallback? onFilter;
   final bool filterActive;
@@ -31,8 +26,6 @@ class MapControlButtons extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ZoomSlider(currentZoom: currentZoom, onZoomChanged: onZoomChanged),
-          const SizedBox(height: 8),
           ChromeFab(
             heroTag: 'map_location',
             tooltip: 'Center on my location',
