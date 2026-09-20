@@ -11,6 +11,8 @@ class MapRideInfo {
     this.distanceM,
     this.durationS,
     this.elevationM,
+    this.storyId,
+    this.storyTitle,
   });
 
   final String id;
@@ -21,6 +23,8 @@ class MapRideInfo {
   final double? distanceM;
   final int? durationS;
   final double? elevationM;
+  final String? storyId;
+  final String? storyTitle;
 
   factory MapRideInfo.fromProperties(Map<String, Object?> properties) {
     return MapRideInfo(
@@ -32,6 +36,8 @@ class MapRideInfo {
       distanceM: _asDouble(properties['distance_m']),
       durationS: _asInt(properties['duration_s']),
       elevationM: _asDouble(properties['elevation_m']),
+      storyId: _asString(properties['story_id']),
+      storyTitle: _asString(properties['story_title']),
     );
   }
 
@@ -39,6 +45,12 @@ class MapRideInfo {
     final trimmed = name?.trim() ?? '';
     if (trimmed.isNotEmpty) return trimmed;
     return 'Ride';
+  }
+
+  bool get hasCollection {
+    final id = storyId?.trim() ?? '';
+    final label = storyTitle?.trim() ?? '';
+    return id.isNotEmpty && label.isNotEmpty;
   }
 
   String? get dateLabel {

@@ -239,6 +239,7 @@ def test_list_item_includes_bbox():
     assert item["max_lng"] == 4.0
     assert "geometry" not in item
     assert item["story_id"] is None
+    assert item["story_title"] is None
     assert item["preview"] is None
     assert item["route_color"] is None
 
@@ -252,12 +253,13 @@ def test_list_item_includes_preview_and_story_color():
         }
     )
     row.story_id = story_id
-    row.story = SimpleNamespace(id=story_id, route_color="#E53935")
+    row.story = SimpleNamespace(id=story_id, route_color="#E53935", title="Alps By Bike")
     item = paginate_rows([row], ActivityListFilters())["items"][0]
     assert item["preview"][0] == [4.0, 51.0]
     assert item["preview"][-1] == [4.1, 51.1]
     assert item["route_color"] == "#E53935"
     assert item["story_id"] == str(story_id)
+    assert item["story_title"] == "Alps By Bike"
 
 
 def test_preview_downsamples_long_lines():

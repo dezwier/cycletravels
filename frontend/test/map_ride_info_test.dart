@@ -31,6 +31,19 @@ void main() {
     expect(ride.durationLabel, '2h 15m');
     expect(ride.elevationLabel, '380 m');
     expect(ride.statChips, ['42 km', '2h 15m', '380 m']);
+    expect(ride.hasCollection, isFalse);
+  });
+
+  test('parses assigned collection', () {
+    final ride = MapRideInfo.fromProperties({
+      'id': 'abc',
+      'name': 'Canal ride',
+      'story_id': 'story-1',
+      'story_title': 'Alps By Bike',
+    });
+    expect(ride.storyId, 'story-1');
+    expect(ride.storyTitle, 'Alps By Bike');
+    expect(ride.hasCollection, isTrue);
   });
 
   test('falls back when fields are missing', () {

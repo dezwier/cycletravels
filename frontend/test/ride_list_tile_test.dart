@@ -11,12 +11,16 @@ void main() {
       'id': 'ride-1',
       'name': 'Canal ride',
       'route_color': '#E53935',
+      'story_id': 'story-1',
+      'story_title': 'Alps By Bike',
       'preview': [
         [4.0, 51.0],
         [4.1, 51.1],
       ],
     });
     expect(item.routeColor, '#E53935');
+    expect(item.ride.storyTitle, 'Alps By Bike');
+    expect(item.ride.hasCollection, isTrue);
     expect(item.preview, [
       [4.0, 51.0],
       [4.1, 51.1],
@@ -32,7 +36,12 @@ void main() {
         home: Scaffold(
           body: RideListTile(
             item: ActivityListItem(
-              ride: const MapRideInfo(id: 'ride-1', name: 'Canal ride'),
+              ride: const MapRideInfo(
+                id: 'ride-1',
+                name: 'Canal ride',
+                storyId: 'story-1',
+                storyTitle: 'Alps By Bike',
+              ),
               routeColor: '#E53935',
               preview: const [
                 [4.0, 51.0],
@@ -50,8 +59,9 @@ void main() {
     expect(find.byTooltip('View'), findsNothing);
     expect(find.byType(Checkbox), findsOneWidget);
     expect(find.byType(RideRoutePreview), findsOneWidget);
+    expect(find.text('Alps By Bike'), findsOneWidget);
 
-    await tester.tap(find.text('Canal ride'));
+    await tester.tap(find.byType(RideRoutePreview));
     expect(viewed, isTrue);
     expect(selected, isFalse);
 

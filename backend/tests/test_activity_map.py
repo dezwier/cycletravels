@@ -70,10 +70,11 @@ def test_map_feature_keeps_full_geometry_and_created_at():
 def test_map_feature_includes_story_color_when_assigned():
     story_id = uuid4()
     row = _row(story_id=story_id)
-    row.story = SimpleNamespace(id=story_id, route_color="#C45C26")
+    row.story = SimpleNamespace(id=story_id, route_color="#C45C26", title="Alps By Bike")
     feature = activity_to_map_feature(row)
     assert feature["properties"]["story_id"] == str(story_id)
     assert feature["properties"]["route_color"] == "#C45C26"
+    assert feature["properties"]["story_title"] == "Alps By Bike"
 
 
 def test_feature_collection_includes_all_rows():
