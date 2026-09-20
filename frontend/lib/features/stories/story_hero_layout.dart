@@ -13,8 +13,7 @@ class StoryHeroSizes {
 class StoryHeroLayout {
   static const double landscapeRatio = 16 / 9;
   static const double minMapRatio = 0.75;
-  static const double mapEdgeInset = 8;
-  static const double statsEdgeInset = 16;
+  static const double cardEdgeInset = 16;
 
   static StoryHeroSizes sizes({
     required double width,

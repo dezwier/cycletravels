@@ -107,6 +107,9 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
             styleUri: MapboxStyles.STANDARD,
             gestureRecognizers: {
               Factory<ScaleGestureRecognizer>(() => ScaleGestureRecognizer()),
+              Factory<_TwoFingerEagerGestureRecognizer>(
+                () => _TwoFingerEagerGestureRecognizer(),
+              ),
             },
             onMapCreated: _onMapCreated,
             onStyleLoadedListener: (_) => unawaited(_onStyleLoaded()),
@@ -258,4 +261,39 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
       await map.setCamera(camera);
     } catch (_) {}
   }
+}
+
+/// Wins the gesture arena once two fingers are down so the map can pan/zoom
+/// without stealing one-finger scrolling from the parent list.
+class _TwoFingerEagerGestureRecognizer extends OneSequenceGestureRecognizer {
+  int _pointers = 0;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    startTrackingPointer(event.pointer, event.transform);
+    _pointers++;
+    if (_pointers >= 2) {
+      resolve(GestureDisposition.accepted);
+    }
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerUpEvent || event is PointerCancelEvent) {
+      stopTrackingPointer(event.pointer);
+    }
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    _pointers = 0;
+  }
+
+  @override
+  void rejectGesture(int pointer) {
+    stopTrackingPointer(pointer);
+  }
+
+  @override
+  String get debugDescription => 'two-finger-eager';
 }
