@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../map/map_ride_info.dart';
 import '../../theme/map_chrome_decorations.dart';
 import '../../theme/map_chrome_theme.dart';
-import '../stories/story_detail_page.dart';
 import 'ride_route_preview.dart';
 import 'ride_title_line.dart';
 
@@ -60,6 +59,17 @@ class ActivityListItem {
   }
 }
 
+/// Opens a ride on the main map from another surface (story drawer, etc.).
+class RideViewRequest {
+  static final ValueNotifier<int> tick = ValueNotifier(0);
+  static ActivityListItem? item;
+
+  static void show(ActivityListItem value) {
+    item = value;
+    tick.value++;
+  }
+}
+
 class RideListTile extends StatelessWidget {
   const RideListTile({
     super.key,
@@ -67,12 +77,18 @@ class RideListTile extends StatelessWidget {
     required this.onView,
     this.selected = false,
     this.onToggleSelect,
+    this.showStory = true,
+    this.onStoryTap,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
   });
 
   final ActivityListItem item;
   final VoidCallback onView;
   final bool selected;
   final VoidCallback? onToggleSelect;
+  final bool showStory;
+  final VoidCallback? onStoryTap;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +103,7 @@ class RideListTile extends StatelessWidget {
       if (ride.elevationLabel != null) ride.elevationLabel!,
     ];
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      padding: padding,
       child: DecoratedBox(
         decoration: MapChromeDecorations.parchmentPanel(
           borderRadius: BorderRadius.circular(14),
@@ -140,14 +156,11 @@ class RideListTile extends StatelessWidget {
                       children: [
                         RideTitleLine(
                           title: ride.title,
-                          storyTitle: ride.hasCollection
+                          storyTitle: showStory && ride.hasCollection
                               ? ride.storyTitle
                               : null,
-                          onStoryTap: ride.hasCollection
-                              ? () => showStoryDrawer(
-                                    context,
-                                    storyId: ride.storyId!,
-                                  )
+                          onStoryTap: showStory && ride.hasCollection
+                              ? onStoryTap
                               : null,
                           titleStyle: const TextStyle(
                             color: MapChromeTheme.brownText,

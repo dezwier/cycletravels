@@ -199,6 +199,49 @@ class StoryApiService extends BaseApiService {
     }
   }
 
+  Future<Map<String, dynamic>> listStoryActivities({
+    required String storyId,
+    int limit = 30,
+    String? cursor,
+  }) async {
+    try {
+      final params = <String, String>{
+        'limit': '$limit',
+        if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
+      };
+      final uri = Uri.parse(
+        '${BaseApiService.baseUrl}/stories/$storyId/activities',
+      ).replace(queryParameters: params);
+      final response = await http.get(
+        uri,
+        headers: {'Content-Type': 'application/json'},
+      );
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      throw handleError(response, 'load story rides');
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw handleNetworkError(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> storyStats(String storyId) async {
+    try {
+      final response = await http.get(
+        Uri.parse('${BaseApiService.baseUrl}/stories/$storyId/stats'),
+        headers: {'Content-Type': 'application/json'},
+      );
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      throw handleError(response, 'load story stats');
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw handleNetworkError(e);
+    }
+  }
+
   Future<Map<String, dynamic>> storyMapGeoJson(String storyId) async {
     try {
       final response = await http.get(

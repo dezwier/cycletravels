@@ -15,6 +15,7 @@ import 'ride_selection.dart';
 import 'rides_filter.dart';
 import 'rides_filter_drawer.dart';
 import 'rides_filter_store.dart';
+import '../stories/story_detail_page.dart';
 import '../stories/story_picker_sheet.dart';
 
 class RidesPage extends StatefulWidget {
@@ -373,6 +374,12 @@ class RidesPageState extends State<RidesPage> {
                     selected: _selection.isSelected(item.ride.id),
                     onToggleSelect: () => _toggleSelect(item.ride.id),
                     onView: () => widget.onViewRide(item),
+                    onStoryTap: item.ride.hasCollection
+                        ? () => showStoryDrawer(
+                              context,
+                              storyId: item.ride.storyId!,
+                            )
+                        : null,
                   );
                 },
               ),

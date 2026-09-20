@@ -265,6 +265,22 @@ class ApiService {
     return _storyService.assignActivities(storyId: storyId, payload: payload);
   }
 
+  Future<Map<String, dynamic>> listStoryActivities({
+    required String storyId,
+    int limit = 30,
+    String? cursor,
+  }) {
+    return _storyService.listStoryActivities(
+      storyId: storyId,
+      limit: limit,
+      cursor: cursor,
+    );
+  }
+
+  Future<Map<String, dynamic>> storyStats(String storyId) {
+    return _storyService.storyStats(storyId);
+  }
+
   Future<Map<String, dynamic>> storyMapGeoJson(String storyId) {
     return _storyService.storyMapGeoJson(storyId);
   }
