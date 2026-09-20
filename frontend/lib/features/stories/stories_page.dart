@@ -238,6 +238,8 @@ class StoriesPageState extends State<StoriesPage> {
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      FocusManager.instance.primaryFocus?.unfocus();
+    });
   }
 }

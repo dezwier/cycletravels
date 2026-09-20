@@ -50,6 +50,7 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
   }
 
   Future<void> _handlePublish() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -110,6 +111,7 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
       );
 
       if (mounted) {
+        FocusManager.instance.primaryFocus?.unfocus();
         widget.onSaved();
       }
     } catch (e) {
