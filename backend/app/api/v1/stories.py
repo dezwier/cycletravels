@@ -1,11 +1,32 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from app.core.dependencies import get_db
-from app.schemas.story import Story, StoryCreate, StoryUpdate, StoryWithAuthor, AuthorInfo
+from app.core.dependencies import get_current_profile, get_db
+from app.models.profile import Profile
+from app.schemas.story import (
+    Story,
+    StoryCreate,
+    StoryUpdate,
+    StoryWithAuthor,
+    StoryListResponse,
+    StoryActivitiesAssign,
+    StoryActivitiesAssignResult,
+)
 from app.schemas.story_profile import StoryProfileCreate
-from app.services.story import create_story, create_story_profile, get_story_with_author, get_all_stories_with_authors, update_story, delete_story
+from app.services.activity_map import feature_collection
+from app.services.story import (
+    assign_activities_to_story,
+    create_story,
+    create_story_profile,
+    get_story_with_author,
+    list_stories_with_authors,
+    story_map_rows,
+    story_to_with_author,
+    update_story,
+    delete_story,
+    DEFAULT_STORY_LIMIT,
+    MAX_STORY_LIMIT,
+)
 from uuid import UUID
-from typing import List
 
 router = APIRouter()
 
@@ -17,54 +38,34 @@ def create_story_endpoint(
     db: Session = Depends(get_db)
 ):
     """Create a new story and associate it with a profile"""
-    # Create the story
     created_story = create_story(db=db, story=story)
-    
-    # Create the story_profile association
+
     story_profile_create = StoryProfileCreate(
         story_id=created_story.id,
         profile_id=profile_id
     )
     create_story_profile(db=db, story_profile=story_profile_create)
-    
+
     return created_story
 
 
-@router.get("/stories", response_model=List[StoryWithAuthor])
+@router.get("/stories", response_model=StoryListResponse)
 def get_all_stories_endpoint(
-    db: Session = Depends(get_db)
+    limit: int = Query(DEFAULT_STORY_LIMIT, ge=1, le=MAX_STORY_LIMIT),
+    cursor: str | None = Query(None),
+    profile_id: UUID | None = Query(None),
+    db: Session = Depends(get_db),
 ):
-    """Get all stories with their authors (no authentication required)"""
-    stories = get_all_stories_with_authors(db=db)
-    
-    # Transform to StoryWithAuthor format
-    result = []
-    for story in stories:
-        author = None
-        # Get the first profile as author (since it's many-to-many, we take the first one)
-        if story.profiles and len(story.profiles) > 0:
-            profile = story.profiles[0].profile
-            author = AuthorInfo(
-                id=profile.id,
-                name=profile.user,
-                image_url=profile.image_url
-            )
-        
-        story_with_author = StoryWithAuthor(
-            id=story.id,
-            title=story.title,
-            summary=story.summary,
-            text=story.text,
-            latitude=story.latitude,
-            longitude=story.longitude,
-            route_id=story.route_id,
-            time_updated=story.time_updated,
-            image_url=story.image_url,
-            author=author
+    """Get stories with their authors (no authentication required)"""
+    try:
+        return list_stories_with_authors(
+            db,
+            limit=limit,
+            cursor=cursor,
+            profile_id=profile_id,
         )
-        result.append(story_with_author)
-    
-    return result
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.get("/stories/{story_id}", response_model=StoryWithAuthor)
@@ -76,29 +77,44 @@ def get_story_endpoint(
     story = get_story_with_author(db=db, story_id=story_id)
     if not story:
         raise HTTPException(status_code=404, detail="Story not found")
-    
-    # Transform to StoryWithAuthor format
-    author = None
-    if story.profiles and len(story.profiles) > 0:
-        profile = story.profiles[0].profile
-        author = AuthorInfo(
-            id=profile.id,
-            name=profile.user,
-            image_url=profile.image_url
+    return story_to_with_author(story)
+
+
+@router.get("/stories/{story_id}/map")
+def get_story_map_endpoint(
+    story_id: UUID,
+    db: Session = Depends(get_db),
+):
+    story = get_story_with_author(db=db, story_id=story_id)
+    if not story:
+        raise HTTPException(status_code=404, detail="Story not found")
+    return feature_collection(story_map_rows(db, story_id))
+
+
+@router.post(
+    "/stories/{story_id}/activities",
+    response_model=StoryActivitiesAssignResult,
+)
+def assign_story_activities_endpoint(
+    story_id: UUID,
+    payload: StoryActivitiesAssign,
+    profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
+):
+    try:
+        assigned = assign_activities_to_story(
+            db,
+            story_id=story_id,
+            profile_id=profile.id,
+            payload=payload,
         )
-    
-    return StoryWithAuthor(
-        id=story.id,
-        title=story.title,
-        summary=story.summary,
-        text=story.text,
-        latitude=story.latitude,
-        longitude=story.longitude,
-        route_id=story.route_id,
-        time_updated=story.time_updated,
-        image_url=story.image_url,
-        author=author
-    )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return StoryActivitiesAssignResult(assigned=assigned)
 
 
 @router.put("/stories/{story_id}", response_model=Story)
@@ -123,4 +139,3 @@ def delete_story_endpoint(
     if not delete_story(db=db, story_id=story_id):
         raise HTTPException(status_code=404, detail="Story not found")
     return None
-

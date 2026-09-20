@@ -109,6 +109,29 @@ def matches_filters(row: Any, filters: ActivityListFilters) -> bool:
     return True
 
 
+def activities_for_assign(
+    rows: Iterable[Any],
+    *,
+    select_all: bool,
+    activity_ids: list[UUID],
+    exclude_ids: list[UUID],
+    filters: ActivityListFilters,
+) -> list[Any]:
+    if select_all:
+        excluded = {str(item) for item in exclude_ids}
+        return [
+            row
+            for row in rows
+            if matches_filters(row, filters) and str(row.id) not in excluded
+        ]
+    wanted = {str(item) for item in activity_ids}
+    return [
+        row
+        for row in rows
+        if str(row.id) in wanted and getattr(row, "duplicate_of_id", None) is None
+    ]
+
+
 def recency_sort(rows: list[Any]) -> list[Any]:
     dated: list[Any] = []
     undated: list[Any] = []
@@ -166,6 +189,7 @@ def activity_to_list_item(row: Any) -> dict:
         "max_lat": getattr(row, "max_lat", None),
         "min_lng": getattr(row, "min_lng", None),
         "max_lng": getattr(row, "max_lng", None),
+        "story_id": str(row.story_id) if getattr(row, "story_id", None) else None,
     }
 
 
@@ -349,10 +373,15 @@ def map_activity_rows(
     *,
     after: Optional[datetime] = None,
 ) -> list[Any]:
+    from sqlalchemy.orm import joinedload
     from app.models.user_activity import UserActivity
 
-    q = apply_filters(_canonical_query(db, profile_id), filters).filter(
-        UserActivity.geometry_simplified.isnot(None),
+    q = (
+        apply_filters(_canonical_query(db, profile_id), filters)
+        .options(joinedload(UserActivity.story))
+        .filter(
+            UserActivity.geometry_simplified.isnot(None),
+        )
     )
     if after is not None:
         q = q.filter(UserActivity.created_at > naive_utc(after))

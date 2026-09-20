@@ -11,6 +11,7 @@ class OverlayChromeButton extends StatelessWidget {
     required this.label,
     this.heroTag,
     this.tooltip,
+    this.labelMaxLines = 1,
   });
 
   static const double buttonSize = 54;
@@ -24,6 +25,7 @@ class OverlayChromeButton extends StatelessWidget {
   final String label;
   final Object? heroTag;
   final String? tooltip;
+  final int labelMaxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -59,7 +61,7 @@ class OverlayChromeButton extends StatelessWidget {
     }
 
     return SizedBox(
-      width: totalWidth,
+      width: labelMaxLines > 1 ? buttonSize + 28 : totalWidth,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -67,11 +69,11 @@ class OverlayChromeButton extends StatelessWidget {
           dial,
           const SizedBox(height: _labelGap),
           SizedBox(
-            width: totalWidth,
-            height: _labelHeight,
+            width: labelMaxLines > 1 ? buttonSize + 28 : totalWidth,
+            height: labelMaxLines > 1 ? 24 : _labelHeight,
             child: Text(
               label.toUpperCase(),
-              maxLines: 1,
+              maxLines: labelMaxLines,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: const TextStyle(

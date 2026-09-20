@@ -167,6 +167,21 @@ class RidesFilter {
     };
   }
 
+  Map<String, dynamic> toAssignFilters() {
+    return {
+      if (name.trim().isNotEmpty) 'name': name.trim(),
+      if (startedAfter != null)
+        'started_after': startedAfter!.toUtc().toIso8601String(),
+      if (startedBefore != null)
+        'started_before': startedBefore!.toUtc().toIso8601String(),
+      if (minDistanceM != null) 'min_distance_m': minDistanceM,
+      if (maxDistanceM != null) 'max_distance_m': maxDistanceM,
+      if (minDurationS != null) 'min_duration_s': minDurationS,
+      if (maxDurationS != null) 'max_duration_s': maxDurationS,
+      if (sportTypes.isNotEmpty) 'sport_type': sportTypes.toList(),
+    };
+  }
+
   Map<String, dynamic> toJson() {
     return {
       'name': name,

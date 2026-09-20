@@ -12,10 +12,11 @@ class StoryApiService extends BaseApiService {
     String? imageUrl,
     required String profileId,
     String? routeId,
+    String? routeColor,
   }) async {
     try {
       final url = '${BaseApiService.baseUrl}/stories?profile_id=$profileId';
-      
+
       final Map<String, dynamic> body = {
         'title': title,
         'latitude': latitude,
@@ -25,13 +26,14 @@ class StoryApiService extends BaseApiService {
       if (text != null) body['text'] = text;
       if (imageUrl != null) body['image_url'] = imageUrl;
       if (routeId != null) body['route_id'] = routeId;
-      
+      if (routeColor != null) body['route_color'] = routeColor;
+
       final response = await http.post(
         Uri.parse(url),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode(body),
       );
-      
+
       if (response.statusCode == 201) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       } else {
@@ -43,41 +45,58 @@ class StoryApiService extends BaseApiService {
     }
   }
 
-  Future<List<Map<String, dynamic>>> getAllStories() async {
+  Future<Map<String, dynamic>> listStories({
+    int limit = 20,
+    String? cursor,
+    String? profileId,
+  }) async {
     try {
-      final url = '${BaseApiService.baseUrl}/stories';
-      
+      final params = <String, String>{
+        'limit': '$limit',
+        if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
+        if (profileId != null && profileId.isNotEmpty) 'profile_id': profileId,
+      };
+      final uri = Uri.parse(
+        '${BaseApiService.baseUrl}/stories',
+      ).replace(queryParameters: params);
       final response = await http.get(
-        Uri.parse(url),
+        uri,
         headers: {'Content-Type': 'application/json'},
       );
-      
       if (response.statusCode == 200) {
-        final List<dynamic> data = jsonDecode(response.body);
-        return data.map((item) => item as Map<String, dynamic>).toList();
-      } else {
-        try {
-          final error = jsonDecode(response.body);
-          throw Exception(error['detail'] ?? 'Failed to fetch stories');
-        } catch (_) {
-          throw Exception('Failed to fetch stories. Status: ${response.statusCode}');
-        }
+        return jsonDecode(response.body) as Map<String, dynamic>;
       }
+      throw handleError(response, 'fetch stories');
     } catch (e) {
       if (e is Exception) rethrow;
       throw handleNetworkError(e);
     }
   }
 
+  Future<List<Map<String, dynamic>>> getAllStories({String? profileId}) async {
+    final all = <Map<String, dynamic>>[];
+    String? cursor;
+    do {
+      final page = await listStories(limit: 50, cursor: cursor, profileId: profileId);
+      final items = (page['items'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      all.addAll(items);
+      cursor = page['next_cursor'] as String?;
+    } while (cursor != null && cursor.isNotEmpty);
+    return all;
+  }
+
   Future<Map<String, dynamic>> getStory(String storyId) async {
     try {
       final url = '${BaseApiService.baseUrl}/stories/$storyId';
-      
+
       final response = await http.get(
         Uri.parse(url),
         headers: {'Content-Type': 'application/json'},
       );
-      
+
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       } else {
@@ -103,28 +122,29 @@ class StoryApiService extends BaseApiService {
     double? longitude,
     String? imageUrl,
     String? routeId,
+    String? routeColor,
   }) async {
     try {
       final url = '${BaseApiService.baseUrl}/stories/$storyId';
-      
+
       final Map<String, dynamic> body = {};
       if (title != null) body['title'] = title;
       if (summary != null) body['summary'] = summary;
       if (text != null) body['text'] = text;
       if (latitude != null) body['latitude'] = latitude;
       if (longitude != null) body['longitude'] = longitude;
-      // Always include image_url if provided (send empty string to clear, null to keep unchanged)
       if (imageUrl != null) {
         body['image_url'] = imageUrl.trim().isEmpty ? null : imageUrl.trim();
       }
       if (routeId != null) body['route_id'] = routeId;
-      
+      if (routeColor != null) body['route_color'] = routeColor;
+
       final response = await http.put(
         Uri.parse(url),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode(body),
       );
-      
+
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       } else {
@@ -139,12 +159,12 @@ class StoryApiService extends BaseApiService {
   Future<void> deleteStory(String storyId) async {
     try {
       final url = '${BaseApiService.baseUrl}/stories/$storyId';
-      
+
       final response = await http.delete(
         Uri.parse(url),
         headers: {'Content-Type': 'application/json'},
       );
-      
+
       if (response.statusCode != 204) {
         try {
           final error = jsonDecode(response.body);
@@ -158,5 +178,40 @@ class StoryApiService extends BaseApiService {
       throw handleNetworkError(e);
     }
   }
-}
 
+  Future<Map<String, dynamic>> assignActivities({
+    required String storyId,
+    required Map<String, dynamic> payload,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse('${BaseApiService.baseUrl}/stories/$storyId/activities'),
+        headers: BaseApiService.jsonHeaders(),
+        body: jsonEncode(payload),
+      );
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      throw handleError(response, 'add rides to story');
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw handleNetworkError(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> storyMapGeoJson(String storyId) async {
+    try {
+      final response = await http.get(
+        Uri.parse('${BaseApiService.baseUrl}/stories/$storyId/map'),
+        headers: {'Content-Type': 'application/json'},
+      );
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      throw handleError(response, 'load story map');
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw handleNetworkError(e);
+    }
+  }
+}

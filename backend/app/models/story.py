@@ -23,10 +23,16 @@ class Story(Base):
     longitude = Column(Float, nullable=False)
     route_id = Column(UUID(as_uuid=True), ForeignKey("routes.id"), nullable=True)
     image_url = Column(String(500), nullable=True)
+    route_color = Column(String(7), nullable=True)
 
     # Many-to-many relationship with Profile
     profiles = relationship("StoryProfile", back_populates="story", cascade="all, delete-orphan")
     
     # Optional relationship with Route
     route = relationship("Route", backref="stories")
+    activities = relationship(
+        "UserActivity",
+        back_populates="story",
+        passive_deletes=True,
+    )
 

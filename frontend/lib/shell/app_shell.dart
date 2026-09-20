@@ -40,6 +40,7 @@ class _AppShellState extends State<AppShell> {
   bool _guidesOpen = false;
   bool _ridesOpen = false;
   bool _ridesMounted = false;
+  int _ridesSelectedCount = 0;
 
   int _profileRebuildKey = 0;
   Map<String, dynamic>? _hudProfile;
@@ -94,6 +95,11 @@ class _AppShellState extends State<AppShell> {
         setState(() => _hudProfile = null);
       }
     }
+  }
+
+  void _onRideSelectionCountChanged(int count) {
+    if (_ridesSelectedCount == count) return;
+    setState(() => _ridesSelectedCount = count);
   }
 
   void _closeOverlays() {
@@ -221,16 +227,27 @@ class _AppShellState extends State<AppShell> {
                       opaque: false,
                       onClose: _closeOverlays,
                       actions: [
-                        OverlayChromeButton(
-                          onPressed: () => _ridesKey.currentState?.upload(),
-                          icon: Icons.upload_rounded,
-                          label: 'Upload',
-                        ),
-                        OverlayChromeButton(
-                          onPressed: () => _ridesKey.currentState?.sync(),
-                          icon: Icons.sync_rounded,
-                          label: 'Sync',
-                        ),
+                        if (_ridesSelectedCount > 0)
+                          OverlayChromeButton(
+                            onPressed: () =>
+                                _ridesKey.currentState?.addToStory(),
+                            icon: Icons.auto_stories_rounded,
+                            label: 'Add to story',
+                            labelMaxLines: 2,
+                            tooltip: 'Add to story',
+                          )
+                        else ...[
+                          OverlayChromeButton(
+                            onPressed: () => _ridesKey.currentState?.upload(),
+                            icon: Icons.upload_rounded,
+                            label: 'Upload',
+                          ),
+                          OverlayChromeButton(
+                            onPressed: () => _ridesKey.currentState?.sync(),
+                            icon: Icons.sync_rounded,
+                            label: 'Sync',
+                          ),
+                        ],
                         OverlayChromeButton(
                           onPressed: () => _ridesKey.currentState?.openFilter(),
                           icon: Icons.filter_alt_rounded,
@@ -245,6 +262,7 @@ class _AppShellState extends State<AppShell> {
                       child: RidesPage(
                         key: _ridesKey,
                         onViewRide: _viewRide,
+                        onSelectionCountChanged: _onRideSelectionCountChanged,
                       ),
                     ),
                   ),

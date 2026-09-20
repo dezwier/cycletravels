@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
+import '../../shared/services/auth_service.dart';
+import '../map/ride_line_style.dart';
 
 class StoryEditForm extends StatefulWidget {
   final String storyId;
@@ -34,6 +36,7 @@ class _StoryEditFormState extends State<StoryEditForm> {
   bool _isUpdating = false;
   File? _selectedImage;
   bool _isUploadingImage = false;
+  late String _routeColor;
 
   @override
   void initState() {
@@ -51,6 +54,10 @@ class _StoryEditFormState extends State<StoryEditForm> {
     _longitudeController = TextEditingController(
       text: (widget.story['longitude'] as num? ?? 0.0).toString(),
     );
+    final existingColor = (widget.story['route_color'] as String?)?.trim();
+    _routeColor = (existingColor != null && existingColor.isNotEmpty)
+        ? existingColor.toUpperCase()
+        : RideLineStyle.defaultColorHex;
   }
 
   @override
@@ -118,7 +125,10 @@ class _StoryEditFormState extends State<StoryEditForm> {
         latitude: latitude,
         longitude: longitude,
         imageUrl: imageUrl,
+        routeColor: _routeColor,
       );
+
+      RideMapRefresh.notify();
 
       if (mounted) {
         widget.onSaved(updatedStory);
@@ -438,6 +448,28 @@ class _StoryEditFormState extends State<StoryEditForm> {
                       },
                     ),
                     const SizedBox(height: 22),
+                    Text(
+                      'Route color',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        for (final hex in _routeColorPalette)
+                          _ColorSwatch(
+                            hex: hex,
+                            selected: _routeColor == hex,
+                            onTap: () => setState(() => _routeColor = hex),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
                     // Location fields
                     Row(
                       children: [
@@ -597,5 +629,56 @@ class _StoryEditFormState extends State<StoryEditForm> {
       ),
     );
   }
+}
+
+const _routeColorPalette = [
+  RideLineStyle.defaultColorHex,
+  '#C45C26',
+  '#3D5A80',
+  '#9B2226',
+  '#6D597A',
+  '#1D3557',
+  '#2A9D8F',
+  '#BC6C25',
+];
+
+class _ColorSwatch extends StatelessWidget {
+  const _ColorSwatch({
+    required this.hex,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String hex;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _colorFromHex(hex);
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: selected
+                ? Theme.of(context).colorScheme.onSurface
+                : Colors.black26,
+            width: selected ? 3 : 1,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Color _colorFromHex(String hex) {
+  final raw = hex.replaceFirst('#', '');
+  return Color(int.parse('FF$raw', radix: 16));
 }
 

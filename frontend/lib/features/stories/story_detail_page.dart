@@ -6,6 +6,7 @@ import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import 'story_edit_form.dart';
+import 'story_route_map.dart';
 
 class StoryDetailPage extends StatefulWidget {
   final String storyId;
@@ -369,6 +370,11 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                                   ClipRRect(
                                     borderRadius: BorderRadius.circular(8),
                                     child: _buildStoryImage(_story!['image_url']),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  StoryRouteMap(
+                                    storyId: widget.storyId,
+                                    routeColor: _story!['route_color'] as String?,
                                   ),
                                   const SizedBox(height: 22),
                                   // Summary with better styling

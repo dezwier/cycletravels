@@ -1,13 +1,23 @@
+import importlib.util
+import sys
 from datetime import datetime, timezone
+from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
-from app.services.activity_map import (
-    activity_to_map_feature,
-    feature_collection,
-    isoformat_utc,
-    naive_utc,
+_SPEC = importlib.util.spec_from_file_location(
+    "activity_map_under_test",
+    Path(__file__).resolve().parents[1] / "app/services/activity_map.py",
 )
+activity_map = importlib.util.module_from_spec(_SPEC)
+sys.modules["activity_map_under_test"] = activity_map
+assert _SPEC.loader is not None
+_SPEC.loader.exec_module(activity_map)
+
+activity_to_map_feature = activity_map.activity_to_map_feature
+feature_collection = activity_map.feature_collection
+isoformat_utc = activity_map.isoformat_utc
+naive_utc = activity_map.naive_utc
 
 
 def _row(**overrides):
@@ -53,6 +63,17 @@ def test_map_feature_keeps_full_geometry_and_created_at():
     assert feature["properties"]["distance_m"] == 32000.0
     assert feature["properties"]["created_at"] == isoformat_utc(row.created_at)
     assert feature["properties"]["created_at"].endswith("Z")
+    assert "route_color" not in feature["properties"]
+    assert "story_id" not in feature["properties"]
+
+
+def test_map_feature_includes_story_color_when_assigned():
+    story_id = uuid4()
+    row = _row(story_id=story_id)
+    row.story = SimpleNamespace(id=story_id, route_color="#C45C26")
+    feature = activity_to_map_feature(row)
+    assert feature["properties"]["story_id"] == str(story_id)
+    assert feature["properties"]["route_color"] == "#C45C26"
 
 
 def test_feature_collection_includes_all_rows():

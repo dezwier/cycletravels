@@ -29,12 +29,47 @@ def _ensure_activity_country_code():
     logger.info("Added user_activity.country_code")
 
 
+def _ensure_story_activity_link():
+    inspector = inspect(engine)
+    tables = set(inspector.get_table_names())
+    if "stories" in tables:
+        story_columns = {column["name"] for column in inspector.get_columns("stories")}
+        if "route_color" not in story_columns:
+            with engine.begin() as connection:
+                connection.execute(text("ALTER TABLE stories ADD COLUMN route_color VARCHAR(7)"))
+            logger.info("Added stories.route_color")
+    if "user_activity" not in tables:
+        return
+    columns = {column["name"] for column in inspector.get_columns("user_activity")}
+    if "story_id" in columns:
+        return
+    with engine.begin() as connection:
+        if engine.dialect.name == "postgresql":
+            connection.execute(text("ALTER TABLE user_activity ADD COLUMN story_id UUID"))
+            connection.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_user_activity_story_id "
+                    "ON user_activity (story_id)"
+                )
+            )
+            connection.execute(
+                text(
+                    "ALTER TABLE user_activity ADD CONSTRAINT user_activity_story_id_fkey "
+                    "FOREIGN KEY (story_id) REFERENCES stories (id) ON DELETE SET NULL"
+                )
+            )
+        else:
+            connection.execute(text("ALTER TABLE user_activity ADD COLUMN story_id VARCHAR(36)"))
+    logger.info("Added user_activity.story_id")
+
+
 def init_db():
     """Create all database tables if they don't exist"""
     try:
         logger.info("Creating database tables...")
         Base.metadata.create_all(bind=engine)
         _ensure_activity_country_code()
+        _ensure_story_activity_link()
         logger.info("Database tables created successfully!")
     except Exception as e:
         logger.error(f"Error creating database tables: {e}")

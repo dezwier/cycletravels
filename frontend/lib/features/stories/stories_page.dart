@@ -16,41 +16,80 @@ class StoriesPage extends StatefulWidget {
 
 class StoriesPageState extends State<StoriesPage> {
   final ApiService _apiService = ApiService();
+  final ScrollController _scroll = ScrollController();
   bool _isLoadingStories = true;
-  List<Map<String, dynamic>> _stories = [];
+  bool _loadingMore = false;
+  final List<Map<String, dynamic>> _stories = [];
+  String? _nextCursor;
   String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
-    _loadStories();
+    _scroll.addListener(_onScroll);
+    _loadStories(reset: true);
   }
 
-  Future<void> _loadStories() async {
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients || _loadingMore || _nextCursor == null) return;
+    if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 420) {
+      _loadStories(reset: false);
+    }
+  }
+
+  Future<void> _loadStories({bool reset = true}) async {
+    if (!reset && (_loadingMore || _nextCursor == null)) return;
     setState(() {
-      _isLoadingStories = true;
-      _errorMessage = null;
+      if (reset) {
+        _isLoadingStories = true;
+        _errorMessage = null;
+      } else {
+        _loadingMore = true;
+      }
     });
 
     try {
-      final stories = await _apiService.getAllStories();
+      final page = await _apiService.listStories(
+        cursor: reset ? null : _nextCursor,
+      );
+      final items = (page['items'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      if (!mounted) return;
       setState(() {
-        _stories = stories;
+        if (reset) {
+          _stories
+            ..clear()
+            ..addAll(items);
+        } else {
+          _stories.addAll(items);
+        }
+        _nextCursor = page['next_cursor'] as String?;
         _isLoadingStories = false;
+        _loadingMore = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = e.toString();
         _isLoadingStories = false;
+        _loadingMore = false;
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return _isLoadingStories
+    return _isLoadingStories && _stories.isEmpty
         ? const Center(child: CircularProgressIndicator())
-        : _errorMessage != null
+        : _errorMessage != null && _stories.isEmpty
         ? Center(
                 child: Card(
                   child: Padding(
@@ -87,7 +126,7 @@ class StoriesPageState extends State<StoriesPage> {
                         ),
                         const SizedBox(height: 16),
                         ElevatedButton(
-                          onPressed: _loadStories,
+                          onPressed: () => _loadStories(reset: true),
                           child: const Text('Retry'),
                         ),
                       ],
@@ -125,8 +164,9 @@ class StoriesPageState extends State<StoriesPage> {
                 ),
               )
             : RefreshIndicator(
-                onRefresh: _loadStories,
+                onRefresh: () => _loadStories(reset: true),
                 child: GridView.builder(
+                  controller: _scroll,
                   padding: EdgeInsets.fromLTRB(
                     16,
                     16,
@@ -139,13 +179,22 @@ class StoriesPageState extends State<StoriesPage> {
                     mainAxisSpacing: 8,
                     childAspectRatio: MediaCardShell.catalogAspectRatio,
                   ),
-                  itemCount: _stories.length,
+                  itemCount: _stories.length + (_loadingMore ? 1 : 0),
                   itemBuilder: (context, index) {
+                    if (index >= _stories.length) {
+                      return const Center(
+                        child: SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      );
+                    }
                     final isDark =
                         Theme.of(context).brightness == Brightness.dark;
                     return StoryCard(
                       story: _stories[index],
-                      onDeleted: _loadStories,
+                      onDeleted: () => _loadStories(reset: true),
                       cardColor: isDark ? Colors.grey[900]! : Colors.grey[100]!,
                     );
                   },
@@ -172,7 +221,7 @@ class StoriesPageState extends State<StoriesPage> {
       builder: (context) => StoryCreateForm(
         onSaved: () {
           Navigator.of(context).pop();
-          _loadStories(); // Refresh the list
+          _loadStories(reset: true);
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Story created successfully!'),
