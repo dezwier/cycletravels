@@ -11,8 +11,6 @@ void main() {
           body: Stack(
             children: [
               MapControlButtons(
-                currentZoom: 10,
-                onZoomChanged: (_) {},
                 onCenterLocation: () {},
                 onFilter: () {},
               ),
