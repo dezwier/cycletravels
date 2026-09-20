@@ -3,10 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cycle_travels/features/map/activity_info_overlay.dart';
 import 'package:cycle_travels/features/map/map_ride_info.dart';
+import 'package:cycle_travels/features/rides/ride_route_preview.dart';
 
 void main() {
-  testWidgets('shows ride name and stats', (tester) async {
-    var closed = false;
+  testWidgets('shows ride name, stats and route contour without a close button',
+      (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('en', 'US'),
@@ -22,7 +23,11 @@ void main() {
                   'distance_m': 32000,
                   'duration_s': 5400,
                 }),
-                onClose: () => closed = true,
+                preview: const [
+                  [4.0, 51.0],
+                  [4.1, 51.1],
+                ],
+                routeColor: '#E53935',
               ),
             ],
           ),
@@ -34,8 +39,7 @@ void main() {
     expect(find.text('19 Sep 2026'), findsOneWidget);
     expect(find.textContaining('32 km'), findsOneWidget);
     expect(find.textContaining('1h 30m'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Close'));
-    expect(closed, isTrue);
+    expect(find.byType(RideRoutePreview), findsOneWidget);
+    expect(find.byTooltip('Close'), findsNothing);
   });
 }

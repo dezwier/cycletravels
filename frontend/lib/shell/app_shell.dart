@@ -147,6 +147,8 @@ class _AppShellState extends State<AppShell> {
       maxLat: item.maxLat,
       minLng: item.minLng,
       maxLng: item.maxLng,
+      preview: item.preview,
+      routeColor: item.routeColor,
     );
   }
 
