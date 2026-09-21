@@ -38,6 +38,7 @@ class _AppShellState extends State<AppShell> {
   final ApiService _apiService = ApiService();
   final ActivityApiService _activityApi = ActivityApiService();
 
+  bool _builderActive = false;
   bool _profileOpen = false;
   bool _profileMounted = false;
   bool _communityOpen = false;
@@ -189,9 +190,16 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     AppBanner.bind(context);
     return PopScope(
-      canPop: !_anyOverlayOpen,
+      canPop: !_anyOverlayOpen && !_builderActive,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _closeOverlays();
+        if (didPop) return;
+        if (_anyOverlayOpen) {
+          _closeOverlays();
+          return;
+        }
+        if (_builderActive) {
+          _mapKey.currentState?.stopBuilder();
+        }
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value:
@@ -208,6 +216,10 @@ class _AppShellState extends State<AppShell> {
                 key: _mapKey,
                 showControls: !_anyOverlayOpen,
                 freezeGestures: _anyOverlayOpen,
+                onBuilderActiveChanged: (active) {
+                  if (_builderActive == active) return;
+                  setState(() => _builderActive = active);
+                },
               ),
               if (_profileMounted)
                 Offstage(
@@ -332,12 +344,13 @@ class _AppShellState extends State<AppShell> {
                 ),
               if (!_anyOverlayOpen) ...[
                 const MapTopFade(),
-                MapBottomChrome(
-                  onOpenRides: () => _openOnly(rides: true),
-                  onOpenRoutes: () => _openOnly(routes: true),
-                  onOpenStories: () => _openOnly(stories: true),
-                  onOpenGuides: () => _openOnly(guides: true),
-                ),
+                if (!_builderActive)
+                  MapBottomChrome(
+                    onOpenRides: () => _openOnly(rides: true),
+                    onOpenRoutes: () => _openOnly(routes: true),
+                    onOpenStories: () => _openOnly(stories: true),
+                    onOpenGuides: () => _openOnly(guides: true),
+                  ),
               ],
               MapTopChrome(
                 visible: !_anyOverlayOpen,

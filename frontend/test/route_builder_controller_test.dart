@@ -72,4 +72,29 @@ void main() {
     expect(controller.waypoints.length, maxRouteWaypoints);
     expect(controller.error, contains('20'));
   });
+
+  test('replaceAt moves a waypoint without changing count', () async {
+    final controller = RouteBuilderController(
+      debounce: Duration.zero,
+      preview: ({required points, surface, directness, elevation}) async {
+        return RoutePreview(
+          coordinates: points,
+          distanceM: 1,
+          elevationM: 0,
+        );
+      },
+    );
+    addTearDown(controller.dispose);
+
+    controller.addTap(lat: 51.0, lng: 4.0);
+    controller.addTap(lat: 51.0, lng: 4.2);
+    await Future<void>.delayed(Duration.zero);
+    controller.replaceAt(0, lat: 50.5, lng: 3.9);
+    expect(controller.waypoints.length, 2);
+    expect(controller.waypoints.first.lat, 50.5);
+    expect(controller.waypoints.first.lng, 3.9);
+    expect(controller.waypoints.last.lng, 4.2);
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.coordinates.first[1], 50.5);
+  });
 }

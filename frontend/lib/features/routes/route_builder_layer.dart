@@ -10,8 +10,8 @@ const _emptyGeoJson = '{"type":"FeatureCollection","features":[]}';
 const _lineSourceId = 'route-builder-line';
 const _pointSourceId = 'route-builder-points';
 const _lineLayerId = 'route-builder-line-layer';
-const _circleLayerId = 'route-builder-circles';
-const _labelLayerId = 'route-builder-labels';
+const circleLayerId = 'route-builder-circles';
+const labelLayerId = 'route-builder-labels';
 
 class RouteBuilderLayer {
   MapboxMap? _map;
@@ -74,7 +74,7 @@ class RouteBuilderLayer {
 
   Future<void> _upsertCircles(MapboxMap map) async {
     final layer = CircleLayer(
-      id: _circleLayerId,
+      id: circleLayerId,
       sourceId: _pointSourceId,
       slot: LayerSlot.TOP,
       circleRadius: 11,
@@ -83,7 +83,7 @@ class RouteBuilderLayer {
       circleStrokeColor: RideLineStyle.borderColor.toARGB32(),
       circleEmissiveStrength: 1,
     );
-    if (await map.style.styleLayerExists(_circleLayerId)) {
+    if (await map.style.styleLayerExists(circleLayerId)) {
       await map.style.updateLayer(layer);
     } else {
       await map.style.addLayer(layer);
@@ -92,7 +92,7 @@ class RouteBuilderLayer {
 
   Future<void> _upsertLabels(MapboxMap map) async {
     final layer = SymbolLayer(
-      id: _labelLayerId,
+      id: labelLayerId,
       sourceId: _pointSourceId,
       slot: LayerSlot.TOP,
       textFieldExpression: [
@@ -104,7 +104,7 @@ class RouteBuilderLayer {
       textAllowOverlap: true,
       textIgnorePlacement: true,
     );
-    if (await map.style.styleLayerExists(_labelLayerId)) {
+    if (await map.style.styleLayerExists(labelLayerId)) {
       await map.style.updateLayer(layer);
     } else {
       await map.style.addLayer(layer);
@@ -144,7 +144,7 @@ class RouteBuilderLayer {
         for (var i = 0; i < waypoints.length; i++)
           {
             'type': 'Feature',
-            'properties': {'n': i + 1},
+            'properties': {'i': i, 'n': i + 1},
             'geometry': {
               'type': 'Point',
               'coordinates': waypoints[i].lngLat,
