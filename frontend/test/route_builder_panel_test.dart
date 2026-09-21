@@ -31,7 +31,7 @@ void main() {
     return controller;
   }
 
-  testWidgets("Don't mind disables sliders until turned off", (tester) async {
+  testWidgets('Any disables sliders until turned off', (tester) async {
     final controller = RouteBuilderController(
       debounce: Duration.zero,
       preview: ({required points, surface, directness, elevation}) async {
@@ -56,20 +56,54 @@ void main() {
       ),
     );
 
-    Slider surfaceSlider() => tester.widget<Slider>(
-      find.byKey(const ValueKey('route-builder-surface-slider')),
-    );
-    expect(surfaceSlider().onChanged, isNull);
+    expect(find.byKey(const ValueKey('route-builder-surface-slider')), findsNothing);
+    expect(find.text('Any'), findsNWidgets(3));
 
-    await tester.tap(find.byKey(const ValueKey('route-builder-surface-dont-mind')));
+    await tester.tap(find.byKey(const ValueKey('route-builder-surface-any')));
     await tester.pump();
     expect(controller.surface, 0.5);
-    expect(surfaceSlider().onChanged, isNotNull);
+    expect(find.byKey(const ValueKey('route-builder-surface-slider')), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('route-builder-surface-dont-mind')));
+    await tester.tap(find.byKey(const ValueKey('route-builder-surface-any')));
     await tester.pump();
     expect(controller.surface, isNull);
-    expect(surfaceSlider().onChanged, isNull);
+    expect(find.byKey(const ValueKey('route-builder-surface-slider')), findsNothing);
+  });
+
+  testWidgets('minimize hides preferences and expand restores them', (tester) async {
+    final controller = RouteBuilderController(
+      debounce: Duration.zero,
+      preview: ({required points, surface, directness, elevation}) async {
+        return const RoutePreview(
+          coordinates: [],
+          distanceM: 0,
+          elevationM: 0,
+        );
+      },
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Stack(
+            children: [
+              RouteBuilderPanel(controller: controller, onDone: () {}),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Surface'), findsOneWidget);
+    await tester.tap(find.byTooltip('Minimize'));
+    await tester.pump();
+    expect(find.text('Surface'), findsNothing);
+    expect(find.text('Tap the map to set a start'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Expand'));
+    await tester.pump();
+    expect(find.text('Surface'), findsOneWidget);
   });
 
   testWidgets('reorder callback swaps Start and End labels', (tester) async {

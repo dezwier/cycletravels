@@ -150,6 +150,7 @@ class MapScreenState extends State<MapScreen> {
     _unbindBuilderTap();
     _builder.clear();
     unawaited(_builderLayer.clear());
+    unawaited(_rides.setVisible(true));
     unawaited(_rides.setSelectionEnabled(true));
     if (mounted) setState(() => _builderActive = false);
   }
@@ -158,6 +159,7 @@ class MapScreenState extends State<MapScreen> {
     final map = _map;
     if (map == null) return;
     await _rides.setSelectionEnabled(false);
+    await _rides.setVisible(false);
     await _builderLayer.attach(map);
     _bindBuilderTap(map);
     await _builderLayer.paint(_builder);
