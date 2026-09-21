@@ -21,7 +21,7 @@ class RouteBuilderUpstreamError(Exception):
     """GraphHopper rejected the request or returned no path."""
 
 
-PROFILE_POINT_CAP = 100
+PROFILE_POINT_CAP = 240
 
 
 @dataclass(frozen=True)

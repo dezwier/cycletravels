@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../shared/services/route_builder_api_service.dart';
@@ -11,9 +13,10 @@ class ElevationProfileChart extends StatefulWidget {
     this.loading = false,
   });
 
-  static const double height = 148;
-  static const double leftAxis = 40;
-  static const double bottomAxis = 18;
+  static const double height = 180;
+  static const double leftAxis = 42;
+  static const double bottomAxis = 22;
+  static const double titleHeight = 20;
 
   final List<ElevationSample> samples;
   final bool loading;
@@ -24,6 +27,7 @@ class ElevationProfileChart extends StatefulWidget {
 
 class _ElevationProfileChartState extends State<ElevationProfileChart> {
   double? _cursorDist;
+  final GlobalKey _plotKey = GlobalKey();
 
   @override
   void didUpdateWidget(covariant ElevationProfileChart oldWidget) {
@@ -66,16 +70,16 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
   Widget _chart() {
     final samples = widget.samples;
     final extents = _Extents.from(samples);
-    final selected = _sampleAt(samples, extents, _cursorDist);
+    final selected = _sampleAtDistance(samples, extents, _cursorDist);
     return Column(
       children: [
         SizedBox(
-          height: 18,
+          height: ElevationProfileChart.titleHeight,
           child: Align(
             alignment: Alignment.centerLeft,
             child: Text(
               selected == null
-                  ? 'Tap the profile'
+                  ? 'Elevation Profile'
                   : '${formatDistanceM(selected.distanceM)}  ·  ${formatElevationM(selected.elevationM)}',
               style: const TextStyle(
                 color: MapChromeTheme.leather,
@@ -86,95 +90,41 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
           ),
         ),
         Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                width: ElevationProfileChart.leftAxis,
-                child: Padding(
-                  padding: const EdgeInsets.only(
-                    bottom: ElevationProfileChart.bottomAxis,
-                    right: 4,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return Listener(
+                key: const ValueKey('elevation-profile-plot'),
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: (event) => _setFromGlobal(event.position, extents),
+                onPointerMove: (event) => _setFromGlobal(event.position, extents),
+                child: CustomPaint(
+                  key: _plotKey,
+                  painter: _ElevationPainter(
+                    samples: samples,
+                    extents: extents,
+                    cursor: selected,
                   ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        formatElevationM(extents.maxEle),
-                        style: _axisStyle,
-                      ),
-                      Text(
-                        formatElevationM(extents.minEle),
-                        style: _axisStyle,
-                      ),
-                    ],
-                  ),
+                  child: const SizedBox.expand(),
                 ),
-              ),
-              Expanded(
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final plot = Size(
-                            constraints.maxWidth,
-                            constraints.maxHeight,
-                          );
-                          return GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTapDown: (details) =>
-                                _setCursor(details.localPosition, plot, extents),
-                            onPanStart: (details) =>
-                                _setCursor(details.localPosition, plot, extents),
-                            onPanUpdate: (details) =>
-                                _setCursor(details.localPosition, plot, extents),
-                            child: CustomPaint(
-                              key: const ValueKey('elevation-profile-plot'),
-                              painter: _ElevationPainter(
-                                samples: samples,
-                                extents: extents,
-                                cursor: selected,
-                              ),
-                              child: const SizedBox.expand(),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    SizedBox(
-                      height: ElevationProfileChart.bottomAxis,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(formatDistanceM(extents.minDist), style: _axisStyle),
-                          Text(formatDistanceM(extents.maxDist), style: _axisStyle),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              );
+            },
           ),
         ),
       ],
     );
   }
 
-  void _setCursor(Offset local, Size plot, _Extents extents) {
-    final x = local.dx.clamp(0.0, plot.width);
-    final t = plot.width <= 0 ? 0.0 : x / plot.width;
+  void _setFromGlobal(Offset global, _Extents extents) {
+    final box = _plotKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final local = box.globalToLocal(global);
+    final plotLeft = ElevationProfileChart.leftAxis;
+    final plotWidth = (box.size.width - plotLeft).clamp(1.0, box.size.width);
+    final x = (local.dx - plotLeft).clamp(0.0, plotWidth);
+    final t = x / plotWidth;
     setState(() => _cursorDist = extents.minDist + t * extents.spanDist);
   }
 }
-
-const _axisStyle = TextStyle(
-  color: MapChromeTheme.labelMuted,
-  fontSize: 10,
-  fontWeight: FontWeight.w600,
-);
 
 class _Extents {
   const _Extents({
@@ -182,22 +132,22 @@ class _Extents {
     required this.maxEle,
     required this.minDist,
     required this.maxDist,
+    required this.lo,
+    required this.hi,
+    required this.yTicks,
+    required this.xTicks,
   });
 
   final double minEle;
   final double maxEle;
   final double minDist;
   final double maxDist;
-
-  double get spanEle {
-    final span = maxEle - minEle;
-    return span.abs() < 8 ? 8.0 : span;
-  }
+  final double lo;
+  final double hi;
+  final List<double> yTicks;
+  final List<double> xTicks;
 
   double get spanDist => maxDist - minDist <= 0 ? 1.0 : maxDist - minDist;
-
-  double get lo => minEle - spanEle * 0.12;
-  double get hi => maxEle + spanEle * 0.12;
 
   static _Extents from(List<ElevationSample> samples) {
     var minEle = samples.first.elevationM;
@@ -210,16 +160,24 @@ class _Extents {
       if (sample.distanceM < minDist) minDist = sample.distanceM;
       if (sample.distanceM > maxDist) maxDist = sample.distanceM;
     }
+    final yTicks = niceAxisTicks(minEle, maxEle);
+    final xTicks = niceAxisTicks(minDist, maxDist);
+    final lo = yTicks.first;
+    final hi = yTicks.last <= lo ? lo + 1 : yTicks.last;
     return _Extents(
       minEle: minEle,
       maxEle: maxEle,
       minDist: minDist,
       maxDist: maxDist,
+      lo: lo,
+      hi: hi,
+      yTicks: yTicks,
+      xTicks: xTicks,
     );
   }
 }
 
-ElevationSample? _sampleAt(
+ElevationSample? _sampleAtDistance(
   List<ElevationSample> samples,
   _Extents extents,
   double? distance,
@@ -243,11 +201,65 @@ ElevationSample? _sampleAt(
   return samples.last;
 }
 
+/// Evenly spaced 1/2/5 ticks covering [[min], [max]].
+List<double> niceAxisTicks(double min, double max, {int maxCount = 6}) {
+  if (!min.isFinite || !max.isFinite) return const [0, 1];
+  if (max < min) {
+    final swap = min;
+    min = max;
+    max = swap;
+  }
+  final span = max - min;
+  if (span <= 0) {
+    final step = _niceStep(min.abs() < 1 ? 1 : min.abs(), 1);
+    return [min, min + step];
+  }
+  final step = _niceStep(span, math.max(2, maxCount - 1));
+  var start = (min / step).floor() * step;
+  var end = (max / step).ceil() * step;
+  if (end <= start) end = start + step;
+  final ticks = <double>[];
+  final lastIndex = ((end - start) / step).round();
+  for (var i = 0; i <= lastIndex; i++) {
+    ticks.add(_pretty(start + step * i));
+  }
+  if (ticks.length > maxCount + 2 && maxCount > 3) {
+    return niceAxisTicks(min, max, maxCount: maxCount - 1);
+  }
+  return ticks;
+}
+
+double _niceStep(double span, int divisions) {
+  final rough = span / divisions;
+  if (rough <= 0) return 1;
+  final mag = math.pow(10, (math.log(rough) / math.ln10).floor()).toDouble();
+  final residual = rough / mag;
+  if (residual <= 1) return mag;
+  if (residual <= 2) return 2 * mag;
+  if (residual <= 5) return 5 * mag;
+  return 10 * mag;
+}
+
+double _pretty(double value) {
+  if (value.abs() < 1e-9) return 0;
+  return double.parse(value.toStringAsFixed(6));
+}
+
 String formatElevationM(double meters) => '${meters.round()} m';
 
 String formatDistanceM(double meters) {
   if (meters >= 10000) return '${(meters / 1000).round()} km';
   if (meters >= 1000) return '${(meters / 1000).toStringAsFixed(1)} km';
+  return '${meters.round()} m';
+}
+
+String formatDistanceTick(double meters, double spanM) {
+  if (spanM >= 1000) {
+    final km = meters / 1000;
+    if (km.abs() < 0.05) return '0';
+    if ((km * 10).round() % 10 == 0) return '${km.round()} km';
+    return '${km.toStringAsFixed(1)} km';
+  }
   return '${meters.round()} m';
 }
 
@@ -262,18 +274,54 @@ class _ElevationPainter extends CustomPainter {
   final _Extents extents;
   final ElevationSample? cursor;
 
-  Offset _point(Size size, ElevationSample sample) {
-    final x = size.width * ((sample.distanceM - extents.minDist) / extents.spanDist);
-    final y = size.height *
-        (1 - ((sample.elevationM - extents.lo) / (extents.hi - extents.lo)));
-    return Offset(x, y);
+  Offset _point(Size plot, ElevationSample sample) {
+    final x = plot.width * ((sample.distanceM - extents.minDist) / extents.spanDist);
+    final y = plot.height * (1 - ((sample.elevationM - extents.lo) / (extents.hi - extents.lo)));
+    return Offset(x.clamp(0, plot.width), y.clamp(0, plot.height));
   }
 
   @override
   void paint(Canvas canvas, Size size) {
+    const left = ElevationProfileChart.leftAxis;
+    const bottom = ElevationProfileChart.bottomAxis;
+    final plot = Size(
+      (size.width - left).clamp(1, size.width),
+      (size.height - bottom).clamp(1, size.height),
+    );
+
+    canvas.save();
+    canvas.translate(left, 0);
+    _paintGrid(canvas, plot);
+    _paintProfile(canvas, plot);
+    if (cursor != null) _paintCursor(canvas, plot, cursor!);
+    canvas.restore();
+
+    _paintYLabels(canvas, plot);
+    _paintXLabels(canvas, plot);
+  }
+
+  void _paintGrid(Canvas canvas, Size plot) {
+    final paint = Paint()
+      ..color = MapChromeTheme.parchmentEdge.withValues(alpha: 0.85)
+      ..strokeWidth = 1;
+    for (final tick in extents.yTicks) {
+      final y = _yFor(plot, tick);
+      canvas.drawLine(Offset(0, y), Offset(plot.width, y), paint);
+    }
+    final vPaint = Paint()
+      ..color = MapChromeTheme.parchmentEdge.withValues(alpha: 0.55)
+      ..strokeWidth = 1;
+    for (final tick in extents.xTicks) {
+      final x = _xFor(plot, tick);
+      canvas.drawLine(Offset(x, 0), Offset(x, plot.height), vPaint);
+    }
+  }
+
+  void _paintProfile(Canvas canvas, Size plot) {
+    if (samples.length < 2) return;
     final path = Path();
     for (var i = 0; i < samples.length; i++) {
-      final point = _point(size, samples[i]);
+      final point = _point(plot, samples[i]);
       if (i == 0) {
         path.moveTo(point.dx, point.dy);
       } else {
@@ -281,12 +329,20 @@ class _ElevationPainter extends CustomPainter {
       }
     }
     final fill = Path.from(path)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
+      ..lineTo(plot.width, plot.height)
+      ..lineTo(0, plot.height)
       ..close();
     canvas.drawPath(
       fill,
-      Paint()..color = MapChromeTheme.leather.withValues(alpha: 0.16),
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            MapChromeTheme.leather.withValues(alpha: 0.28),
+            MapChromeTheme.leather.withValues(alpha: 0.05),
+          ],
+        ).createShader(Rect.fromLTWH(0, 0, plot.width, plot.height)),
     );
     canvas.drawPath(
       path,
@@ -295,20 +351,98 @@ class _ElevationPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
         ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round,
+        ..strokeCap = StrokeCap.round
+        ..isAntiAlias = true,
     );
+  }
 
-    if (cursor != null) {
-      final point = _point(size, cursor!);
-      canvas.drawLine(
-        Offset(point.dx, 0),
-        Offset(point.dx, size.height),
-        Paint()
-          ..color = MapChromeTheme.leather.withValues(alpha: 0.45)
-          ..strokeWidth = 1,
+  void _paintCursor(Canvas canvas, Size plot, ElevationSample cursor) {
+    final point = _point(plot, cursor);
+    canvas.drawLine(
+      Offset(point.dx, 0),
+      Offset(point.dx, plot.height),
+      Paint()
+        ..color = MapChromeTheme.leather.withValues(alpha: 0.45)
+        ..strokeWidth = 1.2,
+    );
+    canvas.drawCircle(
+      point,
+      5,
+      Paint()..color = MapChromeTheme.creamCard,
+    );
+    canvas.drawCircle(
+      point,
+      4,
+      Paint()..color = MapChromeTheme.leather,
+    );
+  }
+
+  void _paintYLabels(Canvas canvas, Size plot) {
+    for (final tick in extents.yTicks) {
+      final y = _yFor(plot, tick);
+      _drawLabel(
+        canvas,
+        formatElevationM(tick),
+        Offset(0, y - 6),
+        width: ElevationProfileChart.leftAxis - 6,
+        align: TextAlign.right,
       );
-      canvas.drawCircle(point, 4, Paint()..color = MapChromeTheme.leather);
     }
+  }
+
+  void _paintXLabels(Canvas canvas, Size plot) {
+    final span = extents.spanDist;
+    for (var i = 0; i < extents.xTicks.length; i++) {
+      final tick = extents.xTicks[i];
+      final x = ElevationProfileChart.leftAxis + _xFor(plot, tick);
+      final align = i == 0
+          ? TextAlign.left
+          : i == extents.xTicks.length - 1
+          ? TextAlign.right
+          : TextAlign.center;
+      final width = 52.0;
+      final left = align == TextAlign.left
+          ? x
+          : align == TextAlign.right
+          ? x - width
+          : x - width / 2;
+      _drawLabel(
+        canvas,
+        formatDistanceTick(tick, span),
+        Offset(left.clamp(ElevationProfileChart.leftAxis, plot.width), plot.height + 4),
+        width: width,
+        align: align,
+      );
+    }
+  }
+
+  double _xFor(Size plot, double distance) {
+    return plot.width * ((distance - extents.minDist) / extents.spanDist);
+  }
+
+  double _yFor(Size plot, double elevation) {
+    return plot.height * (1 - ((elevation - extents.lo) / (extents.hi - extents.lo)));
+  }
+
+  void _drawLabel(
+    Canvas canvas,
+    String text,
+    Offset offset, {
+    required double width,
+    TextAlign align = TextAlign.left,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: _axisStyle),
+      textAlign: align,
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout(maxWidth: width);
+    final dx = align == TextAlign.right
+        ? offset.dx + width - painter.width
+        : align == TextAlign.center
+        ? offset.dx + (width - painter.width) / 2
+        : offset.dx;
+    painter.paint(canvas, Offset(dx, offset.dy));
   }
 
   @override
@@ -318,3 +452,9 @@ class _ElevationPainter extends CustomPainter {
         oldDelegate.cursor?.elevationM != cursor?.elevationM;
   }
 }
+
+const _axisStyle = TextStyle(
+  color: MapChromeTheme.labelMuted,
+  fontSize: 10,
+  fontWeight: FontWeight.w600,
+);

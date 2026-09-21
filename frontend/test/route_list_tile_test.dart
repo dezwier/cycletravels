@@ -45,12 +45,15 @@ void main() {
         ),
       ),
     );
-    expect(tester.getSize(find.byType(ElevationProfileChart)).height, 148);
-    expect(find.text('Tap the profile'), findsOneWidget);
-    expect(find.text('10 m'), findsOneWidget);
-    expect(find.text('40 m'), findsOneWidget);
-    expect(find.text('0 m'), findsOneWidget);
-    expect(find.text('1.0 km'), findsOneWidget);
+    expect(tester.getSize(find.byType(ElevationProfileChart)).height, 180);
+    expect(find.text('Elevation Profile'), findsOneWidget);
+  });
+
+  test('axis ticks use even increments between the ends', () {
+    expect(niceAxisTicks(0, 1000), containsAll([0, 200, 400, 600, 800, 1000]));
+    expect(niceAxisTicks(10, 40).length, greaterThan(2));
+    expect(niceAxisTicks(10, 40).first, lessThanOrEqualTo(10));
+    expect(niceAxisTicks(10, 40).last, greaterThanOrEqualTo(40));
   });
 
   testWidgets('tapping the elevation chart shows height and distance', (tester) async {
@@ -69,7 +72,15 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('elevation-profile-plot')));
     await tester.pump();
-    expect(find.text('Tap the profile'), findsNothing);
+    expect(find.text('Elevation Profile'), findsNothing);
+    expect(find.textContaining(' · '), findsOneWidget);
+
+    await tester.timedDrag(
+      find.byKey(const ValueKey('elevation-profile-plot')),
+      const Offset(90, 0),
+      const Duration(milliseconds: 200),
+    );
+    await tester.pump();
     expect(find.textContaining(' · '), findsOneWidget);
   });
 }
