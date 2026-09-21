@@ -28,6 +28,7 @@ class UserRidesLayer {
   final ValueChanged<MapRideInfo?>? onSelectionChanged;
   MapboxMap? _map;
   bool _ready = false;
+  bool _selectionEnabled = true;
   String? _selectedId;
 
   RideGeoJsonCache get _cache => _catalog.mapCache;
@@ -54,7 +55,9 @@ class UserRidesLayer {
         opacity: 1,
         filter: _idFilter(_selectedId),
       );
-      _bindTaps(map);
+      if (_selectionEnabled) {
+        _bindTaps(map);
+      }
       _ready = true;
       _catalog.addListener(_onCatalog);
       unawaited(_catalog.hydrate());
@@ -168,6 +171,20 @@ class UserRidesLayer {
     final color = props['route_color'];
     if (color is String && color.trim().isNotEmpty) return color.trim();
     return null;
+  }
+
+  Future<void> setSelectionEnabled(bool enabled) async {
+    _selectionEnabled = enabled;
+    final map = _map;
+    if (map == null) return;
+    if (enabled) {
+      _bindTaps(map);
+      return;
+    }
+    map.removeInteraction(_rideTapId);
+    map.removeInteraction(_selectedTapId);
+    map.removeInteraction(_mapTapId);
+    await clearSelection();
   }
 
   Future<void> clearSelection() async {

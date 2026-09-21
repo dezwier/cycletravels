@@ -10,6 +10,9 @@ import '../../shared/services/location_helper.dart';
 import '../../shell/map_chrome_insets.dart';
 import '../rides/rides_filter_drawer.dart';
 import '../rides/rides_filter_store.dart';
+import '../routes/route_builder_controller.dart';
+import '../routes/route_builder_layer.dart';
+import '../routes/route_builder_panel.dart';
 import 'activity_info_overlay.dart';
 import 'map_control_buttons.dart';
 import 'map_ride_info.dart';
@@ -42,6 +45,11 @@ class MapScreenState extends State<MapScreen> {
   List<List<double>>? _pendingPreview;
   String? _pendingRouteColor;
   final RidesFilterStore _filters = RidesFilterStore.instance;
+  late final RouteBuilderController _builder = RouteBuilderController();
+  late final RouteBuilderLayer _builderLayer = RouteBuilderLayer();
+  bool _builderActive = false;
+
+  static const _builderTapId = 'route-builder-map-tap';
 
   bool _styleReady = false;
   Brightness? _appliedBrightness;
@@ -59,6 +67,7 @@ class MapScreenState extends State<MapScreen> {
     super.initState();
     AuthService.loginListenable.addListener(_onAuthChanged);
     MapSettingsStore.instance.addListener(_onMapSettingsChanged);
+    _builder.addListener(_onBuilderChanged);
     unawaited(_filters.ensureLoaded());
     unawaited(MapSettingsStore.instance.ensureLoaded());
     _startupFix = _loadStartupFix();
@@ -76,12 +85,20 @@ class MapScreenState extends State<MapScreen> {
   void dispose() {
     AuthService.loginListenable.removeListener(_onAuthChanged);
     MapSettingsStore.instance.removeListener(_onMapSettingsChanged);
+    _builder.removeListener(_onBuilderChanged);
+    _unbindBuilderTap();
+    _builder.dispose();
+    _builderLayer.dispose();
     _rides.dispose();
     super.dispose();
   }
 
   void _onAuthChanged() {
     if (AuthService.isLoggedIn || !mounted) return;
+    if (_builderActive) {
+      stopBuilder();
+      return;
+    }
     setState(() {
       _selectedRide = null;
       _overlayPreview = const [];
@@ -92,6 +109,7 @@ class MapScreenState extends State<MapScreen> {
   }
 
   void _onRideSelected(MapRideInfo? ride) {
+    if (_builderActive) return;
     if (!mounted) return;
     setState(() {
       _selectedRide = ride;
@@ -110,6 +128,61 @@ class MapScreenState extends State<MapScreen> {
     });
   }
 
+  void _onBuilderChanged() {
+    unawaited(_builderLayer.paint(_builder));
+  }
+
+  void startBuilder() {
+    if (_builderActive) return;
+    setState(() {
+      _builderActive = true;
+      _selectedRide = null;
+      _overlayPreview = const [];
+      _overlayRouteColor = null;
+      _pendingPreview = null;
+      _pendingRouteColor = null;
+    });
+    unawaited(_enableBuilderOnMap());
+  }
+
+  void stopBuilder() {
+    if (!_builderActive) return;
+    _unbindBuilderTap();
+    _builder.clear();
+    unawaited(_builderLayer.clear());
+    unawaited(_rides.setSelectionEnabled(true));
+    if (mounted) setState(() => _builderActive = false);
+  }
+
+  Future<void> _enableBuilderOnMap() async {
+    final map = _map;
+    if (map == null) return;
+    await _rides.setSelectionEnabled(false);
+    await _builderLayer.attach(map);
+    _bindBuilderTap(map);
+    await _builderLayer.paint(_builder);
+  }
+
+  void _bindBuilderTap(MapboxMap map) {
+    map.removeInteraction(_builderTapId);
+    map.addInteraction(
+      TapInteraction.onMap(_onBuilderTap),
+      interactionID: _builderTapId,
+    );
+  }
+
+  void _unbindBuilderTap() {
+    _map?.removeInteraction(_builderTapId);
+  }
+
+  void _onBuilderTap(MapContentGestureContext context) {
+    final position = context.point.coordinates;
+    _builder.addTap(
+      lat: position.lat.toDouble(),
+      lng: position.lng.toDouble(),
+    );
+  }
+
   Future<void> showRide(
     MapRideInfo ride, {
     double? minLat,
@@ -119,6 +192,7 @@ class MapScreenState extends State<MapScreen> {
     List<List<double>>? preview,
     String? routeColor,
   }) async {
+    if (_builderActive) stopBuilder();
     _pendingPreview = preview;
     _pendingRouteColor = routeColor;
     await _rides.selectRide(ride);
@@ -284,6 +358,9 @@ class MapScreenState extends State<MapScreen> {
     if (!mounted) return;
     await _applyBasemapConfig(Theme.of(context).brightness);
     await _rides.attach(_map!);
+    if (_builderActive) {
+      await _enableBuilderOnMap();
+    }
     if (mounted) {
       setState(() => _styleReady = true);
     }
@@ -370,11 +447,16 @@ class MapScreenState extends State<MapScreen> {
           onMapCreated: _onMapCreated,
           onStyleLoadedListener: _onStyleLoaded,
         ),
-        if (_selectedRide != null && widget.showControls)
+        if (_selectedRide != null && widget.showControls && !_builderActive)
           ActivityInfoOverlay(
             ride: _selectedRide!,
             preview: _overlayPreview,
             routeColor: _overlayRouteColor,
+          ),
+        if (_builderActive && widget.showControls)
+          RouteBuilderPanel(
+            controller: _builder,
+            onDone: stopBuilder,
           ),
         if (widget.showControls)
           ListenableBuilder(
@@ -384,7 +466,9 @@ class MapScreenState extends State<MapScreen> {
                 onCenterLocation: _centerOnLocation,
                 locationBusy: _centeringLocation,
                 filterActive: _filters.filter.hasActiveFilters,
-                onFilter: () => RidesFilterDrawer.show(context),
+                onFilter: _builderActive
+                    ? null
+                    : () => RidesFilterDrawer.show(context),
               );
             },
           ),

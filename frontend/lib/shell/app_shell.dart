@@ -180,6 +180,11 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  void _startRouteBuilder() {
+    _closeOverlays();
+    _mapKey.currentState?.startBuilder();
+  }
+
   @override
   Widget build(BuildContext context) {
     AppBanner.bind(context);
@@ -243,7 +248,10 @@ class _AppShellState extends State<AppShell> {
                       opaque: false,
                       onClose: _closeOverlays,
                       onCreate: () => _routesKey.currentState?.create(),
-                      child: RoutesPage(key: _routesKey),
+                      child: RoutesPage(
+                        key: _routesKey,
+                        onStartBuilder: _startRouteBuilder,
+                      ),
                     ),
                   ),
                 ),

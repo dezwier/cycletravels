@@ -1,0 +1,75 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:cycle_travels/features/routes/route_builder_controller.dart';
+import 'package:cycle_travels/features/routes/waypoint_insert.dart';
+import 'package:cycle_travels/shared/services/route_builder_api_service.dart';
+
+void main() {
+  test('second tap appends and later mid-line tap inserts', () async {
+    final calls = <List<List<double>>>[];
+    final controller = RouteBuilderController(
+      debounce: Duration.zero,
+      preview: ({required points, surface, directness, elevation}) async {
+        calls.add(points);
+        return RoutePreview(
+          coordinates: points,
+          distanceM: 1,
+          elevationM: 0,
+        );
+      },
+    );
+    addTearDown(controller.dispose);
+
+    controller.addTap(lat: 51.0, lng: 4.0);
+    controller.addTap(lat: 51.0, lng: 4.2);
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.waypoints.length, 2);
+
+    controller.addTap(lat: 51.0, lng: 4.1);
+    expect(controller.waypoints[1].lng, 4.1);
+    expect(controller.waypoints.last.lng, 4.2);
+    await Future<void>.delayed(Duration.zero);
+    expect(calls.last[1][0], 4.1);
+  });
+
+  test('clear resets geometry', () {
+    final controller = RouteBuilderController(
+      debounce: Duration.zero,
+      preview: ({required points, surface, directness, elevation}) async {
+        return const RoutePreview(
+          coordinates: [
+            [4.0, 51.0],
+            [4.2, 51.0],
+          ],
+          distanceM: 10,
+          elevationM: 1,
+        );
+      },
+    );
+    addTearDown(controller.dispose);
+    controller.addTap(lat: 51.0, lng: 4.0);
+    controller.clear();
+    expect(controller.waypoints, isEmpty);
+    expect(controller.coordinates, isEmpty);
+  });
+
+  test('caps at max waypoints', () {
+    final controller = RouteBuilderController(
+      debounce: Duration.zero,
+      preview: ({required points, surface, directness, elevation}) async {
+        return const RoutePreview(
+          coordinates: [],
+          distanceM: 0,
+          elevationM: 0,
+        );
+      },
+    );
+    addTearDown(controller.dispose);
+    for (var i = 0; i < maxRouteWaypoints; i++) {
+      controller.addTap(lat: 51.0, lng: 4.0 + i * 0.01);
+    }
+    controller.addTap(lat: 52.0, lng: 5.0);
+    expect(controller.waypoints.length, maxRouteWaypoints);
+    expect(controller.error, contains('20'));
+  });
+}

@@ -1,0 +1,184 @@
+from unittest.mock import MagicMock
+
+import httpx
+import pytest
+
+from app.core.config import settings
+from app.services.route_builder import (
+    RouteBuilderConfigError,
+    RouteBuilderUpstreamError,
+    build_custom_model,
+    preview_route,
+)
+
+
+def test_all_null_prefs_omit_custom_model():
+    assert build_custom_model(None, None, None) is None
+
+
+def test_surface_paved_forbids_unpaved():
+    model = build_custom_model(0.0, None, None)
+    assert model is not None
+    rules = model["priority"]
+    assert any("GRAVEL" in rule["if"] and rule["multiply_by"] == "0.00" for rule in rules)
+    assert any("TRACK" in rule["if"] for rule in rules)
+    assert "distance_influence" not in model
+
+
+def test_surface_mid_has_no_surface_rules():
+    model = build_custom_model(0.5, None, None)
+    assert model is None
+
+
+def test_surface_unpaved_boosts_gravel():
+    model = build_custom_model(1.0, None, None)
+    assert model is not None
+    gravel = next(rule for rule in model["priority"] if "GRAVEL" in rule["if"])
+    assert float(gravel["multiply_by"]) > 1.0
+    paved = next(rule for rule in model["priority"] if "PAVED" in rule["if"])
+    assert float(paved["multiply_by"]) < 1.0
+
+
+def test_direct_sets_high_distance_influence():
+    model = build_custom_model(None, 0.0, None)
+    assert model == {"distance_influence": 150.0}
+
+
+def test_scenic_boosts_bike_network():
+    model = build_custom_model(None, 1.0, None)
+    assert model is not None
+    assert model["distance_influence"] == 0.0
+    conditions = [rule["if"] for rule in model["priority"]]
+    assert any("bike_network" in item for item in conditions)
+    assert any("CYCLEWAY" in item for item in conditions)
+
+
+def test_flat_penalizes_slope():
+    model = build_custom_model(None, None, 0.0)
+    assert model is not None
+    slopes = [rule for rule in model["priority"] if "average_slope" in rule["if"]]
+    assert len(slopes) == 2
+    assert float(slopes[0]["multiply_by"]) < 0.5
+
+
+def test_hills_ok_omits_slope_rules():
+    assert build_custom_model(None, None, 1.0) is None
+
+
+def test_combined_prefs_keep_each_axis():
+    model = build_custom_model(0.0, 0.2, 0.0)
+    assert model is not None
+    blob = str(model)
+    assert "GRAVEL" in blob
+    assert "distance_influence" in model
+    assert "average_slope" in blob
+
+
+def test_preview_requires_api_key(monkeypatch):
+    monkeypatch.setattr(settings, "GRAPHHOPPER_API_KEY", None)
+    with pytest.raises(RouteBuilderConfigError):
+        preview_route([[4.0, 51.0], [4.1, 51.1]])
+
+
+def test_preview_parses_graphhopper_path(monkeypatch):
+    monkeypatch.setattr(settings, "GRAPHHOPPER_API_KEY", "test-key")
+    captured: dict = {}
+
+    class FakeClient:
+        def __init__(self, timeout=None):
+            pass
+
+        def post(self, url, params=None, json=None):
+            captured["url"] = url
+            captured["params"] = params
+            captured["json"] = json
+            response = MagicMock()
+            response.status_code = 200
+            response.json.return_value = {
+                "paths": [
+                    {
+                        "distance": 1234.5,
+                        "ascend": 40.0,
+                        "points": {
+                            "type": "LineString",
+                            "coordinates": [[4.0, 51.0, 10], [4.1, 51.1, 12]],
+                        },
+                    }
+                ]
+            }
+            return response
+
+        def close(self):
+            pass
+
+    result = preview_route(
+        [[4.0, 51.0], [4.2, 51.2]],
+        surface=0.0,
+        client=FakeClient(),
+    )
+    assert result.distance_m == 1234.5
+    assert result.elevation_m == 40.0
+    assert result.coordinates == [[4.0, 51.0], [4.1, 51.1]]
+    assert captured["json"]["profile"] == "bike"
+    assert captured["json"]["ch.disable"] is True
+    assert captured["json"]["custom_model"]["priority"]
+    assert captured["params"]["key"] == "test-key"
+
+
+def test_preview_without_prefs_skips_custom_model(monkeypatch):
+    monkeypatch.setattr(settings, "GRAPHHOPPER_API_KEY", "test-key")
+    captured: dict = {}
+
+    class FakeClient:
+        def post(self, url, params=None, json=None):
+            captured["json"] = json
+            response = MagicMock()
+            response.status_code = 200
+            response.json.return_value = {
+                "paths": [
+                    {
+                        "distance": 10,
+                        "ascend": 0,
+                        "points": {"coordinates": [[4.0, 51.0], [4.1, 51.1]]},
+                    }
+                ]
+            }
+            return response
+
+        def close(self):
+            pass
+
+    preview_route([[4.0, 51.0], [4.1, 51.1]], client=FakeClient())
+    assert "custom_model" not in captured["json"]
+    assert "ch.disable" not in captured["json"]
+
+
+def test_preview_upstream_error(monkeypatch):
+    monkeypatch.setattr(settings, "GRAPHHOPPER_API_KEY", "test-key")
+
+    class FakeClient:
+        def post(self, url, params=None, json=None):
+            response = MagicMock()
+            response.status_code = 400
+            response.text = "Cannot find point"
+            return response
+
+        def close(self):
+            pass
+
+    with pytest.raises(RouteBuilderUpstreamError, match="Cannot find point"):
+        preview_route([[4.0, 51.0], [4.1, 51.1]], client=FakeClient())
+
+
+def test_preview_http_error(monkeypatch):
+    monkeypatch.setattr(settings, "GRAPHHOPPER_API_KEY", "test-key")
+
+    class FakeClient:
+        def post(self, url, params=None, json=None):
+            raise httpx.ConnectError("offline")
+
+        def close(self):
+            pass
+
+    with pytest.raises(RouteBuilderUpstreamError, match="Could not reach"):
+        preview_route([[4.0, 51.0], [4.1, 51.1]], client=FakeClient())

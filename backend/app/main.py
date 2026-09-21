@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
-from app.api.v1 import profiles, routes, guides, stories, images, forums, integrations, activities
+from app.api.v1 import profiles, routes, route_builder, guides, stories, images, forums, integrations, activities
 from app.core.config import settings
 from app.startup import init_db
 import logging
@@ -57,6 +57,7 @@ def health() -> dict[str, str]:
 
 
 app.include_router(profiles.router, prefix=settings.API_V1_STR, tags=["profiles"])
+app.include_router(route_builder.router, prefix=settings.API_V1_STR, tags=["routes"])
 app.include_router(routes.router, prefix=settings.API_V1_STR, tags=["routes"])
 app.include_router(guides.router, prefix=settings.API_V1_STR, tags=["guides"])
 app.include_router(stories.router, prefix=settings.API_V1_STR, tags=["stories"])

@@ -9,7 +9,9 @@ import 'route_create_form.dart';
 import '../../shared/widgets/app_banner.dart';
 
 class RoutesPage extends StatefulWidget {
-  const RoutesPage({super.key});
+  const RoutesPage({super.key, this.onStartBuilder});
+
+  final VoidCallback? onStartBuilder;
 
   @override
   State<RoutesPage> createState() => RoutesPageState();
@@ -155,6 +157,11 @@ class RoutesPageState extends State<RoutesPage> {
     if (!mounted) return;
     if (!AuthService.isLoggedIn) {
       AppBanner.show(context, 'Please log in to create a route');
+      return;
+    }
+    final startBuilder = widget.onStartBuilder;
+    if (startBuilder != null) {
+      startBuilder();
       return;
     }
     _showAddRouteDialog(context);
