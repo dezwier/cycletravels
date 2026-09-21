@@ -470,6 +470,22 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                   onDelete: _deleteStory,
                 ),
               ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  StoryHeroLayout.cardEdgeInset,
+                  16,
+                  StoryHeroLayout.cardEdgeInset,
+                  0,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: RidePeriodStatsGrid(
+                    period: _stats,
+                    cardColor: cardColor,
+                    textColor: textColor,
+                    textSecondaryColor: textSecondaryColor,
+                  ),
+                ),
+              ),
               SliverToBoxAdapter(
                 child: Padding(
                   key: _mapCardKey,
@@ -477,7 +493,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                     StoryHeroLayout.cardEdgeInset,
                     16,
                     StoryHeroLayout.cardEdgeInset,
-                    0,
+                    16,
                   ),
                   child: Card(
                     elevation: 2,
@@ -499,28 +515,13 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                   ),
                 ),
               ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  StoryHeroLayout.cardEdgeInset,
-                  16,
-                  StoryHeroLayout.cardEdgeInset,
-                  16,
-                ),
-                sliver: SliverToBoxAdapter(
-                  child: RidePeriodStatsGrid(
-                    period: _stats,
-                    cardColor: cardColor,
-                    textColor: textColor,
-                    textSecondaryColor: textSecondaryColor,
-                  ),
-                ),
-              ),
               if (visibleRides.isNotEmpty)
                 SliverList(
                   delegate: SliverChildBuilderDelegate((context, index) {
                     final item = visibleRides[index];
                     return RideListTile(
                       item: item,
+                      index: index + 1,
                       showStory: false,
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                       cardColor: cardColor,

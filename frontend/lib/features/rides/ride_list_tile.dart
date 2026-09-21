@@ -78,6 +78,7 @@ class RideListTile extends StatelessWidget {
     required this.onView,
     this.selected = false,
     this.onToggleSelect,
+    this.index,
     this.showStory = true,
     this.onStoryTap,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -90,6 +91,7 @@ class RideListTile extends StatelessWidget {
   final VoidCallback onView;
   final bool selected;
   final VoidCallback? onToggleSelect;
+  final int? index;
   final bool showStory;
   final VoidCallback? onStoryTap;
   final EdgeInsetsGeometry padding;
@@ -178,6 +180,7 @@ class RideListTile extends StatelessWidget {
                       children: [
                         RideTitleLine(
                           title: ride.title,
+                          index: index,
                           storyTitle: showStory && ride.hasCollection
                               ? ride.storyTitle
                               : null,

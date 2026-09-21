@@ -8,12 +8,14 @@ class RideTitleLine extends StatelessWidget {
   const RideTitleLine({
     super.key,
     required this.title,
+    this.index,
     this.storyTitle,
     this.onStoryTap,
     required this.titleStyle,
   });
 
   final String title;
+  final int? index;
   final String? storyTitle;
   final VoidCallback? onStoryTap;
   final TextStyle titleStyle;
@@ -29,6 +31,10 @@ class RideTitleLine extends StatelessWidget {
     );
     return Row(
       children: [
+        if (index != null) ...[
+          Text('$index.', style: subtle),
+          const SizedBox(width: 6),
+        ],
         Flexible(
           child: Text(
             title,
