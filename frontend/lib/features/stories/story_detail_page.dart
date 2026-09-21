@@ -11,6 +11,24 @@ import 'story_edit_form.dart';
 import 'story_hero_layout.dart';
 import 'story_route_map.dart';
 
+Map<String, dynamic> mergeStoryPayload(
+  Map<String, dynamic>? current,
+  Map<String, dynamic> incoming,
+) {
+  if (current == null) return Map<String, dynamic>.from(incoming);
+  const keepIfIncomingNull = [
+    'distance_m',
+    'first_activity_at',
+    'last_activity_at',
+  ];
+  return {
+    ...current,
+    ...incoming,
+    for (final key in keepIfIncomingNull)
+      if (incoming[key] == null && current[key] != null) key: current[key],
+  };
+}
+
 Future<void> showStoryDrawer(
   BuildContext context, {
   required String storyId,
@@ -79,15 +97,17 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
   }
 
   Future<void> _loadStory() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+    if (_story == null) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
 
     try {
       final story = await _apiService.getStory(widget.storyId);
       setState(() {
-        _story = story;
+        _story = mergeStoryPayload(_story, story);
         _isLoading = false;
         _errorMessage = null;
       });
@@ -304,13 +324,23 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
   }
 
   String get _bannerSubtitle {
-    final distance = _story?['distance_m'];
-    final km = distance is num ? distance.toDouble() / 1000.0 : null;
-    final kmLabel = (km == null || km <= 0)
-        ? ''
-        : km >= 10
-        ? '${km.round()} km'
-        : '${km.toStringAsFixed(1)} km';
+    final fromStory = _dateRangeLabel(
+      firstRaw: _story?['first_activity_at'],
+      lastRaw: _story?['last_activity_at'],
+    );
+    if (fromStory.isNotEmpty) return fromStory;
+    DateTime? first;
+    DateTime? last;
+    for (final item in _rides) {
+      final at = item.ride.startedAt;
+      if (at == null) continue;
+      if (first == null || at.isBefore(first)) first = at;
+      if (last == null || at.isAfter(last)) last = at;
+    }
+    return _dateRangeLabel(firstRaw: first, lastRaw: last);
+  }
+
+  String _dateRangeLabel({Object? firstRaw, Object? lastRaw}) {
     DateTime? parseDate(Object? raw) {
       if (raw is DateTime) return raw;
       if (raw is String && raw.trim().isNotEmpty) {
@@ -319,25 +349,20 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
       return null;
     }
 
-    final first = parseDate(_story?['first_activity_at']);
-    final last = parseDate(_story?['last_activity_at']);
-    var range = '';
-    if (first != null || last != null) {
-      final a = first ?? last!;
-      final b = last ?? first!;
-      final start = a.isBefore(b) ? a : b;
-      final end = a.isBefore(b) ? b : a;
-      if (start.year == end.year && start.month == end.month) {
-        range = DateFormat('MMM y').format(start);
-      } else if (start.year == end.year) {
-        range =
-            '${DateFormat('MMM').format(start)} - ${DateFormat('MMM y').format(end)}';
-      } else {
-        range =
-            '${DateFormat('MMM y').format(start)} - ${DateFormat('MMM y').format(end)}';
-      }
+    final first = parseDate(firstRaw);
+    final last = parseDate(lastRaw);
+    if (first == null && last == null) return '';
+    final a = first ?? last!;
+    final b = last ?? first!;
+    final start = a.isBefore(b) ? a : b;
+    final end = a.isBefore(b) ? b : a;
+    if (start.year == end.year && start.month == end.month) {
+      return DateFormat('MMM y').format(start);
     }
-    return [kmLabel, range].where((part) => part.isNotEmpty).join(' · ');
+    if (start.year == end.year) {
+      return '${DateFormat('MMM').format(start)} - ${DateFormat('MMM y').format(end)}';
+    }
+    return '${DateFormat('MMM y').format(start)} - ${DateFormat('MMM y').format(end)}';
   }
 
   String? get _imageUrl {
