@@ -87,6 +87,22 @@ def _story_activity_stats_subquery(db: Session) -> Any:
     )
 
 
+def story_activity_aggregates(db: Session, story_id: UUID) -> tuple[Any, Any, Any]:
+    stats = _story_activity_stats_subquery(db)
+    row = (
+        db.query(
+            stats.c.last_activity_at,
+            stats.c.first_activity_at,
+            stats.c.distance_m,
+        )
+        .filter(stats.c.story_id == story_id)
+        .first()
+    )
+    if row is None:
+        return None, None, None
+    return row[0], row[1], row[2]
+
+
 def story_previews_for_ids(
     db: Session, story_ids: list[UUID]
 ) -> dict[UUID, list[list[list[float]]]]:

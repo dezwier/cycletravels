@@ -24,6 +24,7 @@ from app.services.story import (
     get_story_with_author,
     list_stories_with_authors,
     reorder_stories,
+    story_activity_aggregates,
     story_map_rows,
     story_to_with_author,
     update_story,
@@ -95,7 +96,13 @@ def get_story_endpoint(
     story = get_story_with_author(db=db, story_id=story_id)
     if not story:
         raise HTTPException(status_code=404, detail="Story not found")
-    return story_to_with_author(story)
+    last_at, first_at, distance_m = story_activity_aggregates(db, story_id)
+    return story_to_with_author(
+        story,
+        last_activity_at=last_at,
+        first_activity_at=first_at,
+        distance_m=distance_m,
+    )
 
 
 @router.get("/stories/{story_id}/map")

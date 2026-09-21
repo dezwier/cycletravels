@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cycle_travels/features/profiles/ride_stats.dart';
 import 'package:cycle_travels/features/rides/ride_stat_metric_card.dart';
+import 'package:cycle_travels/features/stories/story_detail_page.dart';
 import 'package:cycle_travels/features/stories/story_hero_layout.dart';
 
 void main() {
@@ -121,5 +122,30 @@ void main() {
     expect(find.text('Avg km/h'), findsOneWidget);
     expect(find.text('Days'), findsOneWidget);
     expect(find.text('Countries'), findsNothing);
+  });
+
+  test('story refresh keeps km and dates when GET omits them', () {
+    final merged = mergeStoryPayload(
+      {
+        'id': 'story-1',
+        'title': 'Alps',
+        'distance_m': 248400,
+        'first_activity_at': '2023-07-02T08:00:00Z',
+        'last_activity_at': '2023-08-19T08:00:00Z',
+      },
+      {
+        'id': 'story-1',
+        'title': 'Alps By Bike',
+        'summary': 'A long ride',
+        'distance_m': null,
+        'first_activity_at': null,
+        'last_activity_at': null,
+      },
+    );
+    expect(merged['title'], 'Alps By Bike');
+    expect(merged['summary'], 'A long ride');
+    expect(merged['distance_m'], 248400);
+    expect(merged['first_activity_at'], '2023-07-02T08:00:00Z');
+    expect(merged['last_activity_at'], '2023-08-19T08:00:00Z');
   });
 }
