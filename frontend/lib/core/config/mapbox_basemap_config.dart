@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
-/// Mapbox Standard basemap look (monochrome, unlabeled, day/dusk).
+/// Mapbox Standard basemap look (monochrome, day/dusk).
 class MapboxBasemapConfig {
   MapboxBasemapConfig._();
 
@@ -14,12 +14,13 @@ class MapboxBasemapConfig {
   static Map<String, Object> styleConfig({
     Brightness brightness = Brightness.light,
     bool show3dObjects = false,
+    bool showPlaceLabels = true,
   }) {
     return {
       'theme': 'monochrome',
       'lightPreset': lightPresetForBrightness(brightness),
       'show3dObjects': show3dObjects,
-      'showPlaceLabels': false,
+      'showPlaceLabels': showPlaceLabels,
       'showRoadLabels': false,
       'showPointOfInterestLabels': false,
       'showTransitLabels': false,
@@ -32,11 +33,15 @@ class MapboxBasemapConfig {
   static Future<void> apply(
     MapboxMap map, {
     required Brightness brightness,
+    bool showPlaceLabels = true,
   }) async {
     try {
       await map.style.setStyleImportConfigProperties(
         importId,
-        styleConfig(brightness: brightness),
+        styleConfig(
+          brightness: brightness,
+          showPlaceLabels: showPlaceLabels,
+        ),
       );
     } catch (_) {
       // Standard import config is optional.

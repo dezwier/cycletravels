@@ -13,6 +13,7 @@ import '../rides/rides_filter_store.dart';
 import 'activity_info_overlay.dart';
 import 'map_control_buttons.dart';
 import 'map_ride_info.dart';
+import 'map_settings_store.dart';
 import 'user_rides_layer.dart';
 
 class MapScreen extends StatefulWidget {
@@ -60,7 +61,9 @@ class MapScreenState extends State<MapScreen> {
     AuthService.loginListenable.addListener(_onAuthChanged);
     RideMapRefresh.tick.addListener(_onRidesChanged);
     _filters.addListener(_onFilterChanged);
+    MapSettingsStore.instance.addListener(_onMapSettingsChanged);
     unawaited(_filters.ensureLoaded());
+    unawaited(MapSettingsStore.instance.ensureLoaded());
     _startupFix = _loadStartupFix();
   }
 
@@ -78,6 +81,7 @@ class MapScreenState extends State<MapScreen> {
     AuthService.loginListenable.removeListener(_onAuthChanged);
     RideMapRefresh.tick.removeListener(_onRidesChanged);
     _filters.removeListener(_onFilterChanged);
+    MapSettingsStore.instance.removeListener(_onMapSettingsChanged);
     _rides.dispose();
     super.dispose();
   }
@@ -301,12 +305,21 @@ class MapScreenState extends State<MapScreen> {
     }
   }
 
+  void _onMapSettingsChanged() {
+    if (!_styleReady || !mounted) return;
+    unawaited(_applyBasemapConfig(Theme.of(context).brightness));
+  }
+
   Future<void> _applyBasemapConfig(Brightness brightness) async {
     final map = _map;
     if (map == null) return;
     _appliedBrightness = brightness;
     try {
-      await MapboxBasemapConfig.apply(map, brightness: brightness);
+      await MapboxBasemapConfig.apply(
+        map,
+        brightness: brightness,
+        showPlaceLabels: MapSettingsStore.instance.showPlaceLabels,
+      );
     } catch (_) {
       // Standard import config is optional.
     }

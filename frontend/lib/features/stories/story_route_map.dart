@@ -321,6 +321,7 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
     await MapboxBasemapConfig.apply(
       map,
       brightness: Theme.of(context).brightness,
+      showPlaceLabels: true,
     );
     try {
       final hasSource = await map.style.styleSourceExists(_sourceId);
