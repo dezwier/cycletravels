@@ -61,7 +61,7 @@ class RouteApiService extends BaseApiService {
       
       final response = await http.get(
         Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
+        headers: BaseApiService.jsonHeaders(),
       );
       
       if (response.statusCode == 200) {

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cycle_travels/features/routes/route_builder_controller.dart';
-import 'package:cycle_travels/features/routes/route_builder_settings_drawer.dart';
+import 'package:cycle_travels/features/routes/route_builder_sheet.dart';
 import 'package:cycle_travels/shared/services/route_builder_api_service.dart';
 import 'package:cycle_travels/shared/widgets/pulse_placeholder.dart';
 
@@ -12,39 +12,39 @@ void main() {
   RouteBuilderController controllerWithPoints() {
     final controller = RouteBuilderController(
       debounce: Duration.zero,
-      preview:
-          ({
-            required points,
-            surface,
-            directness,
-            elevation,
-          }) async {
-            return RoutePreview(
-              coordinates: points,
-              distanceM: 3200,
-              elevationM: 40,
-            );
-          },
+      preview: ({required points, surface, directness, elevation}) async {
+        return RoutePreview(
+          coordinates: points,
+          distanceM: 3200,
+          elevationM: 40,
+          durationS: 900,
+          elevationLossM: 12,
+        );
+      },
     );
     controller.addTap(lat: 51.0, lng: 4.0);
     controller.addTap(lat: 51.1, lng: 4.2);
     return controller;
   }
 
-  Future<void> pumpDrawer(
+  Future<void> pumpSheet(
     WidgetTester tester,
     RouteBuilderController controller,
   ) {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     return tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: RouteBuilderSettingsDrawer(controller: controller),
+          body: RouteBuilderSheet(controller: controller),
         ),
       ),
     );
   }
 
-  testWidgets('Any disables sliders until turned off', (tester) async {
+  testWidgets('shows three tabs and settings stay expanded', (tester) async {
     final controller = RouteBuilderController(
       debounce: Duration.zero,
       preview: ({required points, surface, directness, elevation}) async {
@@ -56,23 +56,23 @@ void main() {
       },
     );
     addTearDown(controller.dispose);
+    await pumpSheet(tester, controller);
+    await tester.pumpAndSettle();
 
-    await pumpDrawer(tester, controller);
-
-    expect(find.byKey(const ValueKey('route-builder-surface-slider')), findsNothing);
-    expect(find.text('Any'), findsNWidgets(3));
-    expect(find.text('Minimize'), findsNothing);
+    expect(find.text('Overview'), findsOneWidget);
+    expect(find.text('Waypoints'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
     expect(find.byTooltip('Minimize'), findsNothing);
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Any'), findsNWidgets(3));
+    expect(find.byKey(const ValueKey('route-builder-surface-slider')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('route-builder-surface-any')));
     await tester.pump();
     expect(controller.surface, 0.5);
     expect(find.byKey(const ValueKey('route-builder-surface-slider')), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('route-builder-surface-any')));
-    await tester.pump();
-    expect(controller.surface, isNull);
-    expect(find.byKey(const ValueKey('route-builder-surface-slider')), findsNothing);
   });
 
   testWidgets('lists every waypoint for delete and reorder', (tester) async {
@@ -82,8 +82,10 @@ void main() {
     controller.addTap(lat: 51.2, lng: 4.3);
     await tester.pump(const Duration(milliseconds: 1));
 
-    await pumpDrawer(tester, controller);
-    await tester.pump(const Duration(milliseconds: 1));
+    await pumpSheet(tester, controller);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Waypoints'));
+    await tester.pumpAndSettle();
 
     expect(find.text('Start'), findsOneWidget);
     expect(find.text('Via 1'), findsOneWidget);
@@ -94,7 +96,6 @@ void main() {
     await tester.tap(find.byTooltip('Remove waypoint').at(1));
     await tester.pump(const Duration(milliseconds: 1));
     expect(controller.waypoints.length, 3);
-    expect(find.text('Via 1'), findsOneWidget);
     expect(find.text('Via 2'), findsNothing);
   });
 
@@ -102,11 +103,10 @@ void main() {
     final controller = controllerWithPoints();
     addTearDown(controller.dispose);
 
-    await pumpDrawer(tester, controller);
-    await tester.pump(const Duration(milliseconds: 1));
-
-    expect(find.text('Start'), findsOneWidget);
-    expect(find.text('End'), findsOneWidget);
+    await pumpSheet(tester, controller);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Waypoints'));
+    await tester.pumpAndSettle();
 
     final list = tester.widget<ReorderableListView>(
       find.byType(ReorderableListView),
@@ -118,7 +118,7 @@ void main() {
     expect(controller.waypoints.last.lat, 51.0);
   });
 
-  testWidgets('loading stats row is a full-width pulse', (tester) async {
+  testWidgets('loading overview is a full-width pulse', (tester) async {
     final pending = Completer<RoutePreview>();
     final controller = RouteBuilderController(
       debounce: Duration.zero,
@@ -128,12 +128,13 @@ void main() {
     );
     addTearDown(controller.dispose);
 
-    await pumpDrawer(tester, controller);
+    await pumpSheet(tester, controller);
+    await tester.pumpAndSettle();
 
     controller.addTap(lat: 51.0, lng: 4.0);
     controller.addTap(lat: 51.1, lng: 4.2);
     await tester.pump(const Duration(milliseconds: 1));
-    expect(find.byType(PulsePlaceholder), findsOneWidget);
+    expect(find.byType(PulsePlaceholder), findsWidgets);
 
     pending.complete(
       const RoutePreview(

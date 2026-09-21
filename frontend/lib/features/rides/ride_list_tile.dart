@@ -103,6 +103,16 @@ class RideViewRequest {
   }
 }
 
+class RouteViewRequest {
+  static final ValueNotifier<int> tick = ValueNotifier(0);
+  static ActivityListItem? item;
+
+  static void show(ActivityListItem value) {
+    item = value;
+    tick.value++;
+  }
+}
+
 class RideListTile extends StatelessWidget {
   const RideListTile({
     super.key,

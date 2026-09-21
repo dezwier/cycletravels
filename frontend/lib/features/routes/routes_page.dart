@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
-import '../../core/themes/app_theme.dart';
+
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
-import '../../shared/widgets/media_card_shell.dart';
-import '../../shared/widgets/route_card.dart';
-import '../../shell/shell_overlay_panel.dart';
-import 'route_create_form.dart';
 import '../../shared/widgets/app_banner.dart';
+import '../../shell/shell_overlay_panel.dart';
+import '../rides/ride_list_tile.dart';
 
 class RoutesPage extends StatefulWidget {
   const RoutesPage({super.key, this.onStartBuilder});
@@ -20,137 +18,51 @@ class RoutesPage extends StatefulWidget {
 class RoutesPageState extends State<RoutesPage> {
   final ApiService _apiService = ApiService();
   bool _isLoadingRoutes = true;
-  List<Map<String, dynamic>> _routes = [];
+  List<ActivityListItem> _routes = [];
   String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
+    AuthService.loginListenable.addListener(_onAuthChanged);
     _loadRoutes();
   }
 
+  @override
+  void dispose() {
+    AuthService.loginListenable.removeListener(_onAuthChanged);
+    super.dispose();
+  }
+
+  void _onAuthChanged() => _loadRoutes();
+
   Future<void> _loadRoutes() async {
+    if (!AuthService.isLoggedIn) {
+      setState(() {
+        _routes = [];
+        _isLoadingRoutes = false;
+        _errorMessage = null;
+      });
+      return;
+    }
     setState(() {
       _isLoadingRoutes = true;
       _errorMessage = null;
     });
-
     try {
       final routes = await _apiService.getAllRoutes();
       setState(() {
-        _routes = routes;
+        _routes = [
+          for (final json in routes) ActivityListItem.fromJson(json),
+        ];
         _isLoadingRoutes = false;
       });
     } catch (e) {
       setState(() {
-        _errorMessage = e.toString();
+        _errorMessage = e.toString().replaceFirst('Exception: ', '');
         _isLoadingRoutes = false;
       });
     }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return _errorMessage != null
-        ? Center(
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.error_outline,
-                      size: 64,
-                      color: Colors.red,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Error loading routes',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w500,
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                      child: Text(
-                        _errorMessage!,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.onSurface.withValues(alpha: 0.7),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: _loadRoutes,
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          )
-        : _routes.isEmpty && !_isLoadingRoutes
-        ? Center(
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    Icon(Icons.route, size: 80, color: AppTheme.darkGreen),
-                    SizedBox(height: 16),
-                    Text(
-                      'Cycling Routes',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    SizedBox(height: 8),
-                    Text('Discover amazing cycling routes'),
-                    SizedBox(height: 16),
-                    Text(
-                      'No routes yet',
-                      style: TextStyle(fontSize: 16, color: Colors.grey),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          )
-        : RefreshIndicator(
-            onRefresh: _loadRoutes,
-            child: GridView.builder(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                16,
-                16,
-                ShellOverlayPanel.contentBottomInset(context),
-              ),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 8,
-                mainAxisSpacing: 8,
-                childAspectRatio: MediaCardShell.catalogAspectRatio,
-              ),
-              itemCount: _routes.length,
-              itemBuilder: (context, index) {
-                final isDark = Theme.of(context).brightness == Brightness.dark;
-                return RouteCard(
-                  route: _routes[index],
-                  onDeleted: _loadRoutes,
-                  cardColor: isDark ? Colors.grey[900]! : Colors.grey[100]!,
-                );
-              },
-            ),
-          );
   }
 
   void create() {
@@ -159,28 +71,59 @@ class RoutesPageState extends State<RoutesPage> {
       AppBanner.show(context, 'Please log in to create a route');
       return;
     }
-    final startBuilder = widget.onStartBuilder;
-    if (startBuilder != null) {
-      startBuilder();
-      return;
-    }
-    _showAddRouteDialog(context);
+    widget.onStartBuilder?.call();
   }
 
-  void _showAddRouteDialog(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => RouteCreateForm(
-        onSaved: () {
-          Navigator.of(context).pop();
-          _loadRoutes(); // Refresh the list
-          AppBanner.show(context, 'Route created successfully!');
+  @override
+  Widget build(BuildContext context) {
+    final bottom = ShellOverlayPanel.contentBottomInset(context);
+    if (!AuthService.isLoggedIn) {
+      return _Message(bottom: bottom, text: 'Log in to see your routes.');
+    }
+    if (_errorMessage != null && _routes.isEmpty) {
+      return _Message(bottom: bottom, text: _errorMessage!);
+    }
+    if (_routes.isEmpty && !_isLoadingRoutes) {
+      return _Message(
+        bottom: bottom,
+        text: 'No routes yet. Tap New to draw one on the map.',
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _loadRoutes,
+      child: ListView.builder(
+        padding: EdgeInsets.fromLTRB(0, 12, 0, bottom),
+        itemCount: _routes.length,
+        itemBuilder: (context, index) {
+          final item = _routes[index];
+          return RideListTile(
+            item: item,
+            showStory: false,
+            onView: () => RouteViewRequest.show(item),
+          );
         },
-        onError: (error) {
-          AppBanner.show(context, 'Error creating route: $error');
-        },
+      ),
+    );
+  }
+}
+
+class _Message extends StatelessWidget {
+  const _Message({required this.bottom, required this.text});
+
+  final double bottom;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(24, 48, 24, bottom),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: Colors.white.withValues(alpha: 0.78),
+          fontSize: 15,
+        ),
       ),
     );
   }

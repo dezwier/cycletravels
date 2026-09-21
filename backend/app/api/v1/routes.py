@@ -1,13 +1,57 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from app.core.dependencies import get_db
-from app.schemas.route import Route, RouteCreate, RouteUpdate, RouteWithAuthor, AuthorInfo
-from app.schemas.route_profile import RouteProfileCreate
-from app.services.route import create_route, create_route_profile, get_route_with_author, get_all_routes_with_authors, update_route, delete_route
 from uuid import UUID
 from typing import List
 
+from app.core.dependencies import get_current_profile, get_db
+from app.models.profile import Profile
+from app.schemas.route import (
+    AuthorInfo,
+    Route,
+    RouteCreate,
+    RouteListItem,
+    RouteSaveRequest,
+    RouteUpdate,
+    RouteWithAuthor,
+)
+from app.schemas.route_profile import RouteProfileCreate
+from app.services.route import (
+    create_route,
+    create_route_profile,
+    delete_route,
+    get_route_with_author,
+    update_route,
+)
+from app.services.route_gpx import (
+    list_profile_gpx_routes,
+    route_to_list_item,
+    save_planned_route,
+)
+
 router = APIRouter()
+
+
+@router.post("/routes/save", response_model=RouteListItem, status_code=201)
+def save_planned_route_endpoint(
+    body: RouteSaveRequest,
+    profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
+):
+    try:
+        route = save_planned_route(
+            db,
+            profile,
+            title=body.title,
+            coordinates=body.coordinates,
+            elevations=body.elevations,
+            distance_m=body.distance_m,
+            duration_s=body.duration_s,
+            elevation_m=body.elevation_m,
+            elevation_loss_m=body.elevation_loss_m,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return RouteListItem(**route_to_list_item(route))
 
 
 @router.post("/routes", response_model=Route, status_code=201)
@@ -17,61 +61,23 @@ def create_route_endpoint(
     db: Session = Depends(get_db)
 ):
     """Create a new route and associate it with a profile"""
-    # Create the route
     created_route = create_route(db=db, route=route)
-    
-    # Create the route_profile association
     route_profile_create = RouteProfileCreate(
         route_id=created_route.id,
         profile_id=profile_id
     )
     create_route_profile(db=db, route_profile=route_profile_create)
-    
     return created_route
 
 
-@router.get("/routes", response_model=List[RouteWithAuthor])
+@router.get("/routes", response_model=List[RouteListItem])
 def get_all_routes_endpoint(
-    db: Session = Depends(get_db)
+    profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
 ):
-    """Get all routes with their authors (no authentication required)"""
-    routes = get_all_routes_with_authors(db=db)
-    
-    # Transform to RouteWithAuthor format
-    result = []
-    for route in routes:
-        author = None
-        # Get the first profile as author (since it's many-to-many, we take the first one)
-        if route.profiles and len(route.profiles) > 0:
-            profile = route.profiles[0].profile
-            author = AuthorInfo(
-                id=profile.id,
-                name=profile.user,
-                image_url=profile.image_url
-            )
-        
-        route_with_author = RouteWithAuthor(
-            id=route.id,
-            title=route.title,
-            subtitle=route.subtitle,
-            summary=route.summary,
-            intro=route.intro,
-            text=route.text,
-            country=route.country,
-            length=route.length,
-            elevation=route.elevation,
-            difficulty=route.difficulty,
-            time_updated=route.time_updated,
-            image_url=route.image_url,
-            gpx_url=route.gpx_url,
-            latitude=route.latitude,
-            longitude=route.longitude,
-            category=route.category,
-            author=author
-        )
-        result.append(route_with_author)
-    
-    return result
+    """Current user's GPX-backed routes."""
+    routes = list_profile_gpx_routes(db, profile.id)
+    return [RouteListItem(**route_to_list_item(route)) for route in routes]
 
 
 @router.get("/routes/{route_id}", response_model=RouteWithAuthor)
@@ -83,8 +89,7 @@ def get_route_endpoint(
     route = get_route_with_author(db=db, route_id=route_id)
     if not route:
         raise HTTPException(status_code=404, detail="Route not found")
-    
-    # Transform to RouteWithAuthor format
+
     author = None
     if route.profiles and len(route.profiles) > 0:
         profile = route.profiles[0].profile
@@ -93,7 +98,7 @@ def get_route_endpoint(
             name=profile.user,
             image_url=profile.image_url
         )
-    
+
     return RouteWithAuthor(
         id=route.id,
         title=route.title,
@@ -138,4 +143,3 @@ def delete_route_endpoint(
     if not deleted:
         raise HTTPException(status_code=404, detail="Route not found")
     return None
-

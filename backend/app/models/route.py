@@ -1,6 +1,6 @@
-from sqlalchemy import Column, String, Text, DateTime, Float
+from sqlalchemy import Column, String, Text, DateTime, Float, Integer
 from sqlalchemy.orm import relationship
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from app.db.session import Base
 from datetime import datetime, timezone
 import uuid
@@ -30,6 +30,16 @@ class Route(Base):
     latitude = Column(Float, nullable=True)
     longitude = Column(Float, nullable=True)
     category = Column(String(100), nullable=True)
+    gpx_storage_key = Column(String(500), nullable=True)
+    geometry_simplified = Column(JSONB, nullable=True)
+    distance_m = Column(Float, nullable=True)
+    duration_s = Column(Integer, nullable=True)
+    elevation_gain_m = Column(Float, nullable=True)
+    elevation_loss_m = Column(Float, nullable=True)
+    min_lat = Column(Float, nullable=True)
+    max_lat = Column(Float, nullable=True)
+    min_lng = Column(Float, nullable=True)
+    max_lng = Column(Float, nullable=True)
 
     # Many-to-many relationship with Profile
     profiles = relationship("RouteProfile", back_populates="route", cascade="all, delete-orphan")

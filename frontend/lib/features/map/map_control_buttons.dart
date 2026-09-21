@@ -12,6 +12,7 @@ class MapControlButtons extends StatelessWidget {
     this.filterActive = false,
     this.locationBusy = false,
     this.bottom,
+    this.actions = const [],
   });
 
   final VoidCallback onCenterLocation;
@@ -19,6 +20,7 @@ class MapControlButtons extends StatelessWidget {
   final bool filterActive;
   final bool locationBusy;
   final double? bottom;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +47,10 @@ class MapControlButtons extends StatelessWidget {
               onPressed: onFilter,
               child: const Icon(Icons.filter_alt_rounded),
             ),
+          ],
+          for (final action in actions) ...[
+            const SizedBox(height: 8),
+            action,
           ],
         ],
       ),

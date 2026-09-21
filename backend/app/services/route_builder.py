@@ -6,6 +6,7 @@ from typing import Optional
 import httpx
 
 from app.core.config import settings
+from app.services.gpx_parse import haversine_m
 
 
 GRAPHHOPPER_URL = "https://graphhopper.com/api/1/route"
@@ -20,11 +21,18 @@ class RouteBuilderUpstreamError(Exception):
     """GraphHopper rejected the request or returned no path."""
 
 
+PROFILE_POINT_CAP = 100
+
+
 @dataclass(frozen=True)
 class RoutePreview:
     coordinates: list[list[float]]
     distance_m: float
     elevation_m: float
+    elevation_loss_m: float
+    duration_s: int
+    elevations: Optional[list[float]]
+    elevation_profile: list[dict]
 
 
 def _clamp01(value: float) -> float:
@@ -128,17 +136,47 @@ def build_custom_model(
     return model
 
 
-def _extract_coordinates(path: dict) -> list[list[float]]:
+def _extract_coordinates(path: dict) -> tuple[list[list[float]], Optional[list[float]]]:
     points = path.get("points")
     coords = points.get("coordinates") if isinstance(points, dict) else None
     if not isinstance(coords, list):
-        return []
+        return [], None
     out: list[list[float]] = []
+    elevations: list[float] = []
+    has_ele = True
     for raw in coords:
         if not isinstance(raw, (list, tuple)) or len(raw) < 2:
             continue
         out.append([float(raw[0]), float(raw[1])])
-    return out
+        if has_ele and len(raw) > 2 and raw[2] is not None:
+            elevations.append(float(raw[2]))
+        else:
+            has_ele = False
+    if not has_ele or len(elevations) != len(out):
+        return out, None
+    return out, elevations
+
+
+def _elevation_profile(
+    coordinates: list[list[float]], elevations: Optional[list[float]]
+) -> list[dict]:
+    if not elevations or len(elevations) != len(coordinates):
+        return []
+    samples: list[dict] = []
+    dist = 0.0
+    prev: Optional[list[float]] = None
+    for point, ele in zip(coordinates, elevations):
+        if prev is not None:
+            dist += haversine_m(prev[1], prev[0], point[1], point[0])
+        samples.append({"d_m": round(dist, 1), "ele_m": round(float(ele), 1)})
+        prev = point
+    if len(samples) <= PROFILE_POINT_CAP:
+        return samples
+    last_index = len(samples) - 1
+    step = last_index / (PROFILE_POINT_CAP - 1)
+    sampled = [samples[round(index * step)] for index in range(PROFILE_POINT_CAP - 1)]
+    sampled.append(samples[-1])
+    return sampled
 
 
 def preview_route(
@@ -196,11 +234,24 @@ def preview_route(
     if not paths:
         raise RouteBuilderUpstreamError("No route found")
     path = paths[0]
-    coordinates = _extract_coordinates(path)
+    coordinates, elevations = _extract_coordinates(path)
     if len(coordinates) < 2:
         raise RouteBuilderUpstreamError("No route found")
+    time_ms = path.get("time") or 0
+    try:
+        duration_s = max(0, int(round(float(time_ms) / 1000.0)))
+    except (TypeError, ValueError):
+        duration_s = 0
+    try:
+        loss = float(path.get("descend") or 0)
+    except (TypeError, ValueError):
+        loss = 0.0
     return RoutePreview(
         coordinates=coordinates,
         distance_m=float(path.get("distance") or 0),
         elevation_m=float(path.get("ascend") or 0),
+        elevation_loss_m=loss,
+        duration_s=duration_s,
+        elevations=elevations,
+        elevation_profile=_elevation_profile(coordinates, elevations),
     )

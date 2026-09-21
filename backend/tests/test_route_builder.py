@@ -99,6 +99,8 @@ def test_preview_parses_graphhopper_path(monkeypatch):
                     {
                         "distance": 1234.5,
                         "ascend": 40.0,
+                        "descend": 12.0,
+                        "time": 540000,
                         "points": {
                             "type": "LineString",
                             "coordinates": [[4.0, 51.0, 10], [4.1, 51.1, 12]],
@@ -118,7 +120,12 @@ def test_preview_parses_graphhopper_path(monkeypatch):
     )
     assert result.distance_m == 1234.5
     assert result.elevation_m == 40.0
+    assert result.elevation_loss_m == 12.0
+    assert result.duration_s == 540
     assert result.coordinates == [[4.0, 51.0], [4.1, 51.1]]
+    assert result.elevations == [10.0, 12.0]
+    assert result.elevation_profile[0]["ele_m"] == 10.0
+    assert result.elevation_profile[-1]["ele_m"] == 12.0
     assert captured["json"]["profile"] == "bike"
     assert captured["json"]["ch.disable"] is True
     assert captured["json"]["custom_model"]["priority"]
