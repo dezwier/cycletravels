@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:cycle_travels/features/stories/story_hero_layout.dart';
 import 'package:cycle_travels/features/stories/story_route_map.dart';
 
 void main() {
@@ -161,5 +162,81 @@ void main() {
       'ride-2',
     );
     expect(StoryMapTap.rideIdFromFeature({}), isNull);
+  });
+
+  test('fit uses the padded widget size so the route fills the card', () {
+    const inset = StoryHeroLayout.mapRouteInset;
+    final tight = StoryMapTwoFingerCamera.fit(
+      minLng: 4,
+      minLat: 50,
+      maxLng: 5,
+      maxLat: 51,
+      width: 200,
+      height: 200,
+      inset: inset,
+    );
+    final wide = StoryMapTwoFingerCamera.fit(
+      minLng: 4,
+      minLat: 50,
+      maxLng: 5,
+      maxLat: 51,
+      width: 400,
+      height: 400,
+      inset: inset,
+    );
+    expect(tight.lng, closeTo(4.5, 1e-6));
+    expect(tight.lat, inInclusiveRange(50, 51));
+    expect(wide.zoom, greaterThan(tight.zoom));
+
+    final southWest = StoryMapTwoFingerCamera.lngLatToScreen(
+      lng: 4,
+      lat: 50,
+      centerLng: tight.lng,
+      centerLat: tight.lat,
+      zoom: tight.zoom,
+      width: 200,
+      height: 200,
+    );
+    final northEast = StoryMapTwoFingerCamera.lngLatToScreen(
+      lng: 5,
+      lat: 51,
+      centerLng: tight.lng,
+      centerLat: tight.lat,
+      zoom: tight.zoom,
+      width: 200,
+      height: 200,
+    );
+    expect(southWest.dx, greaterThanOrEqualTo(inset - 1.5));
+    expect(northEast.dx, lessThanOrEqualTo(200 - inset + 1.5));
+    expect(northEast.dy, greaterThanOrEqualTo(inset - 1.5));
+    expect(southWest.dy, lessThanOrEqualTo(200 - inset + 1.5));
+    final flushX =
+        (southWest.dx - inset).abs() < 2 ||
+        (200 - inset - northEast.dx).abs() < 2;
+    final flushY =
+        (northEast.dy - inset).abs() < 2 ||
+        (200 - inset - southWest.dy).abs() < 2;
+    expect(flushX || flushY, isTrue);
+  });
+
+  test('fit pads a point so the camera can zoom in', () {
+    final point = StoryMapTwoFingerCamera.fit(
+      minLng: 4,
+      minLat: 51,
+      maxLng: 4,
+      maxLat: 51,
+      width: 200,
+      height: 200,
+    );
+    final padded = StoryMapTwoFingerCamera.fit(
+      minLng: 4 - StoryRideFocus.padSpan,
+      minLat: 51 - StoryRideFocus.padSpan,
+      maxLng: 4 + StoryRideFocus.padSpan,
+      maxLat: 51 + StoryRideFocus.padSpan,
+      width: 200,
+      height: 200,
+    );
+    expect(point.zoom, closeTo(padded.zoom, 1e-9));
+    expect(point.zoom, greaterThan(8));
   });
 }
