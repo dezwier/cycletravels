@@ -1,43 +1,57 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'story_image_cache.dart';
 
-class StoryHeroSizes {
-  const StoryHeroSizes({required this.bannerHeight, required this.mapHeight});
-
-  final double bannerHeight;
-  final double mapHeight;
-}
-
-/// Landscape banner plus the leftover viewport for a roughly square map.
+/// Landscape banner and a map card sized so the story route fits with inset.
 class StoryHeroLayout {
   static const double landscapeRatio = 16 / 9;
-  static const double minMapRatio = 0.75;
   static const double cardEdgeInset = 16;
+  static const double mapRouteInset = 20;
+  static const double minMapHeight = 160;
+  static const double maxMapHeightPerWidth = 1.25;
 
-  static StoryHeroSizes sizes({
+  static double bannerHeight({
     required double width,
-    required double viewportHeight,
     required bool hasImage,
   }) {
+    if (!hasImage) return 0;
     final safeWidth = width < 1 ? 1.0 : width;
-    final safeHeight = viewportHeight < 0 ? 0.0 : viewportHeight;
-    if (!hasImage) {
-      return StoryHeroSizes(bannerHeight: 0, mapHeight: safeHeight);
-    }
-    final landscape = safeWidth / landscapeRatio;
-    final minMap = safeWidth * minMapRatio;
-    var banner = landscape;
-    var map = safeHeight - banner;
-    if (map < minMap) {
-      banner = (safeHeight - minMap).clamp(0.0, landscape);
-      map = safeHeight - banner;
-    }
-    if (map < 0) {
-      banner = safeHeight;
-      map = 0;
-    }
-    return StoryHeroSizes(bannerHeight: banner, mapHeight: map);
+    return safeWidth / landscapeRatio;
+  }
+
+  /// Widget height that lets [cameraForCoordinatesPadding] put [mapRouteInset]
+  /// around a route whose mercator aspect is [mercatorAspect] (height / width).
+  static double mapHeightFor({
+    required double mapWidth,
+    required double mercatorAspect,
+    double inset = mapRouteInset,
+  }) {
+    final innerW = (mapWidth - 2 * inset).clamp(1.0, double.infinity);
+    final aspect = mercatorAspect.isFinite && mercatorAspect > 0
+        ? mercatorAspect
+        : 1.0;
+    final height = innerW * aspect + 2 * inset;
+    final maxH = math.max(minMapHeight, mapWidth * maxMapHeightPerWidth);
+    return height.clamp(minMapHeight, maxH);
+  }
+
+  static double mercatorAspect({
+    required double minLng,
+    required double minLat,
+    required double maxLng,
+    required double maxLat,
+  }) {
+    final dx = (maxLng - minLng).abs() * math.pi / 180.0;
+    final dy = (mercatorY(maxLat) - mercatorY(minLat)).abs();
+    if (dx < 1e-12) return 1;
+    return dy / dx;
+  }
+
+  static double mercatorY(double lat) {
+    final latRad = (lat.clamp(-85.0, 85.0)) * math.pi / 180.0;
+    return math.log(math.tan(math.pi / 4 + latRad / 2));
   }
 }
 

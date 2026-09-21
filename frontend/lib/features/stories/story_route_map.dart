@@ -11,20 +11,19 @@ import '../../core/config/mapbox_basemap_config.dart';
 import '../../shared/services/story_api_service.dart';
 import '../map/ride_geojson_cache.dart';
 import '../map/ride_line_style.dart';
+import 'story_hero_layout.dart';
 
 class StoryRouteMap extends StatefulWidget {
   const StoryRouteMap({
     super.key,
     required this.storyId,
     this.routeColor,
-    this.height = 180,
     this.onInteracting,
     this.borderRadius = 8,
   });
 
   final String storyId;
   final String? routeColor;
-  final double height;
   final ValueChanged<bool>? onInteracting;
   final double borderRadius;
 
@@ -106,44 +105,67 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
 
   @override
   Widget build(BuildContext context) {
-    final mapChild =
-        !MapConfig.hasMapboxAccessToken || (!_loading && !_hasFeatures)
-        ? _placeholder(context)
-        : (_loading && !_hasFeatures)
-        ? _placeholder(context, loading: true)
-        : RawGestureDetector(
-            gestures: {
-              _TwoFingerMapGestureRecognizer:
-                  GestureRecognizerFactoryWithHandlers<
-                    _TwoFingerMapGestureRecognizer
-                  >(
-                    () => _TwoFingerMapGestureRecognizer(),
-                    (_TwoFingerMapGestureRecognizer instance) {
-                      instance
-                        ..onStart = _onTwoFingerStart
-                        ..onUpdate = _onTwoFingerUpdate
-                        ..onEnd = _onTwoFingerEnd;
-                    },
-                  ),
-            },
-            child: MapWidget(
-              key: ValueKey('story-map-${widget.storyId}'),
-              styleUri: MapboxStyles.STANDARD,
-              onMapCreated: _onMapCreated,
-              onStyleLoadedListener: (_) => unawaited(_onStyleLoaded()),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth.isFinite && constraints.maxWidth > 0
+            ? constraints.maxWidth
+            : MediaQuery.sizeOf(context).width -
+                  2 * StoryHeroLayout.cardEdgeInset;
+        final height = _heightFor(width);
+        final mapChild =
+            !MapConfig.hasMapboxAccessToken || (!_loading && !_hasFeatures)
+            ? _placeholder(context)
+            : (_loading && !_hasFeatures)
+            ? _placeholder(context, loading: true)
+            : RawGestureDetector(
+                gestures: {
+                  _TwoFingerMapGestureRecognizer:
+                      GestureRecognizerFactoryWithHandlers<
+                        _TwoFingerMapGestureRecognizer
+                      >(
+                        () => _TwoFingerMapGestureRecognizer(),
+                        (_TwoFingerMapGestureRecognizer instance) {
+                          instance
+                            ..onStart = _onTwoFingerStart
+                            ..onUpdate = _onTwoFingerUpdate
+                            ..onEnd = _onTwoFingerEnd;
+                        },
+                      ),
+                },
+                child: MapWidget(
+                  key: ValueKey('story-map-${widget.storyId}'),
+                  styleUri: MapboxStyles.STANDARD,
+                  onMapCreated: _onMapCreated,
+                  onStyleLoadedListener: (_) => unawaited(_onStyleLoaded()),
+                ),
+              );
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(widget.borderRadius),
+          child: SizedBox(
+            height: height,
+            width: double.infinity,
+            child: Listener(
+              onPointerDown: (_) => _handlePointerChange(1),
+              onPointerUp: (_) => _handlePointerChange(-1),
+              onPointerCancel: (_) => _handlePointerChange(-1),
+              child: mapChild,
             ),
-          );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(widget.borderRadius),
-      child: SizedBox(
-        height: widget.height,
-        width: double.infinity,
-        child: Listener(
-          onPointerDown: (_) => _handlePointerChange(1),
-          onPointerUp: (_) => _handlePointerChange(-1),
-          onPointerCancel: (_) => _handlePointerChange(-1),
-          child: mapChild,
-        ),
+          ),
+        );
+      },
+    );
+  }
+
+  double _heightFor(double width) {
+    final bounds = _routeBounds();
+    if (bounds == null) return StoryHeroLayout.minMapHeight;
+    return StoryHeroLayout.mapHeightFor(
+      mapWidth: width,
+      mercatorAspect: StoryHeroLayout.mercatorAspect(
+        minLng: bounds.minLng,
+        minLat: bounds.minLat,
+        maxLng: bounds.maxLng,
+        maxLat: bounds.maxLat,
       ),
     );
   }
@@ -348,7 +370,53 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
   Future<void> _fit() async {
     final map = _map;
     if (map == null || _cache.isEmpty) return;
+    final points = _routePoints();
+    if (points.isEmpty) return;
+    try {
+      const inset = StoryHeroLayout.mapRouteInset;
+      final camera = await map.cameraForCoordinatesPadding(
+        points,
+        CameraOptions(bearing: 0, pitch: 0),
+        MbxEdgeInsets(top: inset, left: inset, bottom: inset, right: inset),
+        MapConfig.maxZoom,
+        null,
+      );
+      await map.setCamera(camera);
+    } catch (_) {}
+  }
+
+  List<Point> _routePoints() {
     final points = <Point>[];
+    _forEachCoordinate((lng, lat) {
+      points.add(Point(coordinates: Position(lng, lat)));
+    });
+    return points;
+  }
+
+  ({double minLng, double minLat, double maxLng, double maxLat})?
+  _routeBounds() {
+    var has = false;
+    var minLng = 0.0;
+    var maxLng = 0.0;
+    var minLat = 0.0;
+    var maxLat = 0.0;
+    _forEachCoordinate((lng, lat) {
+      if (!has) {
+        minLng = maxLng = lng;
+        minLat = maxLat = lat;
+        has = true;
+        return;
+      }
+      if (lng < minLng) minLng = lng;
+      if (lng > maxLng) maxLng = lng;
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+    });
+    if (!has) return null;
+    return (minLng: minLng, minLat: minLat, maxLng: maxLng, maxLat: maxLat);
+  }
+
+  void _forEachCoordinate(void Function(double lng, double lat) visit) {
     for (final feature in _cache.features) {
       final geometry = feature['geometry'];
       if (geometry is! Map) continue;
@@ -359,23 +427,10 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
         final lng = raw[0];
         final lat = raw[1];
         if (lng is num && lat is num) {
-          points.add(
-            Point(coordinates: Position(lng.toDouble(), lat.toDouble())),
-          );
+          visit(lng.toDouble(), lat.toDouble());
         }
       }
     }
-    if (points.isEmpty) return;
-    try {
-      final camera = await map.cameraForCoordinatesPadding(
-        points,
-        CameraOptions(bearing: 0, pitch: 0),
-        MbxEdgeInsets(top: 28, left: 28, bottom: 28, right: 28),
-        MapConfig.maxZoom,
-        null,
-      );
-      await map.setCamera(camera);
-    } catch (_) {}
   }
 }
 

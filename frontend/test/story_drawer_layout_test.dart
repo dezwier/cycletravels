@@ -10,28 +10,54 @@ void main() {
     expect(StoryHeroLayout.cardEdgeInset, 16);
   });
 
-  test('banner is landscape and leftover map is roughly square', () {
-    const width = 390.0;
-    const viewport = 700.0;
-    final sizes = StoryHeroLayout.sizes(
-      width: width,
-      viewportHeight: viewport,
-      hasImage: true,
+  test('banner is landscape 16:9 when the story has an image', () {
+    expect(
+      StoryHeroLayout.bannerHeight(width: 390, hasImage: true),
+      closeTo(390 / 16 * 9, 1),
     );
-    expect(sizes.bannerHeight, closeTo(width / 16 * 9, 1));
-    expect(sizes.bannerHeight + sizes.mapHeight, viewport);
-    expect(sizes.mapHeight, greaterThan(width * 0.75));
-    expect(sizes.bannerHeight, lessThan(sizes.mapHeight));
+    expect(StoryHeroLayout.bannerHeight(width: 390, hasImage: false), 0);
   });
 
-  test('without an image the map fills the remaining viewport', () {
-    final sizes = StoryHeroLayout.sizes(
-      width: 390,
-      viewportHeight: 700,
-      hasImage: false,
+  test('map height matches an equatorial route with 20px inset', () {
+    const width = 240.0;
+    const inset = StoryHeroLayout.mapRouteInset;
+    final aspect = StoryHeroLayout.mercatorAspect(
+      minLng: 0,
+      minLat: 0,
+      maxLng: 1,
+      maxLat: 1,
     );
-    expect(sizes.bannerHeight, 0);
-    expect(sizes.mapHeight, 700);
+    expect(aspect, closeTo(1, 0.02));
+    final height = StoryHeroLayout.mapHeightFor(
+      mapWidth: width,
+      mercatorAspect: aspect,
+    );
+    expect(height, closeTo(width, 4));
+    expect((height - 2 * inset) / (width - 2 * inset), closeTo(aspect, 0.02));
+  });
+
+  test('east-west routes get a shorter map than north-south routes', () {
+    const width = 320.0;
+    final wide = StoryHeroLayout.mapHeightFor(
+      mapWidth: width,
+      mercatorAspect: StoryHeroLayout.mercatorAspect(
+        minLng: 0,
+        minLat: 0,
+        maxLng: 4,
+        maxLat: 1,
+      ),
+    );
+    final tall = StoryHeroLayout.mapHeightFor(
+      mapWidth: width,
+      mercatorAspect: StoryHeroLayout.mercatorAspect(
+        minLng: 0,
+        minLat: 0,
+        maxLng: 1,
+        maxLat: 4,
+      ),
+    );
+    expect(wide, lessThan(tall));
+    expect(wide, StoryHeroLayout.minMapHeight);
   });
 
   test('RidePeriodStats.fromRides matches profile aggregations', () {
