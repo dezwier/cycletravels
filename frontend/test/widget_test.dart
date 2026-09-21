@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cycle_travels/main.dart';
@@ -12,6 +13,7 @@ void main() {
     expect(find.text('ROUTES'), findsOneWidget);
     expect(find.text('STORIES'), findsOneWidget);
     expect(find.text('GUIDES'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(
       tester.getTopLeft(find.text('RIDES')).dx <
           tester.getTopLeft(find.text('ROUTES')).dx,

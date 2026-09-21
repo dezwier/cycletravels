@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -5,10 +7,13 @@ import '../features/connect/connect_page.dart';
 import '../features/guides/guides_page.dart';
 import '../features/map/map_screen.dart';
 import '../features/profiles/profile_page.dart';
+import '../features/rides/ride_catalog_store.dart';
 import '../features/rides/ride_list_tile.dart';
+import '../features/rides/ride_sync_watcher.dart';
 import '../features/rides/rides_page.dart';
 import '../features/routes/routes_page.dart';
 import '../features/stories/stories_page.dart';
+import '../features/stories/story_catalog_store.dart';
 import '../shared/services/activity_api_service.dart';
 import '../shared/services/api_service.dart';
 import '../shared/services/auth_service.dart';
@@ -37,6 +42,7 @@ class _AppShellState extends State<AppShell> {
   bool _communityOpen = false;
   bool _routesOpen = false;
   bool _storiesOpen = false;
+  bool _storiesMounted = false;
   bool _guidesOpen = false;
   bool _ridesOpen = false;
   bool _ridesMounted = false;
@@ -64,6 +70,9 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     RideMapRefresh.tick.addListener(_onRidesChanged);
     RideViewRequest.tick.addListener(_onRideViewRequest);
+    RideSyncWatcher.instance.start();
+    unawaited(RideCatalogStore.instance.hydrate());
+    unawaited(StoryCatalogStore.instance.hydrate());
     _loadHudProfile();
   }
 
@@ -135,6 +144,7 @@ class _AppShellState extends State<AppShell> {
       _communityOpen = community;
       _routesOpen = routes;
       _storiesOpen = stories;
+      if (stories) _storiesMounted = true;
       _guidesOpen = guides;
       _ridesOpen = rides;
       if (rides) _ridesMounted = true;
@@ -214,12 +224,18 @@ class _AppShellState extends State<AppShell> {
                   onCreate: () => _routesKey.currentState?.create(),
                   child: RoutesPage(key: _routesKey),
                 ),
-              if (_storiesOpen)
-                ShellOverlayPanel(
-                  opaque: false,
-                  onClose: _closeOverlays,
-                  onCreate: () => _storiesKey.currentState?.create(),
-                  child: StoriesPage(key: _storiesKey),
+              if (_storiesMounted)
+                Offstage(
+                  offstage: !_storiesOpen,
+                  child: TickerMode(
+                    enabled: _storiesOpen,
+                    child: ShellOverlayPanel(
+                      opaque: false,
+                      onClose: _closeOverlays,
+                      onCreate: () => _storiesKey.currentState?.create(),
+                      child: StoriesPage(key: _storiesKey),
+                    ),
+                  ),
                 ),
               if (_guidesOpen)
                 ShellOverlayPanel(

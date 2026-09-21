@@ -8,6 +8,7 @@ import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/activity_api_service.dart';
 import '../../shared/services/auth_service.dart';
+import '../rides/ride_sync_watcher.dart';
 
 class RideImportSection extends StatefulWidget {
   const RideImportSection({super.key});
@@ -18,118 +19,50 @@ class RideImportSection extends StatefulWidget {
 
 class _RideImportSectionState extends State<RideImportSection> {
   final _api = ActivityApiService();
-  List<Map<String, dynamic>> _integrations = [];
-  bool _loading = true;
-  String? _error;
+  final RideSyncWatcher _sync = RideSyncWatcher.instance;
   String? _busyProvider;
-  Timer? _poll;
   Timer? _tick;
-  final Map<String, int> _importedByProvider = {};
-
-  static const _active = {'pending', 'running', 'cancelling'};
 
   @override
   void initState() {
     super.initState();
-    _reload();
+    _sync.addListener(_onSync);
+    _sync.start();
+    unawaited(_sync.reload());
+    _syncPollingClock();
   }
 
   @override
   void dispose() {
-    _poll?.cancel();
+    _sync.removeListener(_onSync);
     _tick?.cancel();
     super.dispose();
   }
 
-  bool get _hasActiveJob => _integrations.any((item) {
-    final job = item['job'] as Map<String, dynamic>?;
-    return job != null && _active.contains(job['status']);
-  });
+  List<Map<String, dynamic>> get _integrations => _sync.integrations;
+  bool get _loading => _sync.loading;
+  String? get _error => _sync.error;
+  bool get _hasActiveJob => _sync.hasActiveJob;
 
-  void _syncPolling() {
-    final shouldPoll = _hasActiveJob;
-    if (shouldPoll && _poll == null) {
-      _poll = Timer.periodic(
-        const Duration(seconds: 2),
-        (_) => _reload(silent: true),
-      );
-    } else if (!shouldPoll && _poll != null) {
-      _poll?.cancel();
-      _poll = null;
-    }
-    if (shouldPoll && _tick == null) {
+  void _onSync() {
+    if (!mounted) return;
+    setState(() {});
+    _syncPollingClock();
+  }
+
+  void _syncPollingClock() {
+    if (_hasActiveJob && _tick == null) {
       _tick = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) setState(() {});
       });
-    } else if (!shouldPoll && _tick != null) {
+    } else if (!_hasActiveJob && _tick != null) {
       _tick?.cancel();
       _tick = null;
     }
   }
 
-  Future<void> _reload({bool silent = false}) async {
-    if (!AuthService.isLoggedIn) {
-      if (mounted) setState(() => _loading = false);
-      return;
-    }
-    if (!silent) {
-      setState(() {
-        _loading = true;
-        _error = null;
-      });
-    }
-    try {
-      final data = await _api.getIntegrations();
-      final list = (data['integrations'] as List? ?? [])
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
-      if (!mounted) return;
-      setState(() {
-        _integrations = list;
-        _loading = false;
-        _error = null;
-      });
-      _syncPolling();
-      _notifyMapIfRidesChanged(list);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        if (!silent) _error = e.toString();
-      });
-    }
-  }
-
-  void _notifyMapIfRidesChanged(List<Map<String, dynamic>> list) {
-    var merge = false;
-    var full = false;
-    for (final item in list) {
-      final account = item['account'] as Map<String, dynamic>?;
-      final provider = account?['provider'] as String?;
-      if (provider == null) continue;
-      final job = item['job'] as Map<String, dynamic>?;
-      final imported = (job?['imported_count'] as num?)?.toInt() ?? 0;
-      final status = job?['status'] as String?;
-      final prev = _importedByProvider[provider];
-      _importedByProvider[provider] = imported;
-      if (prev == null) {
-        if (_active.contains(status) && imported > 0) merge = true;
-        continue;
-      }
-      if (imported <= prev) continue;
-      if (_active.contains(status)) {
-        merge = true;
-      } else {
-        full = true;
-      }
-    }
-    if (full) {
-      RideMapRefresh.notify();
-    } else if (merge) {
-      RideMapRefresh.notify(merge: true);
-    }
-  }
+  Future<void> _reload({bool silent = false}) =>
+      _sync.reload(silent: silent);
 
   Map<String, dynamic>? _item(String provider) {
     for (final item in _integrations) {
@@ -169,7 +102,7 @@ class _RideImportSectionState extends State<RideImportSection> {
     }
   }
 
-  Future<void> _sync(String provider) async {
+  Future<void> _startProviderSync(String provider) async {
     setState(() => _busyProvider = provider);
     try {
       await _api.startSync(provider);
@@ -337,7 +270,7 @@ class _RideImportSectionState extends State<RideImportSection> {
           item: _item('strava'),
           busy: _busyProvider == 'strava',
           onConnect: () => _connect('strava'),
-          onSync: () => _sync('strava'),
+          onSync: () => _startProviderSync('strava'),
           onPause: () => _pause('strava'),
           onDisconnect: () => _disconnect('strava'),
           onUpload: () => _upload(provider: 'strava'),
@@ -349,7 +282,7 @@ class _RideImportSectionState extends State<RideImportSection> {
           item: _item('komoot'),
           busy: _busyProvider == 'komoot',
           onConnect: () => _connect('komoot'),
-          onSync: () => _sync('komoot'),
+          onSync: () => _startProviderSync('komoot'),
           onPause: () => _pause('komoot'),
           onDisconnect: () => _disconnect('komoot'),
           onUpload: () => _upload(provider: 'komoot'),

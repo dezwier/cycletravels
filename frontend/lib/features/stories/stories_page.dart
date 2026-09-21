@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shell/shell_overlay_panel.dart';
+import 'story_catalog_store.dart';
 import 'story_create_form.dart';
 import 'story_overview_card.dart';
 
@@ -15,58 +18,41 @@ class StoriesPage extends StatefulWidget {
 
 class StoriesPageState extends State<StoriesPage> {
   final ApiService _apiService = ApiService();
-  bool _isLoadingStories = true;
-  final List<Map<String, dynamic>> _stories = [];
+  final StoryCatalogStore _catalog = StoryCatalogStore.instance;
   String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
-    _loadStories();
+    _catalog.addListener(_onCatalog);
+    unawaited(_catalog.hydrate());
   }
 
-  Future<void> _loadStories() async {
-    setState(() {
-      _isLoadingStories = true;
-      _errorMessage = null;
-    });
-
-    try {
-      final items = await _apiService.getAllStories();
-      if (!mounted) return;
-      setState(() {
-        _stories
-          ..clear()
-          ..addAll(items);
-        _isLoadingStories = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _errorMessage = e.toString();
-        _isLoadingStories = false;
-      });
-    }
+  @override
+  void dispose() {
+    _catalog.removeListener(_onCatalog);
+    super.dispose();
   }
+
+  List<Map<String, dynamic>> get _stories => _catalog.stories;
+
+  void _onCatalog() {
+    if (!mounted) return;
+    setState(() => _errorMessage = _catalog.listError);
+  }
+
+  Future<void> _loadStories() => _catalog.refreshList();
 
   Future<void> _onReorder(int oldIndex, int newIndex) async {
     final previous = List<Map<String, dynamic>>.from(_stories);
-    setState(() {
-      _stories
-        ..clear()
-        ..addAll(reorderItems(previous, oldIndex, newIndex));
-    });
+    _catalog.setList(reorderItems(previous, oldIndex, newIndex));
     try {
       await _apiService.reorderStories(
         _stories.map((story) => story['id'] as String).toList(),
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() {
-        _stories
-          ..clear()
-          ..addAll(previous);
-      });
+      _catalog.setList(previous);
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Could not save story order: $e')));
@@ -75,9 +61,7 @@ class StoriesPageState extends State<StoriesPage> {
 
   @override
   Widget build(BuildContext context) {
-    return _isLoadingStories && _stories.isEmpty
-        ? const Center(child: CircularProgressIndicator())
-        : _errorMessage != null && _stories.isEmpty
+    return _errorMessage != null && _stories.isEmpty
         ? Center(
             child: Card(
               child: Padding(
@@ -122,7 +106,7 @@ class StoriesPageState extends State<StoriesPage> {
               ),
             ),
           )
-        : _stories.isEmpty
+        : _stories.isEmpty && _catalog.listFetched
         ? Center(
             child: Card(
               child: Padding(

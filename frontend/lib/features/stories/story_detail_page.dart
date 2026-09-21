@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:intl/intl.dart';
@@ -7,6 +9,7 @@ import '../../shared/services/auth_service.dart';
 import '../profiles/ride_stats.dart';
 import '../rides/ride_list_tile.dart';
 import '../rides/ride_stat_metric_card.dart';
+import 'story_catalog_store.dart';
 import 'story_edit_form.dart';
 import 'story_hero_layout.dart';
 import 'story_route_map.dart';
@@ -68,7 +71,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
   static const _previewRideCount = 5;
 
   final ApiService _apiService = ApiService();
-  bool _isLoading = true;
+  final StoryCatalogStore _catalog = StoryCatalogStore.instance;
   bool _isDeleting = false;
   Map<String, dynamic>? _story;
   String? _errorMessage;
@@ -85,56 +88,44 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
   @override
   void initState() {
     super.initState();
-    if (widget.initialStoryData != null) {
-      _story = widget.initialStoryData;
-      _isLoading = false;
-      _loadStory();
-    } else {
-      _loadStory();
-    }
-    _loadRides();
-    _loadStats();
+    _catalog.addListener(_onCatalog);
+    _seedFromCatalog();
+    unawaited(_catalog.ensureStory(widget.storyId));
   }
 
-  Future<void> _loadStory() async {
-    if (_story == null) {
-      setState(() {
-        _isLoading = true;
-        _errorMessage = null;
-      });
-    }
+  @override
+  void dispose() {
+    _catalog.removeListener(_onCatalog);
+    super.dispose();
+  }
 
-    try {
-      final story = await _apiService.getStory(widget.storyId);
-      setState(() {
-        _story = mergeStoryPayload(_story, story);
-        _isLoading = false;
-        _errorMessage = null;
-      });
-    } catch (e) {
-      setState(() {
-        if (_story == null) {
-          _errorMessage = e.toString();
-        } else {
-          _errorMessage = 'Failed to refresh story data: ${e.toString()}';
-        }
-        _isLoading = false;
-      });
+  void _seedFromCatalog() {
+    final cached =
+        widget.initialStoryData ?? _catalog.story(widget.storyId);
+    if (cached != null) {
+      _story = mergeStoryPayload(_story, cached);
+    }
+    final stats = _catalog.stats(widget.storyId);
+    if (stats != null) {
+      _stats = RidePeriodStats.fromJson(stats);
+    }
+    final rides = _catalog.rides(widget.storyId);
+    if (!_ridesExpanded && rides.items.isNotEmpty) {
+      _rides
+        ..clear()
+        ..addAll(rides.items);
+      _rides.sort(ActivityListItem.compareOldestFirst);
+      _ridesCursor = rides.nextCursor;
+      _ridesTotal = rides.total;
     }
   }
 
-  Future<void> _loadStats() async {
-    try {
-      final json = await _apiService.storyStats(widget.storyId);
-      if (!mounted) return;
-      setState(() {
-        _stats = RidePeriodStats.fromJson(json);
-      });
-    } catch (_) {
-      if (!mounted) return;
-      _applyStatsFromRides();
-    }
+  void _onCatalog() {
+    if (!mounted) return;
+    setState(_seedFromCatalog);
   }
+
+  Future<void> _loadStory() => _catalog.ensureStory(widget.storyId);
 
   void _applyStatsFromRides() {
     if (_rides.isEmpty) return;
@@ -230,9 +221,8 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
           setState(() {
             _story = {..._story!, ...updatedStory};
           });
-          _loadStory();
-          _loadRides();
-          _loadStats();
+          _catalog.upsertStory(updatedStory);
+          StoryCatalogRefresh.notify(storyId: widget.storyId, dropMap: true);
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Story updated successfully!'),
@@ -282,6 +272,8 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
 
     try {
       await _apiService.deleteStory(widget.storyId);
+      await _catalog.removeStory(widget.storyId);
+      StoryCatalogRefresh.notify();
       if (mounted) {
         Navigator.of(context).pop();
         widget.onDeleted?.call();
@@ -406,13 +398,13 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
             ),
           ),
           Expanded(
-            child: _isLoading && _story == null
-                ? const Center(child: CircularProgressIndicator())
-                : _errorMessage != null && _story == null
+            child: _story != null
+                ? _buildBody()
+                : _errorMessage != null
                 ? _buildError()
-                : _story == null
+                : _catalog.storyFetched(widget.storyId)
                 ? const Center(child: Text('Story not found'))
-                : _buildBody(),
+                : const SizedBox.shrink(),
           ),
         ],
       ),
@@ -475,7 +467,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
         );
         return RefreshIndicator(
           onRefresh: () async {
-            await Future.wait([_loadStory(), _loadRides(), _loadStats()]);
+            await _catalog.ensureStory(widget.storyId);
           },
           child: CustomScrollView(
             physics: _mapInteracting

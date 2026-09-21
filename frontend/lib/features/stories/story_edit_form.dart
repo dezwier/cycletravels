@@ -116,6 +116,7 @@ class _StoryEditFormState extends State<StoryEditForm> {
       );
 
       RideMapRefresh.notify();
+      StoryCatalogRefresh.notify(storyId: widget.storyId, dropMap: true);
 
       if (mounted) {
         widget.onSaved(updatedStory);

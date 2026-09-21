@@ -79,3 +79,17 @@ class RideMapRefresh {
     tick.value++;
   }
 }
+
+/// Bumped when stories change so list/detail/map caches can refresh.
+class StoryCatalogRefresh {
+  static final ValueNotifier<int> tick = ValueNotifier(0);
+
+  static String? storyId;
+  static bool dropMap = false;
+
+  static void notify({String? storyId, bool dropMap = false}) {
+    StoryCatalogRefresh.storyId = storyId;
+    StoryCatalogRefresh.dropMap = dropMap;
+    tick.value++;
+  }
+}

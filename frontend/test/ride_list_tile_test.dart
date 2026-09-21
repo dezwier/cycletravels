@@ -25,6 +25,7 @@ void main() {
       [4.0, 51.0],
       [4.1, 51.1],
     ]);
+    expect(ActivityListItem.fromJson(item.toJson()).ride.name, 'Canal ride');
   });
 
   test('story rides sort oldest first', () {
