@@ -6,30 +6,42 @@ import '../../theme/map_chrome_theme.dart';
 import '../map/map_ride_info.dart';
 import 'elevation_profile_chart.dart';
 import 'route_builder_controller.dart';
-import 'waypoint_insert.dart';
 
 class RouteBuilderSheet extends StatefulWidget {
   const RouteBuilderSheet({super.key, required this.controller});
 
   final RouteBuilderController controller;
 
-  static const double maxFraction = 0.80;
+  static const double maxFraction = 0.90;
   static const double _handleHeight = 20;
-  static const double _overviewPadding = 28;
+  static const double _statsTop = 12;
+  static const double _statsBottom = 8;
   static const double _overviewGap = 12;
+  static const double _overviewBottom = 16;
+
+  static double _chromeHeight(MediaQueryData media) =>
+      _handleHeight + kTextTabBarHeight + media.padding.bottom;
+
+  static double minFractionFor(MediaQueryData media) {
+    final height = media.size.height;
+    if (height <= 0) return 0.2;
+    final content =
+        _chromeHeight(media) + _statsTop + _StatBadge.rowHeight + _statsBottom;
+    return (content / height).clamp(0.16, maxFraction);
+  }
 
   static double peekFractionFor(MediaQueryData media) {
     final height = media.size.height;
     if (height <= 0) return 0.4;
+    final min = minFractionFor(media);
     final content =
-        _handleHeight +
-        kTextTabBarHeight +
-        _overviewPadding +
+        _chromeHeight(media) +
+        _statsTop +
         _StatBadge.rowHeight +
         _overviewGap +
         ElevationProfileChart.height +
-        media.padding.bottom;
-    return (content / height).clamp(0.3, maxFraction);
+        _overviewBottom;
+    return (content / height).clamp(min, maxFraction);
   }
 
   static double peekHeight(BuildContext context) {
@@ -67,9 +79,9 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet>
     final media = MediaQuery.of(context);
     final height = media.size.height;
     if (height <= 0) return;
-    final peek = RouteBuilderSheet.peekFractionFor(media);
+    final min = RouteBuilderSheet.minFractionFor(media);
     final next = (_sheet.size - deltaDy / height).clamp(
-      peek,
+      min,
       RouteBuilderSheet.maxFraction,
     );
     _sheet.jumpTo(next);
@@ -79,14 +91,16 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet>
 
   @override
   Widget build(BuildContext context) {
-    final peek = RouteBuilderSheet.peekFractionFor(MediaQuery.of(context));
+    final media = MediaQuery.of(context);
+    final min = RouteBuilderSheet.minFractionFor(media);
+    final peek = RouteBuilderSheet.peekFractionFor(media);
     return DraggableScrollableSheet(
       controller: _sheet,
-      minChildSize: peek,
+      minChildSize: min,
       initialChildSize: peek,
       maxChildSize: RouteBuilderSheet.maxFraction,
       shouldCloseOnMinExtent: false,
-      builder: (context, scrollController) {
+      builder: (context, _) {
         return Material(
           color: Colors.transparent,
           child: DecoratedBox(
@@ -95,50 +109,55 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet>
             ),
             child: Column(
               children: [
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onVerticalDragUpdate: _dragSheet,
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: RouteBuilderSheet._handleHeight,
-                    child: Center(
-                      child: Container(
-                        width: 36,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: MapChromeTheme.brownText.withValues(alpha: 0.28),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
                 Listener(
+                  behavior: HitTestBehavior.opaque,
                   onPointerMove: (event) {
-                    if (event.delta.dy.abs() <= event.delta.dx.abs()) return;
+                    if (event.delta.dy.abs() < event.delta.dx.abs()) return;
                     _nudgeSheet(event.delta.dy);
                   },
-                  child: TabBar(
-                    controller: _tabs,
-                    labelColor: MapChromeTheme.brownText,
-                    unselectedLabelColor: MapChromeTheme.labelMuted,
-                    indicatorColor: MapChromeTheme.leather,
-                    tabs: const [
-                      Tab(text: 'Overview'),
-                      Tab(text: 'Waypoints'),
-                      Tab(text: 'Settings'),
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        width: double.infinity,
+                        height: RouteBuilderSheet._handleHeight,
+                        child: Center(
+                          child: Container(
+                            width: 36,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: MapChromeTheme.brownText.withValues(
+                                alpha: 0.28,
+                              ),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                      ),
+                      TabBar(
+                        controller: _tabs,
+                        labelColor: MapChromeTheme.brownText,
+                        unselectedLabelColor: MapChromeTheme.labelMuted,
+                        indicatorColor: MapChromeTheme.leather,
+                        tabs: const [
+                          Tab(text: 'Overview'),
+                          Tab(text: 'Waypoints'),
+                          Tab(text: 'Settings'),
+                        ],
+                      ),
                     ],
                   ),
                 ),
                 Expanded(
-                  child: ListenableBuilder(
-                    listenable: widget.controller,
-                    builder: (context, _) {
-                      return KeyedSubtree(
-                        key: ValueKey(_tabs.index),
-                        child: _tabBody(scrollController),
-                      );
-                    },
+                  child: PrimaryScrollController.none(
+                    child: ListenableBuilder(
+                      listenable: widget.controller,
+                      builder: (context, _) {
+                        return KeyedSubtree(
+                          key: ValueKey(_tabs.index),
+                          child: _tabBody(),
+                        );
+                      },
+                    ),
                   ),
                 ),
               ],
@@ -149,23 +168,14 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet>
     );
   }
 
-  Widget _tabBody(ScrollController scrollController) {
+  Widget _tabBody() {
     switch (_tabs.index) {
       case 1:
-        return _WaypointsTab(
-          controller: widget.controller,
-          scrollController: scrollController,
-        );
+        return _WaypointsTab(controller: widget.controller);
       case 2:
-        return _SettingsTab(
-          controller: widget.controller,
-          scrollController: scrollController,
-        );
+        return _SettingsTab(controller: widget.controller);
       default:
-        return _OverviewTab(
-          controller: widget.controller,
-          scrollController: scrollController,
-        );
+        return _OverviewTab(controller: widget.controller);
     }
   }
 }
@@ -371,30 +381,128 @@ class _WaypointsTab extends StatelessWidget {
     }
     return ReorderableListView.builder(
       scrollController: scrollController,
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 16),
-      buildDefaultDragHandles: true,
+      padding: const EdgeInsets.fromLTRB(8, 2, 8, 16),
+      buildDefaultDragHandles: false,
       itemCount: waypoints.length,
       onReorder: controller.reorder,
+      proxyDecorator: (child, index, animation) {
+        return Material(
+          elevation: 2,
+          color: MapChromeTheme.parchment,
+          borderRadius: BorderRadius.circular(10),
+          child: child,
+        );
+      },
       itemBuilder: (context, index) {
         final point = waypoints[index];
-        return ListTile(
-          key: ValueKey('wp-$index-${point.lat}-${point.lng}'),
-          dense: true,
-          title: Text(
-            waypointLabel(index, waypoints.length),
-            style: const TextStyle(
-              color: MapChromeTheme.brownText,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+        final isStart = index == 0;
+        final isFinish = waypoints.length > 1 && index == waypoints.length - 1;
+        return Padding(
+          key: ValueKey('wp-${point.id}'),
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: SizedBox(
+            height: 40,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 28,
+                  child: isStart
+                      ? const Icon(
+                          Icons.flag_rounded,
+                          size: 18,
+                          color: MapChromeTheme.leather,
+                        )
+                      : isFinish
+                      ? const Icon(
+                          Icons.sports_score_rounded,
+                          size: 18,
+                          color: MapChromeTheme.leather,
+                        )
+                      : null,
+                ),
+                Expanded(
+                  child: point.address == null
+                      ? const SizedBox(
+                          height: 14,
+                          child: PulsePlaceholder.image(
+                            borderRadius: BorderRadius.all(Radius.circular(4)),
+                          ),
+                        )
+                      : Text(
+                          point.address!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: MapChromeTheme.brownText,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                ),
+                _WaypointCircleButton(
+                  tooltip: 'Remove waypoint',
+                  icon: Icons.close_rounded,
+                  onPressed: () => controller.removeAt(index),
+                ),
+                const SizedBox(width: 6),
+                ReorderableDragStartListener(
+                  index: index,
+                  child: const _WaypointCircleButton(
+                    tooltip: 'Reorder waypoint',
+                    icon: Icons.drag_handle_rounded,
+                  ),
+                ),
+              ],
             ),
-          ),
-          trailing: IconButton(
-            icon: const Icon(Icons.close, size: 18),
-            tooltip: 'Remove waypoint',
-            onPressed: () => controller.removeAt(index),
           ),
         );
       },
+    );
+  }
+}
+
+class _WaypointCircleButton extends StatelessWidget {
+  const _WaypointCircleButton({
+    required this.icon,
+    required this.tooltip,
+    this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget face = Center(
+      child: Icon(icon, size: 15, color: MapChromeTheme.cream),
+    );
+    if (onPressed != null) {
+      face = Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: const CircleBorder(),
+          splashColor: MapChromeTheme.brassLight.withValues(alpha: 0.25),
+          child: face,
+        ),
+      );
+    }
+    return Tooltip(
+      message: tooltip,
+      child: SizedBox(
+        width: 30,
+        height: 30,
+        child: DecoratedBox(
+          decoration: MapChromeDecorations.brassCircle(
+            dialFace: MapChromeTheme.dialFace,
+            rimWidth: 1,
+          ),
+          child: face,
+        ),
+      ),
     );
   }
 }

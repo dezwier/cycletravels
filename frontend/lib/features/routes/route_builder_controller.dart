@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../shared/services/route_builder_api_service.dart';
+import 'waypoint_geocode.dart';
 import 'waypoint_insert.dart';
 
 typedef RoutePreviewFn =
@@ -16,11 +17,14 @@ typedef RoutePreviewFn =
 class RouteBuilderController extends ChangeNotifier {
   RouteBuilderController({
     RoutePreviewFn? preview,
+    ReverseGeocodeFn? geocode,
     this.debounce = const Duration(milliseconds: 400),
-  }) : _preview = preview ?? _defaultPreview;
+  }) : _preview = preview ?? _defaultPreview,
+       _geocode = geocode ?? reverseGeocodeAddress;
 
   final Duration debounce;
   final RoutePreviewFn _preview;
+  final ReverseGeocodeFn _geocode;
 
   static Future<RoutePreview> _defaultPreview({
     required List<List<double>> points,
@@ -53,6 +57,8 @@ class RouteBuilderController extends ChangeNotifier {
 
   Timer? _debounce;
   int _generation = 0;
+  int _nextWaypointId = 1;
+  bool _alive = true;
 
   bool get hasStart => waypoints.isNotEmpty;
   bool get canPreview => waypoints.length >= 2;
@@ -66,17 +72,19 @@ class RouteBuilderController extends ChangeNotifier {
       return;
     }
     _pushHistory();
-    final point = RouteWaypoint(lat: lat, lng: lng);
+    final point = RouteWaypoint(lat: lat, lng: lng, id: _nextWaypointId++);
     if (waypoints.isEmpty) {
       waypoints.add(point);
       error = null;
       notifyListeners();
+      _lookupAddress(point);
       return;
     }
     final index = cheapestInsertIndex(waypoints, point);
     waypoints.insert(index, point);
     error = null;
     notifyListeners();
+    _lookupAddress(point);
     _schedulePreview();
   }
 
@@ -110,9 +118,15 @@ class RouteBuilderController extends ChangeNotifier {
   void replaceAt(int index, {required double lat, required double lng}) {
     if (index < 0 || index >= waypoints.length) return;
     _pushHistory();
-    waypoints[index] = RouteWaypoint(lat: lat, lng: lng);
+    final point = RouteWaypoint(
+      lat: lat,
+      lng: lng,
+      id: waypoints[index].id,
+    );
+    waypoints[index] = point;
     error = null;
     notifyListeners();
+    _lookupAddress(point);
     _schedulePreview();
   }
 
@@ -163,7 +177,13 @@ class RouteBuilderController extends ChangeNotifier {
 
   void _pushHistory() {
     _history.add([
-      for (final point in waypoints) RouteWaypoint(lat: point.lat, lng: point.lng),
+      for (final point in waypoints)
+        RouteWaypoint(
+          lat: point.lat,
+          lng: point.lng,
+          address: point.address,
+          id: point.id,
+        ),
     ]);
   }
 
@@ -220,8 +240,27 @@ class RouteBuilderController extends ChangeNotifier {
     }
   }
 
+  Future<void> _lookupAddress(RouteWaypoint point) async {
+    String? label;
+    try {
+      label = await _geocode(lat: point.lat, lng: point.lng);
+    } catch (_) {
+      label = null;
+    }
+    if (!_alive) return;
+    final index = waypoints.indexWhere((item) => item.id == point.id);
+    if (index < 0) return;
+    final current = waypoints[index];
+    if (current.lat != point.lat || current.lng != point.lng) return;
+    waypoints[index] = current.copyWith(
+      address: label ?? coordinateLabel(lat: point.lat, lng: point.lng),
+    );
+    notifyListeners();
+  }
+
   @override
   void dispose() {
+    _alive = false;
     _debounce?.cancel();
     super.dispose();
   }
