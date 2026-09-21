@@ -61,6 +61,8 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
   bool _ridesExpanded = false;
   bool _ridesLoading = false;
   bool _mapInteracting = false;
+  final GlobalKey _mapCardKey = GlobalKey();
+  final GlobalKey<StoryRouteMapState> _mapKey = GlobalKey<StoryRouteMapState>();
 
   @override
   void initState() {
@@ -171,9 +173,25 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
     }
   }
 
-  void _openRide(ActivityListItem item) {
-    Navigator.of(context).pop();
-    RideViewRequest.show(item);
+  Future<void> _focusRideOnMap(ActivityListItem item) async {
+    final target = _mapCardKey.currentContext;
+    if (target != null) {
+      await Scrollable.ensureVisible(
+        target,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+        alignment: 0.02,
+      );
+    }
+    if (!mounted) return;
+    await _mapKey.currentState?.focusRide(
+      rideId: item.ride.id,
+      minLat: item.minLat,
+      maxLat: item.maxLat,
+      minLng: item.minLng,
+      maxLng: item.maxLng,
+      preview: item.preview,
+    );
   }
 
   Future<void> _showEditStoryDialog() async {
@@ -454,6 +472,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
               ),
               SliverToBoxAdapter(
                 child: Padding(
+                  key: _mapCardKey,
                   padding: const EdgeInsets.fromLTRB(
                     StoryHeroLayout.cardEdgeInset,
                     16,
@@ -468,6 +487,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: StoryRouteMap(
+                      key: _mapKey,
                       storyId: widget.storyId,
                       routeColor: _story!['route_color'] as String?,
                       borderRadius: 0,
@@ -506,7 +526,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                       cardColor: cardColor,
                       textColor: textColor,
                       textSecondaryColor: textSecondaryColor,
-                      onView: () => _openRide(item),
+                      onView: () => _focusRideOnMap(item),
                     );
                   }, childCount: visibleRides.length),
                 ),
