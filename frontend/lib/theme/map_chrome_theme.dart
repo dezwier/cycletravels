@@ -41,6 +41,17 @@ abstract final class MapChromeTheme {
   static const Color parchmentEdge = Color(0xFFC5D6CC);
   static const Color parchmentShadow = Color(0xFFE4EDE8);
 
+  /// Mapbox Standard monochrome land at overview zoom (day / dusk).
+  static const Color mapLand = Color(0xFFD2D6D0);
+  static const Color mapLandPulse = Color(0xFFE3E6E1);
+  static const Color mapLandDark = Color(0xFF2A3034);
+  static const Color mapLandDarkPulse = Color(0xFF3C454A);
+
+  static const Color imagePlaceholder = Color(0xFFD8D5D0);
+  static const Color imagePlaceholderPulse = Color(0xFFE8E5E0);
+  static const Color imagePlaceholderDark = Color(0xFF3A3A3A);
+  static const Color imagePlaceholderDarkPulse = Color(0xFF4A4A4A);
+
   static const Color mutedGold = Color(0xFFC5D8CE);
   static const Color hudGold = Color(0xFFD4E4DA);
 

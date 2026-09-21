@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'story_image_cache.dart';
+import '../../shared/widgets/pulse_placeholder.dart';
 
 /// Landscape banner and a map card sized so the story route fits with inset.
 class StoryHeroLayout {
@@ -11,6 +12,17 @@ class StoryHeroLayout {
   static const double mapRouteInset = 20;
   static const double minMapHeight = 160;
   static const double maxMapHeightPerWidth = 1.25;
+
+  /// Default card height before route bounds are known — a readable map panel,
+  /// not a short strip.
+  static const double placeholderMercatorAspect = 0.72;
+
+  static double placeholderMapHeight(double mapWidth) {
+    return mapHeightFor(
+      mapWidth: mapWidth,
+      mercatorAspect: placeholderMercatorAspect,
+    );
+  }
 
   static double bannerHeight({required double width, required bool hasImage}) {
     if (!hasImage) return 0;
@@ -111,7 +123,7 @@ class _StoryBannerImageState extends State<StoryBannerImage> {
                       errorWidget: (context, url, error) =>
                           _StoryBannerPlaceholder(height: widget.height),
                       placeholder: (context, url) =>
-                          _StoryBannerPlaceholder(height: widget.height),
+                          const PulsePlaceholder.image(),
                     ),
             ),
             if (widget.title.isNotEmpty || widget.subtitle.isNotEmpty)
@@ -274,14 +286,9 @@ class _StoryBannerPlaceholder extends StatelessWidget {
       height: height,
       width: double.infinity,
       child: ColoredBox(
-        color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
-        child: Center(
-          child: Icon(
-            Icons.image,
-            size: 40,
-            color: isDark ? Colors.grey[600] : Colors.grey[500],
-          ),
-        ),
+        color: isDark
+            ? PulsePlaceholder.imageColor(Brightness.dark)
+            : PulsePlaceholder.imageColor(Brightness.light),
       ),
     );
   }

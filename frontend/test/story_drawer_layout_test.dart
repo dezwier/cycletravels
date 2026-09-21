@@ -61,6 +61,19 @@ void main() {
     expect(wide, StoryHeroLayout.minMapHeight);
   });
 
+  test('placeholder map is a full card, not a short strip', () {
+    const width = 320.0;
+    final height = StoryHeroLayout.placeholderMapHeight(width);
+    expect(height, greaterThan(StoryHeroLayout.minMapHeight));
+    expect(
+      height,
+      StoryHeroLayout.mapHeightFor(
+        mapWidth: width,
+        mercatorAspect: StoryHeroLayout.placeholderMercatorAspect,
+      ),
+    );
+  });
+
   test('RidePeriodStats.fromRides matches profile aggregations', () {
     final stats = RidePeriodStats.fromRides([
       (
