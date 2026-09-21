@@ -5,6 +5,7 @@ import '../../core/themes/app_theme.dart';
 import '../../widgets/brand_logo.dart';
 import '../../shell/shell_overlay_panel.dart';
 import 'create_profile_page.dart';
+import '../../shared/widgets/app_banner.dart';
 
 class SignInPage extends StatefulWidget {
   final VoidCallback? onAuthSuccess;
@@ -68,12 +69,7 @@ class _SignInPageState extends State<SignInPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        AppBanner.show(context, 'Error: ${e.toString()}');
       }
     } finally {
       if (mounted) {

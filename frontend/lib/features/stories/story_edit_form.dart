@@ -7,6 +7,7 @@ import '../../shared/services/auth_service.dart';
 import '../map/ride_line_style.dart';
 import 'story_route_color_picker.dart';
 import 'story_title.dart';
+import '../../shared/widgets/app_banner.dart';
 
 class StoryEditForm extends StatefulWidget {
   final String storyId;
@@ -91,12 +92,7 @@ class _StoryEditFormState extends State<StoryEditForm> {
           imageUrl = await _apiService.uploadImage(_selectedImage!);
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Failed to upload image: $e'),
-                backgroundColor: Colors.red,
-              ),
-            );
+            AppBanner.show(context, 'Failed to upload image: $e');
           }
           setState(() {
             _isUploadingImage = false;
@@ -183,12 +179,7 @@ class _StoryEditFormState extends State<StoryEditForm> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to pick image: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        AppBanner.show(context, 'Failed to pick image: $e');
       }
     }
   }
@@ -252,7 +243,7 @@ class _StoryEditFormState extends State<StoryEditForm> {
               children: [
                 Expanded(
                   child: Text(
-                    'Edit Story',
+                    'Edit Travel',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
@@ -309,7 +300,7 @@ class _StoryEditFormState extends State<StoryEditForm> {
                             : Colors.black87,
                       ),
                       decoration: InputDecoration(
-                        hintText: 'Enter story title...',
+                        hintText: 'Enter travel title...',
                         hintStyle: TextStyle(
                           fontSize: 32,
                           fontWeight: FontWeight.bold,
@@ -514,7 +505,7 @@ class _StoryEditFormState extends State<StoryEditForm> {
                           color: Theme.of(context).colorScheme.onSurface,
                         ),
                         decoration: InputDecoration(
-                          hintText: 'Write your story in Markdown format...',
+                          hintText: 'Write your travel in Markdown format...',
                           hintStyle: TextStyle(
                             color: Theme.of(
                               context,

@@ -7,6 +7,7 @@ import '../../shared/services/auth_service.dart';
 import '../map/ride_line_style.dart';
 import 'story_route_color_picker.dart';
 import 'story_title.dart';
+import '../../shared/widgets/app_banner.dart';
 
 class StoryCreateForm extends StatefulWidget {
   final Function() onSaved;
@@ -56,11 +57,7 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
     }
 
     if (AuthService.userId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('User ID not found. Please log in again.'),
-        ),
-      );
+      AppBanner.show(context, 'User ID not found. Please log in again.');
       return;
     }
 
@@ -78,12 +75,7 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
           imageUrl = await _apiService.uploadImage(_selectedImage!);
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Failed to upload image: $e'),
-                backgroundColor: Colors.red,
-              ),
-            );
+            AppBanner.show(context, 'Failed to upload image: $e');
           }
           setState(() {
             _isUploadingImage = false;
@@ -171,12 +163,7 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to pick image: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        AppBanner.show(context, 'Failed to pick image: $e');
       }
     }
   }
@@ -240,7 +227,7 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
               children: [
                 Expanded(
                   child: Text(
-                    'Add New Story',
+                    'Add New Travel',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
@@ -297,7 +284,7 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
                             : Colors.black87,
                       ),
                       decoration: InputDecoration(
-                        hintText: 'Enter story title...',
+                        hintText: 'Enter travel title...',
                         hintStyle: TextStyle(
                           fontSize: 32,
                           fontWeight: FontWeight.bold,
@@ -487,7 +474,7 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
                           color: Theme.of(context).colorScheme.onSurface,
                         ),
                         decoration: InputDecoration(
-                          hintText: 'Write your story in Markdown format...',
+                          hintText: 'Write your travel in Markdown format...',
                           hintStyle: TextStyle(
                             color: Theme.of(
                               context,

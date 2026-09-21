@@ -84,7 +84,7 @@ class _StoryPickerSheetState extends State<StoryPickerSheet> {
               children: [
                 const Expanded(
                   child: Text(
-                    'Add to story',
+                    'Add to travel',
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -116,7 +116,7 @@ class _StoryPickerSheetState extends State<StoryPickerSheet> {
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text(
-            'No stories yet. Create one from the Stories tab first.',
+            'No travels yet. Create one from the Travels tab first.',
             textAlign: TextAlign.center,
           ),
         ),

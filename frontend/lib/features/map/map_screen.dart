@@ -15,6 +15,7 @@ import 'map_control_buttons.dart';
 import 'map_ride_info.dart';
 import 'map_settings_store.dart';
 import 'user_rides_layer.dart';
+import '../../shared/widgets/app_banner.dart';
 
 class MapScreen extends StatefulWidget {
   const MapScreen({
@@ -103,8 +104,7 @@ class MapScreenState extends State<MapScreen> {
       }
       _overlayPreview =
           _rides.lineCoordinates(ride.id) ?? _pendingPreview ?? const [];
-      _overlayRouteColor =
-          _rides.routeColor(ride.id) ?? _pendingRouteColor;
+      _overlayRouteColor = _rides.routeColor(ride.id) ?? _pendingRouteColor;
       _pendingPreview = null;
       _pendingRouteColor = null;
     });
@@ -334,14 +334,10 @@ class MapScreenState extends State<MapScreen> {
       );
     } on LocationException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.message)));
+      AppBanner.show(context, error.message);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not get current location')),
-      );
+      AppBanner.show(context, 'Could not get current location');
     } finally {
       if (mounted) setState(() => _centeringLocation = false);
     }

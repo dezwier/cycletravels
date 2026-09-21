@@ -37,7 +37,7 @@ class StoryApiService extends BaseApiService {
       if (response.statusCode == 201) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       } else {
-        throw handleError(response, 'create story');
+        throw handleError(response, 'create travel');
       }
     } catch (e) {
       if (e is Exception) rethrow;
@@ -66,7 +66,7 @@ class StoryApiService extends BaseApiService {
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
-      throw handleError(response, 'fetch stories');
+      throw handleError(response, 'fetch travels');
     } catch (e) {
       if (e is Exception) rethrow;
       throw handleNetworkError(e);
@@ -106,10 +106,10 @@ class StoryApiService extends BaseApiService {
       } else {
         try {
           final error = jsonDecode(response.body);
-          throw Exception(error['detail'] ?? 'Failed to fetch story');
+          throw Exception(error['detail'] ?? 'Failed to fetch travel');
         } catch (_) {
           throw Exception(
-            'Failed to fetch story. Status: ${response.statusCode}',
+            'Failed to fetch travel. Status: ${response.statusCode}',
           );
         }
       }
@@ -154,7 +154,7 @@ class StoryApiService extends BaseApiService {
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       } else {
-        throw handleError(response, 'update story');
+        throw handleError(response, 'update travel');
       }
     } catch (e) {
       if (e is Exception) rethrow;
@@ -174,10 +174,10 @@ class StoryApiService extends BaseApiService {
       if (response.statusCode != 204) {
         try {
           final error = jsonDecode(response.body);
-          throw Exception(error['detail'] ?? 'Failed to delete story');
+          throw Exception(error['detail'] ?? 'Failed to delete travel');
         } catch (_) {
           throw Exception(
-            'Failed to delete story. Status: ${response.statusCode}',
+            'Failed to delete travel. Status: ${response.statusCode}',
           );
         }
       }
@@ -195,7 +195,7 @@ class StoryApiService extends BaseApiService {
         body: jsonEncode({'ids': ids}),
       );
       if (response.statusCode != 204) {
-        throw handleError(response, 'save story order');
+        throw handleError(response, 'save travel order');
       }
     } catch (e) {
       if (e is Exception) rethrow;
@@ -216,7 +216,7 @@ class StoryApiService extends BaseApiService {
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
-      throw handleError(response, 'add rides to story');
+      throw handleError(response, 'add rides to travel');
     } catch (e) {
       if (e is Exception) rethrow;
       throw handleNetworkError(e);
@@ -243,7 +243,7 @@ class StoryApiService extends BaseApiService {
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
-      throw handleError(response, 'load story rides');
+      throw handleError(response, 'load travel rides');
     } catch (e) {
       if (e is Exception) rethrow;
       throw handleNetworkError(e);
@@ -259,7 +259,7 @@ class StoryApiService extends BaseApiService {
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
-      throw handleError(response, 'load story stats');
+      throw handleError(response, 'load travel stats');
     } catch (e) {
       if (e is Exception) rethrow;
       throw handleNetworkError(e);
@@ -275,7 +275,7 @@ class StoryApiService extends BaseApiService {
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
-      throw handleError(response, 'load story map');
+      throw handleError(response, 'load travel map');
     } catch (e) {
       if (e is Exception) rethrow;
       throw handleNetworkError(e);

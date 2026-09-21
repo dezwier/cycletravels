@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
+import '../../shared/widgets/app_banner.dart';
 
 class GuideEditForm extends StatefulWidget {
   final String guideId;
@@ -81,12 +82,7 @@ class _GuideEditFormState extends State<GuideEditForm> {
           imageUrl = await _apiService.uploadImage(_selectedImage!);
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Failed to upload image: $e'),
-                backgroundColor: Colors.red,
-              ),
-            );
+            AppBanner.show(context, 'Failed to upload image: $e');
           }
           setState(() {
             _isUploadingImage = false;
@@ -172,12 +168,7 @@ class _GuideEditFormState extends State<GuideEditForm> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to pick image: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        AppBanner.show(context, 'Failed to pick image: $e');
       }
     }
   }

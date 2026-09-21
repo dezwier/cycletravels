@@ -10,17 +10,17 @@ void main() {
 
     expect(find.text('Guest'), findsOneWidget);
     expect(find.text('RIDES'), findsOneWidget);
-    expect(find.text('STORIES'), findsOneWidget);
+    expect(find.text('TRAVELS'), findsOneWidget);
     expect(find.text('ROUTES'), findsOneWidget);
     expect(find.text('GUIDES'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(
       tester.getTopLeft(find.text('RIDES')).dx <
-          tester.getTopLeft(find.text('STORIES')).dx,
+          tester.getTopLeft(find.text('TRAVELS')).dx,
       isTrue,
     );
     expect(
-      tester.getTopLeft(find.text('STORIES')).dx <
+      tester.getTopLeft(find.text('TRAVELS')).dx <
           tester.getTopLeft(find.text('ROUTES')).dx,
       isTrue,
     );

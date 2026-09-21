@@ -19,6 +19,7 @@ import '../shared/services/api_service.dart';
 import '../shared/services/auth_service.dart';
 import '../shared/services/profile_avatar_cache.dart';
 import '../shared/services/theme_service.dart';
+import '../shared/widgets/app_banner.dart';
 import '../widgets/overlay_chrome_button.dart';
 import 'map_bottom_chrome.dart';
 import 'map_top_chrome.dart';
@@ -77,6 +78,9 @@ class _AppShellState extends State<AppShell> {
     unawaited(RideCatalogStore.instance.hydrate());
     unawaited(StoryCatalogStore.instance.hydrate());
     _loadHudProfile();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AppBanner.bind(context);
+    });
   }
 
   @override
@@ -178,6 +182,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    AppBanner.bind(context);
     return PopScope(
       canPop: !_anyOverlayOpen,
       onPopInvokedWithResult: (didPop, _) {
@@ -282,9 +287,9 @@ class _AppShellState extends State<AppShell> {
                             onPressed: () =>
                                 _ridesKey.currentState?.addToStory(),
                             icon: Icons.auto_stories_rounded,
-                            label: 'Add to story',
+                            label: 'Add to travel',
                             labelMaxLines: 2,
-                            tooltip: 'Add to story',
+                            tooltip: 'Add to travel',
                           )
                         else ...[
                           OverlayChromeButton(

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
+import '../../shared/widgets/app_banner.dart';
 
 class TopicMessagesPage extends StatefulWidget {
   final String topicId;
@@ -258,12 +259,7 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
     }
     if (updatedMessageText.isEmpty) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Message cannot be empty'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        AppBanner.show(context, 'Message cannot be empty');
       }
       return;
     }
@@ -281,12 +277,7 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error updating message: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        AppBanner.show(context, 'Error updating message: ${e.toString()}');
       }
     }
   }
@@ -344,19 +335,12 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Message deleted successfully')),
-        );
+        AppBanner.show(context, 'Message deleted successfully');
         _loadMessages();
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error deleting message: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        AppBanner.show(context, 'Error deleting message: ${e.toString()}');
       }
     }
   }
@@ -364,9 +348,7 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
   Future<void> _postMessage() async {
     if (!AuthService.isLoggedIn || AuthService.userId == null) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please log in to post a message')),
-        );
+        AppBanner.show(context, 'Please log in to post a message');
       }
       return;
     }
@@ -393,12 +375,7 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error posting message: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        AppBanner.show(context, 'Error posting message: ${e.toString()}');
       }
     } finally {
       if (mounted) {

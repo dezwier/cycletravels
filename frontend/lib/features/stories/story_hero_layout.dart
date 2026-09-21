@@ -130,13 +130,13 @@ class _StoryBannerImageState extends State<StoryBannerImage> {
                       children: [
                         _BannerIconButton(
                           icon: Icons.edit_outlined,
-                          tooltip: 'Edit story',
+                          tooltip: 'Edit travel',
                           onPressed: widget.onEdit,
                         ),
                         const SizedBox(width: 8),
                         _BannerIconButton(
                           icon: Icons.delete_outline,
-                          tooltip: 'Delete story',
+                          tooltip: 'Delete travel',
                           color: const Color(0xFFFF8A80),
                           onPressed: widget.onDelete,
                         ),

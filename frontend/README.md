@@ -1,7 +1,7 @@
 # Cycle Travels
 
 Flutter client for Cycle Travels. The map uses **Mapbox Standard** with floating
-leather chrome (profile HUD, community, Routes / Stories / Guides). There is no
+leather chrome (profile HUD, community, Routes / Travels / Guides). There is no
 GPS / location tracking.
 
 ## Mapbox

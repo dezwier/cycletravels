@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
+import '../../shared/widgets/app_banner.dart';
 
 class TopicCreateForm extends StatefulWidget {
   final List<Map<String, dynamic>> forums;
@@ -53,18 +54,12 @@ class _TopicCreateFormState extends State<TopicCreateForm> {
     }
 
     if (_selectedForumId == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Please select a forum')));
+      AppBanner.show(context, 'Please select a forum');
       return;
     }
 
     if (AuthService.userId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('User ID not found. Please log in again.'),
-        ),
-      );
+      AppBanner.show(context, 'User ID not found. Please log in again.');
       return;
     }
 

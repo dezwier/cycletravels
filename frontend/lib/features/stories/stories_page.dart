@@ -8,6 +8,7 @@ import '../../shell/shell_overlay_panel.dart';
 import 'story_catalog_store.dart';
 import 'story_create_form.dart';
 import 'story_overview_card.dart';
+import '../../shared/widgets/app_banner.dart';
 
 class StoriesPage extends StatefulWidget {
   const StoriesPage({super.key});
@@ -53,9 +54,7 @@ class StoriesPageState extends State<StoriesPage> {
     } catch (e) {
       if (!mounted) return;
       _catalog.setList(previous);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not save story order: $e')));
+      AppBanner.show(context, 'Could not save travel order: $e');
     }
   }
 
@@ -76,7 +75,7 @@ class StoriesPageState extends State<StoriesPage> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Error loading stories',
+                      'Error loading travels',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w500,
@@ -117,7 +116,7 @@ class StoriesPageState extends State<StoriesPage> {
                     Icon(Icons.book, size: 80, color: AppTheme.darkGreen),
                     SizedBox(height: 16),
                     Text(
-                      'Travel Stories',
+                      'Travels',
                       style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
@@ -127,7 +126,7 @@ class StoriesPageState extends State<StoriesPage> {
                     Text('Read inspiring travel blogposts'),
                     SizedBox(height: 16),
                     Text(
-                      'No stories yet',
+                      'No travels yet',
                       style: TextStyle(fontSize: 16, color: Colors.grey),
                     ),
                   ],
@@ -204,9 +203,7 @@ class StoriesPageState extends State<StoriesPage> {
   void create() {
     if (!mounted) return;
     if (!AuthService.isLoggedIn) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please log in to create a story')),
-      );
+      AppBanner.show(context, 'Please log in to create a travel');
       return;
     }
     _showAddStoryDialog(context);
@@ -221,20 +218,10 @@ class StoriesPageState extends State<StoriesPage> {
         onSaved: () {
           Navigator.of(context).pop();
           _loadStories();
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Story created successfully!'),
-              backgroundColor: Colors.green,
-            ),
-          );
+          AppBanner.show(context, 'Travel created successfully!');
         },
         onError: (error) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error creating story: $error'),
-              backgroundColor: Colors.red,
-            ),
-          );
+          AppBanner.show(context, 'Error creating travel: $error');
         },
       ),
     ).whenComplete(() {
