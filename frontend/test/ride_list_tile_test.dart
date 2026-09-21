@@ -27,6 +27,29 @@ void main() {
     ]);
   });
 
+  test('story rides sort oldest first', () {
+    final newer = ActivityListItem(
+      ride: MapRideInfo(
+        id: 'b',
+        name: 'Evening ride',
+        startedAt: DateTime.utc(2026, 9, 20),
+      ),
+    );
+    final older = ActivityListItem(
+      ride: MapRideInfo(
+        id: 'a',
+        name: 'Morning ride',
+        startedAt: DateTime.utc(2026, 9, 10),
+      ),
+    );
+    final undated = ActivityListItem(
+      ride: const MapRideInfo(id: 'c', name: 'No date'),
+    );
+    final items = [newer, undated, older]
+      ..sort(ActivityListItem.compareOldestFirst);
+    expect(items.map((item) => item.ride.id).toList(), ['a', 'b', 'c']);
+  });
+
   testWidgets('tapping the card views the ride; checkbox still selects', (
     tester,
   ) async {

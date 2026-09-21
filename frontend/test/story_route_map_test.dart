@@ -139,4 +139,27 @@ void main() {
     );
     expect(StoryRideFocus.fitCoordinates(), isEmpty);
   });
+
+  test('a small pointer move is still a tap; a drag is not', () {
+    const start = Offset(40, 40);
+    expect(
+      StoryMapTap.isTap(start: start, end: start + const Offset(4, 4)),
+      isTrue,
+    );
+    expect(
+      StoryMapTap.isTap(start: start, end: start + const Offset(40, 0)),
+      isFalse,
+    );
+  });
+
+  test('ride id is read from the feature or its properties', () {
+    expect(StoryMapTap.rideIdFromFeature({'id': 'ride-1'}), 'ride-1');
+    expect(
+      StoryMapTap.rideIdFromFeature({
+        'properties': {'id': 'ride-2'},
+      }),
+      'ride-2',
+    );
+    expect(StoryMapTap.rideIdFromFeature({}), isNull);
+  });
 }

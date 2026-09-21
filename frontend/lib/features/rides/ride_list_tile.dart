@@ -29,6 +29,17 @@ class ActivityListItem {
   bool get hasBounds =>
       minLat != null && maxLat != null && minLng != null && maxLng != null;
 
+  static int compareOldestFirst(ActivityListItem a, ActivityListItem b) {
+    final aAt = a.ride.startedAt;
+    final bAt = b.ride.startedAt;
+    if (aAt == null && bAt == null) return a.ride.id.compareTo(b.ride.id);
+    if (aAt == null) return 1;
+    if (bAt == null) return -1;
+    final byDate = aAt.compareTo(bAt);
+    if (byDate != 0) return byDate;
+    return a.ride.id.compareTo(b.ride.id);
+  }
+
   factory ActivityListItem.fromJson(Map<String, dynamic> json) {
     return ActivityListItem(
       ride: MapRideInfo.fromProperties(Map<String, Object?>.from(json)),
