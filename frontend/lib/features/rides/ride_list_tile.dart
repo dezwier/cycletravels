@@ -60,7 +60,7 @@ class ActivityListItem {
   }
 }
 
-/// Opens a ride on the main map from another surface (story drawer, etc.).
+/// Opens a ride on the main map from another surface (rides list, etc.).
 class RideViewRequest {
   static final ValueNotifier<int> tick = ValueNotifier(0);
   static ActivityListItem? item;

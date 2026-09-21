@@ -28,12 +28,13 @@ class StoryRouteMap extends StatefulWidget {
   final double borderRadius;
 
   @override
-  State<StoryRouteMap> createState() => _StoryRouteMapState();
+  State<StoryRouteMap> createState() => StoryRouteMapState();
 }
 
-class _StoryRouteMapState extends State<StoryRouteMap> {
+class StoryRouteMapState extends State<StoryRouteMap> {
   static const _sourceId = 'story-rides';
   static const _layerId = 'story-rides-line';
+  static const _selectedLayerId = 'story-rides-line-selected';
   static const _emptyGeoJson = '{"type":"FeatureCollection","features":[]}';
 
   final StoryApiService _api = StoryApiService();
@@ -43,6 +44,8 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
   bool _loading = true;
   bool _hasFeatures = false;
   int _pointers = 0;
+  String? _selectedId;
+  _PendingRideFocus? _pendingFocus;
 
   CameraState? _gestureCamera;
   Offset? _gestureStartFocal;
@@ -62,10 +65,42 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
   @override
   void didUpdateWidget(covariant StoryRouteMap oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.storyId != widget.storyId) {
+      _selectedId = null;
+      _pendingFocus = null;
+      _ready = false;
+      _map = null;
+    }
     if (oldWidget.storyId != widget.storyId ||
         oldWidget.routeColor != widget.routeColor) {
       unawaited(_prefetch());
     }
+  }
+
+  Future<void> focusRide({
+    required String rideId,
+    double? minLat,
+    double? maxLat,
+    double? minLng,
+    double? maxLng,
+    List<List<double>> preview = const [],
+  }) async {
+    final pending = _PendingRideFocus(
+      rideId: rideId,
+      minLat: minLat,
+      maxLat: maxLat,
+      minLng: minLng,
+      maxLng: maxLng,
+      preview: preview,
+    );
+    _selectedId = rideId;
+    if (!_ready || _map == null) {
+      _pendingFocus = pending;
+      return;
+    }
+    _pendingFocus = null;
+    await _applySelectionStyle();
+    await _fitRide(pending, animate: true);
   }
 
   Future<void> _prefetch() async {
@@ -330,30 +365,56 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
           GeoJsonSource(id: _sourceId, data: _emptyGeoJson),
         );
       }
-      final layer = LineLayer(
+      await _upsertLineLayer(
+        map,
         id: _layerId,
-        sourceId: _sourceId,
-        slot: LayerSlot.TOP,
-        lineColorExpression: RideLineStyle.colorExpression(),
-        lineOpacity: 0.92,
-        lineWidthExpression: RideLineStyle.scaledWidth(RideLineStyle.lineWidth),
-        lineWidthUnit: LineWidthUnit.PIXELS,
-        lineEmissiveStrength: 1,
-        lineElevationReference: LineElevationReference.NONE,
-        lineCap: LineCap.ROUND,
-        lineJoin: LineJoin.ROUND,
-        lineBorderWidthExpression: RideLineStyle.scaledWidth(0.8),
-        lineBorderColor: RideLineStyle.borderColor.toARGB32(),
+        width: RideLineStyle.lineWidth,
+        opacity: _baseLineOpacity,
+        borderWidth: 0.8,
       );
-      final hasLayer = await map.style.styleLayerExists(_layerId);
-      if (hasLayer) {
-        await map.style.updateLayer(layer);
-      } else {
-        await map.style.addLayer(layer);
-      }
+      await _upsertLineLayer(
+        map,
+        id: _selectedLayerId,
+        width: RideLineStyle.selectedLineWidth,
+        opacity: 1,
+        borderWidth: 1.4,
+        filter: _idFilter(_selectedId),
+      );
       _ready = true;
       await _pushToMap();
     } catch (_) {}
+  }
+
+  Future<void> _upsertLineLayer(
+    MapboxMap map, {
+    required String id,
+    required double width,
+    required double opacity,
+    required double borderWidth,
+    List<Object>? filter,
+  }) async {
+    final layer = LineLayer(
+      id: id,
+      sourceId: _sourceId,
+      slot: LayerSlot.TOP,
+      filter: filter,
+      lineColorExpression: RideLineStyle.colorExpression(),
+      lineOpacity: opacity,
+      lineWidthExpression: RideLineStyle.scaledWidth(width),
+      lineWidthUnit: LineWidthUnit.PIXELS,
+      lineEmissiveStrength: 1,
+      lineElevationReference: LineElevationReference.NONE,
+      lineCap: LineCap.ROUND,
+      lineJoin: LineJoin.ROUND,
+      lineBorderWidthExpression: RideLineStyle.scaledWidth(borderWidth),
+      lineBorderColor: RideLineStyle.borderColor.toARGB32(),
+    );
+    final hasLayer = await map.style.styleLayerExists(id);
+    if (hasLayer) {
+      await map.style.updateLayer(layer);
+    } else {
+      await map.style.addLayer(layer);
+    }
   }
 
   Future<void> _pushToMap() async {
@@ -364,15 +425,77 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
       if (source is GeoJsonSource) {
         await source.updateGeoJSON(jsonEncode(_cache.toGeoJson()));
       }
+      final pending = _pendingFocus;
+      if (pending != null) {
+        _pendingFocus = null;
+        _selectedId = pending.rideId;
+        await _applySelectionStyle();
+        await _fitRide(pending, animate: false);
+        return;
+      }
+      if (_selectedId != null) {
+        await _applySelectionStyle();
+        return;
+      }
       await _fit();
     } catch (_) {}
   }
 
+  double get _baseLineOpacity => _selectedId == null
+      ? RideLineStyle.lineOpacity
+      : RideLineStyle.dimmedLineOpacity;
+
+  Future<void> _applySelectionStyle() async {
+    final map = _map;
+    if (map == null) return;
+    try {
+      await map.style.setStyleLayerProperty(
+        _layerId,
+        'line-opacity',
+        _baseLineOpacity,
+      );
+      await map.style.setStyleLayerProperty(
+        _selectedLayerId,
+        'filter',
+        _idFilter(_selectedId),
+      );
+    } catch (_) {}
+  }
+
+  static List<Object> _idFilter(String? id) => [
+    '==',
+    ['get', 'id'],
+    id ?? '',
+  ];
+
   Future<void> _fit() async {
     final map = _map;
     if (map == null || _cache.isEmpty) return;
-    final points = _routePoints();
-    if (points.isEmpty) return;
+    await _setCameraTo(_routePoints(), animate: false);
+  }
+
+  Future<void> _fitRide(_PendingRideFocus ride, {required bool animate}) async {
+    final points = [
+      for (final pair in StoryRideFocus.fitCoordinates(
+        minLat: ride.minLat,
+        maxLat: ride.maxLat,
+        minLng: ride.minLng,
+        maxLng: ride.maxLng,
+        preview: ride.preview,
+        line: _lineCoordinates(ride.rideId),
+      ))
+        Point(coordinates: Position(pair[0], pair[1])),
+    ];
+    if (points.isEmpty) {
+      await _fit();
+      return;
+    }
+    await _setCameraTo(points, animate: animate);
+  }
+
+  Future<void> _setCameraTo(List<Point> points, {required bool animate}) async {
+    final map = _map;
+    if (map == null || points.isEmpty) return;
     try {
       const inset = StoryHeroLayout.mapRouteInset;
       final camera = await map.cameraForCoordinatesPadding(
@@ -382,8 +505,20 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
         MapConfig.maxZoom,
         null,
       );
-      await map.setCamera(camera);
+      if (animate) {
+        await map.flyTo(camera, MapAnimationOptions(duration: 550));
+      } else {
+        await map.setCamera(camera);
+      }
     } catch (_) {}
+  }
+
+  List<List<double>>? _lineCoordinates(String id) {
+    final feature = _cache.featureById(id);
+    if (feature == null) return null;
+    final points = <List<double>>[];
+    _forEachCoordinateOn(feature, (lng, lat) => points.add([lng, lat]));
+    return points.isEmpty ? null : points;
   }
 
   List<Point> _routePoints() {
@@ -419,19 +554,83 @@ class _StoryRouteMapState extends State<StoryRouteMap> {
 
   void _forEachCoordinate(void Function(double lng, double lat) visit) {
     for (final feature in _cache.features) {
-      final geometry = feature['geometry'];
-      if (geometry is! Map) continue;
-      final coords = geometry['coordinates'];
-      if (coords is! List) continue;
-      for (final raw in coords) {
-        if (raw is! List || raw.length < 2) continue;
-        final lng = raw[0];
-        final lat = raw[1];
-        if (lng is num && lat is num) {
-          visit(lng.toDouble(), lat.toDouble());
-        }
+      _forEachCoordinateOn(feature, visit);
+    }
+  }
+
+  void _forEachCoordinateOn(
+    Map<String, dynamic> feature,
+    void Function(double lng, double lat) visit,
+  ) {
+    final geometry = feature['geometry'];
+    if (geometry is! Map) return;
+    final coords = geometry['coordinates'];
+    if (coords is! List) return;
+    for (final raw in coords) {
+      if (raw is! List || raw.length < 2) continue;
+      final lng = raw[0];
+      final lat = raw[1];
+      if (lng is num && lat is num) {
+        visit(lng.toDouble(), lat.toDouble());
       }
     }
+  }
+}
+
+class _PendingRideFocus {
+  const _PendingRideFocus({
+    required this.rideId,
+    this.minLat,
+    this.maxLat,
+    this.minLng,
+    this.maxLng,
+    this.preview = const [],
+  });
+
+  final String rideId;
+  final double? minLat;
+  final double? maxLat;
+  final double? minLng;
+  final double? maxLng;
+  final List<List<double>> preview;
+}
+
+/// Camera target for focusing one story ride inside the drawer map.
+@visibleForTesting
+class StoryRideFocus {
+  StoryRideFocus._();
+
+  static const minSpan = 0.0002;
+  static const padSpan = 0.01;
+
+  static List<List<double>> fitCoordinates({
+    double? minLat,
+    double? maxLat,
+    double? minLng,
+    double? maxLng,
+    List<List<double>> preview = const [],
+    List<List<double>>? line,
+  }) {
+    if (minLat != null && maxLat != null && minLng != null && maxLng != null) {
+      var south = minLat;
+      var north = maxLat;
+      var west = minLng;
+      var east = maxLng;
+      if ((north - south).abs() < minSpan) {
+        south -= padSpan;
+        north += padSpan;
+      }
+      if ((east - west).abs() < minSpan) {
+        west -= padSpan;
+        east += padSpan;
+      }
+      return [
+        [west, south],
+        [east, north],
+      ];
+    }
+    if (line != null && line.isNotEmpty) return line;
+    return preview;
   }
 }
 

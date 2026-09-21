@@ -87,4 +87,56 @@ void main() {
     expect(after.dx, closeTo(focal.dx, 0.5));
     expect(after.dy, closeTo(focal.dy, 0.5));
   });
+
+  test('ride focus uses bounds when present', () {
+    final points = StoryRideFocus.fitCoordinates(
+      minLng: 4,
+      minLat: 50,
+      maxLng: 5,
+      maxLat: 51,
+      line: [
+        [0, 0],
+        [1, 1],
+      ],
+      preview: [
+        [2, 2],
+      ],
+    );
+    expect(points, [
+      [4, 50],
+      [5, 51],
+    ]);
+  });
+
+  test('tiny ride bounds are padded so the camera can zoom in', () {
+    final points = StoryRideFocus.fitCoordinates(
+      minLng: 4,
+      minLat: 51,
+      maxLng: 4,
+      maxLat: 51,
+    );
+    expect(points[0][0], closeTo(4 - StoryRideFocus.padSpan, 1e-9));
+    expect(points[0][1], closeTo(51 - StoryRideFocus.padSpan, 1e-9));
+    expect(points[1][0], closeTo(4 + StoryRideFocus.padSpan, 1e-9));
+    expect(points[1][1], closeTo(51 + StoryRideFocus.padSpan, 1e-9));
+  });
+
+  test('ride focus falls back to the polyline then the preview', () {
+    const line = [
+      [4.1, 51.0],
+      [4.2, 51.1],
+    ];
+    expect(StoryRideFocus.fitCoordinates(line: line), line);
+    expect(
+      StoryRideFocus.fitCoordinates(
+        preview: [
+          [3, 50],
+        ],
+      ),
+      [
+        [3, 50],
+      ],
+    );
+    expect(StoryRideFocus.fitCoordinates(), isEmpty);
+  });
 }
