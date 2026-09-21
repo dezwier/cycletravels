@@ -8,87 +8,182 @@ import 'elevation_profile_chart.dart';
 import 'route_builder_controller.dart';
 import 'waypoint_insert.dart';
 
-class RouteBuilderSheet extends StatelessWidget {
+class RouteBuilderSheet extends StatefulWidget {
   const RouteBuilderSheet({super.key, required this.controller});
 
   final RouteBuilderController controller;
 
-  static const double peekFraction = 0.25;
   static const double maxFraction = 0.80;
+  static const double _handleHeight = 20;
+  static const double _overviewPadding = 28;
+  static const double _overviewGap = 12;
 
-  static double peekHeight(BuildContext context) =>
-      MediaQuery.sizeOf(context).height * peekFraction;
+  static double peekFractionFor(MediaQueryData media) {
+    final height = media.size.height;
+    if (height <= 0) return 0.4;
+    final content =
+        _handleHeight +
+        kTextTabBarHeight +
+        _overviewPadding +
+        _StatBadge.rowHeight +
+        _overviewGap +
+        ElevationProfileChart.height +
+        media.padding.bottom;
+    return (content / height).clamp(0.3, maxFraction);
+  }
+
+  static double peekHeight(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return peekFractionFor(media) * media.size.height;
+  }
+
+  @override
+  State<RouteBuilderSheet> createState() => _RouteBuilderSheetState();
+}
+
+class _RouteBuilderSheetState extends State<RouteBuilderSheet>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs;
+  final DraggableScrollableController _sheet = DraggableScrollableController();
+
+  @override
+  void initState() {
+    super.initState();
+    _tabs = TabController(length: 3, vsync: this);
+    _tabs.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    _sheet.dispose();
+    super.dispose();
+  }
+
+  void _nudgeSheet(double deltaDy) {
+    if (!_sheet.isAttached) return;
+    final media = MediaQuery.of(context);
+    final height = media.size.height;
+    if (height <= 0) return;
+    final peek = RouteBuilderSheet.peekFractionFor(media);
+    final next = (_sheet.size - deltaDy / height).clamp(
+      peek,
+      RouteBuilderSheet.maxFraction,
+    );
+    _sheet.jumpTo(next);
+  }
+
+  void _dragSheet(DragUpdateDetails details) => _nudgeSheet(details.delta.dy);
 
   @override
   Widget build(BuildContext context) {
+    final peek = RouteBuilderSheet.peekFractionFor(MediaQuery.of(context));
     return DraggableScrollableSheet(
-      minChildSize: peekFraction,
-      initialChildSize: peekFraction,
-      maxChildSize: maxFraction,
-      builder: (context, _) {
+      controller: _sheet,
+      minChildSize: peek,
+      initialChildSize: peek,
+      maxChildSize: RouteBuilderSheet.maxFraction,
+      shouldCloseOnMinExtent: false,
+      builder: (context, scrollController) {
         return Material(
           color: Colors.transparent,
           child: DecoratedBox(
             decoration: MapChromeDecorations.parchmentPanel(
               borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
             ),
-            child: DefaultTabController(
-              length: 3,
-              child: Column(
-                children: [
-                  const SizedBox(height: 8),
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: MapChromeTheme.brownText.withValues(alpha: 0.28),
-                        borderRadius: BorderRadius.circular(2),
+            child: Column(
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onVerticalDragUpdate: _dragSheet,
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: RouteBuilderSheet._handleHeight,
+                    child: Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: MapChromeTheme.brownText.withValues(alpha: 0.28),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
                   ),
-                  const TabBar(
+                ),
+                Listener(
+                  onPointerMove: (event) {
+                    if (event.delta.dy.abs() <= event.delta.dx.abs()) return;
+                    _nudgeSheet(event.delta.dy);
+                  },
+                  child: TabBar(
+                    controller: _tabs,
                     labelColor: MapChromeTheme.brownText,
                     unselectedLabelColor: MapChromeTheme.labelMuted,
                     indicatorColor: MapChromeTheme.leather,
-                    tabs: [
+                    tabs: const [
                       Tab(text: 'Overview'),
                       Tab(text: 'Waypoints'),
                       Tab(text: 'Settings'),
                     ],
                   ),
-                  Expanded(
-                    child: ListenableBuilder(
-                      listenable: controller,
-                      builder: (context, _) {
-                        return TabBarView(
-                          children: [
-                            _OverviewTab(controller: controller),
-                            _WaypointsTab(controller: controller),
-                            _SettingsTab(controller: controller),
-                          ],
-                        );
-                      },
-                    ),
+                ),
+                Expanded(
+                  child: ListenableBuilder(
+                    listenable: widget.controller,
+                    builder: (context, _) {
+                      return KeyedSubtree(
+                        key: ValueKey(_tabs.index),
+                        child: _tabBody(scrollController),
+                      );
+                    },
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         );
       },
     );
   }
+
+  Widget _tabBody(ScrollController scrollController) {
+    switch (_tabs.index) {
+      case 1:
+        return _WaypointsTab(
+          controller: widget.controller,
+          scrollController: scrollController,
+        );
+      case 2:
+        return _SettingsTab(
+          controller: widget.controller,
+          scrollController: scrollController,
+        );
+      default:
+        return _OverviewTab(
+          controller: widget.controller,
+          scrollController: scrollController,
+        );
+    }
+  }
 }
 
 class _OverviewTab extends StatelessWidget {
-  const _OverviewTab({required this.controller});
+  const _OverviewTab({
+    required this.controller,
+    required this.scrollController,
+  });
 
   final RouteBuilderController controller;
+  final ScrollController scrollController;
 
   @override
   Widget build(BuildContext context) {
     return ListView(
+      controller: scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       children: [
         _StatsGrid(controller: controller),
@@ -250,23 +345,32 @@ class _StatBadge extends StatelessWidget {
 }
 
 class _WaypointsTab extends StatelessWidget {
-  const _WaypointsTab({required this.controller});
+  const _WaypointsTab({
+    required this.controller,
+    required this.scrollController,
+  });
 
   final RouteBuilderController controller;
+  final ScrollController scrollController;
 
   @override
   Widget build(BuildContext context) {
     final waypoints = controller.waypoints;
     if (waypoints.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
-        child: Text(
-          'Tap the map to add waypoints',
-          style: TextStyle(color: MapChromeTheme.labelMuted),
-        ),
+      return ListView(
+        controller: scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        children: const [
+          Text(
+            'Tap the map to add waypoints',
+            style: TextStyle(color: MapChromeTheme.labelMuted),
+          ),
+        ],
       );
     }
     return ReorderableListView.builder(
+      scrollController: scrollController,
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 16),
       buildDefaultDragHandles: true,
       itemCount: waypoints.length,
@@ -296,13 +400,19 @@ class _WaypointsTab extends StatelessWidget {
 }
 
 class _SettingsTab extends StatelessWidget {
-  const _SettingsTab({required this.controller});
+  const _SettingsTab({
+    required this.controller,
+    required this.scrollController,
+  });
 
   final RouteBuilderController controller;
+  final ScrollController scrollController;
 
   @override
   Widget build(BuildContext context) {
     return ListView(
+      controller: scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
         _PreferenceRow(

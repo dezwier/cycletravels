@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cycle_travels/features/routes/route_builder_controller.dart';
 import 'package:cycle_travels/features/routes/route_builder_sheet.dart';
+import 'package:cycle_travels/features/routes/elevation_profile_chart.dart';
 import 'package:cycle_travels/shared/services/route_builder_api_service.dart';
 import 'package:cycle_travels/shared/widgets/pulse_placeholder.dart';
 
@@ -62,6 +63,7 @@ void main() {
     expect(find.text('Overview'), findsOneWidget);
     expect(find.text('Waypoints'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
+    expect(find.byType(TabBarView), findsNothing);
     expect(find.byTooltip('Minimize'), findsNothing);
 
     await tester.tap(find.text('Settings'));
@@ -173,5 +175,9 @@ void main() {
     expect(time.dx, greaterThan(distance.dx));
     expect(gain.dx, greaterThan(time.dx));
     expect(loss.dx, greaterThan(gain.dx));
+
+    final chart = tester.getRect(find.byType(ElevationProfileChart));
+    expect(chart.bottom, lessThanOrEqualTo(900));
+    expect(find.byType(TabBarView), findsNothing);
   });
 }
