@@ -134,4 +134,23 @@ void main() {
     expect(controller.waypoints, isEmpty);
     expect(controller.canUndo, isFalse);
   });
+
+  test('fills waypoint addresses from reverse geocode', () async {
+    final controller = RouteBuilderController(
+      debounce: Duration.zero,
+      preview: ({required points, surface, directness, elevation}) async {
+        return RoutePreview(
+          coordinates: points,
+          distanceM: 1,
+          elevationM: 0,
+        );
+      },
+      geocode: ({required lat, required lng}) async => 'Canal street',
+    );
+    addTearDown(controller.dispose);
+
+    controller.addTap(lat: 51.0, lng: 4.0);
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.waypoints.first.address, 'Canal street');
+  });
 }

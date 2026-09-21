@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:cycle_travels/features/routes/waypoint_geocode.dart';
 import 'package:cycle_travels/features/routes/waypoint_insert.dart';
 
 void main() {
@@ -22,6 +23,17 @@ void main() {
 
   test('point past the end appends', () {
     expect(cheapestInsertIndex(const [start, east], fartherEast), 2);
+  });
+
+  test('shortens Mapbox reverse-geocode place names', () {
+    expect(
+      addressFromGeocodeJson({
+        'features': [
+          {'place_name': 'Korenmarkt 1, 9000 Gent, Belgium', 'text': 'Korenmarkt 1'},
+        ],
+      }),
+      'Korenmarkt 1, 9000 Gent',
+    );
   });
 
   test('waypoint labels', () {

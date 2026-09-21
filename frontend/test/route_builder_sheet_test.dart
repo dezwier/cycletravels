@@ -22,6 +22,9 @@ void main() {
           elevationLossM: 12,
         );
       },
+      geocode: ({required lat, required lng}) async {
+        return 'Place ${lat.toStringAsFixed(2)}';
+      },
     );
     controller.addTap(lat: 51.0, lng: 4.0);
     controller.addTap(lat: 51.1, lng: 4.2);
@@ -90,19 +93,25 @@ void main() {
     await tester.tap(find.text('Waypoints'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Start'), findsOneWidget);
-    expect(find.text('Via 1'), findsOneWidget);
-    expect(find.text('Via 2'), findsOneWidget);
-    expect(find.text('End'), findsOneWidget);
+    expect(find.text('Start'), findsNothing);
+    expect(find.text('Via 1'), findsNothing);
+    expect(find.text('Place 51.00'), findsOneWidget);
+    expect(find.text('Place 51.05'), findsOneWidget);
+    expect(find.text('Place 51.10'), findsOneWidget);
+    expect(find.text('Place 51.20'), findsOneWidget);
+    expect(find.byIcon(Icons.flag_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.sports_score_rounded), findsOneWidget);
     expect(find.byTooltip('Remove waypoint'), findsNWidgets(4));
+    expect(find.byTooltip('Reorder waypoint'), findsNWidgets(4));
+    expect(tester.getSize(find.byType(ReorderableDragStartListener).first).height, 30);
 
     await tester.tap(find.byTooltip('Remove waypoint').at(1));
     await tester.pump(const Duration(milliseconds: 1));
     expect(controller.waypoints.length, 3);
-    expect(find.text('Via 2'), findsNothing);
+    expect(find.text('Place 51.05'), findsNothing);
   });
 
-  testWidgets('reorder callback swaps Start and End labels', (tester) async {
+  testWidgets('reorder callback swaps first and last waypoints', (tester) async {
     final controller = controllerWithPoints();
     addTearDown(controller.dispose);
 

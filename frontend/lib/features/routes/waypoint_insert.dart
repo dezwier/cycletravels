@@ -3,12 +3,34 @@ import 'dart:math' as math;
 const int maxRouteWaypoints = 20;
 
 class RouteWaypoint {
-  const RouteWaypoint({required this.lat, required this.lng});
+  const RouteWaypoint({
+    required this.lat,
+    required this.lng,
+    this.address,
+    this.id = 0,
+  });
 
   final double lat;
   final double lng;
+  final String? address;
+  final int id;
 
   List<double> get lngLat => [lng, lat];
+
+  RouteWaypoint copyWith({
+    double? lat,
+    double? lng,
+    String? address,
+    int? id,
+    bool clearAddress = false,
+  }) {
+    return RouteWaypoint(
+      lat: lat ?? this.lat,
+      lng: lng ?? this.lng,
+      address: clearAddress ? null : address ?? this.address,
+      id: id ?? this.id,
+    );
+  }
 }
 
 double haversineMeters(RouteWaypoint a, RouteWaypoint b) {
