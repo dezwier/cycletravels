@@ -29,6 +29,7 @@ class UserRidesLayer {
   MapboxMap? _map;
   bool _ready = false;
   bool _selectionEnabled = true;
+  bool _visible = true;
   String? _selectedId;
 
   RideGeoJsonCache get _cache => _catalog.mapCache;
@@ -187,6 +188,17 @@ class UserRidesLayer {
     await clearSelection();
   }
 
+  Future<void> setVisible(bool visible) async {
+    _visible = visible;
+    if (!_ready) return;
+    if (visible) {
+      await _paint();
+      return;
+    }
+    await _setGeoJson(_emptyGeoJson);
+    await _applySelectedFilter();
+  }
+
   Future<void> clearSelection() async {
     if (_selectedId == null) {
       onSelectionChanged?.call(null);
@@ -226,7 +238,7 @@ class UserRidesLayer {
 
   Future<void> _paint() async {
     if (!_ready) return;
-    if (_cache.isEmpty) {
+    if (!_visible || _cache.isEmpty) {
       await _setGeoJson(_emptyGeoJson);
       await _applySelectedFilter();
       return;
