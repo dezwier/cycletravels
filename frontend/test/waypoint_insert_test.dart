@@ -31,4 +31,11 @@ void main() {
     expect(waypointLabel(1, 3), 'Via 1');
     expect(waypointLabel(2, 3), 'End');
   });
+
+  test('waypoint index from GeoJSON properties', () {
+    expect(waypointIndexFromProperties({'i': 2}), 2);
+    expect(waypointIndexFromProperties({'i': 3.0}), 3);
+    expect(waypointIndexFromProperties({'i': '4'}), 4);
+    expect(waypointIndexFromProperties({'n': 1}), isNull);
+  });
 }

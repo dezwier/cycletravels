@@ -49,3 +49,11 @@ String waypointLabel(int index, int total) {
   if (total > 1 && index == total - 1) return 'End';
   return 'Via $index';
 }
+
+int? waypointIndexFromProperties(Map<String, Object?> properties) {
+  final raw = properties['i'];
+  if (raw is int) return raw;
+  if (raw is num) return raw.toInt();
+  if (raw is String) return int.tryParse(raw);
+  return null;
+}

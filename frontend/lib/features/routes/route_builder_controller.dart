@@ -101,6 +101,14 @@ class RouteBuilderController extends ChangeNotifier {
     _schedulePreview();
   }
 
+  void replaceAt(int index, {required double lat, required double lng}) {
+    if (index < 0 || index >= waypoints.length) return;
+    waypoints[index] = RouteWaypoint(lat: lat, lng: lng);
+    error = null;
+    notifyListeners();
+    _schedulePreview();
+  }
+
   void setSurface(double? value) {
     surface = value;
     notifyListeners();

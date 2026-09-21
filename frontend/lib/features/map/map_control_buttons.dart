@@ -11,18 +11,20 @@ class MapControlButtons extends StatelessWidget {
     this.onFilter,
     this.filterActive = false,
     this.locationBusy = false,
+    this.bottom,
   });
 
   final VoidCallback onCenterLocation;
   final VoidCallback? onFilter;
   final bool filterActive;
   final bool locationBusy;
+  final double? bottom;
 
   @override
   Widget build(BuildContext context) {
     return Positioned(
       right: 12,
-      bottom: MapChromeInsets.fabBottom(context),
+      bottom: bottom ?? MapChromeInsets.fabBottom(context),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

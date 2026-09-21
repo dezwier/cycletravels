@@ -8,11 +8,16 @@ import '../../core/config/mapbox_basemap_config.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/services/location_helper.dart';
 import '../../shell/map_chrome_insets.dart';
+import '../../shell/overlay_bottom_chrome.dart';
+import '../../theme/map_chrome_theme.dart';
 import '../rides/rides_filter_drawer.dart';
 import '../rides/rides_filter_store.dart';
+import '../routes/route_builder_chrome.dart';
 import '../routes/route_builder_controller.dart';
 import '../routes/route_builder_layer.dart';
-import '../routes/route_builder_panel.dart';
+import '../routes/route_builder_settings_drawer.dart';
+import '../routes/route_builder_waypoint_delete.dart';
+import '../routes/waypoint_insert.dart';
 import 'activity_info_overlay.dart';
 import 'map_control_buttons.dart';
 import 'map_ride_info.dart';
@@ -25,10 +30,12 @@ class MapScreen extends StatefulWidget {
     super.key,
     this.showControls = true,
     this.freezeGestures = false,
+    this.onBuilderActiveChanged,
   });
 
   final bool showControls;
   final bool freezeGestures;
+  final ValueChanged<bool>? onBuilderActiveChanged;
 
   @override
   State<MapScreen> createState() => MapScreenState();
@@ -48,8 +55,15 @@ class MapScreenState extends State<MapScreen> {
   late final RouteBuilderController _builder = RouteBuilderController();
   late final RouteBuilderLayer _builderLayer = RouteBuilderLayer();
   bool _builderActive = false;
+  int? _selectedWaypoint;
+  int? _replacingIndex;
+  Offset? _deleteAnchor;
 
   static const _builderTapId = 'route-builder-map-tap';
+  static const _builderPointTapId = 'route-builder-point-tap';
+  static const _builderLabelTapId = 'route-builder-label-tap';
+  static const _builderPointLongId = 'route-builder-point-long';
+  static const _builderLabelLongId = 'route-builder-label-long';
 
   bool _styleReady = false;
   Brightness? _appliedBrightness;
@@ -61,6 +75,8 @@ class MapScreenState extends State<MapScreen> {
     ),
     zoom: MapConfig.initialZoom,
   );
+
+  bool get isBuilderActive => _builderActive;
 
   @override
   void initState() {
@@ -86,7 +102,7 @@ class MapScreenState extends State<MapScreen> {
     AuthService.loginListenable.removeListener(_onAuthChanged);
     MapSettingsStore.instance.removeListener(_onMapSettingsChanged);
     _builder.removeListener(_onBuilderChanged);
-    _unbindBuilderTap();
+    _unbindBuilderInteractions();
     _builder.dispose();
     _builderLayer.dispose();
     _rides.dispose();
@@ -130,10 +146,29 @@ class MapScreenState extends State<MapScreen> {
 
   void _onBuilderChanged() {
     unawaited(_builderLayer.paint(_builder));
+    final selected = _selectedWaypoint;
+    if (selected != null && selected >= _builder.waypoints.length) {
+      _clearWaypointSelection();
+      return;
+    }
+    if (_replacingIndex != null &&
+        _replacingIndex! >= _builder.waypoints.length) {
+      _replacingIndex = null;
+    }
+    if (selected != null) {
+      unawaited(_syncDeleteAnchor());
+    }
+  }
+
+  void _setBuilderActive(bool value) {
+    if (_builderActive == value) return;
+    setState(() => _builderActive = value);
+    widget.onBuilderActiveChanged?.call(value);
   }
 
   void startBuilder() {
     if (_builderActive) return;
+    _clearWaypointSelection();
     setState(() {
       _builderActive = true;
       _selectedRide = null;
@@ -142,17 +177,35 @@ class MapScreenState extends State<MapScreen> {
       _pendingPreview = null;
       _pendingRouteColor = null;
     });
+    widget.onBuilderActiveChanged?.call(true);
     unawaited(_enableBuilderOnMap());
+    unawaited(_refreshBasemap());
   }
 
   void stopBuilder() {
-    if (!_builderActive) return;
-    _unbindBuilderTap();
+    if (!_builderActive &&
+        _builder.waypoints.isEmpty &&
+        _builder.coordinates.isEmpty) {
+      return;
+    }
+    _unbindBuilderInteractions();
+    _clearWaypointSelection();
     _builder.clear();
     unawaited(_builderLayer.clear());
     unawaited(_rides.setVisible(true));
     unawaited(_rides.setSelectionEnabled(true));
-    if (mounted) setState(() => _builderActive = false);
+    _setBuilderActive(false);
+    unawaited(_refreshBasemap());
+  }
+
+  void saveBuilder() {
+    if (!_builderActive) return;
+    _unbindBuilderInteractions();
+    _clearWaypointSelection();
+    unawaited(_rides.setVisible(true));
+    unawaited(_rides.setSelectionEnabled(true));
+    _setBuilderActive(false);
+    unawaited(_refreshBasemap());
   }
 
   Future<void> _enableBuilderOnMap() async {
@@ -161,28 +214,156 @@ class MapScreenState extends State<MapScreen> {
     await _rides.setSelectionEnabled(false);
     await _rides.setVisible(false);
     await _builderLayer.attach(map);
-    _bindBuilderTap(map);
+    _bindBuilderInteractions(map);
     await _builderLayer.paint(_builder);
   }
 
-  void _bindBuilderTap(MapboxMap map) {
-    map.removeInteraction(_builderTapId);
+  void _bindBuilderInteractions(MapboxMap map) {
+    _unbindBuilderInteractions();
     map.addInteraction(
       TapInteraction.onMap(_onBuilderTap),
       interactionID: _builderTapId,
     );
+    map.addInteraction(
+      TapInteraction(
+        FeaturesetDescriptor(layerId: circleLayerId),
+        _onWaypointTap,
+        radius: 28,
+      ),
+      interactionID: _builderPointTapId,
+    );
+    map.addInteraction(
+      TapInteraction(
+        FeaturesetDescriptor(layerId: labelLayerId),
+        _onWaypointTap,
+        radius: 28,
+      ),
+      interactionID: _builderLabelTapId,
+    );
+    map.addInteraction(
+      LongTapInteraction(
+        FeaturesetDescriptor(layerId: circleLayerId),
+        _onWaypointLongTap,
+        radius: 28,
+      ),
+      interactionID: _builderPointLongId,
+    );
+    map.addInteraction(
+      LongTapInteraction(
+        FeaturesetDescriptor(layerId: labelLayerId),
+        _onWaypointLongTap,
+        radius: 28,
+      ),
+      interactionID: _builderLabelLongId,
+    );
   }
 
-  void _unbindBuilderTap() {
-    _map?.removeInteraction(_builderTapId);
+  void _unbindBuilderInteractions() {
+    final map = _map;
+    if (map == null) return;
+    map.removeInteraction(_builderTapId);
+    map.removeInteraction(_builderPointTapId);
+    map.removeInteraction(_builderLabelTapId);
+    map.removeInteraction(_builderPointLongId);
+    map.removeInteraction(_builderLabelLongId);
   }
 
   void _onBuilderTap(MapContentGestureContext context) {
     final position = context.point.coordinates;
-    _builder.addTap(
-      lat: position.lat.toDouble(),
-      lng: position.lng.toDouble(),
-    );
+    final lat = position.lat.toDouble();
+    final lng = position.lng.toDouble();
+    final replacing = _replacingIndex;
+    if (replacing != null) {
+      _builder.replaceAt(replacing, lat: lat, lng: lng);
+      _clearWaypointSelection();
+      return;
+    }
+    _clearWaypointSelection();
+    _builder.addTap(lat: lat, lng: lng);
+  }
+
+  void _onWaypointTap(
+    TypedFeaturesetFeature<FeaturesetDescriptor> feature,
+    MapContentGestureContext _,
+  ) {
+    final index = waypointIndexFromProperties(feature.properties);
+    if (index == null || index < 0 || index >= _builder.waypoints.length) {
+      return;
+    }
+    if (_replacingIndex != null) {
+      setState(() => _replacingIndex = null);
+    }
+    if (_selectedWaypoint == index) {
+      _clearWaypointSelection();
+      return;
+    }
+    setState(() {
+      _selectedWaypoint = index;
+      _deleteAnchor = null;
+    });
+    unawaited(_syncDeleteAnchor());
+  }
+
+  void _onWaypointLongTap(
+    TypedFeaturesetFeature<FeaturesetDescriptor> feature,
+    MapContentGestureContext _,
+  ) {
+    final index = waypointIndexFromProperties(feature.properties);
+    if (index == null || index < 0 || index >= _builder.waypoints.length) {
+      return;
+    }
+    setState(() {
+      _replacingIndex = index;
+      _selectedWaypoint = index;
+      _deleteAnchor = null;
+    });
+    unawaited(_syncDeleteAnchor());
+  }
+
+  void _clearWaypointSelection() {
+    if (_selectedWaypoint == null &&
+        _replacingIndex == null &&
+        _deleteAnchor == null) {
+      return;
+    }
+    if (!mounted) {
+      _selectedWaypoint = null;
+      _replacingIndex = null;
+      _deleteAnchor = null;
+      return;
+    }
+    setState(() {
+      _selectedWaypoint = null;
+      _replacingIndex = null;
+      _deleteAnchor = null;
+    });
+  }
+
+  void _deleteSelectedWaypoint() {
+    final index = _selectedWaypoint;
+    if (index == null) return;
+    _builder.removeAt(index);
+    _clearWaypointSelection();
+  }
+
+  Future<void> _syncDeleteAnchor() async {
+    final map = _map;
+    final index = _selectedWaypoint;
+    if (map == null || index == null) return;
+    if (index >= _builder.waypoints.length) return;
+    final point = _builder.waypoints[index];
+    try {
+      final pixel = await map.pixelForCoordinate(
+        Point(coordinates: Position(point.lng, point.lat)),
+      );
+      if (!mounted || _selectedWaypoint != index) return;
+      setState(() => _deleteAnchor = Offset(pixel.x, pixel.y));
+    } catch (_) {}
+  }
+
+  void _onCameraChanged(CameraChangedEventData _) {
+    if (_selectedWaypoint == null) return;
+    unawaited(_syncDeleteAnchor());
   }
 
   Future<void> showRide(
@@ -194,7 +375,11 @@ class MapScreenState extends State<MapScreen> {
     List<List<double>>? preview,
     String? routeColor,
   }) async {
-    if (_builderActive) stopBuilder();
+    if (_builderActive ||
+        _builder.waypoints.isNotEmpty ||
+        _builder.coordinates.isNotEmpty) {
+      stopBuilder();
+    }
     _pendingPreview = preview;
     _pendingRouteColor = routeColor;
     await _rides.selectRide(ride);
@@ -373,6 +558,11 @@ class MapScreenState extends State<MapScreen> {
     unawaited(_applyBasemapConfig(Theme.of(context).brightness));
   }
 
+  Future<void> _refreshBasemap() async {
+    if (!_styleReady || !mounted) return;
+    await _applyBasemapConfig(Theme.of(context).brightness);
+  }
+
   Future<void> _applyBasemapConfig(Brightness brightness) async {
     final map = _map;
     if (map == null) return;
@@ -381,7 +571,8 @@ class MapScreenState extends State<MapScreen> {
       await MapboxBasemapConfig.apply(
         map,
         brightness: brightness,
-        showPlaceLabels: MapSettingsStore.instance.showPlaceLabels,
+        showPlaceLabels:
+            _builderActive || MapSettingsStore.instance.showPlaceLabels,
       );
     } catch (_) {
       // Standard import config is optional.
@@ -422,6 +613,12 @@ class MapScreenState extends State<MapScreen> {
     }
   }
 
+  void _openSettings() {
+    unawaited(
+      RouteBuilderSettingsDrawer.show(context, controller: _builder),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!MapConfig.hasMapboxAccessToken) {
@@ -448,6 +645,7 @@ class MapScreenState extends State<MapScreen> {
           viewport: _viewport,
           onMapCreated: _onMapCreated,
           onStyleLoadedListener: _onStyleLoaded,
+          onCameraChangeListener: _onCameraChanged,
         ),
         if (_selectedRide != null && widget.showControls && !_builderActive)
           ActivityInfoOverlay(
@@ -455,10 +653,37 @@ class MapScreenState extends State<MapScreen> {
             preview: _overlayPreview,
             routeColor: _overlayRouteColor,
           ),
+        if (_builderActive &&
+            _selectedWaypoint != null &&
+            _deleteAnchor != null)
+          RouteBuilderWaypointDelete(
+            key: const ValueKey('route-builder-delete-waypoint'),
+            anchor: _deleteAnchor!,
+            onPressed: _deleteSelectedWaypoint,
+          ),
+        if (_builderActive && _replacingIndex != null)
+          Positioned(
+            top: MapChromeInsets.profileHudBottom(context) + 8,
+            left: 24,
+            right: 24,
+            child: IgnorePointer(
+              child: Text(
+                'Tap the map to move this waypoint',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: MapChromeTheme.cream,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  shadows: const [Shadow(blurRadius: 6, color: Color(0xCC000000))],
+                ),
+              ),
+            ),
+          ),
         if (_builderActive && widget.showControls)
-          RouteBuilderPanel(
-            controller: _builder,
-            onDone: stopBuilder,
+          RouteBuilderChrome(
+            onSettings: _openSettings,
+            onSave: saveBuilder,
+            onClose: stopBuilder,
           ),
         if (widget.showControls)
           ListenableBuilder(
@@ -468,6 +693,10 @@ class MapScreenState extends State<MapScreen> {
                 onCenterLocation: _centerOnLocation,
                 locationBusy: _centeringLocation,
                 filterActive: _filters.filter.hasActiveFilters,
+                bottom: _builderActive
+                    ? OverlayBottomChrome.height(context) +
+                          MapChromeInsets.fabChromeGap
+                    : null,
                 onFilter: _builderActive
                     ? null
                     : () => RidesFilterDrawer.show(context),
