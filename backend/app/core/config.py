@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     KOMOOT_CLIENT_ID: Optional[str] = None
     KOMOOT_CLIENT_SECRET: Optional[str] = None
 
+    # GraphHopper Directions (route builder preview)
+    GRAPHHOPPER_API_KEY: Optional[str] = None
+
     # GPX object storage (Railway Bucket / S3-compatible). Local disk is the fallback.
     S3_ENDPOINT: Optional[str] = None
     S3_BUCKET: Optional[str] = None

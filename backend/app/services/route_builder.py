@@ -1,0 +1,206 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Optional
+
+import httpx
+
+from app.core.config import settings
+
+
+GRAPHHOPPER_URL = "https://graphhopper.com/api/1/route"
+MAX_WAYPOINTS = 20
+
+
+class RouteBuilderConfigError(Exception):
+    """GraphHopper is not configured."""
+
+
+class RouteBuilderUpstreamError(Exception):
+    """GraphHopper rejected the request or returned no path."""
+
+
+@dataclass(frozen=True)
+class RoutePreview:
+    coordinates: list[list[float]]
+    distance_m: float
+    elevation_m: float
+
+
+def _clamp01(value: float) -> float:
+    return max(0.0, min(1.0, value))
+
+
+def _factor(value: float) -> str:
+    return f"{value:.2f}"
+
+
+def build_custom_model(
+    surface: Optional[float],
+    directness: Optional[float],
+    elevation: Optional[float],
+) -> Optional[dict]:
+    """Map nullable 0..1 sliders onto a GraphHopper custom model.
+
+    ``None`` omits that dimension. All-null returns ``None`` (use the stock
+    bike profile, no ``ch.disable``).
+    """
+    priority: list[dict] = []
+    distance_influence: Optional[float] = None
+
+    if surface is not None:
+        strength = _clamp01(surface)
+        if strength < 0.5:
+            unpaved = strength / 0.5
+            if unpaved < 0.99:
+                priority.append(
+                    {
+                        "if": "surface == GRAVEL || surface == DIRT || surface == SAND",
+                        "multiply_by": _factor(unpaved),
+                    }
+                )
+                if unpaved < 0.2:
+                    priority.append(
+                        {
+                            "if": "road_class == TRACK",
+                            "multiply_by": _factor(unpaved),
+                        }
+                    )
+        elif strength > 0.5:
+            unpaved_pref = (strength - 0.5) / 0.5
+            priority.append(
+                {
+                    "if": "surface == GRAVEL || surface == DIRT || road_class == TRACK",
+                    "multiply_by": _factor(1.0 + 0.6 * unpaved_pref),
+                }
+            )
+            paved = 1.0 - 0.25 * unpaved_pref
+            if paved < 0.99:
+                priority.append(
+                    {
+                        "if": "surface == PAVED",
+                        "multiply_by": _factor(paved),
+                    }
+                )
+
+    if directness is not None:
+        scenic = _clamp01(directness)
+        distance_influence = round(150.0 * (1.0 - scenic), 1)
+        if scenic > 0.05:
+            priority.append(
+                {
+                    "if": "bike_network != MISSING",
+                    "multiply_by": _factor(1.0 + 0.5 * scenic),
+                }
+            )
+            priority.append(
+                {
+                    "if": "road_class == CYCLEWAY",
+                    "multiply_by": _factor(1.0 + 0.35 * scenic),
+                }
+            )
+
+    if elevation is not None:
+        hills = _clamp01(elevation)
+        if hills < 0.99:
+            slope = 0.25 + 0.75 * hills
+            priority.append(
+                {
+                    "if": "average_slope > 4",
+                    "multiply_by": _factor(slope),
+                }
+            )
+            priority.append(
+                {
+                    "if": "average_slope > 8",
+                    "multiply_by": _factor(max(0.10, slope * 0.6)),
+                }
+            )
+
+    if not priority and distance_influence is None:
+        return None
+
+    model: dict = {}
+    if priority:
+        model["priority"] = priority
+    if distance_influence is not None:
+        model["distance_influence"] = distance_influence
+    return model
+
+
+def _extract_coordinates(path: dict) -> list[list[float]]:
+    points = path.get("points")
+    coords = points.get("coordinates") if isinstance(points, dict) else None
+    if not isinstance(coords, list):
+        return []
+    out: list[list[float]] = []
+    for raw in coords:
+        if not isinstance(raw, (list, tuple)) or len(raw) < 2:
+            continue
+        out.append([float(raw[0]), float(raw[1])])
+    return out
+
+
+def preview_route(
+    points: list[list[float]],
+    *,
+    surface: Optional[float] = None,
+    directness: Optional[float] = None,
+    elevation: Optional[float] = None,
+    client: Optional[httpx.Client] = None,
+) -> RoutePreview:
+    key = settings.GRAPHHOPPER_API_KEY
+    if not key:
+        raise RouteBuilderConfigError("Route builder is not configured")
+    if len(points) < 2:
+        raise ValueError("Need at least two points")
+    if len(points) > MAX_WAYPOINTS:
+        raise ValueError(f"At most {MAX_WAYPOINTS} waypoints")
+
+    payload: dict = {
+        "points": points,
+        "profile": "bike",
+        "elevation": True,
+        "instructions": False,
+        "points_encoded": False,
+    }
+    custom_model = build_custom_model(surface, directness, elevation)
+    if custom_model is not None:
+        payload["ch.disable"] = True
+        payload["custom_model"] = custom_model
+
+    owns_client = client is None
+    http = client or httpx.Client(timeout=30)
+    try:
+        response = http.post(
+            GRAPHHOPPER_URL,
+            params={"key": key},
+            json=payload,
+        )
+    except httpx.HTTPError as exc:
+        raise RouteBuilderUpstreamError("Could not reach the routing service") from exc
+    finally:
+        if owns_client:
+            http.close()
+
+    if response.status_code >= 400:
+        detail = response.text.strip() or f"HTTP {response.status_code}"
+        raise RouteBuilderUpstreamError(detail[:400])
+
+    try:
+        data = response.json()
+    except ValueError as exc:
+        raise RouteBuilderUpstreamError("Routing service returned invalid JSON") from exc
+
+    paths = data.get("paths") if isinstance(data, dict) else None
+    if not paths:
+        raise RouteBuilderUpstreamError("No route found")
+    path = paths[0]
+    coordinates = _extract_coordinates(path)
+    if len(coordinates) < 2:
+        raise RouteBuilderUpstreamError("No route found")
+    return RoutePreview(
+        coordinates=coordinates,
+        distance_m=float(path.get("distance") or 0),
+        elevation_m=float(path.get("ascend") or 0),
+    )
