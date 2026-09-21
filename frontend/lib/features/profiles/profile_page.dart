@@ -13,6 +13,7 @@ import 'widgets/profile_header_card.dart';
 import 'widgets/profile_stats_section.dart';
 import 'widgets/profile_content_section.dart';
 import 'widgets/profile_section_wrapper.dart';
+import '../../shared/widgets/app_banner.dart';
 
 class ProfilePage extends StatefulWidget {
   final ThemeService themeService;
@@ -247,12 +248,7 @@ class _ProfilePageState extends State<ProfilePage> {
       _error = null;
     });
     widget.onLogout?.call();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Logged out successfully'),
-        backgroundColor: AppTheme.darkGreen,
-      ),
-    );
+    AppBanner.show(context, 'Logged out successfully');
   }
 
   Widget _actionRow({required bool showLogout}) {
@@ -288,20 +284,10 @@ class _ProfilePageState extends State<ProfilePage> {
             _profileData = updatedProfile;
           });
           _loadProfile(showSpinner: false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Profile updated successfully!'),
-              backgroundColor: Colors.green,
-            ),
-          );
+          AppBanner.show(context, 'Profile updated successfully!');
         },
         onError: (error) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error updating profile: $error'),
-              backgroundColor: Colors.red,
-            ),
-          );
+          AppBanner.show(context, 'Error updating profile: $error');
         },
       ),
     );

@@ -6,6 +6,7 @@ import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import 'guide_edit_form.dart';
+import '../../shared/widgets/app_banner.dart';
 
 class GuideDetailPage extends StatefulWidget {
   final String guideId;
@@ -87,20 +88,10 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
             _guide = updatedGuide;
           });
           _loadGuide(); // Reload to get author info
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Guide updated successfully!'),
-              backgroundColor: Colors.green,
-            ),
-          );
+          AppBanner.show(context, 'Guide updated successfully!');
         },
         onError: (error) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error updating guide: $error'),
-              backgroundColor: Colors.red,
-            ),
-          );
+          AppBanner.show(context, 'Error updating guide: $error');
         },
       ),
     );
@@ -140,24 +131,14 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
       if (mounted) {
         Navigator.of(context).pop(); // Close the bottom sheet
         widget.onDeleted?.call(); // Notify parent to refresh
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Guide deleted successfully'),
-            backgroundColor: Colors.green,
-          ),
-        );
+        AppBanner.show(context, 'Guide deleted successfully');
       }
     } catch (e) {
       if (mounted) {
         setState(() {
           _isDeleting = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error deleting guide: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        AppBanner.show(context, 'Error deleting guide: ${e.toString()}');
       }
     }
   }

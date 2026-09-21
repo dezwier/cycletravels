@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
+import '../../shared/widgets/app_banner.dart';
 
 class GuideCreateForm extends StatefulWidget {
   final Function() onSaved;
@@ -54,11 +55,7 @@ class _GuideCreateFormState extends State<GuideCreateForm> {
     }
 
     if (AuthService.userId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('User ID not found. Please log in again.'),
-        ),
-      );
+      AppBanner.show(context, 'User ID not found. Please log in again.');
       return;
     }
 
@@ -77,12 +74,7 @@ class _GuideCreateFormState extends State<GuideCreateForm> {
           imageUrl = await _apiService.uploadImage(_selectedImage!);
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Failed to upload image: $e'),
-                backgroundColor: Colors.red,
-              ),
-            );
+            AppBanner.show(context, 'Failed to upload image: $e');
           }
           setState(() {
             _isUploadingImage = false;
@@ -168,12 +160,7 @@ class _GuideCreateFormState extends State<GuideCreateForm> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to pick image: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        AppBanner.show(context, 'Failed to pick image: $e');
       }
     }
   }

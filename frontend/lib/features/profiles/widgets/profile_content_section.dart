@@ -147,7 +147,7 @@ class ProfileStoriesSection extends StatelessWidget {
                 Icon(Icons.book, size: 28, color: Colors.grey),
                 SizedBox(height: 4),
                 Text(
-                  'No stories yet',
+                  'No travels yet',
                   style: TextStyle(fontSize: 13, color: Colors.grey),
                 ),
               ],
@@ -172,7 +172,7 @@ class ProfileStoriesSection extends StatelessWidget {
       );
     }
 
-    return ProfileSectionWrapper(title: 'Stories', child: content);
+    return ProfileSectionWrapper(title: 'Travels', child: content);
   }
 }
 

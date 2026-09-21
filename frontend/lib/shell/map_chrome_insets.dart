@@ -20,7 +20,7 @@ class MapChromeInsets {
   static double fabBottom(BuildContext context) =>
       bottom(context) + fabChromeGap;
 
-  /// Gap between the scale bar and the top of the Stories/Routes/Guides HUD.
+  /// Gap between the scale bar and the top of the Travels/Routes/Guides HUD.
   static const double scaleBarToHudGap = 16;
 
   /// Inset from the left screen edge.

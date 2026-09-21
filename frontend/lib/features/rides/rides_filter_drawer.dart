@@ -140,8 +140,8 @@ class _RidesFilterDrawerState extends State<RidesFilterDrawer> {
               ),
               const SizedBox(height: 20),
               _ChipFilter(
-                title: 'Stories',
-                emptyLabel: 'No stories yet',
+                title: 'Travels',
+                emptyLabel: 'No travels yet',
                 options: [
                   for (final story in facets.stories)
                     (id: story.id, label: story.title),

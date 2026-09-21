@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../shared/services/activity_api_service.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
+import '../../shared/widgets/app_banner.dart';
 import '../../shell/shell_overlay_panel.dart';
 import '../../theme/map_chrome_decorations.dart';
 import '../../theme/map_chrome_theme.dart';
@@ -97,7 +98,7 @@ class RidesPageState extends State<RidesPage> {
       _notifySelection();
       RideMapRefresh.notify();
       StoryCatalogRefresh.notify(storyId: assigned, dropMap: true);
-      _toast('Added $count ${count == 1 ? 'ride' : 'rides'} to story');
+      _toast('Added $count ${count == 1 ? 'ride' : 'rides'} to travel');
     } catch (e) {
       _toast(e.toString());
     }
@@ -286,9 +287,7 @@ class RidesPageState extends State<RidesPage> {
 
   void _toast(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    AppBanner.show(context, message);
   }
 
   @override

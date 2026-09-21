@@ -13,6 +13,7 @@ import 'story_catalog_store.dart';
 import 'story_edit_form.dart';
 import 'story_hero_layout.dart';
 import 'story_route_map.dart';
+import '../../shared/widgets/app_banner.dart';
 
 Map<String, dynamic> mergeStoryPayload(
   Map<String, dynamic>? current,
@@ -222,20 +223,10 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
           });
           _catalog.upsertStory(updatedStory);
           StoryCatalogRefresh.notify(storyId: widget.storyId, dropMap: true);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Story updated successfully!'),
-              backgroundColor: Colors.green,
-            ),
-          );
+          AppBanner.show(context, 'Travel updated successfully!');
         },
         onError: (error) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error updating story: $error'),
-              backgroundColor: Colors.red,
-            ),
-          );
+          AppBanner.show(context, 'Error updating travel: $error');
         },
       ),
     );
@@ -245,9 +236,9 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete Story'),
+        title: const Text('Delete Travel'),
         content: const Text(
-          'Are you sure you want to delete this story? This action cannot be undone.',
+          'Are you sure you want to delete this travel? This action cannot be undone.',
         ),
         actions: [
           TextButton(
@@ -276,24 +267,14 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
       if (mounted) {
         Navigator.of(context).pop();
         widget.onDeleted?.call();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Story deleted successfully'),
-            backgroundColor: Colors.green,
-          ),
-        );
+        AppBanner.show(context, 'Travel deleted successfully');
       }
     } catch (e) {
       if (mounted) {
         setState(() {
           _isDeleting = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error deleting story: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        AppBanner.show(context, 'Error deleting travel: ${e.toString()}');
       }
     }
   }
@@ -402,7 +383,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                 : _errorMessage != null
                 ? _buildError()
                 : _catalog.storyFetched(widget.storyId)
-                ? const Center(child: Text('Story not found'))
+                ? const Center(child: Text('Travel not found'))
                 : const SizedBox.shrink(),
           ),
         ],
@@ -418,7 +399,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
           const Icon(Icons.error_outline, size: 64, color: Colors.red),
           const SizedBox(height: 16),
           Text(
-            'Error loading story',
+            'Error loading travel',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w500,

@@ -3,6 +3,7 @@ import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../../core/themes/app_theme.dart';
 import '../../widgets/brand_logo.dart';
+import '../../shared/widgets/app_banner.dart';
 
 class CreateProfilePage extends StatefulWidget {
   final VoidCallback? onAuthSuccess;
@@ -58,21 +59,11 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
       );
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Profile created successfully!'),
-          backgroundColor: AppTheme.darkGreen,
-        ),
-      );
+      AppBanner.show(context, 'Profile created successfully!');
       widget.onAuthSuccess?.call();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        AppBanner.show(context, 'Error: ${e.toString()}');
       }
     } finally {
       if (mounted) {

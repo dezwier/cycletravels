@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
+import '../../shared/widgets/app_banner.dart';
 
 class RouteCreateForm extends StatefulWidget {
   final Function() onSaved;
@@ -84,11 +85,7 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
     }
 
     if (AuthService.userId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('User ID not found. Please log in again.'),
-        ),
-      );
+      AppBanner.show(context, 'User ID not found. Please log in again.');
       return;
     }
 
@@ -106,12 +103,7 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
           imageUrl = await _apiService.uploadImage(_selectedImage!);
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Failed to upload image: $e'),
-                backgroundColor: Colors.red,
-              ),
-            );
+            AppBanner.show(context, 'Failed to upload image: $e');
           }
           setState(() {
             _isUploadingImage = false;
@@ -214,12 +206,7 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to pick image: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        AppBanner.show(context, 'Failed to pick image: $e');
       }
     }
   }
@@ -706,12 +693,7 @@ class _RouteEditFormState extends State<RouteEditForm> {
           imageUrl = await _apiService.uploadImage(_selectedImage!);
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Failed to upload image: $e'),
-                backgroundColor: Colors.red,
-              ),
-            );
+            AppBanner.show(context, 'Failed to upload image: $e');
           }
           setState(() {
             _isUploadingImage = false;
@@ -814,12 +796,7 @@ class _RouteEditFormState extends State<RouteEditForm> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to pick image: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        AppBanner.show(context, 'Failed to pick image: $e');
       }
     }
   }

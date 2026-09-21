@@ -21,7 +21,7 @@ void main() {
     expect(find.text('248 km · Jul - Aug 2023'), findsOneWidget);
     expect(find.text('Story'), findsNothing);
     expect(find.byTooltip('Close'), findsNothing);
-    expect(find.byTooltip('Edit story'), findsNothing);
+    expect(find.byTooltip('Edit travel'), findsNothing);
   });
 
   testWidgets('long press reveals owner edit and delete on the image', (
@@ -42,7 +42,7 @@ void main() {
       ),
     );
 
-    expect(find.byTooltip('Edit story'), findsOneWidget);
+    expect(find.byTooltip('Edit travel'), findsOneWidget);
     expect(
       tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
       0,
@@ -55,7 +55,7 @@ void main() {
       tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
       1,
     );
-    await tester.tap(find.byTooltip('Edit story'));
+    await tester.tap(find.byTooltip('Edit travel'));
     expect(edited, isTrue);
   });
 
@@ -74,7 +74,7 @@ void main() {
 
     await tester.longPress(find.text('Alps By Bike'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Edit story'), findsNothing);
-    expect(find.byTooltip('Delete story'), findsNothing);
+    expect(find.byTooltip('Edit travel'), findsNothing);
+    expect(find.byTooltip('Delete travel'), findsNothing);
   });
 }

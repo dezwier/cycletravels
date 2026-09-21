@@ -6,6 +6,7 @@ import '../../shell/shell_overlay_panel.dart';
 import '../profiles/widgets/profile_section_wrapper.dart';
 import 'topic_create_form.dart';
 import 'topic_messages_page.dart';
+import '../../shared/widgets/app_banner.dart';
 
 class ConnectPage extends StatefulWidget {
   const ConnectPage({super.key});
@@ -789,9 +790,7 @@ class ConnectPageState extends State<ConnectPage> {
   void createTopic() {
     if (!mounted) return;
     if (!AuthService.isLoggedIn) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please log in to create a topic')),
-      );
+      AppBanner.show(context, 'Please log in to create a topic');
       return;
     }
     _showCreateTopicDialog(context);
@@ -813,20 +812,10 @@ class ConnectPageState extends State<ConnectPage> {
           });
           _loadForums(); // Refresh the list
           _loadRecentTopics(); // Refresh recent topics
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Topic created successfully!'),
-              backgroundColor: Colors.green,
-            ),
-          );
+          AppBanner.show(context, 'Topic created successfully!');
         },
         onError: (error) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error creating topic: $error'),
-              backgroundColor: Colors.red,
-            ),
-          );
+          AppBanner.show(context, 'Error creating topic: $error');
         },
       ),
     );

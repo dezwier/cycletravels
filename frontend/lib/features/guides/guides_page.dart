@@ -6,6 +6,7 @@ import '../../shared/widgets/guide_card.dart';
 import '../../shared/widgets/media_card_shell.dart';
 import '../../shell/shell_overlay_panel.dart';
 import 'guide_create_form.dart';
+import '../../shared/widgets/app_banner.dart';
 
 class GuidesPage extends StatefulWidget {
   const GuidesPage({super.key});
@@ -153,9 +154,7 @@ class GuidesPageState extends State<GuidesPage> {
   void create() {
     if (!mounted) return;
     if (!AuthService.isLoggedIn) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please log in to create a guide')),
-      );
+      AppBanner.show(context, 'Please log in to create a guide');
       return;
     }
     _showAddGuideDialog(context);
@@ -170,20 +169,10 @@ class GuidesPageState extends State<GuidesPage> {
         onSaved: () {
           Navigator.of(context).pop();
           _loadGuides(); // Refresh the list
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Guide created successfully!'),
-              backgroundColor: Colors.green,
-            ),
-          );
+          AppBanner.show(context, 'Guide created successfully!');
         },
         onError: (error) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error creating guide: $error'),
-              backgroundColor: Colors.red,
-            ),
-          );
+          AppBanner.show(context, 'Error creating guide: $error');
         },
       ),
     );

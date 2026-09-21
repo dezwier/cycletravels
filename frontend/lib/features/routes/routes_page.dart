@@ -6,6 +6,7 @@ import '../../shared/widgets/media_card_shell.dart';
 import '../../shared/widgets/route_card.dart';
 import '../../shell/shell_overlay_panel.dart';
 import 'route_create_form.dart';
+import '../../shared/widgets/app_banner.dart';
 
 class RoutesPage extends StatefulWidget {
   const RoutesPage({super.key});
@@ -153,9 +154,7 @@ class RoutesPageState extends State<RoutesPage> {
   void create() {
     if (!mounted) return;
     if (!AuthService.isLoggedIn) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please log in to create a route')),
-      );
+      AppBanner.show(context, 'Please log in to create a route');
       return;
     }
     _showAddRouteDialog(context);
@@ -170,20 +169,10 @@ class RoutesPageState extends State<RoutesPage> {
         onSaved: () {
           Navigator.of(context).pop();
           _loadRoutes(); // Refresh the list
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Route created successfully!'),
-              backgroundColor: Colors.green,
-            ),
-          );
+          AppBanner.show(context, 'Route created successfully!');
         },
         onError: (error) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error creating route: $error'),
-              backgroundColor: Colors.red,
-            ),
-          );
+          AppBanner.show(context, 'Error creating route: $error');
         },
       ),
     );

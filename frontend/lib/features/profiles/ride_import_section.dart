@@ -8,6 +8,7 @@ import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/activity_api_service.dart';
 import '../../shared/services/auth_service.dart';
+import '../../shared/widgets/app_banner.dart';
 import '../rides/ride_sync_watcher.dart';
 
 class RideImportSection extends StatefulWidget {
@@ -212,9 +213,7 @@ class _RideImportSectionState extends State<RideImportSection> {
 
   void _toast(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    AppBanner.show(context, message);
   }
 
   @override

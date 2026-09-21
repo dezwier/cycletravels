@@ -6,6 +6,7 @@ import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import 'route_create_form.dart';
+import '../../shared/widgets/app_banner.dart';
 
 class RouteDetailPage extends StatefulWidget {
   final String routeId;
@@ -83,20 +84,10 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
             _route = updatedRoute;
           });
           _loadRoute();
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Route updated successfully!'),
-              backgroundColor: Colors.green,
-            ),
-          );
+          AppBanner.show(context, 'Route updated successfully!');
         },
         onError: (error) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error updating route: $error'),
-              backgroundColor: Colors.red,
-            ),
-          );
+          AppBanner.show(context, 'Error updating route: $error');
         },
       ),
     );
@@ -135,24 +126,14 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
       if (mounted) {
         Navigator.of(context).pop();
         widget.onDeleted?.call();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Route deleted successfully'),
-            backgroundColor: Colors.green,
-          ),
-        );
+        AppBanner.show(context, 'Route deleted successfully');
       }
     } catch (e) {
       if (mounted) {
         setState(() {
           _isDeleting = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error deleting route: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        AppBanner.show(context, 'Error deleting route: ${e.toString()}');
       }
     }
   }
