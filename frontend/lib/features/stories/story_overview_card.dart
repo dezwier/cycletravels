@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
 
 import '../rides/ride_route_preview.dart';
+import '../../shared/widgets/pulse_placeholder.dart';
 import 'story_detail_page.dart';
 import 'story_image_cache.dart';
 
@@ -510,26 +511,19 @@ class _CoverImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final placeholderColor = isDark ? Colors.grey[800]! : Colors.grey[300]!;
-    final iconColor = isDark ? Colors.grey[600]! : Colors.grey[500]!;
+    final placeholderColor = PulsePlaceholder.imageColor(
+      isDark ? Brightness.dark : Brightness.light,
+    );
     if (imageUrl == null) {
-      return ColoredBox(
-        color: placeholderColor,
-        child: Center(child: Icon(Icons.image, size: 36, color: iconColor)),
-      );
+      return ColoredBox(color: placeholderColor);
     }
     return StoryCachedImage(
       imageUrl: imageUrl!,
       width: double.infinity,
       height: double.infinity,
       fit: BoxFit.cover,
-      placeholder: (context, url) => ColoredBox(color: placeholderColor),
-      errorWidget: (context, url, error) => ColoredBox(
-        color: placeholderColor,
-        child: Center(
-          child: Icon(Icons.broken_image, size: 36, color: iconColor),
-        ),
-      ),
+      placeholder: (context, url) => const PulsePlaceholder.image(),
+      errorWidget: (context, url, error) => ColoredBox(color: placeholderColor),
     );
   }
 }

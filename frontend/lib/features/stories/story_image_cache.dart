@@ -2,6 +2,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
+import '../../shared/widgets/pulse_placeholder.dart';
+
 class StoryImageCache {
   StoryImageCache._();
 
@@ -44,8 +46,10 @@ class StoryCachedImage extends StatelessWidget {
       alignment: alignment,
       httpHeaders: const {'Accept': 'image/*'},
       errorWidget:
-          errorWidget ?? (context, url, error) => const SizedBox.shrink(),
-      placeholder: placeholder ?? (context, url) => const SizedBox.shrink(),
+          errorWidget ??
+          (context, url, error) => const PulsePlaceholder.image(),
+      placeholder:
+          placeholder ?? (context, url) => const PulsePlaceholder.image(),
     );
   }
 }

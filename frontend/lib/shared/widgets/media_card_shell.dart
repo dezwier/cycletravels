@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'pulse_placeholder.dart';
+
 /// Opaque image tile used by profile and catalog grids.
 class MediaCardShell extends StatelessWidget {
   const MediaCardShell({
@@ -33,7 +35,9 @@ class MediaCardShell extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final backgroundColor =
         cardColor ?? (isDark ? Colors.grey[900]! : Colors.grey[100]!);
-    final placeholderColor = isDark ? Colors.grey[800]! : Colors.grey[300]!;
+    final placeholderColor = PulsePlaceholder.imageColor(
+      isDark ? Brightness.dark : Brightness.light,
+    );
     final iconColor = isDark ? Colors.grey[600]! : Colors.grey[500]!;
     final summaryText = summary;
 
@@ -73,7 +77,7 @@ class MediaCardShell extends StatelessWidget {
                         },
                         loadingBuilder: (context, child, loadingProgress) {
                           if (loadingProgress == null) return child;
-                          return const SizedBox.expand();
+                          return const PulsePlaceholder.image();
                         },
                       )
                     : Center(

@@ -8,6 +8,7 @@ import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
 import '../../core/config/map_config.dart';
 import '../../core/config/mapbox_basemap_config.dart';
+import '../../shared/widgets/pulse_placeholder.dart';
 import '../map/ride_geojson_cache.dart';
 import '../map/ride_line_style.dart';
 import 'story_catalog_store.dart';
@@ -162,7 +163,7 @@ class StoryRouteMapState extends State<StoryRouteMap> {
         final height = _heightFor(width);
         _rememberSize(width, height);
         final mapChild = !MapConfig.hasMapboxAccessToken || !_hasFeatures
-            ? _placeholder(context)
+            ? const PulsePlaceholder.map()
             : RawGestureDetector(
                 gestures: {
                   _TwoFingerMapGestureRecognizer:
@@ -189,7 +190,7 @@ class StoryRouteMapState extends State<StoryRouteMap> {
                       onMapCreated: _onMapCreated,
                       onStyleLoadedListener: (_) => unawaited(_onStyleLoaded()),
                     ),
-                    if (!_cameraReady) _placeholder(context, loading: true),
+                    if (!_cameraReady) const PulsePlaceholder.map(),
                   ],
                 ),
               );
@@ -213,7 +214,7 @@ class StoryRouteMapState extends State<StoryRouteMap> {
 
   double _heightFor(double width) {
     final bounds = _routeBounds();
-    if (bounds == null) return StoryHeroLayout.minMapHeight;
+    if (bounds == null) return StoryHeroLayout.placeholderMapHeight(width);
     return StoryHeroLayout.mapHeightFor(
       mapWidth: width,
       mercatorAspect: StoryHeroLayout.mercatorAspect(
@@ -431,22 +432,6 @@ class StoryRouteMapState extends State<StoryRouteMap> {
       } catch (_) {}
     }
     _cameraBusy = false;
-  }
-
-  Widget _placeholder(BuildContext context, {bool loading = false}) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return ColoredBox(
-      color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFE8E4DC),
-      child: Center(
-        child: loading
-            ? const SizedBox.shrink()
-            : Icon(
-                Icons.map_outlined,
-                size: 40,
-                color: isDark ? Colors.white38 : Colors.black38,
-              ),
-      ),
-    );
   }
 
   Future<void> _onMapCreated(MapboxMap map) async {
