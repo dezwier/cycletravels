@@ -113,6 +113,46 @@ def test_recency_order_and_page_walk():
     assert len(seen) == len(set(seen)) == 5
 
 
+def test_chronology_order_and_page_walk():
+    ids = [UUID(int=i) for i in range(1, 6)]
+    rows = [
+        _row(name="a", started_at=datetime(2026, 9, 10), row_id=ids[0]),
+        _row(name="b", started_at=datetime(2026, 9, 12), row_id=ids[1]),
+        _row(name="c", started_at=datetime(2026, 9, 14), row_id=ids[2]),
+        _row(name="d", started_at=datetime(2026, 9, 16), row_id=ids[3]),
+        _row(name="e", started_at=datetime(2026, 9, 18), row_id=ids[4]),
+    ]
+    first = paginate_rows(rows, ActivityListFilters(), limit=2, ascending=True)
+    assert [item["name"] for item in first["items"]] == ["a", "b"]
+    assert first["total"] == 5
+    assert first["next_cursor"]
+
+    second = paginate_rows(
+        rows,
+        ActivityListFilters(),
+        limit=2,
+        cursor=first["next_cursor"],
+        ascending=True,
+    )
+    assert [item["name"] for item in second["items"]] == ["c", "d"]
+    third = paginate_rows(
+        rows,
+        ActivityListFilters(),
+        limit=2,
+        cursor=second["next_cursor"],
+        ascending=True,
+    )
+    assert [item["name"] for item in third["items"]] == ["e"]
+    assert third["next_cursor"] is None
+
+
+def test_chronology_nulls_sort_last():
+    dated = _row(name="dated", started_at=datetime(2026, 1, 1), row_id=UUID(int=1))
+    undated = _row(name="undated", started_at=None, row_id=UUID(int=9))
+    ordered = activity_list.chronology_sort([undated, dated])
+    assert [row.name for row in ordered] == ["dated", "undated"]
+
+
 def test_nulls_sort_last():
     dated = _row(name="dated", started_at=datetime(2026, 1, 1), row_id=UUID(int=1))
     undated = _row(name="undated", started_at=None, row_id=UUID(int=9))

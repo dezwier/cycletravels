@@ -32,4 +32,25 @@ void main() {
     expect(storyTapped, isTrue);
     expect(parentTapped, isFalse);
   });
+
+  testWidgets('shows a subtle index before the ride title', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RideTitleLine(
+            index: 1,
+            title: 'Morning ride',
+            titleStyle: const TextStyle(fontSize: 16, color: Colors.black),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('1.'), findsOneWidget);
+    expect(find.text('Morning ride'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('1.')).dx,
+      lessThan(tester.getTopLeft(find.text('Morning ride')).dx),
+    );
+  });
 }

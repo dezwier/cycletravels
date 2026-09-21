@@ -153,6 +153,19 @@ def recency_sort(rows: list[Any]) -> list[Any]:
     return dated + undated
 
 
+def chronology_sort(rows: list[Any]) -> list[Any]:
+    dated: list[Any] = []
+    undated: list[Any] = []
+    for row in rows:
+        if getattr(row, "started_at", None) is None:
+            undated.append(row)
+        else:
+            dated.append(row)
+    dated.sort(key=lambda r: (naive_utc(r.started_at), r.id))
+    undated.sort(key=lambda r: r.id)
+    return dated + undated
+
+
 def sort_key(row: Any) -> tuple:
     """Ascending key matching recency_sort when reverse=False is not used.
 
@@ -165,11 +178,29 @@ def sort_key(row: Any) -> tuple:
     return (0, naive_utc(started), row_id)
 
 
-def _comes_after_cursor(row: Any, cursor_started: Optional[datetime], cursor_id: UUID) -> bool:
+def _comes_after_cursor(
+    row: Any,
+    cursor_started: Optional[datetime],
+    cursor_id: UUID,
+    *,
+    ascending: bool = False,
+) -> bool:
     started = getattr(row, "started_at", None)
     if started is not None:
         started = naive_utc(started)
     row_id = getattr(row, "id")
+    if ascending:
+        if cursor_started is not None:
+            if started is None:
+                return True
+            if started > cursor_started:
+                return True
+            if started == cursor_started and row_id > cursor_id:
+                return True
+            return False
+        if started is not None:
+            return False
+        return row_id > cursor_id
     if cursor_started is not None:
         if started is None:
             return True
@@ -279,15 +310,20 @@ def paginate_rows(
     *,
     limit: int = DEFAULT_LIMIT,
     cursor: Optional[str] = None,
+    ascending: bool = False,
 ) -> dict:
     limit = clamp_limit(limit)
     matched = [row for row in rows if matches_filters(row, filters)]
     total = len(matched)
-    matched = recency_sort(matched)
+    matched = chronology_sort(matched) if ascending else recency_sort(matched)
     if cursor:
         cursor_started, cursor_id = decode_cursor(cursor)
         matched = [
-            row for row in matched if _comes_after_cursor(row, cursor_started, cursor_id)
+            row
+            for row in matched
+            if _comes_after_cursor(
+                row, cursor_started, cursor_id, ascending=ascending
+            )
         ]
     page = matched[:limit]
     next_cursor = None
@@ -380,11 +416,29 @@ def apply_filters(query: Any, filters: ActivityListFilters) -> Any:
     return query
 
 
-def _apply_cursor(query: Any, cursor: str) -> Any:
+def _apply_cursor(query: Any, cursor: str, *, ascending: bool = False) -> Any:
     from sqlalchemy import and_, or_
     from app.models.user_activity import UserActivity
 
     cursor_started, cursor_id = decode_cursor(cursor)
+    if ascending:
+        if cursor_started is not None:
+            return query.filter(
+                or_(
+                    UserActivity.started_at > cursor_started,
+                    and_(
+                        UserActivity.started_at == cursor_started,
+                        UserActivity.id > cursor_id,
+                    ),
+                    UserActivity.started_at.is_(None),
+                )
+            )
+        return query.filter(
+            and_(
+                UserActivity.started_at.is_(None),
+                UserActivity.id > cursor_id,
+            )
+        )
     if cursor_started is not None:
         return query.filter(
             or_(
@@ -409,19 +463,26 @@ def _paginated_activity_items(
     *,
     limit: int = DEFAULT_LIMIT,
     cursor: Optional[str] = None,
+    ascending: bool = False,
 ) -> dict:
-    from sqlalchemy import desc, func, nullslast
+    from sqlalchemy import asc, desc, func, nullslast
     from sqlalchemy.orm import joinedload
     from app.models.user_activity import UserActivity
 
     limit = clamp_limit(limit)
     total = filtered_query.with_entities(func.count(UserActivity.id)).scalar() or 0
-    page_query = filtered_query.options(joinedload(UserActivity.story)).order_by(
-        nullslast(desc(UserActivity.started_at)),
-        desc(UserActivity.id),
-    )
+    if ascending:
+        page_query = filtered_query.options(joinedload(UserActivity.story)).order_by(
+            nullslast(asc(UserActivity.started_at)),
+            asc(UserActivity.id),
+        )
+    else:
+        page_query = filtered_query.options(joinedload(UserActivity.story)).order_by(
+            nullslast(desc(UserActivity.started_at)),
+            desc(UserActivity.id),
+        )
     if cursor:
-        page_query = _apply_cursor(page_query, cursor)
+        page_query = _apply_cursor(page_query, cursor, ascending=ascending)
     rows = page_query.limit(limit + 1).all()
     next_cursor = None
     if len(rows) > limit:
@@ -460,7 +521,9 @@ def list_story_activities(
         UserActivity.story_id == story_id,
         UserActivity.duplicate_of_id.is_(None),
     )
-    return _paginated_activity_items(filtered, limit=limit, cursor=cursor)
+    return _paginated_activity_items(
+        filtered, limit=limit, cursor=cursor, ascending=True
+    )
 
 
 def map_rows(
