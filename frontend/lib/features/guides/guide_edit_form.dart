@@ -38,11 +38,18 @@ class _GuideEditFormState extends State<GuideEditForm> {
     super.initState();
     final titleText = (widget.guide['title'] as String? ?? '').trim();
     // Remove trailing newlines and whitespace from summary
-    final summaryText = (widget.guide['summary'] as String? ?? '').replaceAll(RegExp(r'\s+$'), '');
+    final summaryText = (widget.guide['summary'] as String? ?? '').replaceAll(
+      RegExp(r'\s+$'),
+      '',
+    );
     _titleController = TextEditingController(text: titleText);
     _summaryController = TextEditingController(text: summaryText);
-    _textController = TextEditingController(text: widget.guide['text'] as String? ?? '');
-    _imageUrlController = TextEditingController(text: widget.guide['image_url'] as String? ?? '');
+    _textController = TextEditingController(
+      text: widget.guide['text'] as String? ?? '',
+    );
+    _imageUrlController = TextEditingController(
+      text: widget.guide['image_url'] as String? ?? '',
+    );
   }
 
   @override
@@ -123,7 +130,7 @@ class _GuideEditFormState extends State<GuideEditForm> {
 
   Future<void> _pickImage() async {
     final ImagePicker picker = ImagePicker();
-    
+
     // Show dialog to choose between camera and gallery
     final source = await showDialog<ImageSource>(
       context: context,
@@ -146,9 +153,9 @@ class _GuideEditFormState extends State<GuideEditForm> {
         ),
       ),
     );
-    
+
     if (source == null) return;
-    
+
     try {
       final XFile? image = await picker.pickImage(
         source: source,
@@ -156,7 +163,7 @@ class _GuideEditFormState extends State<GuideEditForm> {
         maxHeight: 1920,
         imageQuality: 85,
       );
-      
+
       if (image != null) {
         setState(() {
           _selectedImage = File(image.path);
@@ -244,30 +251,22 @@ class _GuideEditFormState extends State<GuideEditForm> {
                     ),
                   ),
                 ),
-                if (_isUpdating || _isUploadingImage)
-                  const Padding(
-                    padding: EdgeInsets.all(8.0),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                else
-                  TextButton(
-                    onPressed: _handleSave,
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.darkGreen,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    ),
-                    child: const Text(
-                      'Save',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
+                TextButton(
+                  onPressed: (_isUpdating || _isUploadingImage)
+                      ? null
+                      : _handleSave,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppTheme.darkGreen,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
                     ),
                   ),
+                  child: const Text(
+                    'Save',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                ),
                 IconButton(
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.of(context).pop(),
@@ -301,7 +300,9 @@ class _GuideEditFormState extends State<GuideEditForm> {
                         hintStyle: TextStyle(
                           fontSize: 32,
                           fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.3),
                         ),
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
@@ -351,24 +352,24 @@ class _GuideEditFormState extends State<GuideEditForm> {
                                   ),
                                 )
                               : _imageUrlController.text.trim().isNotEmpty
-                                  ? ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: Image.network(
-                                        _imageUrlController.text.trim(),
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (context, error, stackTrace) {
-                                          return Icon(
-                                            Icons.broken_image,
-                                            color: Colors.grey[600],
-                                          );
-                                        },
-                                      ),
-                                    )
-                                  : Icon(
-                                      Icons.image,
-                                      size: 40,
-                                      color: Colors.grey[600],
-                                    ),
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Image.network(
+                                    _imageUrlController.text.trim(),
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) {
+                                      return Icon(
+                                        Icons.broken_image,
+                                        color: Colors.grey[600],
+                                      );
+                                    },
+                                  ),
+                                )
+                              : Icon(
+                                  Icons.image,
+                                  size: 40,
+                                  color: Colors.grey[600],
+                                ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -440,12 +441,16 @@ class _GuideEditFormState extends State<GuideEditForm> {
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                           height: 1.5,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.9),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.9),
                         ),
                         decoration: InputDecoration(
                           hintText: 'Add a brief summary (optional)...',
                           hintStyle: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.5),
                           ),
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
@@ -470,7 +475,9 @@ class _GuideEditFormState extends State<GuideEditForm> {
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.8),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -478,7 +485,9 @@ class _GuideEditFormState extends State<GuideEditForm> {
                           '(Markdown)',
                           style: TextStyle(
                             fontSize: 14,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.6),
                           ),
                         ),
                         const Spacer(),
@@ -491,7 +500,10 @@ class _GuideEditFormState extends State<GuideEditForm> {
                     ),
                     // Content field with better styling
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: Theme.of(context).brightness == Brightness.dark
                             ? Colors.grey[900]
@@ -508,7 +520,9 @@ class _GuideEditFormState extends State<GuideEditForm> {
                         decoration: InputDecoration(
                           hintText: 'Write your guide in Markdown format...',
                           hintStyle: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.5),
                           ),
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,

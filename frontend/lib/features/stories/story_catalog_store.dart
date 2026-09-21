@@ -302,10 +302,10 @@ class StoryCatalogStore extends ChangeNotifier {
       _maps[id] = map;
       changed = true;
     }
-      if (changed) {
-        notifyListeners();
-      }
+    if (changed) {
+      notifyListeners();
     }
+  }
 
   void _indexList(List<Map<String, dynamic>> items) {
     for (final item in items) {

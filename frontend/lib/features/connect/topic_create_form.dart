@@ -53,11 +53,9 @@ class _TopicCreateFormState extends State<TopicCreateForm> {
     }
 
     if (_selectedForumId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select a forum'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Please select a forum')));
       return;
     }
 
@@ -136,30 +134,20 @@ class _TopicCreateFormState extends State<TopicCreateForm> {
                     ),
                   ),
                 ),
-                if (_isLoading)
-                  const Padding(
-                    padding: EdgeInsets.all(8.0),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                else
-                  TextButton(
-                    onPressed: _handleCreate,
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.darkGreen,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    ),
-                    child: const Text(
-                      'Create',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
+                TextButton(
+                  onPressed: _isLoading ? null : _handleCreate,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppTheme.darkGreen,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
                     ),
                   ),
+                  child: const Text(
+                    'Create',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                ),
                 IconButton(
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.of(context).pop(),
@@ -252,6 +240,3 @@ class _TopicCreateFormState extends State<TopicCreateForm> {
     );
   }
 }
-
-
-

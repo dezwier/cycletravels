@@ -34,12 +34,24 @@ class _ProfileEditFormState extends State<ProfileEditForm> {
   @override
   void initState() {
     super.initState();
-    _userController = TextEditingController(text: widget.profile['user'] as String? ?? '');
-    _fullNameController = TextEditingController(text: widget.profile['full_name'] as String? ?? '');
-    _emailController = TextEditingController(text: widget.profile['email'] as String? ?? '');
-    _locationController = TextEditingController(text: widget.profile['location'] as String? ?? '');
-    _bioController = TextEditingController(text: widget.profile['bio'] as String? ?? '');
-    _imageUrlController = TextEditingController(text: widget.profile['image_url'] as String? ?? '');
+    _userController = TextEditingController(
+      text: widget.profile['user'] as String? ?? '',
+    );
+    _fullNameController = TextEditingController(
+      text: widget.profile['full_name'] as String? ?? '',
+    );
+    _emailController = TextEditingController(
+      text: widget.profile['email'] as String? ?? '',
+    );
+    _locationController = TextEditingController(
+      text: widget.profile['location'] as String? ?? '',
+    );
+    _bioController = TextEditingController(
+      text: widget.profile['bio'] as String? ?? '',
+    );
+    _imageUrlController = TextEditingController(
+      text: widget.profile['image_url'] as String? ?? '',
+    );
   }
 
   @override
@@ -65,12 +77,24 @@ class _ProfileEditFormState extends State<ProfileEditForm> {
     try {
       final updatedProfile = await _apiService.updateProfile(
         profileId: widget.profileId,
-        user: _userController.text.trim().isEmpty ? null : _userController.text.trim(),
-        fullName: _fullNameController.text.trim().isEmpty ? null : _fullNameController.text.trim(),
-        email: _emailController.text.trim().isEmpty ? null : _emailController.text.trim(),
-        location: _locationController.text.trim().isEmpty ? null : _locationController.text.trim(),
-        bio: _bioController.text.trim().isEmpty ? null : _bioController.text.trim(),
-        imageUrl: _imageUrlController.text.trim().isEmpty ? null : _imageUrlController.text.trim(),
+        user: _userController.text.trim().isEmpty
+            ? null
+            : _userController.text.trim(),
+        fullName: _fullNameController.text.trim().isEmpty
+            ? null
+            : _fullNameController.text.trim(),
+        email: _emailController.text.trim().isEmpty
+            ? null
+            : _emailController.text.trim(),
+        location: _locationController.text.trim().isEmpty
+            ? null
+            : _locationController.text.trim(),
+        bio: _bioController.text.trim().isEmpty
+            ? null
+            : _bioController.text.trim(),
+        imageUrl: _imageUrlController.text.trim().isEmpty
+            ? null
+            : _imageUrlController.text.trim(),
       );
 
       if (mounted) {
@@ -94,7 +118,7 @@ class _ProfileEditFormState extends State<ProfileEditForm> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardColor = isDark ? Colors.grey[900]! : Colors.grey[100]!;
     final keyboardHeight = MediaQuery.of(context).viewInsets.bottom;
-    
+
     return Container(
       height: MediaQuery.of(context).size.height * 0.93,
       decoration: BoxDecoration(
@@ -130,30 +154,20 @@ class _ProfileEditFormState extends State<ProfileEditForm> {
                     ),
                   ),
                 ),
-                if (_isUpdating)
-                  const Padding(
-                    padding: EdgeInsets.all(8.0),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                else
-                  TextButton(
-                    onPressed: _handleSave,
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.darkGreen,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    ),
-                    child: const Text(
-                      'Save',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
+                TextButton(
+                  onPressed: _isUpdating ? null : _handleSave,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppTheme.darkGreen,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
                     ),
                   ),
+                  child: const Text(
+                    'Save',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                ),
                 IconButton(
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.of(context).pop(),
@@ -167,12 +181,16 @@ class _ProfileEditFormState extends State<ProfileEditForm> {
             child: Form(
               key: _formKey,
               child: SingleChildScrollView(
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: EdgeInsets.only(
                   left: 22.0,
                   right: 22.0,
                   top: 22.0,
-                  bottom: 22.0 + keyboardHeight + 100, // Extra padding when keyboard is visible
+                  bottom:
+                      22.0 +
+                      keyboardHeight +
+                      100, // Extra padding when keyboard is visible
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -284,7 +302,9 @@ class _ProfileEditFormState extends State<ProfileEditForm> {
                       keyboardType: TextInputType.url,
                     ),
                     // Add extra padding at bottom to ensure last field is accessible above keyboard
-                    SizedBox(height: keyboardHeight > 0 ? keyboardHeight + 100 : 100),
+                    SizedBox(
+                      height: keyboardHeight > 0 ? keyboardHeight + 100 : 100,
+                    ),
                   ],
                 ),
               ),

@@ -107,7 +107,9 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Route'),
-        content: const Text('Are you sure you want to delete this route? This action cannot be undone.'),
+        content: const Text(
+          'Are you sure you want to delete this route? This action cannot be undone.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -115,9 +117,7 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.red,
-            ),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: const Text('Delete'),
           ),
         ],
@@ -212,15 +212,6 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
                     onPressed: _deleteRoute,
                     tooltip: 'Delete route',
                   ),
-                if (_isDeleting)
-                  const Padding(
-                    padding: EdgeInsets.all(8.0),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  ),
                 IconButton(
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.of(context).pop(),
@@ -230,279 +221,341 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
           ),
           const Divider(height: 1),
           Expanded(
-            child: _isLoading && _route == null
-                ? const Center(child: CircularProgressIndicator())
-                : _errorMessage != null && _route == null
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.error_outline, size: 64, color: Colors.red),
-                            const SizedBox(height: 16),
-                            Text(
-                              'Error loading route',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w500,
-                                color: Theme.of(context).colorScheme.error,
-                              ),
+            child: _errorMessage != null && _route == null
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          size: 64,
+                          color: Colors.red,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Error loading route',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w500,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 32.0),
+                          child: Text(
+                            _errorMessage!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurface.withValues(alpha: 0.7),
                             ),
-                            const SizedBox(height: 8),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 32.0),
-                              child: Text(
-                                _errorMessage!,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: _loadRoute,
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  )
+                : _route == null && !_isLoading
+                ? const Center(child: Text('Route not found'))
+                : _route == null
+                ? const SizedBox.shrink()
+                : RefreshIndicator(
+                    onRefresh: _loadRoute,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(22.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (_errorMessage != null && _route != null) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              margin: const EdgeInsets.only(bottom: 16),
+                              decoration: BoxDecoration(
+                                color: Colors.orange.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: Colors.orange.withValues(alpha: 0.3),
+                                  width: 1,
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 16),
-                            ElevatedButton(
-                              onPressed: _loadRoute,
-                              child: const Text('Retry'),
-                            ),
-                          ],
-                        ),
-                      )
-                    : _route == null
-                        ? const Center(
-                            child: Text('Route not found'),
-                          )
-                        : RefreshIndicator(
-                            onRefresh: _loadRoute,
-                            child: SingleChildScrollView(
-                              padding: const EdgeInsets.all(22.0),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                              child: Row(
                                 children: [
-                                  if (_errorMessage != null && _route != null) ...[
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                      margin: const EdgeInsets.only(bottom: 16),
-                                      decoration: BoxDecoration(
-                                        color: Colors.orange.withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(
-                                          color: Colors.orange.withValues(alpha: 0.3),
-                                          width: 1,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Icon(Icons.warning_amber_rounded, color: Colors.orange[700], size: 20),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: Text(
-                                              _errorMessage!,
-                                              style: TextStyle(
-                                                fontSize: 14,
-                                                color: Colors.orange[700],
-                                              ),
-                                            ),
-                                          ),
-                                          IconButton(
-                                            icon: const Icon(Icons.close, size: 18),
-                                            onPressed: () {
-                                              setState(() {
-                                                _errorMessage = null;
-                                              });
-                                            },
-                                            padding: EdgeInsets.zero,
-                                            constraints: const BoxConstraints(),
-                                            color: Colors.orange[700],
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                  Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          _route!['title'] as String? ?? 'Untitled',
-                                          style: TextStyle(
-                                            fontSize: 32,
-                                            fontWeight: FontWeight.bold,
-                                            height: 1.2,
-                                            color: Theme.of(context).brightness == Brightness.dark
-                                                ? Colors.white
-                                                : Colors.black87,
-                                          ),
-                                        ),
-                                      ),
-                                      if (_route!['author'] != null) ...[
-                                        const SizedBox(width: 16),
-                                        _buildAuthorInfoCompact(_route!['author'] as Map<String, dynamic>),
-                                      ],
-                                    ],
+                                  Icon(
+                                    Icons.warning_amber_rounded,
+                                    color: Colors.orange[700],
+                                    size: 20,
                                   ),
-                                  if (_route!['subtitle'] != null) ...[
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      _route!['subtitle'] as String,
-                                      style: TextStyle(
-                                        fontSize: 18,
-                                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                                        fontStyle: FontStyle.italic,
-                                      ),
-                                    ),
-                                  ],
-                                  if (_route!['time_updated'] != null) ...[
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      _formatTimeUpdated(_route!['time_updated'] as String?),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      _errorMessage!,
                                       style: TextStyle(
                                         fontSize: 14,
-                                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                                        color: Colors.orange[700],
                                       ),
                                     ),
-                                  ],
-                                  // Route metadata
-                                  if (_route!['length'] != null || 
-                                      _route!['elevation'] != null || 
-                                      _route!['difficulty'] != null ||
-                                      _route!['country'] != null ||
-                                      _route!['category'] != null) ...[
-                                    const SizedBox(height: 16),
-                                    _buildRouteMetadata(),
-                                  ],
-                                  const SizedBox(height: 16),
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: _buildRouteImage(_route!['image_url']),
                                   ),
-                                  const SizedBox(height: 22),
-                                  if (_route!['summary'] != null &&
-                                      (_route!['summary'] as String).isNotEmpty) ...[
-                                    Container(
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(
-                                        color: AppTheme.darkGreen.withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(
-                                          color: AppTheme.darkGreen.withValues(alpha: 0.3),
-                                          width: 1,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        _route!['summary'] as String,
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w500,
-                                          height: 1.5,
-                                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.9),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                  ],
-                                  if (_route!['intro'] != null &&
-                                      (_route!['intro'] as String).isNotEmpty) ...[
-                                    Text(
-                                      _route!['intro'] as String,
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        height: 1.7,
-                                        color: Theme.of(context).colorScheme.onSurface,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                  ],
-                                  if (_route!['text'] != null &&
-                                      (_route!['text'] as String).isNotEmpty) ...[
-                                    MarkdownBody(
-                                      data: _route!['text'] as String,
-                                      styleSheet: MarkdownStyleSheet(
-                                        p: TextStyle(
-                                          fontSize: 16,
-                                          height: 1.7,
-                                          color: Theme.of(context).colorScheme.onSurface,
-                                        ),
-                                        h1: TextStyle(
-                                          fontSize: 28,
-                                          fontWeight: FontWeight.bold,
-                                          color: Theme.of(context).colorScheme.onSurface,
-                                        ),
-                                        h1Padding: const EdgeInsets.only(top: 32, bottom: 0),
-                                        h2: TextStyle(
-                                          fontSize: 24,
-                                          fontWeight: FontWeight.bold,
-                                          color: Theme.of(context).colorScheme.onSurface,
-                                        ),
-                                        h2Padding: const EdgeInsets.only(top: 12, bottom: 0),
-                                        h3: TextStyle(
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.bold,
-                                          color: Theme.of(context).colorScheme.onSurface,
-                                        ),
-                                        h3Padding: const EdgeInsets.only(top: 9, bottom: 0),
-                                        strong: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          color: Theme.of(context).colorScheme.onSurface,
-                                        ),
-                                        em: TextStyle(
-                                          fontStyle: FontStyle.italic,
-                                          color: Theme.of(context).colorScheme.onSurface,
-                                        ),
-                                        code: TextStyle(
-                                          fontFamily: 'monospace',
-                                          fontSize: 14,
-                                          backgroundColor: Theme.of(context).brightness == Brightness.dark
-                                              ? Colors.grey[800]
-                                              : Colors.grey[200],
-                                        ),
-                                        codeblockDecoration: BoxDecoration(
-                                          color: Theme.of(context).brightness == Brightness.dark
-                                              ? Colors.grey[800]
-                                              : Colors.grey[200],
-                                          borderRadius: BorderRadius.circular(4),
-                                        ),
-                                        blockquote: TextStyle(
-                                          fontStyle: FontStyle.italic,
-                                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
-                                        ),
-                                        blockquoteDecoration: BoxDecoration(
-                                          border: Border(
-                                            left: BorderSide(
-                                              color: AppTheme.darkGreen,
-                                              width: 4,
-                                            ),
-                                          ),
-                                        ),
-                                        listBullet: TextStyle(
-                                          color: Theme.of(context).colorScheme.onSurface,
-                                        ),
-                                        listBulletPadding: const EdgeInsets.only(top: 9, bottom: 0, left: 0),
-                                        horizontalRuleDecoration: BoxDecoration(
-                                          border: Border(
-                                            top: BorderSide(
-                                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.2),
-                                              width: 1,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ] else if (_route!['summary'] == null ||
-                                      (_route!['summary'] as String).isEmpty) ...[
-                                    Center(
-                                      child: Text(
-                                        'No content available',
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-                                          fontStyle: FontStyle.italic,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                                  IconButton(
+                                    icon: const Icon(Icons.close, size: 18),
+                                    onPressed: () {
+                                      setState(() {
+                                        _errorMessage = null;
+                                      });
+                                    },
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(),
+                                    color: Colors.orange[700],
+                                  ),
                                 ],
                               ),
                             ),
+                          ],
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  _route!['title'] as String? ?? 'Untitled',
+                                  style: TextStyle(
+                                    fontSize: 32,
+                                    fontWeight: FontWeight.bold,
+                                    height: 1.2,
+                                    color:
+                                        Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? Colors.white
+                                        : Colors.black87,
+                                  ),
+                                ),
+                              ),
+                              if (_route!['author'] != null) ...[
+                                const SizedBox(width: 16),
+                                _buildAuthorInfoCompact(
+                                  _route!['author'] as Map<String, dynamic>,
+                                ),
+                              ],
+                            ],
                           ),
+                          if (_route!['subtitle'] != null) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              _route!['subtitle'] as String,
+                              style: TextStyle(
+                                fontSize: 18,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: 0.7),
+                                fontStyle: FontStyle.italic,
+                              ),
+                            ),
+                          ],
+                          if (_route!['time_updated'] != null) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              _formatTimeUpdated(
+                                _route!['time_updated'] as String?,
+                              ),
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: 0.6),
+                              ),
+                            ),
+                          ],
+                          // Route metadata
+                          if (_route!['length'] != null ||
+                              _route!['elevation'] != null ||
+                              _route!['difficulty'] != null ||
+                              _route!['country'] != null ||
+                              _route!['category'] != null) ...[
+                            const SizedBox(height: 16),
+                            _buildRouteMetadata(),
+                          ],
+                          const SizedBox(height: 16),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: _buildRouteImage(_route!['image_url']),
+                          ),
+                          const SizedBox(height: 22),
+                          if (_route!['summary'] != null &&
+                              (_route!['summary'] as String).isNotEmpty) ...[
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AppTheme.darkGreen.withValues(
+                                  alpha: 0.1,
+                                ),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: AppTheme.darkGreen.withValues(
+                                    alpha: 0.3,
+                                  ),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Text(
+                                _route!['summary'] as String,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.5,
+                                  color: Theme.of(context).colorScheme.onSurface
+                                      .withValues(alpha: 0.9),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          if (_route!['intro'] != null &&
+                              (_route!['intro'] as String).isNotEmpty) ...[
+                            Text(
+                              _route!['intro'] as String,
+                              style: TextStyle(
+                                fontSize: 16,
+                                height: 1.7,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          if (_route!['text'] != null &&
+                              (_route!['text'] as String).isNotEmpty) ...[
+                            MarkdownBody(
+                              data: _route!['text'] as String,
+                              styleSheet: MarkdownStyleSheet(
+                                p: TextStyle(
+                                  fontSize: 16,
+                                  height: 1.7,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurface,
+                                ),
+                                h1: TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurface,
+                                ),
+                                h1Padding: const EdgeInsets.only(
+                                  top: 32,
+                                  bottom: 0,
+                                ),
+                                h2: TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.bold,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurface,
+                                ),
+                                h2Padding: const EdgeInsets.only(
+                                  top: 12,
+                                  bottom: 0,
+                                ),
+                                h3: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurface,
+                                ),
+                                h3Padding: const EdgeInsets.only(
+                                  top: 9,
+                                  bottom: 0,
+                                ),
+                                strong: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurface,
+                                ),
+                                em: TextStyle(
+                                  fontStyle: FontStyle.italic,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurface,
+                                ),
+                                code: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 14,
+                                  backgroundColor:
+                                      Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? Colors.grey[800]
+                                      : Colors.grey[200],
+                                ),
+                                codeblockDecoration: BoxDecoration(
+                                  color:
+                                      Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? Colors.grey[800]
+                                      : Colors.grey[200],
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                blockquote: TextStyle(
+                                  fontStyle: FontStyle.italic,
+                                  color: Theme.of(context).colorScheme.onSurface
+                                      .withValues(alpha: 0.8),
+                                ),
+                                blockquoteDecoration: BoxDecoration(
+                                  border: Border(
+                                    left: BorderSide(
+                                      color: AppTheme.darkGreen,
+                                      width: 4,
+                                    ),
+                                  ),
+                                ),
+                                listBullet: TextStyle(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurface,
+                                ),
+                                listBulletPadding: const EdgeInsets.only(
+                                  top: 9,
+                                  bottom: 0,
+                                  left: 0,
+                                ),
+                                horizontalRuleDecoration: BoxDecoration(
+                                  border: Border(
+                                    top: BorderSide(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withValues(alpha: 0.2),
+                                      width: 1,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ] else if (_route!['summary'] == null ||
+                              (_route!['summary'] as String).isEmpty) ...[
+                            Center(
+                              child: Text(
+                                'No content available',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  color: Theme.of(context).colorScheme.onSurface
+                                      .withValues(alpha: 0.6),
+                                  fontStyle: FontStyle.italic,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
           ),
         ],
       ),
@@ -529,15 +582,18 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
         runSpacing: 12,
         children: [
           if (length != null)
-            _buildMetadataChip(Icons.straighten, '${length.toStringAsFixed(1)} km'),
+            _buildMetadataChip(
+              Icons.straighten,
+              '${length.toStringAsFixed(1)} km',
+            ),
           if (elevation != null)
-            _buildMetadataChip(Icons.trending_up, '${elevation.toStringAsFixed(0)} m'),
-          if (difficulty != null)
-            _buildMetadataChip(Icons.speed, difficulty),
-          if (country != null)
-            _buildMetadataChip(Icons.flag, country),
-          if (category != null)
-            _buildMetadataChip(Icons.category, category),
+            _buildMetadataChip(
+              Icons.trending_up,
+              '${elevation.toStringAsFixed(0)} m',
+            ),
+          if (difficulty != null) _buildMetadataChip(Icons.speed, difficulty),
+          if (country != null) _buildMetadataChip(Icons.flag, country),
+          if (category != null) _buildMetadataChip(Icons.category, category),
         ],
       ),
     );
@@ -579,18 +635,16 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
       final urlStr = imageUrl.toString().trim();
       imageUrlString = urlStr.isEmpty ? null : urlStr;
     }
-    
+
     if (imageUrlString == null) {
       return _buildImagePlaceholder(context);
     }
-    
+
     return Image.network(
       imageUrlString,
       width: double.infinity,
       fit: BoxFit.cover,
-      headers: const {
-        'Accept': 'image/*',
-      },
+      headers: const {'Accept': 'image/*'},
       errorBuilder: (context, error, stackTrace) {
         debugPrint('Image load error for URL: $imageUrlString - $error');
         return _buildImagePlaceholder(context);
@@ -628,11 +682,7 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
         color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Center(
-        child: CircularProgressIndicator(
-          color: Theme.of(context).colorScheme.primary,
-        ),
-      ),
+      child: const SizedBox.shrink(),
     );
   }
 
@@ -653,11 +703,7 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
           CircleAvatar(
             radius: 16,
             backgroundColor: AppTheme.darkGreen.withValues(alpha: 0.2),
-            child: Icon(
-              Icons.person,
-              color: AppTheme.darkGreen,
-              size: 16,
-            ),
+            child: Icon(Icons.person, color: AppTheme.darkGreen, size: 16),
           ),
         const SizedBox(width: 8),
         Text(
@@ -665,11 +711,12 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w500,
-            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurface.withValues(alpha: 0.7),
           ),
         ),
       ],
     );
   }
 }
-

@@ -44,74 +44,74 @@ class _RoutesListTabState extends State<RoutesListTab> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _isLoadingRoutes
-          ? const Center(child: CircularProgressIndicator())
-          : _errorMessage != null
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.error_outline, size: 64, color: Colors.red),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Error loading routes',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w500,
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 32.0),
-                        child: Text(
-                          _errorMessage!,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: _loadRoutes,
-                        child: const Text('Retry'),
-                      ),
-                    ],
+      body: _errorMessage != null
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.error_outline, size: 64, color: Colors.red),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Error loading routes',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w500,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                   ),
-                )
-              : _routes.isEmpty
-                  ? const Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.route, size: 80, color: AppTheme.darkGreen),
-                          SizedBox(height: 16),
-                          Text(
-                            'Routes',
-                            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                          ),
-                          SizedBox(height: 8),
-                          Text('Discover cycling routes and adventures'),
-                          SizedBox(height: 16),
-                          Text(
-                            'No routes yet',
-                            style: TextStyle(fontSize: 16, color: Colors.grey),
-                          ),
-                        ],
-                      ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _loadRoutes,
-                      child: ListView.builder(
-                        padding: const EdgeInsets.all(16.0),
-                        itemCount: _routes.length,
-                        itemBuilder: (context, index) {
-                          final route = _routes[index];
-                          return _RouteCard(route: route);
-                        },
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32.0),
+                    child: Text(
+                      _errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withValues(alpha: 0.7),
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: _loadRoutes,
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            )
+          : _routes.isEmpty && !_isLoadingRoutes
+          ? const Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.route, size: 80, color: AppTheme.darkGreen),
+                  SizedBox(height: 16),
+                  Text(
+                    'Routes',
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                  ),
+                  SizedBox(height: 8),
+                  Text('Discover cycling routes and adventures'),
+                  SizedBox(height: 16),
+                  Text(
+                    'No routes yet',
+                    style: TextStyle(fontSize: 16, color: Colors.grey),
+                  ),
+                ],
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: _loadRoutes,
+              child: ListView.builder(
+                padding: const EdgeInsets.all(16.0),
+                itemCount: _routes.length,
+                itemBuilder: (context, index) {
+                  final route = _routes[index];
+                  return _RouteCard(route: route);
+                },
+              ),
+            ),
     );
   }
 }
@@ -119,9 +119,7 @@ class _RoutesListTabState extends State<RoutesListTab> {
 class _RouteCard extends StatelessWidget {
   final Map<String, dynamic> route;
 
-  const _RouteCard({
-    required this.route,
-  });
+  const _RouteCard({required this.route});
 
   @override
   Widget build(BuildContext context) {
@@ -135,9 +133,7 @@ class _RouteCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
       elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: InkWell(
         onTap: () {
           // TODO: Navigate to route detail page
@@ -148,7 +144,9 @@ class _RouteCard extends StatelessWidget {
           children: [
             if (imageUrl != null)
               ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(12),
+                ),
                 child: Image.network(
                   imageUrl,
                   height: 200,
@@ -179,7 +177,9 @@ class _RouteCard extends StatelessWidget {
                       subtitle,
                       style: TextStyle(
                         fontSize: 14,
-                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withValues(alpha: 0.7),
                       ),
                     ),
                   ],
@@ -189,7 +189,9 @@ class _RouteCard extends StatelessWidget {
                       summary,
                       style: TextStyle(
                         fontSize: 14,
-                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withValues(alpha: 0.8),
                       ),
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
@@ -199,7 +201,11 @@ class _RouteCard extends StatelessWidget {
                   Row(
                     children: [
                       if (length != null) ...[
-                        const Icon(Icons.straighten, size: 16, color: AppTheme.darkGreen),
+                        const Icon(
+                          Icons.straighten,
+                          size: 16,
+                          color: AppTheme.darkGreen,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           '${length.toStringAsFixed(1)} km',
@@ -211,7 +217,11 @@ class _RouteCard extends StatelessWidget {
                         const SizedBox(width: 16),
                       ],
                       if (country != null) ...[
-                        const Icon(Icons.location_on, size: 16, color: AppTheme.darkGreen),
+                        const Icon(
+                          Icons.location_on,
+                          size: 16,
+                          color: AppTheme.darkGreen,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           country,
@@ -232,4 +242,3 @@ class _RouteCard extends StatelessWidget {
     );
   }
 }
-

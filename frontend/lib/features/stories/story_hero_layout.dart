@@ -12,10 +12,7 @@ class StoryHeroLayout {
   static const double minMapHeight = 160;
   static const double maxMapHeightPerWidth = 1.25;
 
-  static double bannerHeight({
-    required double width,
-    required bool hasImage,
-  }) {
+  static double bannerHeight({required double width, required bool hasImage}) {
     if (!hasImage) return 0;
     final safeWidth = width < 1 ? 1.0 : width;
     return safeWidth / landscapeRatio;
@@ -124,42 +121,27 @@ class _StoryBannerImageState extends State<StoryBannerImage> {
                 top: 12,
                 right: 12,
                 child: IgnorePointer(
-                  ignoring: !_actionsVisible && !widget.isDeleting,
+                  ignoring: !_actionsVisible || widget.isDeleting,
                   child: AnimatedOpacity(
                     duration: const Duration(milliseconds: 180),
-                    opacity: (_actionsVisible || widget.isDeleting) ? 1 : 0,
-                    child: widget.isDeleting
-                        ? const SizedBox(
-                            width: 36,
-                            height: 36,
-                            child: Center(
-                              child: SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          )
-                        : Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _BannerIconButton(
-                                icon: Icons.edit_outlined,
-                                tooltip: 'Edit story',
-                                onPressed: widget.onEdit,
-                              ),
-                              const SizedBox(width: 8),
-                              _BannerIconButton(
-                                icon: Icons.delete_outline,
-                                tooltip: 'Delete story',
-                                color: const Color(0xFFFF8A80),
-                                onPressed: widget.onDelete,
-                              ),
-                            ],
-                          ),
+                    opacity: _actionsVisible ? 1 : 0,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _BannerIconButton(
+                          icon: Icons.edit_outlined,
+                          tooltip: 'Edit story',
+                          onPressed: widget.onEdit,
+                        ),
+                        const SizedBox(width: 8),
+                        _BannerIconButton(
+                          icon: Icons.delete_outline,
+                          tooltip: 'Delete story',
+                          color: const Color(0xFFFF8A80),
+                          onPressed: widget.onDelete,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

@@ -130,7 +130,7 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
 
   Future<void> _pickImage() async {
     final ImagePicker picker = ImagePicker();
-    
+
     // Show dialog to choose between camera and gallery
     final source = await showDialog<ImageSource>(
       context: context,
@@ -153,9 +153,9 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
         ),
       ),
     );
-    
+
     if (source == null) return;
-    
+
     try {
       final XFile? image = await picker.pickImage(
         source: source,
@@ -163,7 +163,7 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
         maxHeight: 1920,
         imageQuality: 85,
       );
-      
+
       if (image != null) {
         setState(() {
           _selectedImage = File(image.path);
@@ -250,30 +250,22 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
                     ),
                   ),
                 ),
-                if (_isLoading || _isUploadingImage)
-                  const Padding(
-                    padding: EdgeInsets.all(8.0),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                else
-                  TextButton(
-                    onPressed: _handlePublish,
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.darkGreen,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    ),
-                    child: const Text(
-                      'Publish',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
+                TextButton(
+                  onPressed: (_isLoading || _isUploadingImage)
+                      ? null
+                      : _handlePublish,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppTheme.darkGreen,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
                     ),
                   ),
+                  child: const Text(
+                    'Publish',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                ),
                 IconButton(
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.of(context).pop(),
@@ -309,7 +301,9 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
                         hintStyle: TextStyle(
                           fontSize: 32,
                           fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.3),
                         ),
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
@@ -416,12 +410,16 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                           height: 1.5,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.9),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.9),
                         ),
                         decoration: InputDecoration(
                           hintText: 'Add a brief summary (optional)...',
                           hintStyle: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.5),
                           ),
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
@@ -446,7 +444,9 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.8),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -454,7 +454,9 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
                           '(Markdown)',
                           style: TextStyle(
                             fontSize: 14,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.6),
                           ),
                         ),
                         const Spacer(),
@@ -467,7 +469,10 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
                     ),
                     // Content field with better styling
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: Theme.of(context).brightness == Brightness.dark
                             ? Colors.grey[900]
@@ -484,7 +489,9 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
                         decoration: InputDecoration(
                           hintText: 'Write your story in Markdown format...',
                           hintStyle: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.5),
                           ),
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
@@ -508,4 +515,3 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
     );
   }
 }
-

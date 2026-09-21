@@ -40,10 +40,13 @@ class _AppShellState extends State<AppShell> {
   bool _profileOpen = false;
   bool _profileMounted = false;
   bool _communityOpen = false;
+  bool _communityMounted = false;
   bool _routesOpen = false;
+  bool _routesMounted = false;
   bool _storiesOpen = false;
   bool _storiesMounted = false;
   bool _guidesOpen = false;
+  bool _guidesMounted = false;
   bool _ridesOpen = false;
   bool _ridesMounted = false;
   int _ridesSelectedCount = 0;
@@ -142,10 +145,13 @@ class _AppShellState extends State<AppShell> {
       _profileOpen = profile;
       if (profile) _profileMounted = true;
       _communityOpen = community;
+      if (community) _communityMounted = true;
       _routesOpen = routes;
+      if (routes) _routesMounted = true;
       _storiesOpen = stories;
       if (stories) _storiesMounted = true;
       _guidesOpen = guides;
+      if (guides) _guidesMounted = true;
       _ridesOpen = rides;
       if (rides) _ridesMounted = true;
     });
@@ -211,18 +217,30 @@ class _AppShellState extends State<AppShell> {
                     ),
                   ),
                 ),
-              if (_communityOpen)
-                ShellOverlayPanel(
-                  onClose: _closeOverlays,
-                  onCreate: () => _connectKey.currentState?.createTopic(),
-                  child: ConnectPage(key: _connectKey),
+              if (_communityMounted)
+                Offstage(
+                  offstage: !_communityOpen,
+                  child: TickerMode(
+                    enabled: _communityOpen,
+                    child: ShellOverlayPanel(
+                      onClose: _closeOverlays,
+                      onCreate: () => _connectKey.currentState?.createTopic(),
+                      child: ConnectPage(key: _connectKey),
+                    ),
+                  ),
                 ),
-              if (_routesOpen)
-                ShellOverlayPanel(
-                  opaque: false,
-                  onClose: _closeOverlays,
-                  onCreate: () => _routesKey.currentState?.create(),
-                  child: RoutesPage(key: _routesKey),
+              if (_routesMounted)
+                Offstage(
+                  offstage: !_routesOpen,
+                  child: TickerMode(
+                    enabled: _routesOpen,
+                    child: ShellOverlayPanel(
+                      opaque: false,
+                      onClose: _closeOverlays,
+                      onCreate: () => _routesKey.currentState?.create(),
+                      child: RoutesPage(key: _routesKey),
+                    ),
+                  ),
                 ),
               if (_storiesMounted)
                 Offstage(
@@ -237,12 +255,18 @@ class _AppShellState extends State<AppShell> {
                     ),
                   ),
                 ),
-              if (_guidesOpen)
-                ShellOverlayPanel(
-                  opaque: false,
-                  onClose: _closeOverlays,
-                  onCreate: () => _guidesKey.currentState?.create(),
-                  child: GuidesPage(key: _guidesKey),
+              if (_guidesMounted)
+                Offstage(
+                  offstage: !_guidesOpen,
+                  child: TickerMode(
+                    enabled: _guidesOpen,
+                    child: ShellOverlayPanel(
+                      opaque: false,
+                      onClose: _closeOverlays,
+                      onCreate: () => _guidesKey.currentState?.create(),
+                      child: GuidesPage(key: _guidesKey),
+                    ),
+                  ),
                 ),
               if (_ridesMounted)
                 Offstage(

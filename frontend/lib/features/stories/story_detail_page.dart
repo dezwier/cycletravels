@@ -100,8 +100,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
   }
 
   void _seedFromCatalog() {
-    final cached =
-        widget.initialStoryData ?? _catalog.story(widget.storyId);
+    final cached = widget.initialStoryData ?? _catalog.story(widget.storyId);
     if (cached != null) {
       _story = mergeStoryPayload(_story, cached);
     }

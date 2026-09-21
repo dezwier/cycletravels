@@ -132,16 +132,26 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
             ? null
             : _summaryController.text.replaceAll(RegExp(r'\s+$'), ''),
         intro: null,
-        text: _textController.text.trim().isEmpty ? null : _textController.text.trim(),
-        country: _countryController.text.trim().isEmpty ? null : _countryController.text.trim(),
+        text: _textController.text.trim().isEmpty
+            ? null
+            : _textController.text.trim(),
+        country: _countryController.text.trim().isEmpty
+            ? null
+            : _countryController.text.trim(),
         length: null,
         elevation: null,
-        difficulty: _difficultyController.text.trim().isEmpty ? null : _difficultyController.text.trim(),
+        difficulty: _difficultyController.text.trim().isEmpty
+            ? null
+            : _difficultyController.text.trim(),
         imageUrl: imageUrl,
-        gpxUrl: _gpxUrlController.text.trim().isEmpty ? null : _gpxUrlController.text.trim(),
+        gpxUrl: _gpxUrlController.text.trim().isEmpty
+            ? null
+            : _gpxUrlController.text.trim(),
         latitude: null,
         longitude: null,
-        category: _categoryController.text.trim().isEmpty ? null : _categoryController.text.trim(),
+        category: _categoryController.text.trim().isEmpty
+            ? null
+            : _categoryController.text.trim(),
         profileId: AuthService.userId!,
       );
 
@@ -163,7 +173,7 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
 
   Future<void> _pickImage() async {
     final ImagePicker picker = ImagePicker();
-    
+
     final source = await showDialog<ImageSource>(
       context: context,
       builder: (context) => AlertDialog(
@@ -185,9 +195,9 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
         ),
       ),
     );
-    
+
     if (source == null) return;
-    
+
     try {
       final XFile? image = await picker.pickImage(
         source: source,
@@ -195,7 +205,7 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
         maxHeight: 1920,
         imageQuality: 85,
       );
-      
+
       if (image != null) {
         setState(() {
           _selectedImage = File(image.path);
@@ -281,30 +291,22 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
                     ),
                   ),
                 ),
-                if (_isLoading || _isUploadingImage)
-                  const Padding(
-                    padding: EdgeInsets.all(8.0),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                else
-                  TextButton(
-                    onPressed: _handlePublish,
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.darkGreen,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    ),
-                    child: const Text(
-                      'Publish',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
+                TextButton(
+                  onPressed: (_isLoading || _isUploadingImage)
+                      ? null
+                      : _handlePublish,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppTheme.darkGreen,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
                     ),
                   ),
+                  child: const Text(
+                    'Publish',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                ),
                 IconButton(
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.of(context).pop(),
@@ -336,7 +338,9 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
                         hintStyle: TextStyle(
                           fontSize: 32,
                           fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.3),
                         ),
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
@@ -384,24 +388,24 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
                                   ),
                                 )
                               : _imageUrlController.text.trim().isNotEmpty
-                                  ? ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: Image.network(
-                                        _imageUrlController.text.trim(),
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (context, error, stackTrace) {
-                                          return Icon(
-                                            Icons.broken_image,
-                                            color: Colors.grey[600],
-                                          );
-                                        },
-                                      ),
-                                    )
-                                  : Icon(
-                                      Icons.image,
-                                      size: 40,
-                                      color: Colors.grey[600],
-                                    ),
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Image.network(
+                                    _imageUrlController.text.trim(),
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) {
+                                      return Icon(
+                                        Icons.broken_image,
+                                        color: Colors.grey[600],
+                                      );
+                                    },
+                                  ),
+                                )
+                              : Icon(
+                                  Icons.image,
+                                  size: 40,
+                                  color: Colors.grey[600],
+                                ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -525,12 +529,16 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                           height: 1.5,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.9),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.9),
                         ),
                         decoration: InputDecoration(
                           hintText: 'Add a brief summary (optional)...',
                           hintStyle: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.5),
                           ),
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
@@ -554,7 +562,9 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.8),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -562,7 +572,9 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
                           '(Markdown)',
                           style: TextStyle(
                             fontSize: 14,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.6),
                           ),
                         ),
                         const Spacer(),
@@ -574,7 +586,10 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
                       ],
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: Theme.of(context).brightness == Brightness.dark
                             ? Colors.grey[900]
@@ -589,9 +604,12 @@ class _RouteCreateFormState extends State<RouteCreateForm> {
                           color: Theme.of(context).colorScheme.onSurface,
                         ),
                         decoration: InputDecoration(
-                          hintText: 'Write your route description in Markdown format...',
+                          hintText:
+                              'Write your route description in Markdown format...',
                           hintStyle: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.5),
                           ),
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
@@ -635,14 +653,17 @@ class _RouteEditFormState extends State<RouteEditForm> {
   void initState() {
     super.initState();
     final titleText = (widget.route['title'] as String? ?? '').trim();
-    final summaryText = (widget.route['summary'] as String? ?? '').replaceAll(RegExp(r'\s+$'), '');
+    final summaryText = (widget.route['summary'] as String? ?? '').replaceAll(
+      RegExp(r'\s+$'),
+      '',
+    );
     final textText = (widget.route['text'] as String? ?? '').trim();
     final countryText = (widget.route['country'] as String? ?? '').trim();
     final difficultyText = (widget.route['difficulty'] as String? ?? '').trim();
     final imageUrlText = (widget.route['image_url'] as String? ?? '').trim();
     final gpxUrlText = (widget.route['gpx_url'] as String? ?? '').trim();
     final categoryText = (widget.route['category'] as String? ?? '').trim();
-    
+
     _titleController = TextEditingController(text: titleText);
     _summaryController = TextEditingController(text: summaryText);
     _textController = TextEditingController(text: textText);
@@ -712,16 +733,26 @@ class _RouteEditFormState extends State<RouteEditForm> {
             ? null
             : _summaryController.text.trim(),
         intro: null,
-        text: _textController.text.trim().isEmpty ? null : _textController.text.trim(),
-        country: _countryController.text.trim().isEmpty ? null : _countryController.text.trim(),
+        text: _textController.text.trim().isEmpty
+            ? null
+            : _textController.text.trim(),
+        country: _countryController.text.trim().isEmpty
+            ? null
+            : _countryController.text.trim(),
         length: null,
         elevation: null,
-        difficulty: _difficultyController.text.trim().isEmpty ? null : _difficultyController.text.trim(),
+        difficulty: _difficultyController.text.trim().isEmpty
+            ? null
+            : _difficultyController.text.trim(),
         imageUrl: imageUrl,
-        gpxUrl: _gpxUrlController.text.trim().isEmpty ? null : _gpxUrlController.text.trim(),
+        gpxUrl: _gpxUrlController.text.trim().isEmpty
+            ? null
+            : _gpxUrlController.text.trim(),
         latitude: null,
         longitude: null,
-        category: _categoryController.text.trim().isEmpty ? null : _categoryController.text.trim(),
+        category: _categoryController.text.trim().isEmpty
+            ? null
+            : _categoryController.text.trim(),
       );
 
       if (mounted) {
@@ -742,7 +773,7 @@ class _RouteEditFormState extends State<RouteEditForm> {
 
   Future<void> _pickImage() async {
     final ImagePicker picker = ImagePicker();
-    
+
     final source = await showDialog<ImageSource>(
       context: context,
       builder: (context) => AlertDialog(
@@ -764,9 +795,9 @@ class _RouteEditFormState extends State<RouteEditForm> {
         ),
       ),
     );
-    
+
     if (source == null) return;
-    
+
     try {
       final XFile? image = await picker.pickImage(
         source: source,
@@ -774,7 +805,7 @@ class _RouteEditFormState extends State<RouteEditForm> {
         maxHeight: 1920,
         imageQuality: 85,
       );
-      
+
       if (image != null) {
         setState(() {
           _selectedImage = File(image.path);
@@ -860,30 +891,22 @@ class _RouteEditFormState extends State<RouteEditForm> {
                     ),
                   ),
                 ),
-                if (_isUpdating || _isUploadingImage)
-                  const Padding(
-                    padding: EdgeInsets.all(8.0),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                else
-                  TextButton(
-                    onPressed: _handleSave,
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.darkGreen,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    ),
-                    child: const Text(
-                      'Save',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
+                TextButton(
+                  onPressed: (_isUpdating || _isUploadingImage)
+                      ? null
+                      : _handleSave,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppTheme.darkGreen,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
                     ),
                   ),
+                  child: const Text(
+                    'Save',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                ),
                 IconButton(
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.of(context).pop(),
@@ -915,7 +938,9 @@ class _RouteEditFormState extends State<RouteEditForm> {
                         hintStyle: TextStyle(
                           fontSize: 32,
                           fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.3),
                         ),
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
@@ -964,24 +989,24 @@ class _RouteEditFormState extends State<RouteEditForm> {
                                   ),
                                 )
                               : _imageUrlController.text.trim().isNotEmpty
-                                  ? ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: Image.network(
-                                        _imageUrlController.text.trim(),
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (context, error, stackTrace) {
-                                          return Icon(
-                                            Icons.broken_image,
-                                            color: Colors.grey[600],
-                                          );
-                                        },
-                                      ),
-                                    )
-                                  : Icon(
-                                      Icons.image,
-                                      size: 40,
-                                      color: Colors.grey[600],
-                                    ),
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Image.network(
+                                    _imageUrlController.text.trim(),
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) {
+                                      return Icon(
+                                        Icons.broken_image,
+                                        color: Colors.grey[600],
+                                      );
+                                    },
+                                  ),
+                                )
+                              : Icon(
+                                  Icons.image,
+                                  size: 40,
+                                  color: Colors.grey[600],
+                                ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -1106,12 +1131,16 @@ class _RouteEditFormState extends State<RouteEditForm> {
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                           height: 1.5,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.9),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.9),
                         ),
                         decoration: InputDecoration(
                           hintText: 'Add a brief summary (optional)...',
                           hintStyle: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.5),
                           ),
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
@@ -1136,7 +1165,9 @@ class _RouteEditFormState extends State<RouteEditForm> {
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.8),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -1144,7 +1175,9 @@ class _RouteEditFormState extends State<RouteEditForm> {
                           '(Markdown)',
                           style: TextStyle(
                             fontSize: 14,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.6),
                           ),
                         ),
                         const Spacer(),
@@ -1156,7 +1189,10 @@ class _RouteEditFormState extends State<RouteEditForm> {
                       ],
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: Theme.of(context).brightness == Brightness.dark
                             ? Colors.grey[900]
@@ -1171,9 +1207,12 @@ class _RouteEditFormState extends State<RouteEditForm> {
                           color: Theme.of(context).colorScheme.onSurface,
                         ),
                         decoration: InputDecoration(
-                          hintText: 'Write your route description in Markdown format...',
+                          hintText:
+                              'Write your route description in Markdown format...',
                           hintStyle: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.5),
                           ),
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
@@ -1197,4 +1236,3 @@ class _RouteEditFormState extends State<RouteEditForm> {
     );
   }
 }
-
