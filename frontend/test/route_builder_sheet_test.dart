@@ -67,6 +67,7 @@ void main() {
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Any'), findsNWidgets(3));
+    expect(find.text('Clear'), findsNothing);
     expect(find.byKey(const ValueKey('route-builder-surface-slider')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('route-builder-surface-any')));
