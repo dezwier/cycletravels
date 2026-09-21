@@ -4,6 +4,7 @@ import '../../core/config/app_config.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/services/theme_service.dart';
+import '../map/map_settings_store.dart';
 import 'ride_import_section.dart';
 
 /// Dark mode, ride import, and version for the profile Settings sheet.
@@ -26,7 +27,10 @@ class ProfileSettingsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: themeService,
+      listenable: Listenable.merge([
+        themeService,
+        MapSettingsStore.instance,
+      ]),
       builder: (context, _) {
         final isDark = themeService.isDarkMode;
         return SafeArea(
@@ -48,6 +52,14 @@ class ProfileSettingsSheet extends StatelessWidget {
                         value ? ThemeMode.dark : ThemeMode.light,
                       );
                     },
+                  ),
+                  SwitchListTile(
+                    title: const Text('Place labels'),
+                    subtitle: const Text('City and region names on the map'),
+                    secondary: const Icon(Icons.place_outlined),
+                    value: MapSettingsStore.instance.showPlaceLabels,
+                    activeTrackColor: AppTheme.darkGreen,
+                    onChanged: MapSettingsStore.instance.setShowPlaceLabels,
                   ),
                   if (AuthService.isLoggedIn) ...[
                     const Divider(height: 16),
