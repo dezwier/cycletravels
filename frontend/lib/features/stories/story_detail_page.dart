@@ -425,9 +425,8 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final hero = StoryHeroLayout.sizes(
+        final bannerHeight = StoryHeroLayout.bannerHeight(
           width: constraints.maxWidth,
-          viewportHeight: constraints.maxHeight,
           hasImage: true,
         );
         return RefreshIndicator(
@@ -444,7 +443,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
               SliverToBoxAdapter(
                 child: StoryBannerImage(
                   imageUrl: imageUrl,
-                  height: hero.bannerHeight,
+                  height: bannerHeight,
                   title: _headerTitle,
                   subtitle: _bannerSubtitle,
                   showOwnerActions: _isCurrentUserAuthor(),
@@ -453,35 +452,33 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                   onDelete: _deleteStory,
                 ),
               ),
-              if (hero.mapHeight > 0)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      StoryHeroLayout.cardEdgeInset,
-                      16,
-                      StoryHeroLayout.cardEdgeInset,
-                      0,
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    StoryHeroLayout.cardEdgeInset,
+                    16,
+                    StoryHeroLayout.cardEdgeInset,
+                    0,
+                  ),
+                  child: Card(
+                    elevation: 2,
+                    margin: EdgeInsets.zero,
+                    clipBehavior: Clip.antiAlias,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Card(
-                      elevation: 2,
-                      margin: EdgeInsets.zero,
-                      clipBehavior: Clip.antiAlias,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: StoryRouteMap(
-                        storyId: widget.storyId,
-                        routeColor: _story!['route_color'] as String?,
-                        height: hero.mapHeight,
-                        borderRadius: 0,
-                        onInteracting: (active) {
-                          if (_mapInteracting == active) return;
-                          setState(() => _mapInteracting = active);
-                        },
-                      ),
+                    child: StoryRouteMap(
+                      storyId: widget.storyId,
+                      routeColor: _story!['route_color'] as String?,
+                      borderRadius: 0,
+                      onInteracting: (active) {
+                        if (_mapInteracting == active) return;
+                        setState(() => _mapInteracting = active);
+                      },
                     ),
                   ),
                 ),
+              ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(
                   StoryHeroLayout.cardEdgeInset,
