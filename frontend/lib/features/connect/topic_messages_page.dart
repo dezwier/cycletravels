@@ -142,19 +142,21 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
     final profile = message['profile'] as Map<String, dynamic>?;
     final userName = profile?['user'] as String? ?? 'Unknown';
     final fullName = profile?['full_name'] as String?;
-    final displayName = (fullName != null && fullName.isNotEmpty) ? fullName : userName;
-    
+    final displayName = (fullName != null && fullName.isNotEmpty)
+        ? fullName
+        : userName;
+
     // Format message as markdown blockquote
     // Split by lines and add > prefix to each line
     final lines = messageText.split('\n');
     final quotedLines = lines.map((line) => '> $line').join('\n');
-    
+
     // Add attribution if we have a display name
     final blockquote = '> *$displayName wrote:*\n$quotedLines\n\n';
-    
+
     // Set the text field content
     _messageController.text = blockquote;
-    
+
     // Focus the text field and move cursor to end
     Future.delayed(const Duration(milliseconds: 100), () {
       if (mounted) {
@@ -222,15 +224,18 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
               fillColor: isDark ? Colors.grey[800] : Colors.white,
               contentPadding: const EdgeInsets.all(12),
             ),
-            style: TextStyle(
-              color: isDark ? Colors.white : Colors.black87,
-            ),
+            style: TextStyle(color: isDark ? Colors.white : Colors.black87),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text('Cancel', style: TextStyle(color: isDark ? Colors.grey[400] : Colors.grey[600])),
+            child: Text(
+              'Cancel',
+              style: TextStyle(
+                color: isDark ? Colors.grey[400] : Colors.grey[600],
+              ),
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(context).pop(true),
@@ -308,7 +313,12 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text('Cancel', style: TextStyle(color: isDark ? Colors.grey[400] : Colors.grey[600])),
+            child: Text(
+              'Cancel',
+              style: TextStyle(
+                color: isDark ? Colors.grey[400] : Colors.grey[600],
+              ),
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(context).pop(true),
@@ -335,9 +345,7 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Message deleted successfully'),
-          ),
+          const SnackBar(content: Text('Message deleted successfully')),
         );
         _loadMessages();
       }
@@ -357,9 +365,7 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
     if (!AuthService.isLoggedIn || AuthService.userId == null) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Please log in to post a message'),
-          ),
+          const SnackBar(content: Text('Please log in to post a message')),
         );
       }
       return;
@@ -424,7 +430,9 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
         }
       },
       onPointerUp: (event) {
-        if (_pointerStartX != null && _pointerCurrentX != null && _isHorizontalDrag) {
+        if (_pointerStartX != null &&
+            _pointerCurrentX != null &&
+            _isHorizontalDrag) {
           final deltaX = _pointerCurrentX! - _pointerStartX!;
           final velocity = deltaX.abs() / 50; // Simple velocity approximation
           // Only trigger back navigation if swipe started from left edge (first 50px)
@@ -441,10 +449,7 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(
-            widget.topicTitle,
-            style: const TextStyle(fontSize: 18),
-          ),
+          title: Text(widget.topicTitle, style: const TextStyle(fontSize: 18)),
           backgroundColor: isDark ? Colors.grey[900] : Colors.grey[100],
           elevation: 0,
           leading: IconButton(
@@ -458,79 +463,102 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
             _dismissKeyboard();
           },
           behavior: HitTestBehavior.translucent,
-          child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : _errorMessage != null
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.error_outline, size: 64, color: Colors.red),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Error loading messages',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w500,
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 32.0),
-                          child: Text(
-                            _errorMessage!,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        ElevatedButton(
-                          onPressed: _loadMessages,
-                          child: const Text('Retry'),
-                        ),
-                      ],
-                    ),
-                  )
-                : Column(
+          child: _errorMessage != null && _messages.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Expanded(
-                        child: _messages.isEmpty
-                            ? const Center(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(Icons.message, size: 64, color: Colors.grey),
-                                    SizedBox(height: 16),
-                                    Text(
-                                      'No messages yet',
-                                      style: TextStyle(fontSize: 16, color: Colors.grey),
+                      const Icon(
+                        Icons.error_outline,
+                        size: 64,
+                        color: Colors.red,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Error loading messages',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w500,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 32.0),
+                        child: Text(
+                          _errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.7),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton(
+                        onPressed: _loadMessages,
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                )
+              : Column(
+                  children: [
+                    Expanded(
+                      child: _messages.isEmpty && !_isLoading
+                          ? const Center(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.message,
+                                    size: 64,
+                                    color: Colors.grey,
+                                  ),
+                                  SizedBox(height: 16),
+                                  Text(
+                                    'No messages yet',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      color: Colors.grey,
                                     ),
-                                  ],
-                                ),
-                              )
-                            : RefreshIndicator(
-                                  onRefresh: _loadMessages,
-                                  child: ListView.builder(
-                                    controller: _scrollController,
-                                    padding: const EdgeInsets.all(16.0),
-                                    itemCount: _messages.length,
+                                  ),
+                                ],
+                              ),
+                            )
+                          : RefreshIndicator(
+                              onRefresh: _loadMessages,
+                              child: ListView.builder(
+                                controller: _scrollController,
+                                padding: const EdgeInsets.all(16.0),
+                                itemCount: _messages.length,
                                 itemBuilder: (context, index) {
                                   final message = _messages[index];
-                                  final messageId = message['id'] as String? ?? '';
-                                  final messageText = message['message'] as String? ?? '';
-                                  final timestamp = message['timestamp'] as String?;
-                                  final profile = message['profile'] as Map<String, dynamic>?;
+                                  final messageId =
+                                      message['id'] as String? ?? '';
+                                  final messageText =
+                                      message['message'] as String? ?? '';
+                                  final timestamp =
+                                      message['timestamp'] as String?;
+                                  final profile =
+                                      message['profile']
+                                          as Map<String, dynamic>?;
                                   final profileId = profile?['id'] as String?;
-                                  final userName = profile?['user'] as String? ?? 'Unknown';
-                                  final fullName = profile?['full_name'] as String?;
-                                  final imageUrl = profile?['image_url'] as String?;
-                                  final displayName = (fullName != null && fullName.isNotEmpty) ? fullName : userName;
-                                  final isOwnMessage = AuthService.isLoggedIn && 
-                                                       AuthService.userId != null && 
-                                                       profileId == AuthService.userId;
+                                  final userName =
+                                      profile?['user'] as String? ?? 'Unknown';
+                                  final fullName =
+                                      profile?['full_name'] as String?;
+                                  final imageUrl =
+                                      profile?['image_url'] as String?;
+                                  final displayName =
+                                      (fullName != null && fullName.isNotEmpty)
+                                      ? fullName
+                                      : userName;
+                                  final isOwnMessage =
+                                      AuthService.isLoggedIn &&
+                                      AuthService.userId != null &&
+                                      profileId == AuthService.userId;
 
                                   final messageCard = Card(
                                     margin: EdgeInsets.zero,
@@ -538,19 +566,31 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(8),
                                     ),
-                                    color: isDark ? Colors.grey[900] : Colors.grey[100],
+                                    color: isDark
+                                        ? Colors.grey[900]
+                                        : Colors.grey[100],
                                     child: Padding(
-                                      padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 12.0),
+                                      padding: const EdgeInsets.fromLTRB(
+                                        16.0,
+                                        16.0,
+                                        16.0,
+                                        12.0,
+                                      ),
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Row(
                                             children: [
-                                              if (imageUrl != null && imageUrl.isNotEmpty)
+                                              if (imageUrl != null &&
+                                                  imageUrl.isNotEmpty)
                                                 CircleAvatar(
                                                   radius: 16,
-                                                  backgroundImage: NetworkImage(imageUrl),
-                                                  onBackgroundImageError: (_, __) {},
+                                                  backgroundImage: NetworkImage(
+                                                    imageUrl,
+                                                  ),
+                                                  onBackgroundImageError:
+                                                      (_, __) {},
                                                 )
                                               else
                                                 CircleAvatar(
@@ -561,30 +601,40 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
                                                   child: Icon(
                                                     Icons.person,
                                                     size: 16,
-                                                    color: isDark ? Colors.white70 : Colors.black54,
+                                                    color: isDark
+                                                        ? Colors.white70
+                                                        : Colors.black54,
                                                   ),
                                                 ),
                                               const SizedBox(width: 12),
                                               Expanded(
                                                 child: Column(
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
                                                   children: [
                                                     Text(
                                                       displayName,
                                                       style: TextStyle(
                                                         fontSize: 14,
-                                                        fontWeight: FontWeight.w600,
-                                                        color: isDark ? Colors.white : Colors.black87,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: isDark
+                                                            ? Colors.white
+                                                            : Colors.black87,
                                                       ),
                                                     ),
                                                     Text(
-                                                      _formatTimestamp(timestamp),
+                                                      _formatTimestamp(
+                                                        timestamp,
+                                                      ),
                                                       style: TextStyle(
                                                         fontSize: 12,
                                                         color: Theme.of(context)
                                                             .colorScheme
                                                             .onSurface
-                                                            .withValues(alpha: 0.6),
+                                                            .withValues(
+                                                              alpha: 0.6,
+                                                            ),
                                                       ),
                                                     ),
                                                   ],
@@ -595,7 +645,9 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
                                                 style: TextStyle(
                                                   fontSize: 14,
                                                   fontWeight: FontWeight.w300,
-                                                  color: Theme.of(context).colorScheme.primary,
+                                                  color: Theme.of(
+                                                    context,
+                                                  ).colorScheme.primary,
                                                 ),
                                               ),
                                             ],
@@ -607,30 +659,42 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
                                               p: TextStyle(
                                                 fontSize: 15,
                                                 height: 1.6,
-                                                color: Theme.of(context).colorScheme.onSurface,
+                                                color: Theme.of(
+                                                  context,
+                                                ).colorScheme.onSurface,
                                               ),
                                               h1: TextStyle(
                                                 fontSize: 24,
                                                 fontWeight: FontWeight.bold,
-                                                color: Theme.of(context).colorScheme.onSurface,
+                                                color: Theme.of(
+                                                  context,
+                                                ).colorScheme.onSurface,
                                               ),
                                               h2: TextStyle(
                                                 fontSize: 20,
                                                 fontWeight: FontWeight.bold,
-                                                color: Theme.of(context).colorScheme.onSurface,
+                                                color: Theme.of(
+                                                  context,
+                                                ).colorScheme.onSurface,
                                               ),
                                               h3: TextStyle(
                                                 fontSize: 18,
                                                 fontWeight: FontWeight.bold,
-                                                color: Theme.of(context).colorScheme.onSurface,
+                                                color: Theme.of(
+                                                  context,
+                                                ).colorScheme.onSurface,
                                               ),
                                               strong: TextStyle(
                                                 fontWeight: FontWeight.bold,
-                                                color: Theme.of(context).colorScheme.onSurface,
+                                                color: Theme.of(
+                                                  context,
+                                                ).colorScheme.onSurface,
                                               ),
                                               em: TextStyle(
                                                 fontStyle: FontStyle.italic,
-                                                color: Theme.of(context).colorScheme.onSurface,
+                                                color: Theme.of(
+                                                  context,
+                                                ).colorScheme.onSurface,
                                               ),
                                               code: TextStyle(
                                                 fontFamily: 'monospace',
@@ -638,26 +702,45 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
                                                 backgroundColor: isDark
                                                     ? Colors.grey[800]
                                                     : Colors.grey[200],
-                                                color: Theme.of(context).colorScheme.onSurface,
+                                                color: Theme.of(
+                                                  context,
+                                                ).colorScheme.onSurface,
                                               ),
-                                              codeblockDecoration: BoxDecoration(
-                                                color: isDark ? Colors.grey[800] : Colors.grey[200],
-                                                borderRadius: BorderRadius.circular(4),
-                                              ),
+                                              codeblockDecoration:
+                                                  BoxDecoration(
+                                                    color: isDark
+                                                        ? Colors.grey[800]
+                                                        : Colors.grey[200],
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          4,
+                                                        ),
+                                                  ),
                                               blockquote: TextStyle(
                                                 fontSize: 15,
                                                 height: 1.6,
-                                                color: isDark ? Colors.grey[400] : Colors.grey[600],
+                                                color: isDark
+                                                    ? Colors.grey[400]
+                                                    : Colors.grey[600],
                                               ),
-                                              blockquoteDecoration: BoxDecoration(
-                                                border: Border(
-                                                  left: BorderSide(
-                                                    color: Colors.green.shade800,
-                                                    width: 3,
+                                              blockquoteDecoration:
+                                                  BoxDecoration(
+                                                    border: Border(
+                                                      left: BorderSide(
+                                                        color: Colors
+                                                            .green
+                                                            .shade800,
+                                                        width: 3,
+                                                      ),
+                                                    ),
                                                   ),
-                                                ),
-                                              ),
-                                              blockquotePadding: const EdgeInsets.fromLTRB(16, 0, 0, 0),
+                                              blockquotePadding:
+                                                  const EdgeInsets.fromLTRB(
+                                                    16,
+                                                    0,
+                                                    0,
+                                                    0,
+                                                  ),
                                             ),
                                           ),
                                         ],
@@ -668,7 +751,9 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
                                   // Only show swipe actions if user is logged in
                                   if (!AuthService.isLoggedIn) {
                                     return Container(
-                                      margin: const EdgeInsets.only(bottom: 12.0),
+                                      margin: const EdgeInsets.only(
+                                        bottom: 12.0,
+                                      ),
                                       child: messageCard,
                                     );
                                   }
@@ -681,30 +766,50 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
                                         motion: const StretchMotion(),
                                         children: [
                                           SlidableAction(
-                                            onPressed: (_) => _replyToMessage(index),
-                                            backgroundColor: Theme.of(context).colorScheme.primary,
+                                            onPressed: (_) =>
+                                                _replyToMessage(index),
+                                            backgroundColor: Theme.of(
+                                              context,
+                                            ).colorScheme.primary,
                                             foregroundColor: Colors.white,
                                             icon: Icons.reply,
                                             label: 'Reply',
-                                              borderRadius: const BorderRadius.all(Radius.circular(8)),
+                                            borderRadius:
+                                                const BorderRadius.all(
+                                                  Radius.circular(8),
+                                                ),
                                           ),
                                           if (isOwnMessage)
                                             SlidableAction(
-                                              onPressed: (_) => _editMessage(index),
+                                              onPressed: (_) =>
+                                                  _editMessage(index),
                                               backgroundColor: Colors.orange,
                                               foregroundColor: Colors.white,
                                               icon: Icons.edit,
                                               label: 'Edit',
-                                              borderRadius: const BorderRadius.all(Radius.circular(8)),
+                                              borderRadius:
+                                                  const BorderRadius.all(
+                                                    Radius.circular(8),
+                                                  ),
                                             ),
                                           if (isOwnMessage)
                                             SlidableAction(
-                                              onPressed: (_) => _deleteMessage(messageId),
-                                              backgroundColor: const Color.fromARGB(255, 231, 30, 16),
+                                              onPressed: (_) =>
+                                                  _deleteMessage(messageId),
+                                              backgroundColor:
+                                                  const Color.fromARGB(
+                                                    255,
+                                                    231,
+                                                    30,
+                                                    16,
+                                                  ),
                                               foregroundColor: Colors.white,
                                               icon: Icons.delete,
                                               label: 'Delete',
-                                              borderRadius: const BorderRadius.all(Radius.circular(8)),
+                                              borderRadius:
+                                                  const BorderRadius.all(
+                                                    Radius.circular(8),
+                                                  ),
                                             ),
                                         ],
                                       ),
@@ -754,36 +859,55 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
                                       decoration: InputDecoration(
                                         hintText: 'Write a message...',
                                         hintStyle: TextStyle(
-                                          color: isDark ? Colors.grey[500] : Colors.grey[600],
+                                          color: isDark
+                                              ? Colors.grey[500]
+                                              : Colors.grey[600],
                                         ),
                                         border: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(24),
+                                          borderRadius: BorderRadius.circular(
+                                            24,
+                                          ),
                                           borderSide: BorderSide(
-                                            color: isDark ? Colors.grey[700]! : Colors.grey[300]!,
+                                            color: isDark
+                                                ? Colors.grey[700]!
+                                                : Colors.grey[300]!,
                                           ),
                                         ),
                                         enabledBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(24),
+                                          borderRadius: BorderRadius.circular(
+                                            24,
+                                          ),
                                           borderSide: BorderSide(
-                                            color: isDark ? Colors.grey[700]! : Colors.grey[300]!,
+                                            color: isDark
+                                                ? Colors.grey[700]!
+                                                : Colors.grey[300]!,
                                           ),
                                         ),
                                         focusedBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(24),
+                                          borderRadius: BorderRadius.circular(
+                                            24,
+                                          ),
                                           borderSide: BorderSide(
-                                            color: Theme.of(context).colorScheme.primary,
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.primary,
                                             width: 2,
                                           ),
                                         ),
                                         filled: true,
-                                        fillColor: isDark ? Colors.grey[800] : Colors.white,
-                                        contentPadding: const EdgeInsets.symmetric(
-                                          horizontal: 16,
-                                          vertical: 12,
-                                        ),
+                                        fillColor: isDark
+                                            ? Colors.grey[800]
+                                            : Colors.white,
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                              horizontal: 16,
+                                              vertical: 12,
+                                            ),
                                       ),
                                       style: TextStyle(
-                                        color: isDark ? Colors.white : Colors.black87,
+                                        color: isDark
+                                            ? Colors.white
+                                            : Colors.black87,
                                       ),
                                       onSubmitted: (_) => _postMessage(),
                                     ),
@@ -791,21 +915,19 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
                                   const SizedBox(width: 8),
                                   Container(
                                     decoration: BoxDecoration(
-                                      color: Theme.of(context).colorScheme.primary,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primary,
                                       shape: BoxShape.circle,
                                     ),
                                     child: IconButton(
-                                      icon: _isPosting
-                                          ? const SizedBox(
-                                              width: 20,
-                                              height: 20,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                                              ),
-                                            )
-                                          : const Icon(Icons.send, color: Colors.white),
-                                      onPressed: _isPosting ? null : _postMessage,
+                                      icon: const Icon(
+                                        Icons.send,
+                                        color: Colors.white,
+                                      ),
+                                      onPressed: _isPosting
+                                          ? null
+                                          : _postMessage,
                                     ),
                                   ),
                                 ],
@@ -821,4 +943,3 @@ class _TopicMessagesPageState extends State<TopicMessagesPage> {
     );
   }
 }
-

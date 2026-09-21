@@ -323,13 +323,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final actions = _actionRow(showLogout: true);
 
     if (_isLoading && _profileData == null) {
-      return [
-        actions,
-        const SizedBox(height: 48),
-        const Center(
-          child: CircularProgressIndicator(color: AppTheme.darkGreen),
-        ),
-      ];
+      return [actions];
     }
 
     if (_error != null && _profileData == null) {

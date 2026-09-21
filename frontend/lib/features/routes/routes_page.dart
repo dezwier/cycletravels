@@ -48,109 +48,106 @@ class RoutesPageState extends State<RoutesPage> {
 
   @override
   Widget build(BuildContext context) {
-    return _isLoadingRoutes
-        ? const Center(child: CircularProgressIndicator())
-        : _errorMessage != null
+    return _errorMessage != null
         ? Center(
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.error_outline,
-                          size: 64,
-                          color: Colors.red,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Error loading routes',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w500,
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                          child: Text(
-                            _errorMessage!,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurface.withValues(alpha: 0.7),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        ElevatedButton(
-                          onPressed: _loadRoutes,
-                          child: const Text('Retry'),
-                        ),
-                      ],
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      size: 64,
+                      color: Colors.red,
                     ),
-                  ),
-                ),
-              )
-            : _routes.isEmpty
-            ? Center(
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        Icon(Icons.route, size: 80, color: AppTheme.darkGreen),
-                        SizedBox(height: 16),
-                        Text(
-                          'Cycling Routes',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        SizedBox(height: 8),
-                        Text('Discover amazing cycling routes'),
-                        SizedBox(height: 16),
-                        Text(
-                          'No routes yet',
-                          style: TextStyle(fontSize: 16, color: Colors.grey),
-                        ),
-                      ],
+                    const SizedBox(height: 16),
+                    Text(
+                      'Error loading routes',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w500,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      child: Text(
+                        _errorMessage!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.7),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: _loadRoutes,
+                      child: const Text('Retry'),
+                    ),
+                  ],
                 ),
-              )
-            : RefreshIndicator(
-                onRefresh: _loadRoutes,
-                child: GridView.builder(
-                  padding: EdgeInsets.fromLTRB(
-                    16,
-                    16,
-                    16,
-                    ShellOverlayPanel.contentBottomInset(context),
-                  ),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
-                    childAspectRatio: MediaCardShell.catalogAspectRatio,
-                  ),
-                  itemCount: _routes.length,
-                  itemBuilder: (context, index) {
-                    final isDark =
-                        Theme.of(context).brightness == Brightness.dark;
-                    return RouteCard(
-                      route: _routes[index],
-                      onDeleted: _loadRoutes,
-                      cardColor: isDark ? Colors.grey[900]! : Colors.grey[100]!,
-                    );
-                  },
+              ),
+            ),
+          )
+        : _routes.isEmpty && !_isLoadingRoutes
+        ? Center(
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: const [
+                    Icon(Icons.route, size: 80, color: AppTheme.darkGreen),
+                    SizedBox(height: 16),
+                    Text(
+                      'Cycling Routes',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 8),
+                    Text('Discover amazing cycling routes'),
+                    SizedBox(height: 16),
+                    Text(
+                      'No routes yet',
+                      style: TextStyle(fontSize: 16, color: Colors.grey),
+                    ),
+                  ],
                 ),
-              );
+              ),
+            ),
+          )
+        : RefreshIndicator(
+            onRefresh: _loadRoutes,
+            child: GridView.builder(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                ShellOverlayPanel.contentBottomInset(context),
+              ),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+                childAspectRatio: MediaCardShell.catalogAspectRatio,
+              ),
+              itemCount: _routes.length,
+              itemBuilder: (context, index) {
+                final isDark = Theme.of(context).brightness == Brightness.dark;
+                return RouteCard(
+                  route: _routes[index],
+                  onDeleted: _loadRoutes,
+                  cardColor: isDark ? Colors.grey[900]! : Colors.grey[100]!,
+                );
+              },
+            ),
+          );
   }
 
   void create() {

@@ -164,15 +164,14 @@ class StoryRouteMapState extends State<StoryRouteMap> {
                   _TwoFingerMapGestureRecognizer:
                       GestureRecognizerFactoryWithHandlers<
                         _TwoFingerMapGestureRecognizer
-                      >(
-                        () => _TwoFingerMapGestureRecognizer(),
-                        (_TwoFingerMapGestureRecognizer instance) {
-                          instance
-                            ..onStart = _onTwoFingerStart
-                            ..onUpdate = _onTwoFingerUpdate
-                            ..onEnd = _onTwoFingerEnd;
-                        },
-                      ),
+                      >(() => _TwoFingerMapGestureRecognizer(), (
+                        _TwoFingerMapGestureRecognizer instance,
+                      ) {
+                        instance
+                          ..onStart = _onTwoFingerStart
+                          ..onUpdate = _onTwoFingerUpdate
+                          ..onEnd = _onTwoFingerEnd;
+                      }),
                 },
                 child: MapWidget(
                   key: ValueKey('story-map-${widget.storyId}'),
@@ -278,9 +277,7 @@ class StoryRouteMapState extends State<StoryRouteMap> {
           ),
         );
         for (final hit in hits) {
-          final id = StoryMapTap.rideIdFromFeature(
-            hit?.queriedFeature.feature,
-          );
+          final id = StoryMapTap.rideIdFromFeature(hit?.queriedFeature.feature);
           if (id == _selectedId) return;
         }
       } catch (_) {}

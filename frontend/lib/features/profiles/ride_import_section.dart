@@ -61,8 +61,7 @@ class _RideImportSectionState extends State<RideImportSection> {
     }
   }
 
-  Future<void> _reload({bool silent = false}) =>
-      _sync.reload(silent: silent);
+  Future<void> _reload({bool silent = false}) => _sync.reload(silent: silent);
 
   Map<String, dynamic>? _item(String provider) {
     for (final item in _integrations) {
@@ -235,16 +234,7 @@ class _RideImportSectionState extends State<RideImportSection> {
       );
     }
     if (_loading && _integrations.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(24),
-        child: Center(
-          child: SizedBox(
-            width: 22,
-            height: 22,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
-      );
+      return const SizedBox(height: 8);
     }
     if (_error != null && _integrations.isEmpty) {
       return Padding(
@@ -373,21 +363,14 @@ class _PlatformCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (busy)
-                  const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                else
-                  Text(
-                    explain.headline,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.textTheme.bodySmall?.color?.withValues(
-                        alpha: 0.7,
-                      ),
+                Text(
+                  explain.headline,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.textTheme.bodySmall?.color?.withValues(
+                      alpha: 0.7,
                     ),
                   ),
+                ),
               ],
             ),
             if (!uploadOnly && !connected && !configured && connectHint != null)

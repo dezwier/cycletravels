@@ -222,16 +222,7 @@ class _SignInPageState extends State<SignInPage> {
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 16),
               ),
-              child: _isLoading
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                      ),
-                    )
-                  : const Text('Sign In', style: TextStyle(fontSize: 16)),
+              child: const Text('Sign In', style: TextStyle(fontSize: 16)),
             ),
             const SizedBox(height: 24),
             TextButton(

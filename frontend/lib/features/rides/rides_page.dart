@@ -358,16 +358,7 @@ class RidesPageState extends State<RidesPage> {
                   }
                   final rideIndex = index - 1;
                   if (rideIndex >= _items.length) {
-                    return const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Center(
-                        child: SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      ),
-                    );
+                    return const SizedBox(height: 24);
                   }
                   final item = _items[rideIndex];
                   return RideListTile(
@@ -379,9 +370,9 @@ class RidesPageState extends State<RidesPage> {
                     onView: () => widget.onViewRide(item),
                     onStoryTap: item.ride.hasCollection
                         ? () => showStoryDrawer(
-                              context,
-                              storyId: item.ride.storyId!,
-                            )
+                            context,
+                            storyId: item.ride.storyId!,
+                          )
                         : null,
                   );
                 },

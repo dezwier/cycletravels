@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../../core/themes/app_theme.dart';
 import '../../../shared/widgets/media_card_shell.dart';
 import '../../../shared/widgets/route_card.dart';
 import '../../../shared/widgets/guide_card.dart';
@@ -34,13 +33,8 @@ class ProfileContentSection extends StatelessWidget {
     final textSecondaryColor = isDark ? Colors.white70 : Colors.black54;
 
     Widget content;
-    if (isLoading) {
-      content = const Center(
-        child: Padding(
-          padding: EdgeInsets.all(16.0),
-          child: CircularProgressIndicator(color: AppTheme.darkGreen),
-        ),
-      );
+    if (items.isEmpty && isLoading) {
+      content = const SizedBox(height: 8);
     } else if (items.isEmpty) {
       content = Card(
         elevation: 2,
@@ -137,13 +131,8 @@ class ProfileStoriesSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget content;
-    if (isLoading) {
-      content = const Center(
-        child: Padding(
-          padding: EdgeInsets.all(16.0),
-          child: CircularProgressIndicator(color: AppTheme.darkGreen),
-        ),
-      );
+    if (stories.isEmpty && isLoading) {
+      content = const SizedBox(height: 8);
     } else if (stories.isEmpty) {
       content = Card(
         elevation: 2,

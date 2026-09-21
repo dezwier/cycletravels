@@ -31,16 +31,7 @@ class MapControlButtons extends StatelessWidget {
             tooltip: 'Center on my location',
             tone: ChromeFabTone.warm,
             onPressed: locationBusy ? null : onCenterLocation,
-            child: locationBusy
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.my_location),
+            child: const Icon(Icons.my_location),
           ),
           if (onFilter != null) ...[
             const SizedBox(height: 8),

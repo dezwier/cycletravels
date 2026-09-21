@@ -36,10 +36,12 @@ class ConnectPageState extends State<ConnectPage> {
   }
 
   Future<void> _loadForums() async {
-    setState(() {
-      _isLoadingForums = true;
-      _errorMessage = null;
-    });
+    if (mounted && _forums.isEmpty) {
+      setState(() {
+        _isLoadingForums = true;
+        _errorMessage = null;
+      });
+    }
 
     try {
       final forums = await _apiService.getAllForums();
@@ -58,6 +60,7 @@ class ConnectPageState extends State<ConnectPage> {
   }
 
   Future<void> _loadTopicsForForum(String forumId) async {
+    if (!mounted) return;
     setState(() {
       _loadingTopics[forumId] = true;
     });
@@ -77,9 +80,7 @@ class ConnectPageState extends State<ConnectPage> {
   }
 
   Future<void> _loadRecentTopics() async {
-    setState(() {
-      _isLoadingRecentTopics = true;
-    });
+    if (!mounted) return;
 
     try {
       final topics = await _apiService.getRecentTopics(limit: 10);
@@ -161,9 +162,7 @@ class ConnectPageState extends State<ConnectPage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      body: _isLoadingForums
-          ? const Center(child: CircularProgressIndicator())
-          : _errorMessage != null
+      body: _errorMessage != null && _forums.isEmpty
           ? Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -227,35 +226,24 @@ class ConnectPageState extends State<ConnectPage> {
                             horizontal: 16.0,
                             vertical: 8.0,
                           ),
-                          child: _isLoadingRecentTopics
-                              ? const Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 16.0),
-                                  child: Center(
-                                    child: SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    ),
-                                  ),
-                                )
-                              : _recentTopics.isEmpty
-                              ? Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 16.0,
-                                  ),
-                                  child: Text(
-                                    'No recent topics',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface
-                                          .withValues(alpha: 0.7),
-                                    ),
-                                  ),
-                                )
+                          child: _recentTopics.isEmpty
+                              ? _isLoadingRecentTopics
+                                    ? const SizedBox(height: 8)
+                                    : Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 16.0,
+                                        ),
+                                        child: Text(
+                                          'No recent topics',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurface
+                                                .withValues(alpha: 0.7),
+                                          ),
+                                        ),
+                                      )
                               : Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: _recentTopics.asMap().entries.map((
@@ -453,21 +441,23 @@ class ConnectPageState extends State<ConnectPage> {
                             vertical: 8.0,
                           ),
                           child: _forums.isEmpty
-                              ? Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 16.0,
-                                  ),
-                                  child: Text(
-                                    'No forums available',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface
-                                          .withValues(alpha: 0.7),
-                                    ),
-                                  ),
-                                )
+                              ? _isLoadingForums
+                                    ? const SizedBox(height: 8)
+                                    : Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 16.0,
+                                        ),
+                                        child: Text(
+                                          'No forums available',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurface
+                                                .withValues(alpha: 0.7),
+                                          ),
+                                        ),
+                                      )
                               : Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: _forums.asMap().entries.map((
@@ -587,23 +577,9 @@ class ConnectPageState extends State<ConnectPage> {
                                                 // Topics list (accordion content)
                                                 if (isExpanded) ...[
                                                   const SizedBox(height: 6),
-                                                  if (isLoadingTopics)
-                                                    const Padding(
-                                                      padding:
-                                                          EdgeInsets.symmetric(
-                                                            vertical: 16.0,
-                                                          ),
-                                                      child: Center(
-                                                        child: SizedBox(
-                                                          width: 20,
-                                                          height: 20,
-                                                          child:
-                                                              CircularProgressIndicator(
-                                                                strokeWidth: 2,
-                                                              ),
-                                                        ),
-                                                      ),
-                                                    )
+                                                  if (isLoadingTopics &&
+                                                      topics.isEmpty)
+                                                    const SizedBox(height: 8)
                                                   else if (topics.isEmpty)
                                                     Padding(
                                                       padding:
