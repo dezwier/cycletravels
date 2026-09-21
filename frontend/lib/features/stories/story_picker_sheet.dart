@@ -1,8 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import '../../core/themes/app_theme.dart';
 import '../../shared/services/auth_service.dart';
-import '../../shared/services/story_api_service.dart';
+import 'story_catalog_store.dart';
 import 'story_overview_card.dart';
 
 class StoryPickerSheet extends StatefulWidget {
@@ -22,74 +23,40 @@ class StoryPickerSheet extends StatefulWidget {
 }
 
 class _StoryPickerSheetState extends State<StoryPickerSheet> {
-  final StoryApiService _api = StoryApiService();
+  final StoryCatalogStore _catalog = StoryCatalogStore.instance;
   final ScrollController _scroll = ScrollController();
-  final List<Map<String, dynamic>> _stories = [];
-  String? _nextCursor;
-  bool _loading = true;
-  bool _loadingMore = false;
-  String? _error;
 
   @override
   void initState() {
     super.initState();
-    _scroll.addListener(_onScroll);
-    _load(reset: true);
+    _catalog.addListener(_onCatalog);
+    unawaited(_catalog.hydrate());
   }
 
   @override
   void dispose() {
+    _catalog.removeListener(_onCatalog);
     _scroll.dispose();
     super.dispose();
   }
 
-  void _onScroll() {
-    if (!_scroll.hasClients || _loadingMore || _nextCursor == null) return;
-    if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 320) {
-      _load(reset: false);
-    }
+  void _onCatalog() {
+    if (mounted) setState(() {});
   }
 
-  Future<void> _load({required bool reset}) async {
-    if (!reset && (_loadingMore || _nextCursor == null)) return;
-    setState(() {
-      if (reset) {
-        _loading = true;
-        _error = null;
-      } else {
-        _loadingMore = true;
-      }
-    });
-    try {
-      final page = await _api.listStories(
-        cursor: reset ? null : _nextCursor,
-        profileId: AuthService.userId,
-      );
-      final items = (page['items'] as List? ?? [])
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
-      if (!mounted) return;
-      setState(() {
-        if (reset) {
-          _stories
-            ..clear()
-            ..addAll(items);
-        } else {
-          _stories.addAll(items);
-        }
-        _nextCursor = page['next_cursor'] as String?;
-        _loading = false;
-        _loadingMore = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _loadingMore = false;
-        if (_stories.isEmpty) _error = e.toString();
-      });
-    }
+  List<Map<String, dynamic>> get _stories {
+    final userId = AuthService.userId;
+    if (userId == null || userId.isEmpty) return _catalog.stories;
+    return [
+      for (final story in _catalog.stories)
+        if (_authorId(story) == userId) story,
+    ];
+  }
+
+  static String? _authorId(Map<String, dynamic> story) {
+    final author = story['author'];
+    if (author is Map && author['id'] != null) return '${author['id']}';
+    return null;
   }
 
   @override
@@ -136,18 +103,15 @@ class _StoryPickerSheetState extends State<StoryPickerSheet> {
   }
 
   Widget _body(BuildContext context) {
-    if (_loading && _stories.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (_error != null && _stories.isEmpty) {
+    if (_catalog.listError != null && _stories.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(_error!, textAlign: TextAlign.center),
+          child: Text(_catalog.listError!, textAlign: TextAlign.center),
         ),
       );
     }
-    if (_stories.isEmpty) {
+    if (_stories.isEmpty && _catalog.listFetched) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
@@ -162,21 +126,9 @@ class _StoryPickerSheetState extends State<StoryPickerSheet> {
     return ListView.separated(
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-      itemCount: _stories.length + (_loadingMore ? 1 : 0),
+      itemCount: _stories.length,
       separatorBuilder: (context, index) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
-        if (index >= _stories.length) {
-          return const Center(
-            child: SizedBox(
-              width: 24,
-              height: 24,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: AppTheme.darkGreen,
-              ),
-            ),
-          );
-        }
         return StoryOverviewCard(
           story: _stories[index],
           cardColor: isDark ? Colors.grey[900]! : Colors.grey[100]!,

@@ -8,9 +8,9 @@ import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
 import '../../core/config/map_config.dart';
 import '../../core/config/mapbox_basemap_config.dart';
-import '../../shared/services/story_api_service.dart';
 import '../map/ride_geojson_cache.dart';
 import '../map/ride_line_style.dart';
+import 'story_catalog_store.dart';
 import 'story_hero_layout.dart';
 
 class StoryRouteMap extends StatefulWidget {
@@ -37,11 +37,11 @@ class StoryRouteMapState extends State<StoryRouteMap> {
   static const _selectedLayerId = 'story-rides-line-selected';
   static const _emptyGeoJson = '{"type":"FeatureCollection","features":[]}';
 
-  final StoryApiService _api = StoryApiService();
+  final StoryCatalogStore _catalog = StoryCatalogStore.instance;
   final RideGeoJsonCache _cache = RideGeoJsonCache();
   MapboxMap? _map;
   bool _ready = false;
-  bool _loading = true;
+  bool _loading = false;
   bool _hasFeatures = false;
   int _pointers = 0;
   String? _selectedId;
@@ -106,36 +106,43 @@ class StoryRouteMapState extends State<StoryRouteMap> {
   }
 
   Future<void> _prefetch() async {
-    setState(() {
-      _loading = true;
-      _hasFeatures = false;
-    });
-    try {
-      final geo = await _api.storyMapGeoJson(widget.storyId);
-      final features = geo['features'];
-      _cache.replace(features is List ? features : const []);
-      final color = widget.routeColor?.trim();
-      if (color != null && color.isNotEmpty) {
-        final hex = color.toUpperCase();
-        for (final feature in _cache.features) {
-          final properties = feature['properties'];
-          if (properties is Map) {
-            properties['route_color'] = hex;
-          }
-        }
-      }
-      if (!mounted) return;
-      setState(() {
-        _hasFeatures = !_cache.isEmpty;
-        _loading = false;
-      });
-      if (_ready) await _pushToMap();
-    } catch (_) {
+    final cached = _catalog.mapGeoJson(widget.storyId);
+    if (cached != null) {
+      _applyGeo(cached);
       if (mounted) {
         setState(() {
-          _hasFeatures = false;
+          _hasFeatures = !_cache.isEmpty;
           _loading = false;
         });
+      }
+      if (_ready) await _pushToMap();
+    } else if (mounted) {
+      setState(() => _loading = true);
+    }
+    await _catalog.ensureStory(widget.storyId);
+    final geo = _catalog.mapGeoJson(widget.storyId);
+    if (geo != null) {
+      _applyGeo(geo);
+    }
+    if (!mounted) return;
+    setState(() {
+      _hasFeatures = !_cache.isEmpty;
+      _loading = false;
+    });
+    if (_ready) await _pushToMap();
+  }
+
+  void _applyGeo(Map<String, dynamic> geo) {
+    final features = geo['features'];
+    _cache.replace(features is List ? features : const []);
+    final color = widget.routeColor?.trim();
+    if (color != null && color.isNotEmpty) {
+      final hex = color.toUpperCase();
+      for (final feature in _cache.features) {
+        final properties = feature['properties'];
+        if (properties is Map) {
+          properties['route_color'] = hex;
+        }
       }
     }
   }
@@ -152,8 +159,6 @@ class StoryRouteMapState extends State<StoryRouteMap> {
         final mapChild =
             !MapConfig.hasMapboxAccessToken || (!_loading && !_hasFeatures)
             ? _placeholder(context)
-            : (_loading && !_hasFeatures)
-            ? _placeholder(context, loading: true)
             : RawGestureDetector(
                 gestures: {
                   _TwoFingerMapGestureRecognizer:
@@ -394,11 +399,7 @@ class StoryRouteMapState extends State<StoryRouteMap> {
       color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFE8E4DC),
       child: Center(
         child: loading
-            ? const SizedBox(
-                width: 28,
-                height: 28,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
+            ? const SizedBox.shrink()
             : Icon(
                 Icons.map_outlined,
                 size: 40,

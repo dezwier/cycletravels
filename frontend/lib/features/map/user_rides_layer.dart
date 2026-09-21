@@ -4,9 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
-import '../../shared/services/activity_api_service.dart';
-import '../../shared/services/auth_service.dart';
-import '../rides/rides_filter_store.dart';
+import '../rides/ride_catalog_store.dart';
 import 'map_ride_info.dart';
 import 'ride_geojson_cache.dart';
 import 'ride_line_style.dart';
@@ -23,21 +21,16 @@ const _lineWidth = RideLineStyle.lineWidth;
 const _selectedLineWidth = RideLineStyle.selectedLineWidth;
 
 class UserRidesLayer {
-  UserRidesLayer({ActivityApiService? api, this.onSelectionChanged})
-    : _api = api ?? ActivityApiService();
+  UserRidesLayer({RideCatalogStore? catalog, this.onSelectionChanged})
+    : _catalog = catalog ?? RideCatalogStore.instance;
 
-  final ActivityApiService _api;
+  final RideCatalogStore _catalog;
   final ValueChanged<MapRideInfo?>? onSelectionChanged;
   MapboxMap? _map;
   bool _ready = false;
-  bool _fetching = false;
-  Timer? _debounce;
   String? _selectedId;
-  bool _pendingFull = false;
-  bool _queuedFull = false;
-  bool _queuedMerge = false;
-  int _appliedGeneration = -1;
-  final RideGeoJsonCache _cache = RideGeoJsonCache();
+
+  RideGeoJsonCache get _cache => _catalog.mapCache;
 
   Future<void> attach(MapboxMap map) async {
     _map = map;
@@ -63,7 +56,10 @@ class UserRidesLayer {
       );
       _bindTaps(map);
       _ready = true;
-      await refresh();
+      _catalog.addListener(_onCatalog);
+      unawaited(_catalog.hydrate());
+      await _paint();
+      unawaited(_catalog.refreshMap(merge: !_cache.isEmpty));
     } catch (_) {
       _ready = false;
     }
@@ -203,75 +199,26 @@ class UserRidesLayer {
   ];
 
   void scheduleRefresh({bool merge = false}) {
-    if (!merge) _pendingFull = true;
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 1000), () {
-      final full = _pendingFull;
-      _pendingFull = false;
-      refresh(merge: !full);
-    });
+    _catalog.scheduleRefresh(merge: merge);
   }
 
-  Future<void> refresh({bool merge = false}) async {
-    final map = _map;
-    if (map == null || !_ready) return;
-    if (_fetching) {
-      if (merge) {
-        _queuedMerge = true;
-      } else {
-        _queuedFull = true;
-      }
-      return;
-    }
-    if (!AuthService.isLoggedIn || AuthService.accessToken == null) {
-      await clear();
-      return;
-    }
-    _fetching = true;
-    try {
-      await RidesFilterStore.instance.ensureLoaded();
-      final store = RidesFilterStore.instance;
-      final generation = store.generation;
-      final filters = store.filter.toQueryParameters();
-      final incremental =
-          merge &&
-          generation == _appliedGeneration &&
-          !_cache.isEmpty &&
-          _cache.latestCreatedAt != null;
-      final geo = await _api.mapGeoJson(
-        after: incremental ? _cache.latestCreatedAt : null,
-        filters: filters,
-      );
-      final features = geo['features'];
-      if (!incremental) {
-        _cache.replace(features is List ? features : const []);
-      } else if (features is List && features.isNotEmpty) {
-        _cache.merge(features);
-      }
-      _appliedGeneration = generation;
-      await _setGeoJson(jsonEncode(_cache.toGeoJson()));
+  Future<void> refresh({bool merge = false}) =>
+      _catalog.refreshMap(merge: merge);
+
+  void _onCatalog() => unawaited(_paint());
+
+  Future<void> _paint() async {
+    if (!_ready) return;
+    if (_cache.isEmpty) {
+      await _setGeoJson(_emptyGeoJson);
       await _applySelectedFilter();
-    } catch (_) {
-      // Map overlay is best-effort; keep the last successful draw.
-    } finally {
-      _fetching = false;
-      final replayFull = _queuedFull;
-      final replayMerge = _queuedMerge;
-      _queuedFull = false;
-      _queuedMerge = false;
-      if (replayFull || replayMerge) {
-        unawaited(refresh(merge: !replayFull));
-      }
+      return;
     }
+    await _setGeoJson(jsonEncode(_cache.toGeoJson()));
+    await _applySelectedFilter();
   }
 
   Future<void> clear() async {
-    _debounce?.cancel();
-    _pendingFull = false;
-    _queuedFull = false;
-    _queuedMerge = false;
-    _appliedGeneration = -1;
-    _cache.clear();
     await clearSelection();
     await _setGeoJson(_emptyGeoJson);
   }
@@ -288,7 +235,7 @@ class UserRidesLayer {
   }
 
   void dispose() {
-    _debounce?.cancel();
+    _catalog.removeListener(_onCatalog);
     final map = _map;
     if (map != null) {
       map.removeInteraction(_rideTapId);

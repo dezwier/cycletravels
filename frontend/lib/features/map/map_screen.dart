@@ -41,8 +41,6 @@ class MapScreenState extends State<MapScreen> {
   List<List<double>>? _pendingPreview;
   String? _pendingRouteColor;
   final RidesFilterStore _filters = RidesFilterStore.instance;
-  Timer? _filterDebounce;
-  int _heardFilterGeneration = -1;
 
   bool _styleReady = false;
   Brightness? _appliedBrightness;
@@ -59,8 +57,6 @@ class MapScreenState extends State<MapScreen> {
   void initState() {
     super.initState();
     AuthService.loginListenable.addListener(_onAuthChanged);
-    RideMapRefresh.tick.addListener(_onRidesChanged);
-    _filters.addListener(_onFilterChanged);
     MapSettingsStore.instance.addListener(_onMapSettingsChanged);
     unawaited(_filters.ensureLoaded());
     unawaited(MapSettingsStore.instance.ensureLoaded());
@@ -77,21 +73,21 @@ class MapScreenState extends State<MapScreen> {
 
   @override
   void dispose() {
-    _filterDebounce?.cancel();
     AuthService.loginListenable.removeListener(_onAuthChanged);
-    RideMapRefresh.tick.removeListener(_onRidesChanged);
-    _filters.removeListener(_onFilterChanged);
     MapSettingsStore.instance.removeListener(_onMapSettingsChanged);
     _rides.dispose();
     super.dispose();
   }
 
   void _onAuthChanged() {
-    if (AuthService.isLoggedIn) {
-      _rides.refresh();
-    } else {
-      _rides.clear();
-    }
+    if (AuthService.isLoggedIn || !mounted) return;
+    setState(() {
+      _selectedRide = null;
+      _overlayPreview = const [];
+      _overlayRouteColor = null;
+      _pendingPreview = null;
+      _pendingRouteColor = null;
+    });
   }
 
   void _onRideSelected(MapRideInfo? ride) {
@@ -111,18 +107,6 @@ class MapScreenState extends State<MapScreen> {
           _rides.routeColor(ride.id) ?? _pendingRouteColor;
       _pendingPreview = null;
       _pendingRouteColor = null;
-    });
-  }
-
-  void _onRidesChanged() => _rides.scheduleRefresh(merge: RideMapRefresh.merge);
-
-  void _onFilterChanged() {
-    if (!mounted) return;
-    if (_heardFilterGeneration == _filters.generation) return;
-    _heardFilterGeneration = _filters.generation;
-    _filterDebounce?.cancel();
-    _filterDebounce = Timer(const Duration(milliseconds: 300), () {
-      _rides.refresh();
     });
   }
 
@@ -390,19 +374,6 @@ class MapScreenState extends State<MapScreen> {
           onMapCreated: _onMapCreated,
           onStyleLoadedListener: _onStyleLoaded,
         ),
-        if (!_styleReady)
-          const IgnorePointer(
-            child: ColoredBox(
-              color: Color(0x66000000),
-              child: Center(
-                child: SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: CircularProgressIndicator(strokeWidth: 2.5),
-                ),
-              ),
-            ),
-          ),
         if (_selectedRide != null && widget.showControls)
           ActivityInfoOverlay(
             ride: _selectedRide!,

@@ -109,6 +109,7 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
         profileId: AuthService.userId!,
         routeColor: _routeColor,
       );
+      StoryCatalogRefresh.notify();
 
       if (mounted) {
         FocusManager.instance.primaryFocus?.unfocus();

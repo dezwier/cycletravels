@@ -10,8 +10,10 @@ import '../../shared/services/auth_service.dart';
 import '../../shell/shell_overlay_panel.dart';
 import '../../theme/map_chrome_decorations.dart';
 import '../../theme/map_chrome_theme.dart';
+import 'ride_catalog_store.dart';
 import 'ride_list_tile.dart';
 import 'ride_selection.dart';
+import 'ride_sync_watcher.dart';
 import 'rides_filter.dart';
 import 'rides_filter_drawer.dart';
 import 'rides_filter_store.dart';
@@ -36,16 +38,14 @@ class RidesPageState extends State<RidesPage> {
   final ActivityApiService _api = ActivityApiService();
   final ScrollController _scroll = ScrollController();
   final RidesFilterStore _filters = RidesFilterStore.instance;
+  final RideCatalogStore _catalog = RideCatalogStore.instance;
 
   final List<ActivityListItem> _items = [];
   String? _nextCursor;
   int _total = 0;
-  bool _loading = true;
   bool _loadingMore = false;
   String? _error;
-  Timer? _debounce;
   int _requestId = 0;
-  int _appliedGeneration = -1;
   final RideSelection _selection = RideSelection();
   bool _selecting = false;
 
@@ -60,16 +60,18 @@ class RidesPageState extends State<RidesPage> {
     AuthService.loginListenable.addListener(_onAuthChanged);
     RideMapRefresh.tick.addListener(_onRidesChanged);
     _filters.addListener(_onFilterChanged);
-    _bootstrap();
+    _catalog.addListener(_onCatalog);
+    _syncFromCatalog();
+    unawaited(_catalog.hydrate());
   }
 
   @override
   void dispose() {
-    _debounce?.cancel();
     _scroll.dispose();
     AuthService.loginListenable.removeListener(_onAuthChanged);
     RideMapRefresh.tick.removeListener(_onRidesChanged);
     _filters.removeListener(_onFilterChanged);
+    _catalog.removeListener(_onCatalog);
     super.dispose();
   }
 
@@ -94,8 +96,8 @@ class RidesPageState extends State<RidesPage> {
       _selecting = false;
       _notifySelection();
       RideMapRefresh.notify();
+      StoryCatalogRefresh.notify(storyId: assigned, dropMap: true);
       _toast('Added $count ${count == 1 ? 'ride' : 'rides'} to story');
-      await _reload(reset: true, silent: true);
     } catch (e) {
       _toast(e.toString());
     }
@@ -149,7 +151,6 @@ class RidesPageState extends State<RidesPage> {
       final duplicates = result['duplicates'] ?? 0;
       _toast('Imported $imported · $duplicates duplicates skipped');
       RideMapRefresh.notify();
-      await _reload(reset: true);
     } catch (e) {
       _toast(e.toString());
     }
@@ -184,25 +185,47 @@ class RidesPageState extends State<RidesPage> {
         return;
       }
       _toast('Sync started for ${started.join(' & ')}');
+      unawaited(RideSyncWatcher.instance.reload());
     } catch (e) {
       _toast(e.toString());
     }
   }
 
-  Future<void> _bootstrap() async {
-    await _filters.ensureLoaded();
-    await _reload(reset: true);
-  }
-
   void _onAuthChanged() {
     unawaited(_filters.refreshFacets());
-    _reload(reset: true);
   }
 
   void _onRidesChanged() {
     if (!AuthService.isLoggedIn) return;
     unawaited(_filters.refreshFacets());
-    _reload(reset: true, silent: true);
+  }
+
+  void _onCatalog() {
+    if (!mounted) return;
+    _syncFromCatalog();
+  }
+
+  void _syncFromCatalog() {
+    if (!AuthService.isLoggedIn) {
+      _selection.clear();
+      _selecting = false;
+      widget.onSelectionCountChanged?.call(0);
+      setState(() {
+        _items.clear();
+        _nextCursor = null;
+        _total = 0;
+        _error = null;
+      });
+      return;
+    }
+    setState(() {
+      _items
+        ..clear()
+        ..addAll(_catalog.listItems);
+      _nextCursor = _catalog.nextCursor;
+      _total = _catalog.total;
+      _error = _catalog.listError;
+    });
   }
 
   void _onScroll() {
@@ -215,74 +238,40 @@ class RidesPageState extends State<RidesPage> {
   void _onFilterChanged() {
     if (!mounted) return;
     setState(() {});
-    if (_filters.generation == _appliedGeneration) return;
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 300), () {
-      _reload(reset: true);
-    });
   }
 
   Future<void> _reload({required bool reset, bool silent = false}) async {
     if (!AuthService.isLoggedIn) {
       if (!mounted) return;
-      _selection.clear();
-      _selecting = false;
-      widget.onSelectionCountChanged?.call(0);
-      setState(() {
-        _items.clear();
-        _nextCursor = null;
-        _total = 0;
-        _loading = false;
-        _error = null;
-      });
+      _syncFromCatalog();
+      return;
+    }
+    if (reset) {
+      await _catalog.refreshList();
       return;
     }
     final id = ++_requestId;
-    final generation = _filters.generation;
     final query = _filter.toQueryParameters();
-    if (!silent) {
-      setState(() {
-        _loading = reset;
-        _error = null;
-        if (reset) {
-          _items.clear();
-          _nextCursor = null;
-          _selection.clear();
-          _selecting = false;
-        }
-      });
-      if (reset) widget.onSelectionCountChanged?.call(0);
-    }
     try {
       final page = await _api.listActivities(
-        cursor: reset ? null : _nextCursor,
+        cursor: _nextCursor,
         filters: query,
       );
       if (!mounted || id != _requestId) return;
-      _appliedGeneration = generation;
-      if (reset) unawaited(_filters.refreshFacets());
       final items = (page['items'] as List? ?? [])
           .whereType<Map>()
           .map((e) => ActivityListItem.fromJson(Map<String, dynamic>.from(e)))
           .toList();
       setState(() {
-        if (reset) {
-          _items
-            ..clear()
-            ..addAll(items);
-        } else {
-          _items.addAll(items);
-        }
+        _items.addAll(items);
         _nextCursor = page['next_cursor'] as String?;
         _total = (page['total'] as num?)?.toInt() ?? _items.length;
-        _loading = false;
         _loadingMore = false;
         _error = null;
       });
     } catch (e) {
       if (!mounted || id != _requestId) return;
       setState(() {
-        _loading = false;
         _loadingMore = false;
         if (_items.isEmpty) _error = e.toString();
       });
@@ -309,11 +298,9 @@ class RidesPageState extends State<RidesPage> {
       backgroundColor: Colors.transparent,
       body: !AuthService.isLoggedIn
           ? _SignedOut(bottom: bottom)
-          : _loading && _items.isEmpty
-          ? const Center(child: CircularProgressIndicator())
           : _error != null && _items.isEmpty
           ? _Message(bottom: bottom, text: _error!)
-          : _items.isEmpty
+          : _items.isEmpty && _catalog.listFetched
           ? _Message(
               bottom: bottom,
               text: _filter.hasActiveFilters

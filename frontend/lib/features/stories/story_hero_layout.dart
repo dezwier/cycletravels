@@ -113,10 +113,8 @@ class _StoryBannerImageState extends State<StoryBannerImage> {
                       height: widget.height,
                       errorWidget: (context, url, error) =>
                           _StoryBannerPlaceholder(height: widget.height),
-                      placeholder: (context, url) => _StoryBannerPlaceholder(
-                        height: widget.height,
-                        loading: true,
-                      ),
+                      placeholder: (context, url) =>
+                          _StoryBannerPlaceholder(height: widget.height),
                     ),
             ),
             if (widget.title.isNotEmpty || widget.subtitle.isNotEmpty)
@@ -283,10 +281,9 @@ class _BannerIconButton extends StatelessWidget {
 }
 
 class _StoryBannerPlaceholder extends StatelessWidget {
-  const _StoryBannerPlaceholder({required this.height, this.loading = false});
+  const _StoryBannerPlaceholder({required this.height});
 
   final double height;
-  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -297,15 +294,11 @@ class _StoryBannerPlaceholder extends StatelessWidget {
       child: ColoredBox(
         color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
         child: Center(
-          child: loading
-              ? CircularProgressIndicator(
-                  color: Theme.of(context).colorScheme.primary,
-                )
-              : Icon(
-                  Icons.image,
-                  size: 40,
-                  color: isDark ? Colors.grey[600] : Colors.grey[500],
-                ),
+          child: Icon(
+            Icons.image,
+            size: 40,
+            color: isDark ? Colors.grey[600] : Colors.grey[500],
+          ),
         ),
       ),
     );

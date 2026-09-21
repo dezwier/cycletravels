@@ -52,6 +52,27 @@ class ActivityListItem {
     );
   }
 
+  Map<String, dynamic> toJson() {
+    return {
+      'id': ride.id,
+      'name': ride.name,
+      'provider': ride.provider,
+      'sport_type': ride.sportType,
+      'started_at': ride.startedAt?.toUtc().toIso8601String(),
+      'distance_m': ride.distanceM,
+      'duration_s': ride.durationS,
+      'elevation_m': ride.elevationM,
+      'min_lat': minLat,
+      'max_lat': maxLat,
+      'min_lng': minLng,
+      'max_lng': maxLng,
+      'story_id': ride.storyId,
+      'story_title': ride.storyTitle,
+      'route_color': routeColor,
+      'preview': preview,
+    };
+  }
+
   static List<List<double>> _asPreview(Object? raw) {
     if (raw is! List) return const [];
     final points = <List<double>>[];
