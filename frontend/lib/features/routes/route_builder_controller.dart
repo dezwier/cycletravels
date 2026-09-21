@@ -37,9 +37,14 @@ class RouteBuilderController extends ChangeNotifier {
   }
 
   final List<RouteWaypoint> waypoints = [];
+  final List<List<RouteWaypoint>> _history = [];
   List<List<double>> coordinates = const [];
+  List<double>? elevations;
+  List<ElevationSample> elevationProfile = const [];
   double? distanceM;
   double? elevationM;
+  double? elevationLossM;
+  int? durationS;
   double? surface;
   double? directness;
   double? elevation;
@@ -51,6 +56,8 @@ class RouteBuilderController extends ChangeNotifier {
 
   bool get hasStart => waypoints.isNotEmpty;
   bool get canPreview => waypoints.length >= 2;
+  bool get canUndo => _history.isNotEmpty;
+  bool get canSave => canPreview && coordinates.length >= 2 && !loading;
 
   void addTap({required double lat, required double lng}) {
     if (waypoints.length >= maxRouteWaypoints) {
@@ -58,6 +65,7 @@ class RouteBuilderController extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    _pushHistory();
     final point = RouteWaypoint(lat: lat, lng: lng);
     if (waypoints.isEmpty) {
       waypoints.add(point);
@@ -77,6 +85,7 @@ class RouteBuilderController extends ChangeNotifier {
     var dest = newIndex;
     if (dest > oldIndex) dest -= 1;
     if (dest < 0 || dest >= waypoints.length) return;
+    _pushHistory();
     final item = waypoints.removeAt(oldIndex);
     waypoints.insert(dest, item);
     notifyListeners();
@@ -85,15 +94,12 @@ class RouteBuilderController extends ChangeNotifier {
 
   void removeAt(int index) {
     if (index < 0 || index >= waypoints.length) return;
+    _pushHistory();
     waypoints.removeAt(index);
     if (!canPreview) {
       _debounce?.cancel();
       _generation++;
-      coordinates = const [];
-      distanceM = null;
-      elevationM = null;
-      loading = false;
-      error = null;
+      _resetPreviewStats();
       notifyListeners();
       return;
     }
@@ -103,8 +109,27 @@ class RouteBuilderController extends ChangeNotifier {
 
   void replaceAt(int index, {required double lat, required double lng}) {
     if (index < 0 || index >= waypoints.length) return;
+    _pushHistory();
     waypoints[index] = RouteWaypoint(lat: lat, lng: lng);
     error = null;
+    notifyListeners();
+    _schedulePreview();
+  }
+
+  void undo() {
+    if (_history.isEmpty) return;
+    final snapshot = _history.removeLast();
+    waypoints
+      ..clear()
+      ..addAll(snapshot);
+    error = null;
+    if (!canPreview) {
+      _debounce?.cancel();
+      _generation++;
+      _resetPreviewStats();
+      notifyListeners();
+      return;
+    }
     notifyListeners();
     _schedulePreview();
   }
@@ -130,13 +155,28 @@ class RouteBuilderController extends ChangeNotifier {
   void clear() {
     _debounce?.cancel();
     _generation++;
+    _history.clear();
     waypoints.clear();
+    _resetPreviewStats();
+    notifyListeners();
+  }
+
+  void _pushHistory() {
+    _history.add([
+      for (final point in waypoints) RouteWaypoint(lat: point.lat, lng: point.lng),
+    ]);
+  }
+
+  void _resetPreviewStats() {
     coordinates = const [];
+    elevations = null;
+    elevationProfile = const [];
     distanceM = null;
     elevationM = null;
+    elevationLossM = null;
+    durationS = null;
     loading = false;
     error = null;
-    notifyListeners();
   }
 
   void _schedulePreview() {
@@ -160,8 +200,12 @@ class RouteBuilderController extends ChangeNotifier {
       );
       if (gen != _generation) return;
       coordinates = result.coordinates;
+      elevations = result.elevations;
+      elevationProfile = result.elevationProfile;
       distanceM = result.distanceM;
       elevationM = result.elevationM;
+      elevationLossM = result.elevationLossM;
+      durationS = result.durationS;
       loading = false;
       notifyListeners();
     } catch (e) {

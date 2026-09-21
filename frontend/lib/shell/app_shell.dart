@@ -75,6 +75,7 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     RideMapRefresh.tick.addListener(_onRidesChanged);
     RideViewRequest.tick.addListener(_onRideViewRequest);
+    RouteViewRequest.tick.addListener(_onRouteViewRequest);
     RideSyncWatcher.instance.start();
     unawaited(RideCatalogStore.instance.hydrate());
     unawaited(StoryCatalogStore.instance.hydrate());
@@ -88,6 +89,7 @@ class _AppShellState extends State<AppShell> {
   void dispose() {
     RideMapRefresh.tick.removeListener(_onRidesChanged);
     RideViewRequest.tick.removeListener(_onRideViewRequest);
+    RouteViewRequest.tick.removeListener(_onRouteViewRequest);
     super.dispose();
   }
 
@@ -97,6 +99,13 @@ class _AppShellState extends State<AppShell> {
     final item = RideViewRequest.item;
     if (item == null) return;
     _viewRide(item);
+  }
+
+  void _onRouteViewRequest() {
+    final item = RouteViewRequest.item;
+    if (item == null) return;
+    _closeOverlays();
+    unawaited(_mapKey.currentState?.showCatalogRoute(item));
   }
 
   Future<void> _loadHudProfile() async {
@@ -353,7 +362,7 @@ class _AppShellState extends State<AppShell> {
                   ),
               ],
               MapTopChrome(
-                visible: !_anyOverlayOpen,
+                visible: !_anyOverlayOpen && !_builderActive,
                 profile: _hudProfile,
                 onOpenProfile: () => _openOnly(profile: true),
                 onOpenCommunity: () => _openOnly(community: true),

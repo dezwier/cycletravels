@@ -37,6 +37,12 @@ class RouteBuilderLayer {
     await _setGeoJson(_pointSourceId, _pointsGeoJson(controller.waypoints));
   }
 
+  Future<void> paintLine(List<List<double>> coordinates) async {
+    if (!_ready) return;
+    await _setGeoJson(_lineSourceId, _lineGeoJson(coordinates));
+    await _setGeoJson(_pointSourceId, _emptyGeoJson);
+  }
+
   Future<void> clear() async {
     await _setGeoJson(_lineSourceId, _emptyGeoJson);
     await _setGeoJson(_pointSourceId, _emptyGeoJson);

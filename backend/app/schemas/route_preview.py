@@ -37,7 +37,16 @@ class RoutePreviewRequest(BaseModel):
         return max(0.0, min(1.0, float(value)))
 
 
+class ElevationSample(BaseModel):
+    d_m: float
+    ele_m: float
+
+
 class RoutePreviewResponse(BaseModel):
     coordinates: list[list[float]] = Field(default_factory=list)
     distance_m: float = 0.0
     elevation_m: float = 0.0
+    elevation_loss_m: float = 0.0
+    duration_s: int = 0
+    elevations: Optional[list[float]] = None
+    elevation_profile: list[ElevationSample] = Field(default_factory=list)

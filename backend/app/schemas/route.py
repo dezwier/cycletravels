@@ -65,3 +65,29 @@ class RouteWithAuthor(Route):
     class Config:
         from_attributes = True
 
+
+class RouteSaveRequest(BaseModel):
+    title: str
+    coordinates: list[list[float]]
+    elevations: Optional[list[float]] = None
+    distance_m: float = 0
+    duration_s: Optional[int] = None
+    elevation_m: Optional[float] = None
+    elevation_loss_m: Optional[float] = None
+
+
+class RouteListItem(BaseModel):
+    id: UUID
+    name: Optional[str] = None
+    provider: Optional[str] = None
+    sport_type: Optional[str] = None
+    started_at: Optional[str] = None
+    distance_m: Optional[float] = None
+    duration_s: Optional[int] = None
+    elevation_m: Optional[float] = None
+    min_lat: Optional[float] = None
+    max_lat: Optional[float] = None
+    min_lng: Optional[float] = None
+    max_lng: Optional[float] = None
+    preview: Optional[list[list[float]]] = None
+

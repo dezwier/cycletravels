@@ -142,16 +142,7 @@ class _ProfilePageState extends State<ProfilePage> {
     });
 
     try {
-      final allRoutes = await _apiService.getAllRoutes();
-      final userId = AuthService.userId!;
-
-      // Filter routes by the current user's profile ID
-      final userRoutes = allRoutes.where((route) {
-        final author = route['author'] as Map<String, dynamic>?;
-        final authorId = author?['id'] as String?;
-        return authorId != null && authorId.toString() == userId;
-      }).toList();
-
+      final userRoutes = await _apiService.getAllRoutes();
       setState(() {
         _userRoutes = userRoutes;
         _isLoadingRoutes = false;

@@ -97,4 +97,41 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(controller.coordinates.first[1], 50.5);
   });
+
+  test('undo restores waypoints across add replace and delete', () async {
+    final controller = RouteBuilderController(
+      debounce: Duration.zero,
+      preview: ({required points, surface, directness, elevation}) async {
+        return RoutePreview(
+          coordinates: points,
+          distanceM: 1,
+          elevationM: 0,
+        );
+      },
+    );
+    addTearDown(controller.dispose);
+
+    controller.addTap(lat: 51.0, lng: 4.0);
+    controller.addTap(lat: 51.0, lng: 4.2);
+    await Future<void>.delayed(Duration.zero);
+    controller.replaceAt(1, lat: 51.2, lng: 4.4);
+    controller.removeAt(0);
+    expect(controller.waypoints, hasLength(1));
+    expect(controller.waypoints.first.lat, 51.2);
+
+    controller.undo();
+    expect(controller.waypoints, hasLength(2));
+    expect(controller.waypoints.first.lat, 51.0);
+    expect(controller.waypoints.last.lat, 51.2);
+
+    controller.undo();
+    expect(controller.waypoints.last.lat, 51.0);
+    expect(controller.waypoints.last.lng, 4.2);
+
+    controller.undo();
+    expect(controller.waypoints, hasLength(1));
+    controller.undo();
+    expect(controller.waypoints, isEmpty);
+    expect(controller.canUndo, isFalse);
+  });
 }

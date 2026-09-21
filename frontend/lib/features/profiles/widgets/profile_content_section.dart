@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../shared/widgets/media_card_shell.dart';
-import '../../../shared/widgets/route_card.dart';
 import '../../../shared/widgets/guide_card.dart';
+import '../../rides/ride_list_tile.dart';
 import '../../stories/story_overview_card.dart';
 import 'profile_section_wrapper.dart';
 
@@ -95,20 +95,37 @@ class ProfileRoutesSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ProfileContentSection(
+    if (isLoading && routes.isEmpty) {
+      return const ProfileSectionWrapper(title: 'Routes', child: SizedBox(height: 8));
+    }
+    if (routes.isEmpty) {
+      return ProfileSectionWrapper(
+        title: 'Routes',
+        child: Text(
+          'No routes yet',
+          style: TextStyle(
+            color: Theme.of(context).brightness == Brightness.dark
+                ? Colors.white70
+                : Colors.black54,
+          ),
+        ),
+      );
+    }
+    return ProfileSectionWrapper(
       title: 'Routes',
-      isLoading: isLoading,
-      items: routes,
-      emptyIcon: Icons.route,
-      emptyMessage: 'No routes yet',
-      itemBuilder: (context, route, index) {
-        return RouteCard(
-          route: route,
-          onDeleted: onDeleted,
-          showAuthor: false,
-          cardColor: cardColor,
-        );
-      },
+      child: Column(
+        children: [
+          for (final json in routes)
+            RideListTile(
+              item: ActivityListItem.fromJson(json),
+              showStory: false,
+              cardColor: cardColor,
+              onView: () {
+                RouteViewRequest.show(ActivityListItem.fromJson(json));
+              },
+            ),
+        ],
+      ),
     );
   }
 }

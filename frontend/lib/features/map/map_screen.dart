@@ -1,21 +1,24 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
 import '../../core/config/map_config.dart';
 import '../../core/config/mapbox_basemap_config.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/services/location_helper.dart';
+import '../../shared/services/route_builder_api_service.dart';
+import '../../shared/widgets/app_banner.dart';
 import '../../shell/map_chrome_insets.dart';
-import '../../shell/overlay_bottom_chrome.dart';
 import '../../theme/map_chrome_theme.dart';
+import '../../widgets/chrome_fab.dart';
+import '../rides/ride_list_tile.dart';
 import '../rides/rides_filter_drawer.dart';
 import '../rides/rides_filter_store.dart';
-import '../routes/route_builder_chrome.dart';
 import '../routes/route_builder_controller.dart';
 import '../routes/route_builder_layer.dart';
-import '../routes/route_builder_settings_drawer.dart';
+import '../routes/route_builder_sheet.dart';
 import '../routes/route_builder_waypoint_delete.dart';
 import '../routes/waypoint_insert.dart';
 import 'activity_info_overlay.dart';
@@ -23,7 +26,6 @@ import 'map_control_buttons.dart';
 import 'map_ride_info.dart';
 import 'map_settings_store.dart';
 import 'user_rides_layer.dart';
-import '../../shared/widgets/app_banner.dart';
 
 class MapScreen extends StatefulWidget {
   const MapScreen({
@@ -58,6 +60,7 @@ class MapScreenState extends State<MapScreen> {
   int? _selectedWaypoint;
   int? _replacingIndex;
   Offset? _deleteAnchor;
+  bool _savingRoute = false;
 
   static const _builderTapId = 'route-builder-map-tap';
   static const _builderPointTapId = 'route-builder-point-tap';
@@ -126,6 +129,7 @@ class MapScreenState extends State<MapScreen> {
 
   void _onRideSelected(MapRideInfo? ride) {
     if (_builderActive) return;
+    unawaited(_builderLayer.clear());
     if (!mounted) return;
     setState(() {
       _selectedRide = ride;
@@ -198,14 +202,93 @@ class MapScreenState extends State<MapScreen> {
     unawaited(_refreshBasemap());
   }
 
-  void saveBuilder() {
-    if (!_builderActive) return;
-    _unbindBuilderInteractions();
-    _clearWaypointSelection();
-    unawaited(_rides.setVisible(true));
-    unawaited(_rides.setSelectionEnabled(true));
-    _setBuilderActive(false);
-    unawaited(_refreshBasemap());
+  Future<void> showCatalogRoute(ActivityListItem item) async {
+    if (_builderActive) stopBuilder();
+    setState(() {
+      _selectedRide = item.ride;
+      _overlayPreview = item.preview;
+      _overlayRouteColor = item.routeColor;
+      _pendingPreview = null;
+      _pendingRouteColor = null;
+    });
+    final map = _map;
+    if (map != null) {
+      await _builderLayer.attach(map);
+      await _builderLayer.paintLine(item.preview);
+    }
+    if (!mounted) return;
+    await _fitRide(
+      item.ride.id,
+      minLat: item.minLat,
+      maxLat: item.maxLat,
+      minLng: item.minLng,
+      maxLng: item.maxLng,
+      fallback: item.preview,
+    );
+  }
+
+  Future<void> _saveBuilder() async {
+    if (!_builderActive || _savingRoute || !_builder.canSave) return;
+    if (!AuthService.isLoggedIn) {
+      AppBanner.show(context, 'Please log in to save a route');
+      return;
+    }
+    final title = await _promptRouteTitle();
+    if (title == null || title.trim().isEmpty || !mounted) return;
+    setState(() => _savingRoute = true);
+    try {
+      final saved = await RouteBuilderApiService().save(
+        title: title.trim(),
+        coordinates: _builder.coordinates,
+        elevations: _builder.elevations,
+        distanceM: _builder.distanceM ?? 0,
+        durationS: _builder.durationS,
+        elevationM: _builder.elevationM,
+        elevationLossM: _builder.elevationLossM,
+      );
+      if (!mounted) return;
+      final item = ActivityListItem.fromJson(saved);
+      stopBuilder();
+      await showCatalogRoute(item);
+      if (!mounted) return;
+      AppBanner.show(context, 'Route saved');
+    } catch (error) {
+      if (!mounted) return;
+      AppBanner.show(context, error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _savingRoute = false);
+    }
+  }
+
+  Future<String?> _promptRouteTitle() {
+    final draft = TextEditingController(
+      text: 'Route, ${DateFormat('d MMM').format(DateTime.now())}',
+    );
+    return showDialog<String>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Save route'),
+          content: TextField(
+            controller: draft,
+            autofocus: true,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(labelText: 'Name'),
+            onSubmitted: (value) => Navigator.of(context).pop(value),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(draft.text),
+              child: const Text('Save'),
+            ),
+          ],
+        );
+      },
+    ).whenComplete(draft.dispose);
   }
 
   Future<void> _enableBuilderOnMap() async {
@@ -399,6 +482,7 @@ class MapScreenState extends State<MapScreen> {
     double? maxLat,
     double? minLng,
     double? maxLng,
+    List<List<double>>? fallback,
   }) async {
     final map = _map;
     if (map == null) return;
@@ -408,6 +492,7 @@ class MapScreenState extends State<MapScreen> {
       maxLat: maxLat,
       minLng: minLng,
       maxLng: maxLng,
+      fallback: fallback,
     );
     if (points.isEmpty) return;
     try {
@@ -434,6 +519,7 @@ class MapScreenState extends State<MapScreen> {
     double? maxLat,
     double? minLng,
     double? maxLng,
+    List<List<double>>? fallback,
   }) {
     if (minLat != null && maxLat != null && minLng != null && maxLng != null) {
       var south = minLat;
@@ -453,8 +539,8 @@ class MapScreenState extends State<MapScreen> {
         Point(coordinates: Position(east, north)),
       ];
     }
-    final coords = _rides.lineCoordinates(id);
-    if (coords == null) return const [];
+    final coords = _rides.lineCoordinates(id) ?? fallback;
+    if (coords == null || coords.length < 2) return const [];
     return [
       for (final pair in coords) Point(coordinates: Position(pair[0], pair[1])),
     ];
@@ -590,9 +676,10 @@ class MapScreenState extends State<MapScreen> {
       final currentZoom = MapConfig.clampZoom(
         (await map.getCameraState()).zoom,
       );
-      final zoom = currentZoom < MapConfig.locationZoom
-          ? MapConfig.locationZoom
-          : currentZoom;
+      final floor = _builderActive
+          ? MapConfig.builderLocationZoom
+          : MapConfig.locationZoom;
+      final zoom = currentZoom < floor ? floor : currentZoom;
       await map.flyTo(
         CameraOptions(
           center: Point(coordinates: Position(fix.longitude, fix.latitude)),
@@ -611,12 +698,6 @@ class MapScreenState extends State<MapScreen> {
     } finally {
       if (mounted) setState(() => _centeringLocation = false);
     }
-  }
-
-  void _openSettings() {
-    unawaited(
-      RouteBuilderSettingsDrawer.show(context, controller: _builder),
-    );
   }
 
   @override
@@ -680,26 +761,65 @@ class MapScreenState extends State<MapScreen> {
             ),
           ),
         if (_builderActive && widget.showControls)
-          RouteBuilderChrome(
-            onSettings: _openSettings,
-            onSave: saveBuilder,
-            onClose: stopBuilder,
+          RouteBuilderSheet(controller: _builder),
+        if (_builderActive && widget.showControls)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: SizedBox(
+                  height: MapChromeInsets.topRowHeight,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: ChromeFab(
+                      tooltip: 'Close',
+                      heroTag: 'builder_dismiss',
+                      onPressed: stopBuilder,
+                      child: const Icon(Icons.close_rounded),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         if (widget.showControls)
           ListenableBuilder(
-            listenable: _filters,
+            listenable: Listenable.merge([_filters, _builder]),
             builder: (context, _) {
               return MapControlButtons(
                 onCenterLocation: _centerOnLocation,
                 locationBusy: _centeringLocation,
                 filterActive: _filters.filter.hasActiveFilters,
                 bottom: _builderActive
-                    ? OverlayBottomChrome.height(context) +
-                          MapChromeInsets.fabChromeGap
+                    ? RouteBuilderSheet.peekHeight(context) + 8
                     : null,
                 onFilter: _builderActive
                     ? null
                     : () => RidesFilterDrawer.show(context),
+                actions: [
+                  if (_builderActive) ...[
+                    ChromeFab(
+                      heroTag: 'builder_undo',
+                      tooltip: 'Undo',
+                      tone: ChromeFabTone.warm,
+                      onPressed: _builder.canUndo ? _builder.undo : null,
+                      child: const Icon(Icons.undo_rounded),
+                    ),
+                    ChromeFab(
+                      heroTag: 'builder_save',
+                      tooltip: 'Save',
+                      tone: ChromeFabTone.warm,
+                      onPressed: _builder.canSave && !_savingRoute
+                          ? () => unawaited(_saveBuilder())
+                          : null,
+                      child: const Icon(Icons.check_rounded),
+                    ),
+                  ],
+                ],
               );
             },
           ),

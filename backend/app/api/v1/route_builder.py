@@ -29,4 +29,8 @@ def preview_route_endpoint(body: RoutePreviewRequest) -> RoutePreviewResponse:
         coordinates=preview.coordinates,
         distance_m=preview.distance_m,
         elevation_m=preview.elevation_m,
+        elevation_loss_m=preview.elevation_loss_m,
+        duration_s=preview.duration_s,
+        elevations=preview.elevations,
+        elevation_profile=preview.elevation_profile,
     )
