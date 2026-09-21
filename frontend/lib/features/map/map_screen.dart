@@ -291,6 +291,30 @@ class MapScreenState extends State<MapScreen> {
     ).whenComplete(draft.dispose);
   }
 
+  Future<void> _resetBuilder() async {
+    if (!_builder.hasStart) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Reset route?'),
+          content: const Text('This removes every waypoint from the map.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Reset'),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed == true && mounted) _builder.clear();
+  }
+
   Future<void> _enableBuilderOnMap() async {
     final map = _map;
     if (map == null) return;
@@ -809,6 +833,14 @@ class MapScreenState extends State<MapScreen> {
                       onPressed: _builder.canUndo ? _builder.undo : null,
                       child: const Icon(Icons.undo_rounded),
                     ),
+                    if (_builder.hasStart)
+                      ChromeFab(
+                        heroTag: 'builder_reset',
+                        tooltip: 'Reset',
+                        tone: ChromeFabTone.warm,
+                        onPressed: () => unawaited(_resetBuilder()),
+                        child: const Icon(Icons.restart_alt_rounded),
+                      ),
                     ChromeFab(
                       heroTag: 'builder_save',
                       tooltip: 'Save',

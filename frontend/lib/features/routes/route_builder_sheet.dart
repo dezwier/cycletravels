@@ -13,8 +13,8 @@ class RouteBuilderSheet extends StatelessWidget {
 
   final RouteBuilderController controller;
 
-  static const double peekFraction = 0.28;
-  static const double maxFraction = 0.58;
+  static const double peekFraction = 0.25;
+  static const double maxFraction = 0.80;
 
   static double peekHeight(BuildContext context) =>
       MediaQuery.sizeOf(context).height * peekFraction;
@@ -263,14 +263,6 @@ class _SettingsTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
-        if (controller.waypoints.isNotEmpty)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: controller.clear,
-              child: const Text('Clear'),
-            ),
-          ),
         _PreferenceRow(
           label: 'Surface',
           leftLabel: 'Paved',

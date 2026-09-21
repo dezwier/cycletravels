@@ -45,6 +45,31 @@ void main() {
         ),
       ),
     );
-    expect(tester.getSize(find.byType(ElevationProfileChart)).height, 88);
+    expect(tester.getSize(find.byType(ElevationProfileChart)).height, 148);
+    expect(find.text('Tap the profile'), findsOneWidget);
+    expect(find.text('10 m'), findsOneWidget);
+    expect(find.text('40 m'), findsOneWidget);
+    expect(find.text('0 m'), findsOneWidget);
+    expect(find.text('1.0 km'), findsOneWidget);
+  });
+
+  testWidgets('tapping the elevation chart shows height and distance', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ElevationProfileChart(
+            samples: [
+              ElevationSample(distanceM: 0, elevationM: 10),
+              ElevationSample(distanceM: 1000, elevationM: 40),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('elevation-profile-plot')));
+    await tester.pump();
+    expect(find.text('Tap the profile'), findsNothing);
+    expect(find.textContaining(' · '), findsOneWidget);
   });
 }

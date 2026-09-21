@@ -82,6 +82,50 @@ def _ensure_story_sort_order():
     logger.info("Added stories.sort_order")
 
 
+def _ensure_route_gpx_fields():
+    inspector = inspect(engine)
+    if "routes" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("routes")}
+    statements: list[str] = []
+    if "gpx_storage_key" not in columns:
+        statements.append("ALTER TABLE routes ADD COLUMN gpx_storage_key VARCHAR(500)")
+    if "geometry_simplified" not in columns:
+        if engine.dialect.name == "postgresql":
+            statements.append("ALTER TABLE routes ADD COLUMN geometry_simplified JSONB")
+        else:
+            statements.append("ALTER TABLE routes ADD COLUMN geometry_simplified TEXT")
+    if "distance_m" not in columns:
+        statements.append("ALTER TABLE routes ADD COLUMN distance_m FLOAT")
+    if "duration_s" not in columns:
+        statements.append("ALTER TABLE routes ADD COLUMN duration_s INTEGER")
+    if "elevation_gain_m" not in columns:
+        statements.append("ALTER TABLE routes ADD COLUMN elevation_gain_m FLOAT")
+    if "elevation_loss_m" not in columns:
+        statements.append("ALTER TABLE routes ADD COLUMN elevation_loss_m FLOAT")
+    if "min_lat" not in columns:
+        statements.append("ALTER TABLE routes ADD COLUMN min_lat FLOAT")
+    if "max_lat" not in columns:
+        statements.append("ALTER TABLE routes ADD COLUMN max_lat FLOAT")
+    if "min_lng" not in columns:
+        statements.append("ALTER TABLE routes ADD COLUMN min_lng FLOAT")
+    if "max_lng" not in columns:
+        statements.append("ALTER TABLE routes ADD COLUMN max_lng FLOAT")
+    if not statements:
+        return
+    with engine.begin() as connection:
+        for statement in statements:
+            connection.execute(text(statement))
+        if engine.dialect.name == "postgresql" and "gpx_storage_key" not in columns:
+            connection.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_routes_gpx_storage_key "
+                    "ON routes (gpx_storage_key)"
+                )
+            )
+    logger.info("Added routes GPX storage columns")
+
+
 def init_db():
     """Create all database tables if they don't exist"""
     try:
@@ -90,6 +134,7 @@ def init_db():
         _ensure_activity_country_code()
         _ensure_story_activity_link()
         _ensure_story_sort_order()
+        _ensure_route_gpx_fields()
         logger.info("Database tables created successfully!")
     except Exception as e:
         logger.error(f"Error creating database tables: {e}")
