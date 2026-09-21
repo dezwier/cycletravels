@@ -55,6 +55,8 @@ class StoryRouteMapState extends State<StoryRouteMap> {
   double _gestureHeight = 0;
   bool _cameraBusy = false;
   CameraOptions? _pendingCamera;
+  Offset? _tapOrigin;
+  int? _tapPointer;
 
   @override
   void initState() {
@@ -180,9 +182,10 @@ class StoryRouteMapState extends State<StoryRouteMap> {
             height: height,
             width: double.infinity,
             child: Listener(
-              onPointerDown: (_) => _handlePointerChange(1),
-              onPointerUp: (_) => _handlePointerChange(-1),
-              onPointerCancel: (_) => _handlePointerChange(-1),
+              onPointerDown: _onPointerDown,
+              onPointerMove: _onPointerMove,
+              onPointerUp: _onPointerUp,
+              onPointerCancel: _onPointerCancel,
               child: mapChild,
             ),
           ),
@@ -208,6 +211,84 @@ class StoryRouteMapState extends State<StoryRouteMap> {
   void _handlePointerChange(int delta) {
     _pointers = (_pointers + delta).clamp(0, 8).toInt();
     widget.onInteracting?.call(_pointers >= 2);
+  }
+
+  void _onPointerDown(PointerDownEvent event) {
+    _handlePointerChange(1);
+    if (_pointers == 1) {
+      _tapOrigin = event.localPosition;
+      _tapPointer = event.pointer;
+    } else {
+      _tapOrigin = null;
+      _tapPointer = null;
+    }
+  }
+
+  void _onPointerMove(PointerMoveEvent event) {
+    final origin = _tapOrigin;
+    if (origin == null) return;
+    if (!StoryMapTap.isTap(start: origin, end: event.localPosition)) {
+      _tapOrigin = null;
+    }
+  }
+
+  void _onPointerUp(PointerUpEvent event) {
+    final origin = _tapOrigin;
+    final wasTap =
+        origin != null &&
+        event.pointer == _tapPointer &&
+        _pointers == 1 &&
+        _selectedId != null &&
+        StoryMapTap.isTap(start: origin, end: event.localPosition);
+    _handlePointerChange(-1);
+    _tapOrigin = null;
+    _tapPointer = null;
+    if (wasTap) {
+      unawaited(_clearSelectionIfElsewhere(event.localPosition));
+    }
+  }
+
+  void _onPointerCancel(PointerCancelEvent event) {
+    _tapOrigin = null;
+    _tapPointer = null;
+    _handlePointerChange(-1);
+  }
+
+  Future<void> _clearSelectionIfElsewhere(Offset local) async {
+    if (_selectedId == null) return;
+    final map = _map;
+    if (map != null) {
+      try {
+        const radius = StoryMapTap.hitRadius;
+        final hits = await map.queryRenderedFeatures(
+          RenderedQueryGeometry.fromScreenBox(
+            ScreenBox(
+              min: ScreenCoordinate(x: local.dx - radius, y: local.dy - radius),
+              max: ScreenCoordinate(x: local.dx + radius, y: local.dy + radius),
+            ),
+          ),
+          RenderedQueryOptions(
+            layerIds: [_layerId, _selectedLayerId],
+            filter: null,
+          ),
+        );
+        for (final hit in hits) {
+          final id = StoryMapTap.rideIdFromFeature(
+            hit?.queriedFeature.feature,
+          );
+          if (id == _selectedId) return;
+        }
+      } catch (_) {}
+    }
+    await clearSelection();
+  }
+
+  Future<void> clearSelection() async {
+    if (_selectedId == null && _pendingFocus == null) return;
+    _selectedId = null;
+    _pendingFocus = null;
+    await _applySelectionStyle();
+    await _fit(animate: true);
   }
 
   void _onTwoFingerStart(Offset focal) {
@@ -468,10 +549,10 @@ class StoryRouteMapState extends State<StoryRouteMap> {
     id ?? '',
   ];
 
-  Future<void> _fit() async {
+  Future<void> _fit({bool animate = false}) async {
     final map = _map;
     if (map == null || _cache.isEmpty) return;
-    await _setCameraTo(_routePoints(), animate: false);
+    await _setCameraTo(_routePoints(), animate: animate);
   }
 
   Future<void> _fitRide(_PendingRideFocus ride, {required bool animate}) async {
@@ -631,6 +712,29 @@ class StoryRideFocus {
     }
     if (line != null && line.isNotEmpty) return line;
     return preview;
+  }
+}
+
+/// Single-finger tap vs drawer scroll, and ride ids from Mapbox query hits.
+@visibleForTesting
+class StoryMapTap {
+  StoryMapTap._();
+
+  static const slop = 18.0;
+  static const hitRadius = 24.0;
+
+  static bool isTap({required Offset start, required Offset end}) =>
+      (end - start).distance <= slop;
+
+  static String? rideIdFromFeature(Map? feature) {
+    if (feature == null) return null;
+    final id = feature['id'];
+    if (id != null && '$id'.isNotEmpty && '$id' != 'null') return '$id';
+    final props = feature['properties'];
+    if (props is Map && props['id'] != null && '${props['id']}' != 'null') {
+      return '${props['id']}';
+    }
+    return null;
   }
 }
 

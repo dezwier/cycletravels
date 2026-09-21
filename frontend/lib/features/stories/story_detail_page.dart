@@ -154,6 +154,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
         } else {
           _rides.addAll(items);
         }
+        _rides.sort(ActivityListItem.compareOldestFirst);
         _ridesCursor = page['next_cursor'] as String?;
         _ridesTotal = (page['total'] as num?)?.toInt() ?? _rides.length;
         _ridesLoading = false;
