@@ -149,4 +149,29 @@ void main() {
     );
     await tester.pump();
   });
+
+  testWidgets('overview stats sit on one badge row', (tester) async {
+    final controller = controllerWithPoints();
+    addTearDown(controller.dispose);
+    await tester.pump(const Duration(milliseconds: 1));
+
+    await pumpSheet(tester, controller);
+    await tester.pumpAndSettle();
+
+    expect(find.text('3.2 km'), findsOneWidget);
+    expect(find.text('15m'), findsOneWidget);
+    expect(find.text('40 m'), findsOneWidget);
+    expect(find.text('12 m'), findsOneWidget);
+
+    final distance = tester.getCenter(find.text('3.2 km'));
+    final time = tester.getCenter(find.text('15m'));
+    final gain = tester.getCenter(find.text('40 m'));
+    final loss = tester.getCenter(find.text('12 m'));
+    expect(time.dy, closeTo(distance.dy, 1));
+    expect(gain.dy, closeTo(distance.dy, 1));
+    expect(loss.dy, closeTo(distance.dy, 1));
+    expect(time.dx, greaterThan(distance.dx));
+    expect(gain.dx, greaterThan(time.dx));
+    expect(loss.dx, greaterThan(gain.dx));
+  });
 }

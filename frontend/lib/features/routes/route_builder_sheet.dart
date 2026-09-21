@@ -121,10 +121,10 @@ class _StatsGrid extends StatelessWidget {
     }
     if (controller.loading) {
       return const SizedBox(
-        height: 64,
+        height: _StatBadge.rowHeight,
         width: double.infinity,
         child: PulsePlaceholder.image(
-          borderRadius: BorderRadius.all(Radius.circular(8)),
+          borderRadius: BorderRadius.all(Radius.circular(12)),
         ),
       );
     }
@@ -155,53 +155,95 @@ class _StatsGrid extends StatelessWidget {
       elevationM: controller.elevationM,
     );
     final loss = controller.elevationLossM;
-    return Wrap(
-      spacing: 16,
-      runSpacing: 10,
-      children: [
-        _StatChip(label: 'Distance', value: ride.distanceLabel ?? '—'),
-        _StatChip(label: 'Est. time', value: ride.durationLabel ?? '—'),
-        _StatChip(label: 'Elev. gain', value: ride.elevationLabel ?? '—'),
-        _StatChip(
-          label: 'Elev. loss',
-          value: loss != null && loss > 0 ? '${loss.round()} m' : '—',
-        ),
-      ],
+    return SizedBox(
+      height: _StatBadge.rowHeight,
+      child: Row(
+        children: [
+          _StatBadge(
+            icon: Icons.straighten_rounded,
+            label: 'Distance',
+            value: ride.distanceLabel ?? '—',
+          ),
+          const SizedBox(width: 6),
+          _StatBadge(
+            icon: Icons.schedule_rounded,
+            label: 'Time',
+            value: ride.durationLabel ?? '—',
+          ),
+          const SizedBox(width: 6),
+          _StatBadge(
+            icon: Icons.trending_up_rounded,
+            label: 'Gain',
+            value: ride.elevationLabel ?? '—',
+          ),
+          const SizedBox(width: 6),
+          _StatBadge(
+            icon: Icons.trending_down_rounded,
+            label: 'Loss',
+            value: loss != null && loss > 0 ? '${loss.round()} m' : '—',
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _StatChip extends StatelessWidget {
-  const _StatChip({required this.label, required this.value});
+class _StatBadge extends StatelessWidget {
+  const _StatBadge({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
 
+  static const double rowHeight = 56;
+
+  final IconData icon;
   final String label;
   final String value;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 140,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: MapChromeTheme.brownText.withValues(alpha: 0.65),
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
+    return Expanded(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: MapChromeTheme.leather.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: MapChromeTheme.parchmentEdge),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 14, color: MapChromeTheme.leather),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    color: MapChromeTheme.leather,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    height: 1.1,
+                  ),
+                ),
+              ),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: MapChromeTheme.brownText.withValues(alpha: 0.65),
+                  fontSize: 9,
+                  fontWeight: FontWeight.w600,
+                  height: 1.2,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: const TextStyle(
-              color: MapChromeTheme.leather,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
