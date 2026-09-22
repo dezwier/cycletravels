@@ -1044,14 +1044,18 @@ class MapScreenState extends State<MapScreen> {
               _builderSheetHeight,
             ]),
             builder: (context, _) {
-              final sheetHeight = _builderSheetHeight.value > 0
+              final sheetHeight = !_builder.canPreview
+                  ? 0.0
+                  : _builderSheetHeight.value > 0
                   ? _builderSheetHeight.value
-                  : RouteBuilderSheet.minHeight(context);
+                  : RouteBuilderSheet.peekHeight(context);
               return MapControlButtons(
                 onCenterLocation: _centerOnLocation,
                 locationBusy: _centeringLocation,
                 filterActive: _filters.filter.hasActiveFilters,
-                bottom: _builderActive ? sheetHeight + 8 : null,
+                bottom: _builderActive && sheetHeight > 0
+                    ? sheetHeight + 8
+                    : null,
                 onFilter: _builderActive
                     ? null
                     : () => RidesFilterDrawer.show(context),

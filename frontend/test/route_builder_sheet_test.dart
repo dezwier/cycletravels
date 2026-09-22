@@ -150,8 +150,12 @@ void main() {
 
     await pumpSheet(tester, controller);
     await tester.pumpAndSettle();
+    expect(find.byType(PulsePlaceholder), findsNothing);
 
     controller.addTap(lat: 51.0, lng: 4.0);
+    await tester.pump();
+    expect(find.byType(PulsePlaceholder), findsNothing);
+
     controller.addTap(lat: 51.1, lng: 4.2);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -225,7 +229,7 @@ void main() {
     );
   });
 
-  testWidgets('starts compact and opens to stats plus elevation after a route', (
+  testWidgets('starts hidden and opens to stats plus elevation after a route', (
     tester,
   ) async {
     final controller = RouteBuilderController(
@@ -247,19 +251,23 @@ void main() {
     await pumpSheet(tester, controller);
     await tester.pumpAndSettle();
 
-    const media = MediaQueryData(size: Size(400, 900));
-    final minH = RouteBuilderSheet.minFractionFor(media) * 900;
-    final peekH = RouteBuilderSheet.peekFractionFor(media) * 900;
-    expect(sheetSize(tester).height, closeTo(minH, 2));
-    expect(sheetSize(tester).height, lessThan(80));
+    expect(
+      find.byKey(const ValueKey('route-builder-sheet-panel')),
+      findsNothing,
+    );
 
     controller.addTap(lat: 51.0, lng: 4.0);
     await tester.pump();
-    expect(sheetSize(tester).height, closeTo(minH, 2));
+    expect(
+      find.byKey(const ValueKey('route-builder-sheet-panel')),
+      findsNothing,
+    );
 
     controller.addTap(lat: 51.1, lng: 4.2);
     await tester.pump();
     await tester.pumpAndSettle();
+    const media = MediaQueryData(size: Size(400, 900));
+    final peekH = RouteBuilderSheet.peekFractionFor(media) * 900;
     expect(sheetSize(tester).height, closeTo(peekH, 8));
     expect(find.byType(TrackStatsGrid), findsOneWidget);
     expect(find.text('Elevation profile'), findsOneWidget);
@@ -275,8 +283,7 @@ void main() {
     await tester.pumpAndSettle();
 
     const media = MediaQueryData(size: Size(400, 900));
-    final minH =
-        RouteBuilderSheet.minFractionFor(media, withStats: true) * 900;
+    final minH = RouteBuilderSheet.minFractionFor(media) * 900;
     await tester.drag(
       find.byKey(const ValueKey('route-builder-sheet-handle')),
       const Offset(0, 400),
@@ -292,6 +299,34 @@ void main() {
     );
     expect(stats.top, greaterThanOrEqualTo(panel.top));
     expect(stats.bottom, lessThanOrEqualTo(panel.bottom + 1));
+    expect(panel.bottom - stats.bottom, greaterThanOrEqualTo(8));
+  });
+
+  testWidgets('min drawer keeps stats above the home indicator', (
+    tester,
+  ) async {
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+
+    final controller = controllerWithPoints();
+    addTearDown(controller.dispose);
+    await tester.pump(const Duration(milliseconds: 1));
+    await pumpSheet(tester, controller);
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byKey(const ValueKey('route-builder-sheet-handle')),
+      const Offset(0, 500),
+    );
+    await tester.pumpAndSettle();
+
+    final stats = tester.getRect(find.byType(TrackStatsGrid));
+    final panel = tester.getRect(
+      find.byKey(const ValueKey('route-builder-sheet-panel')),
+    );
+    expect(stats.bottom, lessThanOrEqualTo(panel.bottom - 34 + 1));
+    expect(find.byType(RideStatMetricCard), findsNWidgets(3));
   });
 
   testWidgets('elevation drag reports a cursor distance', (tester) async {
@@ -344,18 +379,21 @@ void main() {
     expect(sheetSize(tester).height, greaterThan(before + 40));
   });
 
-  test('sheet min is header only, peek shows stats and profile, max is 90%', () {
+  test('sheet min shows full stats, peek adds profile, max is 90%', () {
     const media = MediaQueryData(size: Size(400, 900));
+    const inset = MediaQueryData(
+      size: Size(400, 900),
+      viewPadding: EdgeInsets.only(bottom: 34),
+      padding: EdgeInsets.only(bottom: 34),
+    );
     final min = RouteBuilderSheet.minFractionFor(media);
-    final statsMin = RouteBuilderSheet.minFractionFor(media, withStats: true);
     final peek = RouteBuilderSheet.peekFractionFor(media);
-    expect(min, lessThan(statsMin));
-    expect(statsMin, lessThan(peek));
+    final insetMin = RouteBuilderSheet.minFractionFor(inset);
+    expect(min, lessThan(peek));
+    expect(insetMin, greaterThan(min));
     expect(RouteBuilderSheet.maxFraction, 0.90);
     expect(peek, lessThan(0.90));
-    expect(min * 900, closeTo(20, 1));
-    expect(min * 900, lessThan(80));
-    expect(statsMin * 900, greaterThan(100));
+    expect(min * 900, greaterThan(120));
     expect(peek * 900, greaterThan(300));
     expect(
       RouteBuilderSheet.fitBottomInsetFor(media),

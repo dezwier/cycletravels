@@ -83,6 +83,7 @@ class RouteBuilderController extends ChangeNotifier {
   bool get canPreview => waypoints.length >= 2;
   bool get canUndo => _history.isNotEmpty;
   bool get canSave => canPreview && coordinates.length >= 2 && !loading;
+  bool get hasPreviewData => coordinates.length >= 2;
 
   void addTap({required double lat, required double lng}) {
     if (waypoints.length >= maxRouteWaypoints) {
@@ -95,16 +96,16 @@ class RouteBuilderController extends ChangeNotifier {
     if (waypoints.isEmpty) {
       waypoints.add(point);
       error = null;
-      notifyListeners();
       _lookupAddress(point);
+      notifyListeners();
       return;
     }
     final index = cheapestInsertIndex(waypoints, point);
     waypoints.insert(index, point);
     error = null;
-    notifyListeners();
     _lookupAddress(point);
-    _schedulePreview();
+    _armPreview();
+    notifyListeners();
   }
 
   void reorder(int oldIndex, int newIndex) {
@@ -115,8 +116,8 @@ class RouteBuilderController extends ChangeNotifier {
     _pushHistory();
     final item = waypoints.removeAt(oldIndex);
     waypoints.insert(dest, item);
+    _armPreview();
     notifyListeners();
-    _schedulePreview();
   }
 
   void removeAt(int index) {
@@ -130,8 +131,8 @@ class RouteBuilderController extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    _armPreview();
     notifyListeners();
-    _schedulePreview();
   }
 
   void replaceAt(int index, {required double lat, required double lng}) {
@@ -144,9 +145,9 @@ class RouteBuilderController extends ChangeNotifier {
     );
     waypoints[index] = point;
     error = null;
-    notifyListeners();
     _lookupAddress(point);
-    _schedulePreview();
+    _armPreview();
+    notifyListeners();
   }
 
   void undo() {
@@ -163,26 +164,26 @@ class RouteBuilderController extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    _armPreview();
     notifyListeners();
-    _schedulePreview();
   }
 
   void setSurface(double? value) {
     surface = value;
+    _armPreview();
     notifyListeners();
-    _schedulePreview();
   }
 
   void setDirectness(double? value) {
     directness = value;
+    _armPreview();
     notifyListeners();
-    _schedulePreview();
   }
 
   void setElevation(double? value) {
     elevation = value;
+    _armPreview();
     notifyListeners();
-    _schedulePreview();
   }
 
   void clear() {
@@ -215,8 +216,8 @@ class RouteBuilderController extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    _armPreview();
     notifyListeners();
-    _schedulePreview();
   }
 
   void _pushHistory() {
@@ -244,18 +245,25 @@ class RouteBuilderController extends ChangeNotifier {
     error = null;
   }
 
-  void _schedulePreview() {
+  void _armPreview() {
     if (!canPreview) return;
     _debounce?.cancel();
+    if (!hasPreviewData) {
+      loading = true;
+      error = null;
+    }
     _debounce = Timer(debounce, _previewNow);
   }
 
   Future<void> _previewNow() async {
     if (!canPreview) return;
     final gen = ++_generation;
-    loading = true;
-    error = null;
-    notifyListeners();
+    final showLoading = !hasPreviewData;
+    if (showLoading && !loading) {
+      loading = true;
+      error = null;
+      notifyListeners();
+    }
     try {
       final result = await _preview(
         points: [for (final point in waypoints) point.lngLat],
