@@ -1,10 +1,13 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../shared/services/route_builder_api_service.dart';
 import '../../shared/widgets/detail_screen_style.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
+import '../map/two_finger_map.dart';
+import 'route_along.dart';
 import 'waypoint_insert.dart';
 
 class ElevationProfileChart extends StatefulWidget {
@@ -19,6 +22,7 @@ class ElevationProfileChart extends StatefulWidget {
     this.lineColor,
     this.cursorDistanceM,
     this.onCursor,
+    this.onInteracting,
     this.emptyLabel = 'Elevation profile appears after a route is drawn',
   });
 
@@ -36,6 +40,7 @@ class ElevationProfileChart extends StatefulWidget {
   final Color? lineColor;
   final double? cursorDistanceM;
   final ValueChanged<double>? onCursor;
+  final ValueChanged<bool>? onInteracting;
   final String emptyLabel;
 
   @override
@@ -118,39 +123,66 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              return Listener(
+              final plot = Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  CustomPaint(
+                    key: _plotKey,
+                    painter: _ElevationPainter(
+                      samples: samples,
+                      extents: extents,
+                      cursor: selected,
+                      waypoints: widget.waypoints,
+                      style: style,
+                      lineColor: widget.lineColor ?? style.accent,
+                    ),
+                    child: const SizedBox.expand(),
+                  ),
+                  if (selected != null && !widget.showTitle)
+                    _cursorReadout(
+                      selected,
+                      extents,
+                      Size(constraints.maxWidth, constraints.maxHeight),
+                      style,
+                    ),
+                ],
+              );
+              return RawGestureDetector(
                 key: const ValueKey('elevation-profile-plot'),
                 behavior: HitTestBehavior.opaque,
-                onPointerDown: (event) =>
-                    _setFromGlobal(event.position, extents),
-                onPointerMove: (event) =>
-                    _setFromGlobal(event.position, extents),
-                onPointerUp: (_) => _clearCursorIfExternalTitle(),
-                onPointerCancel: (_) => _clearCursorIfExternalTitle(),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    CustomPaint(
-                      key: _plotKey,
-                      painter: _ElevationPainter(
-                        samples: samples,
-                        extents: extents,
-                        cursor: selected,
-                        waypoints: widget.waypoints,
-                        style: style,
-                        lineColor: widget.lineColor ?? style.accent,
-                      ),
-                      child: const SizedBox.expand(),
-                    ),
-                    if (selected != null && !widget.showTitle)
-                      _cursorReadout(
-                        selected,
-                        extents,
-                        Size(constraints.maxWidth, constraints.maxHeight),
-                        style,
-                      ),
-                  ],
-                ),
+                gestures: {
+                  HorizontalDragGestureRecognizer:
+                      GestureRecognizerFactoryWithHandlers<
+                        HorizontalDragGestureRecognizer
+                      >(() => HorizontalDragGestureRecognizer(), (instance) {
+                        instance.onDown = (details) {
+                          _setFromGlobal(details.globalPosition, extents);
+                        };
+                        instance.onStart = (details) {
+                          widget.onInteracting?.call(true);
+                          _setFromGlobal(details.globalPosition, extents);
+                        };
+                        instance.onUpdate = (details) {
+                          _setFromGlobal(details.globalPosition, extents);
+                        };
+                        instance.onEnd = (_) {
+                          widget.onInteracting?.call(false);
+                          _clearCursorIfExternalTitle();
+                        };
+                        instance.onCancel = () {
+                          widget.onInteracting?.call(false);
+                          _clearCursorIfExternalTitle();
+                        };
+                      }),
+                  TapGestureRecognizer:
+                      GestureRecognizerFactoryWithHandlers<
+                        TapGestureRecognizer
+                      >(() => TapGestureRecognizer(), (instance) {
+                        instance.onTapDown = (details) =>
+                            _setFromGlobal(details.globalPosition, extents);
+                      }),
+                },
+                child: plot,
               );
             },
           ),
@@ -173,8 +205,8 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
   ) {
     const left = ElevationProfileChart.leftAxis;
     const bottom = ElevationProfileChart.bottomAxis;
-    const labelWidth = 112.0;
-    const labelHeight = 22.0;
+    const labelWidth = RouteCursorReadout.width;
+    const labelHeight = RouteCursorReadout.height;
     final plotW = (size.width - left).clamp(1.0, size.width);
     final plotH = (size.height - bottom).clamp(1.0, size.height);
     final dx =
@@ -194,31 +226,11 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
     return Positioned(
       left: leftPos,
       top: topPos,
-      child: IgnorePointer(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: style.markerFill.withValues(alpha: 0.94),
-            borderRadius: BorderRadius.circular(6),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.12),
-                blurRadius: 4,
-                offset: const Offset(0, 1),
-              ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            child: Text(
-              '${formatDistanceM(selected.distanceM)}  ·  ${formatElevationM(selected.elevationM)}',
-              style: TextStyle(
-                color: style.title,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
+      child: RouteCursorReadout(
+        distanceM: selected.distanceM,
+        elevationM: selected.elevationM,
+        foreground: style.title,
+        background: style.markerFill.withValues(alpha: 0.94),
       ),
     );
   }
@@ -433,6 +445,118 @@ String formatDistanceTick(double meters, double spanM) {
     return '${km.toStringAsFixed(1)} km';
   }
   return '${meters.round()} m';
+}
+
+/// Live km · elevation chip used on the elevation plot and the map cursor.
+class RouteCursorReadout extends StatelessWidget {
+  const RouteCursorReadout({
+    super.key,
+    required this.distanceM,
+    this.elevationM,
+    this.foreground,
+    this.background,
+  });
+
+  static const width = 112.0;
+  static const height = 22.0;
+
+  final double distanceM;
+  final double? elevationM;
+  final Color? foreground;
+  final Color? background;
+
+  String get label {
+    final elev = elevationM;
+    if (elev == null) return formatDistanceM(distanceM);
+    return '${formatDistanceM(distanceM)}  ·  ${formatElevationM(elev)}';
+  }
+
+  static List<Widget> onMap({
+    required RouteCursor? cursor,
+    required double? centerLng,
+    required double? centerLat,
+    required double? zoom,
+    required double width,
+    required double height,
+    double padLeft = 0,
+    double padTop = 0,
+    double padRight = 0,
+    double padBottom = 0,
+  }) {
+    if (cursor == null ||
+        centerLng == null ||
+        centerLat == null ||
+        zoom == null) {
+      return const [];
+    }
+    final screen = StoryMapTwoFingerCamera.lngLatToScreen(
+      lng: cursor.lng,
+      lat: cursor.lat,
+      centerLng: centerLng,
+      centerLat: centerLat,
+      zoom: zoom,
+      width: width,
+      height: height,
+      padLeft: padLeft,
+      padTop: padTop,
+      padRight: padRight,
+      padBottom: padBottom,
+    );
+    final maxLeft = (width - RouteCursorReadout.width - 8).clamp(
+      8.0,
+      double.infinity,
+    );
+    final left = (screen.dx - RouteCursorReadout.width / 2).clamp(8.0, maxLeft);
+    var top = screen.dy - RouteCursorReadout.height - 14;
+    if (top < 8) top = screen.dy + 12;
+    return [
+      Positioned(
+        left: left,
+        top: top,
+        child: RouteCursorReadout(
+          distanceM: cursor.distanceM,
+          elevationM: cursor.elevationM,
+        ),
+      ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fill =
+        background ??
+        (isDark ? const Color(0xFF1E1E1E) : Colors.white).withValues(
+          alpha: 0.94,
+        );
+    final text = foreground ?? Theme.of(context).colorScheme.onSurface;
+    return IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: BorderRadius.circular(6),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.12),
+              blurRadius: 4,
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: text,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _ElevationPainter extends CustomPainter {

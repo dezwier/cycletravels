@@ -576,7 +576,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                       storyId: widget.storyId,
                       routeColor: _story!['route_color'] as String?,
                       borderRadius: 0,
-                      cursorLngLat: cursor?.lngLat,
+                      cursor: cursor,
                       onRouteTap: _setCursorFromMap,
                       onInteracting: (active) {
                         if (_mapInteracting == active) return;
@@ -612,6 +612,10 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                       ),
                       cursorDistanceM: cursor?.distanceM,
                       onCursor: _setCursorFromElevation,
+                      onInteracting: (active) {
+                        if (_mapInteracting == active) return;
+                        setState(() => _mapInteracting = active);
+                      },
                       emptyLabel:
                           'Elevation profile appears when rides have GPS data',
                     );

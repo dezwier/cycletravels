@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cycle_travels/features/stories/story_hero_layout.dart';
@@ -273,5 +275,101 @@ void main() {
     );
     expect(point.zoom, closeTo(padded.zoom, 1e-9));
     expect(point.zoom, greaterThan(8));
+  });
+
+  test('map route hit is true on the line and false far from it', () {
+    const coords = [
+      [3.0, 51.0],
+      [5.0, 51.0],
+    ];
+    expect(
+      MapRouteHit.nearLine(
+        local: const Offset(100, 100),
+        coordinates: coords,
+        centerLng: 4,
+        centerLat: 51,
+        zoom: 8,
+        width: 200,
+        height: 200,
+      ),
+      isTrue,
+    );
+    expect(
+      MapRouteHit.nearLine(
+        local: const Offset(100, 20),
+        coordinates: coords,
+        centerLng: 4,
+        centerLat: 51,
+        zoom: 8,
+        width: 200,
+        height: 200,
+      ),
+      isFalse,
+    );
+  });
+
+  testWidgets('route scrub accepts an on-route drag and rejects off-route', (
+    tester,
+  ) async {
+    var onRouteStarted = false;
+    var offRouteStarted = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RawGestureDetector(
+            behavior: HitTestBehavior.opaque,
+            gestures: {
+              RouteScrubGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<
+                    RouteScrubGestureRecognizer
+                  >(() => RouteScrubGestureRecognizer(), (instance) {
+                    instance.hitTest = (_) => true;
+                    instance.onStart = (_) => onRouteStarted = true;
+                  }),
+              VerticalDragGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<
+                    VerticalDragGestureRecognizer
+                  >(() => VerticalDragGestureRecognizer(), (_) {}),
+            },
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+    final onRoute = await tester.startGesture(const Offset(100, 100));
+    await onRoute.moveBy(const Offset(30, 0));
+    await tester.pump();
+    expect(onRouteStarted, isTrue);
+    await onRoute.up();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RawGestureDetector(
+            behavior: HitTestBehavior.opaque,
+            gestures: {
+              RouteScrubGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<
+                    RouteScrubGestureRecognizer
+                  >(() => RouteScrubGestureRecognizer(), (instance) {
+                    instance.hitTest = (_) => false;
+                    instance.onStart = (_) => offRouteStarted = true;
+                  }),
+              VerticalDragGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<
+                    VerticalDragGestureRecognizer
+                  >(() => VerticalDragGestureRecognizer(), (_) {}),
+            },
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+    final offRoute = await tester.startGesture(const Offset(100, 100));
+    await offRoute.moveBy(const Offset(30, 0));
+    await tester.pump();
+    expect(offRouteStarted, isFalse);
+    await offRoute.up();
   });
 }

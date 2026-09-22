@@ -94,6 +94,218 @@ class TwoFingerMapGestureRecognizer extends OneSequenceGestureRecognizer {
   String get debugDescription => 'two-finger-map';
 }
 
+/// One-finger drag along a route. Accepts after slop only when [hitTest]
+/// says the pointer is on the line, so it beats parent scrolling there.
+class RouteScrubGestureRecognizer extends OneSequenceGestureRecognizer {
+  RouteScrubGestureRecognizer({super.debugOwner});
+
+  bool Function(Offset local)? hitTest;
+  void Function(Offset local)? onStart;
+  void Function(Offset local)? onUpdate;
+  VoidCallback? onEnd;
+
+  final Map<int, Offset> _pointers = {};
+  Offset? _start;
+  bool _started = false;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    startTrackingPointer(event.pointer, event.transform);
+    _pointers[event.pointer] = event.localPosition;
+    if (_pointers.length == 1) {
+      _start = event.localPosition;
+    } else {
+      resolve(GestureDisposition.rejected);
+    }
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerDownEvent || event is PointerMoveEvent) {
+      _pointers[event.pointer] = event.localPosition;
+    }
+    if (_pointers.length > 1) {
+      if (_started) {
+        _finish();
+      } else {
+        resolve(GestureDisposition.rejected);
+      }
+      return;
+    }
+    if (event is PointerMoveEvent && !_started) {
+      final start = _start;
+      if (start == null) return;
+      final current = event.localPosition;
+      final onRoute =
+          (hitTest?.call(start) ?? false) || (hitTest?.call(current) ?? false);
+      if (onRoute && (current - start).distance >= kTouchSlop) {
+        resolve(GestureDisposition.accepted);
+      } else if (!onRoute && (current - start).distance >= kTouchSlop) {
+        resolve(GestureDisposition.rejected);
+      }
+    } else if (_started && event is PointerMoveEvent) {
+      onUpdate?.call(event.localPosition);
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _pointers.remove(event.pointer);
+      stopTrackingPointer(event.pointer);
+      if (_started) _finish();
+    }
+  }
+
+  @override
+  void acceptGesture(int pointer) {
+    if (_started) return;
+    final pos = _pointers[pointer] ?? _start;
+    if (pos == null ||
+        !((hitTest?.call(pos) ?? false) ||
+            (hitTest?.call(_start ?? pos) ?? false))) {
+      return;
+    }
+    _started = true;
+    onStart?.call(pos);
+  }
+
+  @override
+  void rejectGesture(int pointer) {
+    stopTrackingPointer(pointer);
+    _pointers.remove(pointer);
+    if (_started) _finish();
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    _pointers.clear();
+    _start = null;
+    if (_started) _finish();
+  }
+
+  void _finish() {
+    if (!_started) return;
+    _started = false;
+    _start = null;
+    onEnd?.call();
+  }
+
+  @override
+  String get debugDescription => 'route-scrub';
+}
+
+/// Pixel-space hit test for a map polyline, using the same camera math as
+/// [StoryMapTwoFingerCamera].
+class MapRouteHit {
+  MapRouteHit._();
+
+  static const pixelSlop = 28.0;
+
+  static ({double lng, double lat})? lngLatOf({
+    required Offset local,
+    required double? centerLng,
+    required double? centerLat,
+    required double? zoom,
+    required double width,
+    required double height,
+    double padLeft = 0,
+    double padTop = 0,
+    double padRight = 0,
+    double padBottom = 0,
+  }) {
+    if (centerLng == null || centerLat == null || zoom == null) return null;
+    if (width < 2 || height < 2) return null;
+    return StoryMapTwoFingerCamera.screenToLngLat(
+      screen: local,
+      centerLng: centerLng,
+      centerLat: centerLat,
+      zoom: zoom,
+      width: width,
+      height: height,
+      padLeft: padLeft,
+      padTop: padTop,
+      padRight: padRight,
+      padBottom: padBottom,
+    );
+  }
+
+  static bool nearLine({
+    required Offset local,
+    required List<List<double>> coordinates,
+    required double centerLng,
+    required double centerLat,
+    required double zoom,
+    required double width,
+    required double height,
+    double padLeft = 0,
+    double padTop = 0,
+    double padRight = 0,
+    double padBottom = 0,
+    double slop = pixelSlop,
+  }) {
+    return distanceToLine(
+          local: local,
+          coordinates: coordinates,
+          centerLng: centerLng,
+          centerLat: centerLat,
+          zoom: zoom,
+          width: width,
+          height: height,
+          padLeft: padLeft,
+          padTop: padTop,
+          padRight: padRight,
+          padBottom: padBottom,
+        ) <=
+        slop;
+  }
+
+  static double distanceToLine({
+    required Offset local,
+    required List<List<double>> coordinates,
+    required double centerLng,
+    required double centerLat,
+    required double zoom,
+    required double width,
+    required double height,
+    double padLeft = 0,
+    double padTop = 0,
+    double padRight = 0,
+    double padBottom = 0,
+  }) {
+    if (coordinates.length < 2 || width < 2 || height < 2) {
+      return double.infinity;
+    }
+    var best = double.infinity;
+    Offset? prev;
+    for (final point in coordinates) {
+      if (point.length < 2) continue;
+      final screen = StoryMapTwoFingerCamera.lngLatToScreen(
+        lng: point[0],
+        lat: point[1],
+        centerLng: centerLng,
+        centerLat: centerLat,
+        zoom: zoom,
+        width: width,
+        height: height,
+        padLeft: padLeft,
+        padTop: padTop,
+        padRight: padRight,
+        padBottom: padBottom,
+      );
+      if (prev != null) {
+        final d = _distanceToSegment(local, prev, screen);
+        if (d < best) best = d;
+      }
+      prev = screen;
+    }
+    return best;
+  }
+
+  static double _distanceToSegment(Offset point, Offset a, Offset b) {
+    final ab = b - a;
+    final len2 = ab.dx * ab.dx + ab.dy * ab.dy;
+    if (len2 < 1e-9) return (point - a).distance;
+    final t = ((point.dx - a.dx) * ab.dx + (point.dy - a.dy) * ab.dy) / len2;
+    return (point - (a + ab * t.clamp(0.0, 1.0))).distance;
+  }
+}
+
 /// Web-Mercator camera update for a two-finger pan + pinch on an untilted map.
 class StoryMapTwoFingerCamera {
   StoryMapTwoFingerCamera._();

@@ -174,4 +174,81 @@ void main() {
     expect(find.textContaining(' · '), findsOneWidget);
     expect(dist, isNotNull);
   });
+
+  testWidgets(
+    'sideways elevation drag updates the cursor and skips page scroll',
+    (tester) async {
+      var dist = 0.0;
+      var interacting = false;
+      final controller = ScrollController();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CustomScrollView(
+              controller: controller,
+              slivers: [
+                SliverToBoxAdapter(
+                  child: ElevationProfileChart(
+                    showTitle: false,
+                    samples: const [
+                      ElevationSample(distanceM: 0, elevationM: 10),
+                      ElevationSample(distanceM: 1000, elevationM: 40),
+                    ],
+                    onCursor: (value) => dist = value,
+                    onInteracting: (active) => interacting = active,
+                  ),
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 2400)),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final plot = find.byKey(const ValueKey('elevation-profile-plot'));
+      await tester.timedDrag(
+        plot,
+        const Offset(90, 0),
+        const Duration(milliseconds: 200),
+      );
+      await tester.pumpAndSettle();
+      expect(controller.offset, 0);
+      expect(dist, greaterThan(0));
+      expect(interacting, isFalse);
+    },
+  );
+
+  testWidgets('vertical drag on the elevation chart still scrolls the page', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CustomScrollView(
+            controller: controller,
+            slivers: [
+              SliverToBoxAdapter(
+                child: ElevationProfileChart(
+                  samples: const [
+                    ElevationSample(distanceM: 0, elevationM: 10),
+                    ElevationSample(distanceM: 1000, elevationM: 40),
+                  ],
+                ),
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 2400)),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    await tester.timedDrag(
+      find.byKey(const ValueKey('elevation-profile-plot')),
+      const Offset(0, -120),
+      const Duration(milliseconds: 200),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.offset, greaterThan(0));
+  });
 }
