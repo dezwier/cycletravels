@@ -252,7 +252,12 @@ class TrackDetailPageState extends State<TrackDetailPage> {
           ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.fromLTRB(insets, 16, insets, 16),
+              padding: EdgeInsets.fromLTRB(
+                insets,
+                DetailSectionCard.gap,
+                insets,
+                DetailSectionCard.gap,
+              ),
               child: DetailMapCard(
                 child: ValueListenableBuilder<RouteCursor?>(
                   valueListenable: _cursor,
@@ -280,7 +285,12 @@ class TrackDetailPageState extends State<TrackDetailPage> {
           ),
           if (_error != null)
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(insets, 0, insets, 12),
+              padding: EdgeInsets.fromLTRB(
+                insets,
+                0,
+                insets,
+                DetailSectionCard.gap,
+              ),
               sliver: SliverToBoxAdapter(
                 child: Text(
                   _error!,
@@ -293,7 +303,12 @@ class TrackDetailPageState extends State<TrackDetailPage> {
               ),
             ),
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(insets, 0, insets, 12),
+            padding: EdgeInsets.fromLTRB(
+              insets,
+              0,
+              insets,
+              DetailSectionCard.gap,
+            ),
             sliver: SliverToBoxAdapter(
               child: DetailSectionCard(
                 title: 'Elevation profile',
@@ -304,8 +319,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
                       samples: detail?.elevationProfile ?? const [],
                       waypoints: waypointMarksOnProfile(
                         waypoints: waypoints,
-                        coordinates:
-                            detail?.coordinates ?? widget.item.preview,
+                        coordinates: detail?.coordinates ?? widget.item.preview,
                         profile: detail?.elevationProfile ?? const [],
                       ),
                       loading: _loading,
@@ -326,7 +340,12 @@ class TrackDetailPageState extends State<TrackDetailPage> {
             ),
           ),
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(insets, 0, insets, 12),
+            padding: EdgeInsets.fromLTRB(
+              insets,
+              0,
+              insets,
+              DetailSectionCard.gap,
+            ),
             sliver: SliverToBoxAdapter(
               child: DetailSectionCard(
                 title: 'Surface',
