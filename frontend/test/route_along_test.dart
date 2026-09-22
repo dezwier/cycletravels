@@ -58,8 +58,10 @@ void main() {
     final startB = combined.pointAt(100)!;
     expect(startB.lng, closeTo(5.0, 1e-3));
     expect(startB.lat, closeTo(52.0, 1e-3));
+    expect(startB.elevationM, closeTo(5, 0.1));
     final tap = combined.cursorForTap(rideId: 'b', lng: 5.1, lat: 52.0)!;
     expect(tap.distanceM, closeTo(150, 1));
     expect(tap.lng, closeTo(5.1, 1e-3));
+    expect(tap.elevationM, closeTo(8, 0.1));
   });
 }

@@ -265,7 +265,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
                       maxLat: detail?.maxLat ?? widget.item.maxLat,
                       minLng: detail?.minLng ?? widget.item.minLng,
                       maxLng: detail?.maxLng ?? widget.item.maxLng,
-                      cursorLngLat: cursor?.lngLat,
+                      cursor: cursor,
                       onRouteTap: _setCursorFromMap,
                       loading: _loading && (detail == null),
                       onInteracting: (active) {
@@ -309,6 +309,10 @@ class TrackDetailPageState extends State<TrackDetailPage> {
                       lineColor: RideLineStyle.parse(widget.item.routeColor),
                       cursorDistanceM: cursor?.distanceM,
                       onCursor: _setCursorFromElevation,
+                      onInteracting: (active) {
+                        if (_mapInteracting == active) return;
+                        setState(() => _mapInteracting = active);
+                      },
                     );
                   },
                 ),

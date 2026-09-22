@@ -10,18 +10,24 @@ import '../../shared/widgets/pulse_placeholder.dart';
 import '../map/ride_geojson_cache.dart';
 import '../map/ride_line_style.dart';
 import '../map/two_finger_map.dart';
+import '../routes/elevation_profile_chart.dart';
 import '../routes/route_along.dart';
-
-export '../map/two_finger_map.dart' show StoryMapTwoFingerCamera, MapDoubleTap;
 import 'story_catalog_store.dart';
 import 'story_hero_layout.dart';
+
+export '../map/two_finger_map.dart'
+    show
+        StoryMapTwoFingerCamera,
+        MapDoubleTap,
+        MapRouteHit,
+        RouteScrubGestureRecognizer;
 
 class StoryRouteMap extends StatefulWidget {
   const StoryRouteMap({
     super.key,
     required this.storyId,
     this.routeColor,
-    this.cursorLngLat,
+    this.cursor,
     this.onRouteTap,
     this.onInteracting,
     this.borderRadius = 8,
@@ -29,7 +35,7 @@ class StoryRouteMap extends StatefulWidget {
 
   final String storyId;
   final String? routeColor;
-  final List<double>? cursorLngLat;
+  final RouteCursor? cursor;
   final void Function({
     required String rideId,
     required double lng,
@@ -75,7 +81,17 @@ class StoryRouteMapState extends State<StoryRouteMap> {
   CameraOptions? _pendingCamera;
   Offset? _tapOrigin;
   int? _tapPointer;
+  bool _scrubbing = false;
+  String? _scrubRideId;
+  List<({String id, List<List<double>> points})> _rideLines = [];
   final _doubleTap = MapDoubleTap();
+  double? _centerLng;
+  double? _centerLat;
+  double? _zoom;
+  double _padLeft = 0;
+  double _padTop = 0;
+  double _padRight = 0;
+  double _padBottom = 0;
 
   @override
   void initState() {
@@ -110,7 +126,7 @@ class StoryRouteMapState extends State<StoryRouteMap> {
         oldWidget.routeColor != widget.routeColor) {
       unawaited(_prefetch());
     }
-    if (!_sameLngLat(oldWidget.cursorLngLat, widget.cursorLngLat)) {
+    if (!_sameLngLat(oldWidget.cursor?.lngLat, widget.cursor?.lngLat)) {
       unawaited(_paintCursor());
     }
   }
@@ -167,6 +183,19 @@ class StoryRouteMapState extends State<StoryRouteMap> {
         }
       }
     }
+    _rebuildRideLines();
+  }
+
+  void _rebuildRideLines() {
+    final lines = <({String id, List<List<double>> points})>[];
+    for (final feature in _cache.features) {
+      final id = StoryMapTap.rideIdFromFeature(feature);
+      if (id == null) continue;
+      final points = <List<double>>[];
+      _forEachCoordinateOn(feature, (lng, lat) => points.add([lng, lat]));
+      if (points.length >= 2) lines.add((id: id, points: points));
+    }
+    _rideLines = lines;
   }
 
   @override
@@ -194,6 +223,16 @@ class StoryRouteMapState extends State<StoryRouteMap> {
                           ..onUpdate = _onTwoFingerUpdate
                           ..onEnd = _onTwoFingerEnd;
                       }),
+                  RouteScrubGestureRecognizer:
+                      GestureRecognizerFactoryWithHandlers<
+                        RouteScrubGestureRecognizer
+                      >(() => RouteScrubGestureRecognizer(), (instance) {
+                        instance
+                          ..hitTest = _onRoute
+                          ..onStart = _onRouteScrubStart
+                          ..onUpdate = _onRouteScrubAt
+                          ..onEnd = _onRouteScrubEnd;
+                      }),
                 },
                 child: Stack(
                   fit: StackFit.expand,
@@ -208,6 +247,19 @@ class StoryRouteMapState extends State<StoryRouteMap> {
                       onStyleLoadedListener: (_) => unawaited(_onStyleLoaded()),
                     ),
                     if (!_cameraReady) const PulsePlaceholder.map(),
+                    if (_cameraReady)
+                      ...RouteCursorReadout.onMap(
+                        cursor: widget.cursor,
+                        centerLng: _centerLng,
+                        centerLat: _centerLat,
+                        zoom: _zoom,
+                        width: width,
+                        height: height,
+                        padLeft: _padLeft,
+                        padTop: _padTop,
+                        padRight: _padRight,
+                        padBottom: _padBottom,
+                      ),
                   ],
                 ),
               );
@@ -263,6 +315,12 @@ class StoryRouteMapState extends State<StoryRouteMap> {
       height: height,
     );
     if (camera != null) {
+      final lng = camera.center?.coordinates.lng.toDouble();
+      final lat = camera.center?.coordinates.lat.toDouble();
+      final zoom = camera.zoom;
+      if (lng != null && lat != null && zoom != null) {
+        _rememberCamera(lng: lng, lat: lat, zoom: zoom, rebuild: false);
+      }
       _initialViewport ??= CameraViewportState(
         center: camera.center,
         zoom: camera.zoom,
@@ -275,7 +333,79 @@ class StoryRouteMapState extends State<StoryRouteMap> {
 
   void _handlePointerChange(int delta) {
     _pointers = (_pointers + delta).clamp(0, 8).toInt();
-    widget.onInteracting?.call(_pointers >= 2);
+    _emitInteracting();
+  }
+
+  void _emitInteracting() {
+    widget.onInteracting?.call(_pointers >= 2 || _scrubbing);
+  }
+
+  bool _onRoute(Offset local) => _rideNear(local) != null;
+
+  String? _rideNear(Offset local) {
+    final size = context.size;
+    final lng = _centerLng;
+    final lat = _centerLat;
+    final zoom = _zoom;
+    if (size == null || lng == null || lat == null || zoom == null) {
+      return null;
+    }
+    String? bestId;
+    var best = MapRouteHit.pixelSlop;
+    for (final ride in _rideLines) {
+      final d = MapRouteHit.distanceToLine(
+        local: local,
+        coordinates: ride.points,
+        centerLng: lng,
+        centerLat: lat,
+        zoom: zoom,
+        width: size.width,
+        height: size.height,
+        padLeft: _padLeft,
+        padTop: _padTop,
+        padRight: _padRight,
+        padBottom: _padBottom,
+      );
+      if (d <= best) {
+        best = d;
+        bestId = ride.id;
+      }
+    }
+    return bestId;
+  }
+
+  void _onRouteScrubStart(Offset local) {
+    _scrubbing = true;
+    _scrubRideId = _rideNear(local);
+    _emitInteracting();
+    _onRouteScrubAt(local);
+  }
+
+  void _onRouteScrubAt(Offset local) {
+    final onTap = widget.onRouteTap;
+    final size = context.size;
+    final rideId = _scrubRideId ?? _rideNear(local);
+    if (onTap == null || size == null || rideId == null) return;
+    final geo = MapRouteHit.lngLatOf(
+      local: local,
+      centerLng: _centerLng,
+      centerLat: _centerLat,
+      zoom: _zoom,
+      width: size.width,
+      height: size.height,
+      padLeft: _padLeft,
+      padTop: _padTop,
+      padRight: _padRight,
+      padBottom: _padBottom,
+    );
+    if (geo == null) return;
+    onTap(rideId: rideId, lng: geo.lng, lat: geo.lat);
+  }
+
+  void _onRouteScrubEnd() {
+    _scrubbing = false;
+    _scrubRideId = null;
+    _emitInteracting();
   }
 
   void _onPointerDown(PointerDownEvent event) {
@@ -384,6 +514,36 @@ class StoryRouteMapState extends State<StoryRouteMap> {
       return a == b;
     }
     return a[0] == b[0] && a[1] == b[1];
+  }
+
+  void _rememberCamera({
+    required double lng,
+    required double lat,
+    required double zoom,
+    double padLeft = 0,
+    double padTop = 0,
+    double padRight = 0,
+    double padBottom = 0,
+    bool rebuild = true,
+  }) {
+    final changed =
+        _centerLng != lng ||
+        _centerLat != lat ||
+        _zoom != zoom ||
+        _padLeft != padLeft ||
+        _padTop != padTop ||
+        _padRight != padRight ||
+        _padBottom != padBottom;
+    _centerLng = lng;
+    _centerLat = lat;
+    _zoom = zoom;
+    _padLeft = padLeft;
+    _padTop = padTop;
+    _padRight = padRight;
+    _padBottom = padBottom;
+    if (rebuild && changed && widget.cursor != null && mounted) {
+      setState(() {});
+    }
   }
 
   Future<void> _clearSelectionIfElsewhere(Offset local) async {
@@ -503,6 +663,15 @@ class StoryRouteMapState extends State<StoryRouteMap> {
         bearing: 0,
         pitch: 0,
       ),
+    );
+    _rememberCamera(
+      lng: next.lng,
+      lat: next.lat,
+      zoom: next.zoom,
+      padLeft: start.padding.left,
+      padTop: start.padding.top,
+      padRight: start.padding.right,
+      padBottom: start.padding.bottom,
     );
   }
 
@@ -653,7 +822,7 @@ class StoryRouteMapState extends State<StoryRouteMap> {
       final source = await map.style.getSource(_cursorSourceId);
       if (source is GeoJsonSource) {
         await source.updateGeoJSON(
-          RouteAlong.pointGeoJson(widget.cursorLngLat),
+          RouteAlong.pointGeoJson(widget.cursor?.lngLat),
         );
       }
     } catch (_) {}
@@ -752,6 +921,12 @@ class StoryRouteMapState extends State<StoryRouteMap> {
         setState(() => _cameraReady = true);
       } else {
         _cameraReady = true;
+      }
+      final lng = camera.center?.coordinates.lng.toDouble();
+      final lat = camera.center?.coordinates.lat.toDouble();
+      final zoom = camera.zoom;
+      if (lng != null && lat != null && zoom != null) {
+        _rememberCamera(lng: lng, lat: lat, zoom: zoom);
       }
     } catch (_) {}
   }

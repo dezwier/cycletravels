@@ -8,11 +8,13 @@ class RouteCursor {
     required this.distanceM,
     required this.lng,
     required this.lat,
+    this.elevationM,
   });
 
   final double distanceM;
   final double lng;
   final double lat;
+  final double? elevationM;
 
   List<double> get lngLat => [lng, lat];
 }
@@ -113,7 +115,12 @@ class RouteAlong {
         : lengthM;
     final point = pointAtProfileDistance(distanceM - start, span);
     if (point == null) return null;
-    return RouteCursor(distanceM: distanceM, lng: point[0], lat: point[1]);
+    return RouteCursor(
+      distanceM: distanceM,
+      lng: point[0],
+      lat: point[1],
+      elevationM: elevationAt(profile, distanceM),
+    );
   }
 
   RouteCursor cursorForLngLat(
@@ -127,7 +134,12 @@ class RouteAlong {
         ? profile.last.distanceM - profile.first.distanceM
         : lengthM;
     final dist = start + (lengthM <= 0 ? 0.0 : hit.distanceM / lengthM * span);
-    return RouteCursor(distanceM: dist, lng: hit.lng, lat: hit.lat);
+    return RouteCursor(
+      distanceM: dist,
+      lng: hit.lng,
+      lat: hit.lat,
+      elevationM: elevationAt(profile, dist),
+    );
   }
 }
 
@@ -153,6 +165,7 @@ class CombinedRouteAlong {
           route: route,
           offset: offset,
           profileLengthM: profileLengthM,
+          profile: detail.elevationProfile,
         ),
       );
       offset += profileLengthM;
@@ -181,6 +194,10 @@ class CombinedRouteAlong {
           distanceM: combinedDistanceM,
           lng: point[0],
           lat: point[1],
+          elevationM: elevationAt(
+            seg.profile,
+            seg.profile.first.distanceM + local,
+          ),
         );
       }
     }
@@ -202,6 +219,10 @@ class CombinedRouteAlong {
         distanceM: seg.offset + localProfile,
         lng: hit.lng,
         lat: hit.lat,
+        elevationM: elevationAt(
+          seg.profile,
+          seg.profile.first.distanceM + localProfile,
+        ),
       );
     }
     return null;
@@ -214,12 +235,14 @@ class _RouteSegment {
     required this.route,
     required this.offset,
     required this.profileLengthM,
+    required this.profile,
   });
 
   final String id;
   final RouteAlong route;
   final double offset;
   final double profileLengthM;
+  final List<ElevationSample> profile;
 }
 
 ({double lng, double lat, double t, double off}) _project(
@@ -244,4 +267,25 @@ class _RouteSegment {
     RouteWaypoint(lat: hitLat, lng: hitLng),
   );
   return (lng: hitLng, lat: hitLat, t: t, off: off);
+}
+
+double? elevationAt(List<ElevationSample> profile, double distanceM) {
+  if (profile.isEmpty) return null;
+  if (profile.length < 2) return profile.first.elevationM;
+  final target = distanceM.clamp(
+    profile.first.distanceM,
+    profile.last.distanceM,
+  );
+  for (var i = 1; i < profile.length; i++) {
+    final left = profile[i - 1];
+    final right = profile[i];
+    if (target <= right.distanceM || i == profile.length - 1) {
+      final span = right.distanceM - left.distanceM;
+      final t = span <= 0
+          ? 0.0
+          : ((target - left.distanceM) / span).clamp(0.0, 1.0);
+      return left.elevationM + (right.elevationM - left.elevationM) * t;
+    }
+  }
+  return profile.last.elevationM;
 }

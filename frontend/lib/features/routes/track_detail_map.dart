@@ -10,6 +10,7 @@ import '../../shared/widgets/pulse_placeholder.dart';
 import '../map/ride_line_style.dart';
 import '../map/two_finger_map.dart';
 import '../stories/story_hero_layout.dart';
+import 'elevation_profile_chart.dart';
 import 'route_along.dart';
 import 'waypoint_insert.dart';
 
@@ -25,7 +26,7 @@ class TrackDetailMap extends StatefulWidget {
     this.maxLat,
     this.minLng,
     this.maxLng,
-    this.cursorLngLat,
+    this.cursor,
     this.onRouteTap,
     this.onInteracting,
     this.loading = false,
@@ -38,7 +39,7 @@ class TrackDetailMap extends StatefulWidget {
   final double? maxLat;
   final double? minLng;
   final double? maxLng;
-  final List<double>? cursorLngLat;
+  final RouteCursor? cursor;
   final void Function({required double lng, required double lat})? onRouteTap;
   final ValueChanged<bool>? onInteracting;
   final bool loading;
@@ -73,7 +74,15 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
   bool _releasedViewport = false;
   Offset? _tapOrigin;
   int? _tapPointer;
+  bool _scrubbing = false;
   final _doubleTap = MapDoubleTap();
+  double? _centerLng;
+  double? _centerLat;
+  double? _zoom;
+  double _padLeft = 0;
+  double _padTop = 0;
+  double _padRight = 0;
+  double _padBottom = 0;
 
   bool get _hasLine => widget.coordinates.length >= 2;
 
@@ -90,7 +99,7 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
         });
       }
     }
-    if (!_sameLngLat(oldWidget.cursorLngLat, widget.cursorLngLat)) {
+    if (!_sameLngLat(oldWidget.cursor?.lngLat, widget.cursor?.lngLat)) {
       unawaited(_paintCursor());
     }
   }
@@ -118,6 +127,16 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
                           ..onUpdate = _onTwoFingerUpdate
                           ..onEnd = _onTwoFingerEnd;
                       }),
+                  RouteScrubGestureRecognizer:
+                      GestureRecognizerFactoryWithHandlers<
+                        RouteScrubGestureRecognizer
+                      >(() => RouteScrubGestureRecognizer(), (instance) {
+                        instance
+                          ..hitTest = _onRoute
+                          ..onStart = _onRouteScrubStart
+                          ..onUpdate = _onRouteScrubAt
+                          ..onEnd = _onRouteScrubEnd;
+                      }),
                 },
                 child: Stack(
                   fit: StackFit.expand,
@@ -132,6 +151,7 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
                       onStyleLoadedListener: (_) => unawaited(_onStyleLoaded()),
                     ),
                     if (!_cameraReady) const PulsePlaceholder.map(),
+                    if (_cameraReady) ..._cursorOverlays(width, height),
                   ],
                 ),
               );
@@ -205,6 +225,12 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
       width: width,
       height: height,
     );
+    _rememberCamera(
+      lng: camera.lng,
+      lat: camera.lat,
+      zoom: camera.zoom,
+      rebuild: false,
+    );
     _initialViewport ??= CameraViewportState(
       center: Point(coordinates: Position(camera.lng, camera.lat)),
       zoom: camera.zoom,
@@ -216,7 +242,65 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
 
   void _pointersChanged(int delta) {
     _pointers = (_pointers + delta).clamp(0, 8);
-    widget.onInteracting?.call(_pointers >= 2);
+    _emitInteracting();
+  }
+
+  void _emitInteracting() {
+    widget.onInteracting?.call(_pointers >= 2 || _scrubbing);
+  }
+
+  bool _onRoute(Offset local) {
+    final size = context.size;
+    final lng = _centerLng;
+    final lat = _centerLat;
+    final zoom = _zoom;
+    if (size == null || lng == null || lat == null || zoom == null) {
+      return false;
+    }
+    return MapRouteHit.nearLine(
+      local: local,
+      coordinates: widget.coordinates,
+      centerLng: lng,
+      centerLat: lat,
+      zoom: zoom,
+      width: size.width,
+      height: size.height,
+      padLeft: _padLeft,
+      padTop: _padTop,
+      padRight: _padRight,
+      padBottom: _padBottom,
+    );
+  }
+
+  void _onRouteScrubStart(Offset local) {
+    _scrubbing = true;
+    _emitInteracting();
+    _onRouteScrubAt(local);
+  }
+
+  void _onRouteScrubAt(Offset local) {
+    final onTap = widget.onRouteTap;
+    final size = context.size;
+    if (onTap == null || size == null) return;
+    final geo = MapRouteHit.lngLatOf(
+      local: local,
+      centerLng: _centerLng,
+      centerLat: _centerLat,
+      zoom: _zoom,
+      width: size.width,
+      height: size.height,
+      padLeft: _padLeft,
+      padTop: _padTop,
+      padRight: _padRight,
+      padBottom: _padBottom,
+    );
+    if (geo == null) return;
+    onTap(lng: geo.lng, lat: geo.lat);
+  }
+
+  void _onRouteScrubEnd() {
+    _scrubbing = false;
+    _emitInteracting();
   }
 
   void _onPointerDown(PointerDownEvent event) {
@@ -336,6 +420,15 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
         bearing: 0,
         pitch: 0,
       ),
+    );
+    _rememberCamera(
+      lng: next.lng,
+      lat: next.lat,
+      zoom: next.zoom,
+      padLeft: start.padding.left,
+      padTop: start.padding.top,
+      padRight: start.padding.right,
+      padBottom: start.padding.bottom,
     );
   }
 
@@ -491,7 +584,7 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
     if (!_ready) return;
     await _setGeoJson(
       _cursorSource,
-      RouteAlong.pointGeoJson(widget.cursorLngLat),
+      RouteAlong.pointGeoJson(widget.cursor?.lngLat),
     );
   }
 
@@ -550,6 +643,51 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
     return a[0] == b[0] && a[1] == b[1];
   }
 
+  void _rememberCamera({
+    required double lng,
+    required double lat,
+    required double zoom,
+    double padLeft = 0,
+    double padTop = 0,
+    double padRight = 0,
+    double padBottom = 0,
+    bool rebuild = true,
+  }) {
+    final changed =
+        _centerLng != lng ||
+        _centerLat != lat ||
+        _zoom != zoom ||
+        _padLeft != padLeft ||
+        _padTop != padTop ||
+        _padRight != padRight ||
+        _padBottom != padBottom;
+    _centerLng = lng;
+    _centerLat = lat;
+    _zoom = zoom;
+    _padLeft = padLeft;
+    _padTop = padTop;
+    _padRight = padRight;
+    _padBottom = padBottom;
+    if (rebuild && changed && widget.cursor != null && mounted) {
+      setState(() {});
+    }
+  }
+
+  List<Widget> _cursorOverlays(double width, double height) {
+    return RouteCursorReadout.onMap(
+      cursor: widget.cursor,
+      centerLng: _centerLng,
+      centerLat: _centerLat,
+      zoom: _zoom,
+      width: width,
+      height: height,
+      padLeft: _padLeft,
+      padTop: _padTop,
+      padRight: _padRight,
+      padBottom: _padBottom,
+    );
+  }
+
   Future<void> _fit({bool animate = false}) async {
     final map = _map;
     final bounds = _bounds();
@@ -575,6 +713,7 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
       } else {
         await map.setCamera(options);
       }
+      _rememberCamera(lng: camera.lng, lat: camera.lat, zoom: camera.zoom);
     } catch (_) {}
   }
 
