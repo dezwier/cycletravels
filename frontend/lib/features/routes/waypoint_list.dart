@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/themes/app_theme.dart';
 import '../../shared/widgets/detail_screen_style.dart';
 import 'waypoint_insert.dart';
 
@@ -28,11 +27,11 @@ class WaypointList extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             leading: CircleAvatar(
               radius: 12,
-              backgroundColor: AppTheme.darkGreen.withValues(alpha: 0.12),
+              backgroundColor: text.withValues(alpha: 0.08),
               child: Text(
                 '${index + 1}',
-                style: const TextStyle(
-                  color: AppTheme.darkGreen,
+                style: TextStyle(
+                  color: text.withValues(alpha: 0.7),
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                 ),

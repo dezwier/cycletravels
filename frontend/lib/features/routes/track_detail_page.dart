@@ -256,11 +256,13 @@ class TrackDetailPageState extends State<TrackDetailPage> {
             padding: EdgeInsets.fromLTRB(insets, 0, insets, 12),
             sliver: SliverToBoxAdapter(
               child: DetailSectionCard(
+                title: 'Elevation profile',
                 child: ElevationProfileChart(
                   samples: detail?.elevationProfile ?? const [],
                   loading: _loading,
                   style: chartStyle,
                   framed: false,
+                  showTitle: false,
                 ),
               ),
             ),

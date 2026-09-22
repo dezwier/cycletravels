@@ -594,11 +594,13 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
             ),
             sliver: SliverToBoxAdapter(
               child: DetailSectionCard(
+                title: 'Elevation profile',
                 child: ElevationProfileChart(
                   samples: _elevation,
                   loading: _trackLoading,
                   style: DetailChartStyle.theme(context),
                   framed: false,
+                  showTitle: false,
                   emptyLabel:
                       'Elevation profile appears when rides have GPS data',
                 ),

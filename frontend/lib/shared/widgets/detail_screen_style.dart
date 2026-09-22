@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/themes/app_theme.dart';
 import '../../theme/map_chrome_theme.dart';
 
 /// Colors shared by travel and ride/route detail screens.
@@ -42,6 +41,7 @@ class DetailChartStyle {
     required this.cardBorder,
     required this.legend,
     required this.legendValue,
+    this.strokeWidth = 2.4,
   });
 
   final Color emptyFill;
@@ -58,6 +58,7 @@ class DetailChartStyle {
   final Color cardBorder;
   final Color legend;
   final Color legendValue;
+  final double strokeWidth;
 
   static const parchment = DetailChartStyle(
     emptyFill: Color(0x59C5D6CC),
@@ -74,6 +75,7 @@ class DetailChartStyle {
     cardBorder: MapChromeTheme.parchmentEdge,
     legend: MapChromeTheme.brownText,
     legendValue: MapChromeTheme.leather,
+    strokeWidth: 2.4,
   );
 
   factory DetailChartStyle.theme(BuildContext context) {
@@ -86,15 +88,16 @@ class DetailChartStyle {
       title: onSurface,
       grid: onSurface.withValues(alpha: 0.12),
       gridSoft: onSurface.withValues(alpha: 0.08),
-      accent: AppTheme.darkGreen,
-      fillTop: AppTheme.darkGreen.withValues(alpha: 0.28),
-      fillBottom: AppTheme.darkGreen.withValues(alpha: 0.05),
-      markerFill: isDark ? Colors.grey[900]! : Colors.white,
+      accent: onSurface.withValues(alpha: 0.72),
+      fillTop: onSurface.withValues(alpha: 0.12),
+      fillBottom: onSurface.withValues(alpha: 0.03),
+      markerFill: isDark ? const Color(0xFF1E1E1E) : Colors.white,
       axis: onSurface.withValues(alpha: 0.55),
       cardFill: card,
       cardBorder: onSurface.withValues(alpha: 0.08),
       legend: onSurface,
-      legendValue: AppTheme.darkGreen,
+      legendValue: onSurface,
+      strokeWidth: 1.7,
     );
   }
 }
@@ -110,6 +113,10 @@ class DetailMapCard extends StatelessWidget {
     return Card(
       elevation: 2,
       margin: EdgeInsets.zero,
+      color: Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xFF1E1E1E)
+          : Colors.white,
+      surfaceTintColor: Colors.transparent,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: padding == null ? child : Padding(padding: padding!, child: child),
