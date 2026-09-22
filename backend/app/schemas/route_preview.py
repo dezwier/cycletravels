@@ -40,6 +40,13 @@ class RoutePreviewRequest(BaseModel):
 class ElevationSample(BaseModel):
     d_m: float
     ele_m: float
+    surface: Optional[str] = None
+
+
+class SurfaceShare(BaseModel):
+    surface: str
+    distance_m: float = 0.0
+    fraction: float = 0.0
 
 
 class RoutePreviewResponse(BaseModel):
@@ -50,3 +57,4 @@ class RoutePreviewResponse(BaseModel):
     duration_s: int = 0
     elevations: Optional[list[float]] = None
     elevation_profile: list[ElevationSample] = Field(default_factory=list)
+    surface_mix: list[SurfaceShare] = Field(default_factory=list)
