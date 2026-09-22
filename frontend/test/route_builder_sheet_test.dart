@@ -185,8 +185,24 @@ void main() {
     expect(gain.dx, greaterThan(time.dx));
     expect(loss.dx, greaterThan(gain.dx));
 
+    final distanceIcon = tester.getCenter(find.byIcon(Icons.straighten_rounded));
+    final distanceLabel = tester.getCenter(find.text('Distance'));
+    expect(distanceIcon.dy, closeTo(distanceLabel.dy, 2));
+    expect(distanceIcon.dx, lessThan(distanceLabel.dx));
+
     final chart = tester.getRect(find.byType(ElevationProfileChart));
     expect(chart.bottom, lessThanOrEqualTo(900));
     expect(find.byType(TabBarView), findsNothing);
+  });
+
+  test('sheet min is stats only, default includes profile, max is 90%', () {
+    const media = MediaQueryData(size: Size(400, 900));
+    final min = RouteBuilderSheet.minFractionFor(media);
+    final peek = RouteBuilderSheet.peekFractionFor(media);
+    expect(min, lessThan(peek));
+    expect(RouteBuilderSheet.maxFraction, 0.90);
+    expect(peek, lessThan(0.90));
+    expect(min * 900, lessThan(200));
+    expect(peek * 900, greaterThan(300));
   });
 }

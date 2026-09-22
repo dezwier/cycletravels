@@ -6,11 +6,13 @@ import '../../shared/services/route_builder_api_service.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
 import '../../theme/map_chrome_theme.dart';
 import 'surface_style.dart';
+import 'waypoint_insert.dart';
 
 class ElevationProfileChart extends StatefulWidget {
   const ElevationProfileChart({
     super.key,
     required this.samples,
+    this.waypoints = const [],
     this.loading = false,
   });
 
@@ -20,6 +22,7 @@ class ElevationProfileChart extends StatefulWidget {
   static const double titleHeight = 20;
 
   final List<ElevationSample> samples;
+  final List<ElevationSample> waypoints;
   final bool loading;
 
   @override
@@ -106,6 +109,7 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
                     samples: samples,
                     extents: extents,
                     cursor: selected,
+                    waypoints: widget.waypoints,
                   ),
                   child: const SizedBox.expand(),
                 ),
@@ -204,6 +208,64 @@ ElevationSample? _sampleAtDistance(
   return samples.last;
 }
 
+List<ElevationSample> waypointMarksOnProfile({
+  required List<RouteWaypoint> waypoints,
+  required List<List<double>> coordinates,
+  required List<ElevationSample> profile,
+}) {
+  if (waypoints.isEmpty || coordinates.length < 2 || profile.length < 2) {
+    return const [];
+  }
+  final along = <double>[0];
+  var total = 0.0;
+  for (var i = 1; i < coordinates.length; i++) {
+    total += haversineMeters(
+      RouteWaypoint(lat: coordinates[i - 1][1], lng: coordinates[i - 1][0]),
+      RouteWaypoint(lat: coordinates[i][1], lng: coordinates[i][0]),
+    );
+    along.add(total);
+  }
+  final extents = _Extents.from(profile);
+  if (total <= 0) {
+    return [for (final _ in waypoints) profile.first];
+  }
+  return [
+    for (final waypoint in waypoints)
+      _markForWaypoint(
+        waypoint: waypoint,
+        coordinates: coordinates,
+        along: along,
+        total: total,
+        profile: profile,
+        extents: extents,
+      ),
+  ];
+}
+
+ElevationSample _markForWaypoint({
+  required RouteWaypoint waypoint,
+  required List<List<double>> coordinates,
+  required List<double> along,
+  required double total,
+  required List<ElevationSample> profile,
+  required _Extents extents,
+}) {
+  var bestIndex = 0;
+  var best = double.infinity;
+  for (var i = 0; i < coordinates.length; i++) {
+    final distance = haversineMeters(
+      waypoint,
+      RouteWaypoint(lat: coordinates[i][1], lng: coordinates[i][0]),
+    );
+    if (distance < best) {
+      best = distance;
+      bestIndex = i;
+    }
+  }
+  final dist = extents.minDist + (along[bestIndex] / total) * extents.spanDist;
+  return _sampleAtDistance(profile, extents, dist) ?? profile.first;
+}
+
 /// Evenly spaced 1/2/5 ticks covering [[min], [max]].
 List<double> niceAxisTicks(double min, double max, {int maxCount = 6}) {
   if (!min.isFinite || !max.isFinite) return const [0, 1];
@@ -270,11 +332,13 @@ class _ElevationPainter extends CustomPainter {
   const _ElevationPainter({
     required this.samples,
     required this.extents,
+    required this.waypoints,
     this.cursor,
   });
 
   final List<ElevationSample> samples;
   final _Extents extents;
+  final List<ElevationSample> waypoints;
   final ElevationSample? cursor;
 
   Offset _point(Size plot, ElevationSample sample) {
@@ -299,6 +363,7 @@ class _ElevationPainter extends CustomPainter {
     canvas.translate(left, 0);
     _paintGrid(canvas, plot);
     _paintProfile(canvas, plot);
+    _paintWaypoints(canvas, plot);
     if (cursor != null) _paintCursor(canvas, plot, cursor!);
     canvas.restore();
 
@@ -391,6 +456,24 @@ class _ElevationPainter extends CustomPainter {
     );
   }
 
+  void _paintWaypoints(Canvas canvas, Size plot) {
+    for (var i = 0; i < waypoints.length; i++) {
+      final point = _point(plot, waypoints[i]);
+      final end = i == 0 || i == waypoints.length - 1;
+      final radius = end ? 4.5 : 3.5;
+      canvas.drawCircle(
+        point,
+        radius + 1.4,
+        Paint()..color = MapChromeTheme.creamCard,
+      );
+      canvas.drawCircle(
+        point,
+        radius,
+        Paint()..color = MapChromeTheme.leather,
+      );
+    }
+  }
+
   void _paintCursor(Canvas canvas, Size plot, ElevationSample cursor) {
     final point = _point(plot, cursor);
     canvas.drawLine(
@@ -479,6 +562,7 @@ class _ElevationPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _ElevationPainter oldDelegate) {
     return oldDelegate.samples != samples ||
+        oldDelegate.waypoints != waypoints ||
         oldDelegate.cursor?.distanceM != cursor?.distanceM ||
         oldDelegate.cursor?.elevationM != cursor?.elevationM;
   }

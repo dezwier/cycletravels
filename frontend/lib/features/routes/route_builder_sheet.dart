@@ -102,7 +102,7 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet>
       initialChildSize: peek,
       maxChildSize: RouteBuilderSheet.maxFraction,
       shouldCloseOnMinExtent: false,
-      builder: (context, scrollController) {
+      builder: (context, _) {
         return Material(
           color: Colors.transparent,
           child: DecoratedBox(
@@ -157,7 +157,7 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet>
                     builder: (context, _) {
                       return KeyedSubtree(
                         key: ValueKey(_tabs.index),
-                        child: _tabBody(scrollController),
+                        child: _tabBody(),
                       );
                     },
                   ),
@@ -170,47 +170,39 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet>
     );
   }
 
-  Widget _tabBody(ScrollController scrollController) {
+  Widget _tabBody() {
     switch (_tabs.index) {
       case 1:
-        return _WaypointsTab(
-          controller: widget.controller,
-          scrollController: scrollController,
-        );
+        return _WaypointsTab(controller: widget.controller);
       case 2:
-        return _SettingsTab(
-          controller: widget.controller,
-          scrollController: scrollController,
-        );
+        return _SettingsTab(controller: widget.controller);
       default:
-        return _OverviewTab(
-          controller: widget.controller,
-          scrollController: scrollController,
-        );
+        return _OverviewTab(controller: widget.controller);
     }
   }
 }
 
 class _OverviewTab extends StatelessWidget {
-  const _OverviewTab({
-    required this.controller,
-    required this.scrollController,
-  });
+  const _OverviewTab({required this.controller});
 
   final RouteBuilderController controller;
-  final ScrollController scrollController;
 
   @override
   Widget build(BuildContext context) {
     return ListView(
-      controller: scrollController,
-      physics: const AlwaysScrollableScrollPhysics(),
+      primary: false,
+      physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       children: [
         _StatsGrid(controller: controller),
         const SizedBox(height: 12),
         ElevationProfileChart(
           samples: controller.elevationProfile,
+          waypoints: waypointMarksOnProfile(
+            waypoints: controller.waypoints,
+            coordinates: controller.coordinates,
+            profile: controller.elevationProfile,
+          ),
           loading: controller.loading,
         ),
         const SizedBox(height: 12),
@@ -279,32 +271,24 @@ class _StatsGrid extends StatelessWidget {
 }
 
 class _WaypointsTab extends StatelessWidget {
-  const _WaypointsTab({
-    required this.controller,
-    required this.scrollController,
-  });
+  const _WaypointsTab({required this.controller});
 
   final RouteBuilderController controller;
-  final ScrollController scrollController;
 
   @override
   Widget build(BuildContext context) {
     final waypoints = controller.waypoints;
     if (waypoints.isEmpty) {
-      return ListView(
-        controller: scrollController,
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-        children: const [
-          Text(
-            'Tap the map to add waypoints',
-            style: TextStyle(color: MapChromeTheme.labelMuted),
-          ),
-        ],
+      return const Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Text(
+          'Tap the map to add waypoints',
+          style: TextStyle(color: MapChromeTheme.labelMuted),
+        ),
       );
     }
     return ReorderableListView.builder(
-      scrollController: scrollController,
+      primary: false,
       padding: const EdgeInsets.fromLTRB(8, 2, 8, 16),
       buildDefaultDragHandles: false,
       itemCount: waypoints.length,
@@ -432,19 +416,14 @@ class _WaypointCircleButton extends StatelessWidget {
 }
 
 class _SettingsTab extends StatelessWidget {
-  const _SettingsTab({
-    required this.controller,
-    required this.scrollController,
-  });
+  const _SettingsTab({required this.controller});
 
   final RouteBuilderController controller;
-  final ScrollController scrollController;
 
   @override
   Widget build(BuildContext context) {
     return ListView(
-      controller: scrollController,
-      physics: const AlwaysScrollableScrollPhysics(),
+      primary: false,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
         _PreferenceRow(
