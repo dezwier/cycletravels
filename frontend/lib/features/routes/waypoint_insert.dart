@@ -85,6 +85,12 @@ String waypointLabel(int index, int total) {
   return 'Via $index';
 }
 
+String waypointRole(int index, int total) {
+  if (index <= 0) return 'start';
+  if (total > 1 && index == total - 1) return 'finish';
+  return 'via';
+}
+
 int? waypointIndexFromProperties(Map<String, Object?> properties) {
   final raw = properties['i'];
   if (raw is int) return raw;
