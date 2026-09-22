@@ -29,8 +29,13 @@ class RouteBuilderSheet extends StatefulWidget {
 
   static const double maxFraction = 0.90;
   static const double _handleHeight = 20;
-  static const EdgeInsets _overviewPadding = EdgeInsets.fromLTRB(16, 12, 16, 16);
-  static const double _overviewGap = 16;
+  static const EdgeInsets _overviewPadding = EdgeInsets.fromLTRB(
+    16,
+    12,
+    16,
+    16,
+  );
+  static const double _overviewGap = DetailSectionCard.gap;
   static const double fitGap = 16;
   static const Duration _extentAnimation = Duration(milliseconds: 280);
 
@@ -160,10 +165,7 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet> {
 
   void _animateTo(double fraction) {
     if (!_sheet.isAttached) return;
-    final next = fraction.clamp(
-      _minFraction(),
-      RouteBuilderSheet.maxFraction,
-    );
+    final next = fraction.clamp(_minFraction(), RouteBuilderSheet.maxFraction);
     unawaited(() async {
       try {
         await _sheet.animateTo(
@@ -270,12 +272,12 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet> {
                 child: ListenableBuilder(
                   listenable: widget.controller,
                   builder: (context, _) {
-                      return _OverviewBody(
-                        controller: widget.controller,
-                        scrollController: scrollController,
-                        cursor: widget.cursor,
-                        onCursor: widget.onCursor,
-                      );
+                    return _OverviewBody(
+                      controller: widget.controller,
+                      scrollController: scrollController,
+                      cursor: widget.cursor,
+                      onCursor: widget.onCursor,
+                    );
                   },
                 ),
               ),
@@ -313,7 +315,7 @@ class _OverviewBody extends StatelessWidget {
           cursor: cursor,
           onCursor: onCursor,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: DetailSectionCard.gap),
         DetailSectionCard(
           title: 'Surface',
           child: SurfaceMixChart(
@@ -323,7 +325,7 @@ class _OverviewBody extends StatelessWidget {
             framed: false,
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: DetailSectionCard.gap),
         _WaypointsCard(controller: controller),
       ],
     );
@@ -402,11 +404,7 @@ class _StatsBlock extends StatelessWidget {
 }
 
 class _ElevationCard extends StatelessWidget {
-  const _ElevationCard({
-    required this.controller,
-    this.cursor,
-    this.onCursor,
-  });
+  const _ElevationCard({required this.controller, this.cursor, this.onCursor});
 
   final RouteBuilderController controller;
   final ValueNotifier<RouteCursor?>? cursor;

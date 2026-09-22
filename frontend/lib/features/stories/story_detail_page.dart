@@ -563,9 +563,9 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
               key: _mapCardKey,
               padding: const EdgeInsets.fromLTRB(
                 StoryHeroLayout.cardEdgeInset,
-                16,
+                DetailSectionCard.gap,
                 StoryHeroLayout.cardEdgeInset,
-                16,
+                DetailSectionCard.gap,
               ),
               child: DetailMapCard(
                 child: ValueListenableBuilder<RouteCursor?>(
@@ -591,9 +591,9 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(
               StoryHeroLayout.cardEdgeInset,
-              8,
+              0,
               StoryHeroLayout.cardEdgeInset,
-              12,
+              DetailSectionCard.gap,
             ),
             sliver: SliverToBoxAdapter(
               child: DetailSectionCard(
@@ -629,7 +629,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
               StoryHeroLayout.cardEdgeInset,
               0,
               StoryHeroLayout.cardEdgeInset,
-              12,
+              DetailSectionCard.gap,
             ),
             sliver: SliverToBoxAdapter(
               child: DetailSectionCard(

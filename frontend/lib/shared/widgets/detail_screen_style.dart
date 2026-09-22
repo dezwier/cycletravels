@@ -125,6 +125,9 @@ class DetailSectionCard extends StatelessWidget {
   static const titleGap = 8.0;
   static const titleHeight = 20.0;
 
+  /// Vertical space between stacked stats, map, elevation, and section cards.
+  static const double gap = 12;
+
   /// Title, gap, and card padding around a fixed-height child.
   static double chromeHeight({bool hasTitle = true}) {
     const vertical = 10.0 + 12.0;
