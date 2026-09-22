@@ -3,9 +3,9 @@ import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
 
 import '../rides/ride_route_preview.dart';
+import '../../shared/cache/app_cache.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
 import 'story_detail_page.dart';
-import 'story_image_cache.dart';
 
 const storyOverviewCardHeight = 168.0;
 const _imageFraction = 2 / 3;
@@ -279,7 +279,7 @@ class _MapPane extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (url != null)
-              StoryCachedImage(
+              AppCachedImage(
                 imageUrl: url,
                 width: width,
                 height: height,
@@ -516,7 +516,7 @@ class _CoverImage extends StatelessWidget {
     if (imageUrl == null) {
       return ColoredBox(color: placeholderColor);
     }
-    return StoryCachedImage(
+    return AppCachedImage(
       imageUrl: imageUrl!,
       width: double.infinity,
       height: double.infinity,

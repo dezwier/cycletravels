@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:intl/intl.dart';
 import '../../core/themes/app_theme.dart';
+import '../../shared/cache/app_cache.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import 'route_create_form.dart';
@@ -621,19 +622,15 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
       return _buildImagePlaceholder(context);
     }
 
-    return Image.network(
-      imageUrlString,
+    return AppCachedImage(
+      imageUrl: imageUrlString,
       width: double.infinity,
       fit: BoxFit.cover,
-      headers: const {'Accept': 'image/*'},
-      errorBuilder: (context, error, stackTrace) {
+      errorWidget: (context, url, error) {
         debugPrint('Image load error for URL: $imageUrlString - $error');
         return _buildImagePlaceholder(context);
       },
-      loadingBuilder: (context, child, loadingProgress) {
-        if (loadingProgress == null) return child;
-        return _buildImageLoadingPlaceholder(context);
-      },
+      placeholder: (context, url) => _buildImageLoadingPlaceholder(context),
     );
   }
 

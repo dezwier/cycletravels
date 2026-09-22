@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/themes/app_theme.dart';
+import '../../shared/cache/app_cache.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../map/ride_line_style.dart';
@@ -358,10 +359,10 @@ class _StoryEditFormState extends State<StoryEditForm> {
                               : _existingImageUrl != null
                               ? ClipRRect(
                                   borderRadius: BorderRadius.circular(8),
-                                  child: Image.network(
-                                    _existingImageUrl!,
+                                  child: AppCachedImage(
+                                    imageUrl: _existingImageUrl!,
                                     fit: BoxFit.cover,
-                                    errorBuilder: (context, error, stackTrace) {
+                                    errorWidget: (context, url, error) {
                                       return Icon(
                                         Icons.broken_image,
                                         color: Colors.grey[600],

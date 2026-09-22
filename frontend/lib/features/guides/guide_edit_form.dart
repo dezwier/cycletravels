@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/themes/app_theme.dart';
+import '../../shared/cache/app_cache.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/widgets/app_banner.dart';
 
@@ -345,10 +346,10 @@ class _GuideEditFormState extends State<GuideEditForm> {
                               : _imageUrlController.text.trim().isNotEmpty
                               ? ClipRRect(
                                   borderRadius: BorderRadius.circular(8),
-                                  child: Image.network(
-                                    _imageUrlController.text.trim(),
+                                  child: AppCachedImage(
+                                    imageUrl: _imageUrlController.text.trim(),
                                     fit: BoxFit.cover,
-                                    errorBuilder: (context, error, stackTrace) {
+                                    errorWidget: (context, url, error) {
                                       return Icon(
                                         Icons.broken_image,
                                         color: Colors.grey[600],

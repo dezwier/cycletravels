@@ -7,7 +7,7 @@ import 'package:cycle_travels/features/rides/rides_filter_store.dart';
 import 'package:cycle_travels/features/rides/rides_page.dart';
 import 'package:cycle_travels/features/stories/stories_page.dart';
 import 'package:cycle_travels/features/stories/story_catalog_store.dart';
-import 'package:cycle_travels/shared/cache/json_disk_cache.dart';
+import 'package:cycle_travels/shared/cache/app_cache.dart';
 import 'package:cycle_travels/shared/services/auth_service.dart';
 
 class _EmptyRideSource implements RideCatalogSource {
@@ -66,19 +66,19 @@ class _EmptyStorySource implements StoryCatalogSource {
 }
 
 void main() {
-  late JsonDiskCache disk;
+  late AppCache cache;
 
   Future<void> installFakes({required bool loggedIn}) async {
     SharedPreferences.setMockInitialValues({});
-    disk = JsonDiskCache.memory();
+    cache = AppCache.memory();
     final filters = RidesFilterStore()..ready = true;
     RideCatalogStore.instance = RideCatalogStore.forTest(
-      disk: disk,
+      cache: cache,
       source: _EmptyRideSource(),
       filters: filters,
     );
     StoryCatalogStore.instance = StoryCatalogStore.forTest(
-      disk: disk,
+      cache: cache,
       source: _EmptyStorySource(),
     );
     if (loggedIn) {
@@ -97,7 +97,7 @@ void main() {
   ) async {
     await installFakes(loggedIn: true);
     const ride = {'id': 'ride-1', 'name': 'Canal ride'};
-    await disk.write('users/user-1/rides/list_all', {
+    await cache.write('users/user-1/rides/list_all', {
       'items': [ride],
       'total': 1,
     });
@@ -118,7 +118,7 @@ void main() {
   ) async {
     await installFakes(loggedIn: false);
     const story = {'id': 's1', 'title': 'Alps By Bike'};
-    await disk.write('stories/list', {
+    await cache.write('stories/list', {
       'items': [story],
     });
     StoryCatalogStore.instance.setList([story]);

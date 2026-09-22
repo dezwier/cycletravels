@@ -1,6 +1,8 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../cache/app_cache.dart';
 import 'pulse_placeholder.dart';
 
 /// Opaque image tile used by profile and catalog grids.
@@ -56,12 +58,11 @@ class MediaCardShell extends StatelessWidget {
               child: ColoredBox(
                 color: placeholderColor,
                 child: imageUrl != null
-                    ? Image.network(
-                        imageUrl!,
+                    ? AppCachedImage(
+                        imageUrl: imageUrl!,
                         fit: BoxFit.cover,
                         alignment: Alignment.center,
-                        headers: const {'Accept': 'image/*'},
-                        errorBuilder: (context, error, stackTrace) {
+                        errorWidget: (context, url, error) {
                           if (kDebugMode) {
                             debugPrint(
                               'MediaCard image load failed: $imageUrl - $error',
@@ -74,10 +75,6 @@ class MediaCardShell extends StatelessWidget {
                               color: iconColor,
                             ),
                           );
-                        },
-                        loadingBuilder: (context, child, loadingProgress) {
-                          if (loadingProgress == null) return child;
-                          return const PulsePlaceholder.image();
                         },
                       )
                     : Center(
@@ -143,7 +140,10 @@ class MediaCardAuthorFooter extends StatelessWidget {
         if (imageUrl != null)
           CircleAvatar(
             radius: 10,
-            backgroundImage: NetworkImage(imageUrl!),
+            backgroundImage: CachedNetworkImageProvider(
+              imageUrl!,
+              cacheManager: AppCache.instance.images,
+            ),
             onBackgroundImageError: (_, __) {},
           )
         else

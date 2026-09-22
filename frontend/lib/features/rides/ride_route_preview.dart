@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/config/map_config.dart';
+import '../../shared/cache/app_cache.dart';
 import '../map/ride_line_style.dart';
 import '../stories/story_route_color_picker.dart';
 
@@ -210,7 +210,7 @@ class RideRouteMiniMap extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               if (url != null)
-                CachedNetworkImage(
+                AppCachedImage(
                   imageUrl: url,
                   fit: BoxFit.fill,
                   fadeInDuration: Duration.zero,

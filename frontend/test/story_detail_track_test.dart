@@ -5,7 +5,7 @@ import 'package:cycle_travels/features/routes/elevation_profile_chart.dart';
 import 'package:cycle_travels/features/routes/surface_mix_chart.dart';
 import 'package:cycle_travels/features/stories/story_catalog_store.dart';
 import 'package:cycle_travels/features/stories/story_detail_page.dart';
-import 'package:cycle_travels/shared/cache/json_disk_cache.dart';
+import 'package:cycle_travels/shared/cache/app_cache.dart';
 import 'package:cycle_travels/shared/services/route_builder_api_service.dart';
 import 'package:cycle_travels/shared/widgets/detail_screen_style.dart';
 
@@ -56,7 +56,7 @@ void main() {
   ) async {
     final previous = StoryCatalogStore.instance;
     final store = StoryCatalogStore.forTest(
-      disk: JsonDiskCache.memory(),
+      cache: AppCache.memory(),
       source: _FakeStorySource(),
     );
     StoryCatalogStore.instance = store;

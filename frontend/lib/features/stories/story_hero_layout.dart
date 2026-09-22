@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'story_image_cache.dart';
+import '../../shared/cache/app_cache.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
 
 /// Landscape banner and a map card sized so the story route fits with inset.
@@ -120,7 +120,7 @@ class _StoryBannerImageState extends State<StoryBannerImage> {
               color: Theme.of(context).colorScheme.surfaceContainerHighest,
               child: imageUrl == null
                   ? _StoryBannerPlaceholder(height: widget.height)
-                  : StoryCachedImage(
+                  : AppCachedImage(
                       imageUrl: imageUrl,
                       width: double.infinity,
                       height: widget.height,

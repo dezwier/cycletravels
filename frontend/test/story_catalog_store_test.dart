@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cycle_travels/features/stories/story_catalog_store.dart';
+import 'package:cycle_travels/shared/cache/app_cache.dart';
 import 'package:cycle_travels/shared/cache/json_disk_cache.dart';
 
 class _FakeStorySource implements StoryCatalogSource {
@@ -56,13 +57,13 @@ class _FakeStorySource implements StoryCatalogSource {
 
 void main() {
   late Directory root;
-  late JsonDiskCache disk;
+  late AppCache cache;
   late _FakeStorySource source;
   late StoryCatalogStore store;
 
   setUp(() async {
     root = await Directory.systemTemp.createTemp('story_catalog_');
-    disk = JsonDiskCache(root: root);
+    cache = AppCache(json: JsonDiskCache(root: root));
     source = _FakeStorySource(
       stories: [
         {'id': 's1', 'title': 'Alps'},
@@ -93,7 +94,7 @@ void main() {
         },
       },
     );
-    store = StoryCatalogStore.forTest(disk: disk, source: source);
+    store = StoryCatalogStore.forTest(cache: cache, source: source);
   });
 
   tearDown(() async {
@@ -102,7 +103,7 @@ void main() {
   });
 
   test('hydrate shows disk list then network', () async {
-    await disk.write('stories/list', {
+    await cache.write('stories/list', {
       'items': [
         {'id': 'cached', 'title': 'Old'},
       ],
@@ -125,7 +126,7 @@ void main() {
     expect(store.stats('s1')?['trips'], 3);
     expect(store.rides('s1').items.single.ride.id, 'r1');
     expect((store.mapGeoJson('s1')?['features'] as List), isNotEmpty);
-    expect(await disk.read('stories/s1/detail'), isNotNull);
+    expect(await cache.read('stories/s1/detail'), isNotNull);
   });
 
   test('upsertStory patches the list and invalidateStory drops the map', () async {
@@ -147,7 +148,7 @@ void main() {
     await store.removeStory('s1');
     expect(store.stories, isEmpty);
     expect(store.story('s1'), isNull);
-    expect(await disk.read('stories/s1/detail'), isNull);
-    expect(await disk.read('stories/s1/map'), isNull);
+    expect(await cache.read('stories/s1/detail'), isNull);
+    expect(await cache.read('stories/s1/map'), isNull);
   });
 }

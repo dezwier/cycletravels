@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../../shared/cache/json_disk_cache.dart';
+import '../../shared/cache/app_cache.dart';
 import '../../shared/services/activity_api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../map/ride_geojson_cache.dart';
@@ -102,11 +102,11 @@ String rideFilterCacheKey(RidesFilter filter) {
 /// Disk+memory catalog of the signed-in rider's list page and map GeoJSON.
 class RideCatalogStore extends ChangeNotifier {
   RideCatalogStore({
-    JsonDiskCache? disk,
+    AppCache? cache,
     RideCatalogSource? source,
     RidesFilterStore? filters,
     bool listen = true,
-  }) : _disk = disk ?? JsonDiskCache(),
+  }) : _cache = cache ?? AppCache.instance,
        _source = source ?? ApiRideCatalogSource(),
        _filters = filters ?? RidesFilterStore.instance,
        _listen = listen {
@@ -121,7 +121,7 @@ class RideCatalogStore extends ChangeNotifier {
   static RideCatalogStore get instance => _instance ??= RideCatalogStore();
   static set instance(RideCatalogStore value) => _instance = value;
 
-  final JsonDiskCache _disk;
+  final AppCache _cache;
   final RideCatalogSource _source;
   final RidesFilterStore _filters;
   final bool _listen;
@@ -145,12 +145,12 @@ class RideCatalogStore extends ChangeNotifier {
 
   @visibleForTesting
   static RideCatalogStore forTest({
-    required JsonDiskCache disk,
+    required AppCache cache,
     required RideCatalogSource source,
     required RidesFilterStore filters,
   }) {
     return RideCatalogStore(
-      disk: disk,
+      cache: cache,
       source: source,
       filters: filters,
       listen: false,
@@ -279,7 +279,7 @@ class RideCatalogStore extends ChangeNotifier {
     _clearMemory();
     notifyListeners();
     if (id != null && id.isNotEmpty) {
-      await _disk.deletePrefix('users/$id');
+      await _cache.deletePrefix('users/$id');
     }
     _userId = null;
   }
@@ -339,7 +339,7 @@ class RideCatalogStore extends ChangeNotifier {
       return;
     }
     _userId = userId;
-    final listJson = await _disk.read(_listKey(userId, key));
+    final listJson = await _cache.read(_listKey(userId, key));
     if (listJson != null) {
       list = RideListSnapshot.fromJson(listJson);
       listFetched = true;
@@ -349,7 +349,7 @@ class RideCatalogStore extends ChangeNotifier {
       listFetched = false;
       listError = null;
     }
-    final mapJson = await _disk.read(_mapKey(userId, key));
+    final mapJson = await _cache.read(_mapKey(userId, key));
     if (mapJson != null) {
       final features = mapJson['features'];
       mapCache.replace(features is List ? features : const []);
@@ -364,13 +364,13 @@ class RideCatalogStore extends ChangeNotifier {
   Future<void> _persistList() async {
     final userId = _userId;
     if (userId == null) return;
-    await _disk.write(_listKey(userId, _filterKey), list.toJson());
+    await _cache.write(_listKey(userId, _filterKey), list.toJson());
   }
 
   Future<void> _persistMap() async {
     final userId = _userId;
     if (userId == null) return;
-    await _disk.write(_mapKey(userId, _filterKey), {
+    await _cache.write(_mapKey(userId, _filterKey), {
       'type': 'FeatureCollection',
       'latest_created_at': mapCache.latestCreatedAt?.toIso8601String(),
       'features': mapCache.features.toList(growable: false),

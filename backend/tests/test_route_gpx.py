@@ -40,6 +40,35 @@ def test_save_planned_route_stores_gpx(monkeypatch):
     assert db.commit.called
 
 
+def test_save_planned_route_stores_surface_profile(monkeypatch):
+    class FakeStorage:
+        def put(self, key, data):
+            return key
+
+    monkeypatch.setattr("app.services.route_gpx.get_gpx_storage", lambda: FakeStorage())
+    db = MagicMock()
+    profile = SimpleNamespace(id=uuid4())
+    profile_samples = [
+        {"d_m": 0, "ele_m": 10, "surface": "paved"},
+        {"d_m": 100, "ele_m": 14, "surface": "paved"},
+    ]
+    mix = [{"surface": "paved", "distance_m": 100, "fraction": 1.0}]
+    route = save_planned_route(
+        db,
+        profile,
+        title="Canal loop",
+        coordinates=[[4.0, 51.0], [4.1, 51.1]],
+        elevations=[10.0, 14.0],
+        distance_m=1500,
+        elevation_profile=profile_samples,
+        surface_mix=mix,
+    )
+    assert route.surface_profile is not None
+    assert route.surface_profile["spans"][0]["surface"] == "paved"
+    assert route.surface_mix == mix
+    assert route.elevation_profile == profile_samples
+
+
 def test_route_to_list_item_exposes_preview():
     row = SimpleNamespace(
         id=uuid4(),

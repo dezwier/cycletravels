@@ -1,4 +1,7 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/painting.dart';
+
+import '../cache/app_cache.dart';
 
 /// Keeps the signed-in rider's avatar decoded in Flutter's image cache.
 ///
@@ -9,7 +12,7 @@ class ProfileAvatarCache {
   ProfileAvatarCache._();
 
   static String? _url;
-  static NetworkImage? _provider;
+  static ImageProvider? _provider;
   static ImageStream? _stream;
   static ImageStreamListener? _listener;
 
@@ -17,7 +20,8 @@ class ProfileAvatarCache {
 
   static ImageProvider providerFor(String url) {
     retain(url);
-    return _provider ?? NetworkImage(url);
+    return _provider ??
+        CachedNetworkImageProvider(url, cacheManager: AppCache.instance.images);
   }
 
   static void retain(String url) {
@@ -29,7 +33,10 @@ class ProfileAvatarCache {
 
     release();
     _url = url;
-    _provider = NetworkImage(url);
+    _provider = CachedNetworkImageProvider(
+      url,
+      cacheManager: AppCache.instance.images,
+    );
     final stream = _provider!.resolve(ImageConfiguration.empty);
     final listener = ImageStreamListener(
       (ImageInfo _, bool _) {},

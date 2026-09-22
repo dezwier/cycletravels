@@ -28,10 +28,12 @@ def activity_detail(db: Session, profile: Profile, activity_id: UUID) -> Optiona
     )
     if row is None:
         return None
-    points = _gpx_points(row.gpx_storage_key)
-    coordinates = _line_coordinates(row.geometry_simplified, points)
-    profile_samples, gain, loss = _profile_from_points(points)
-    if not profile_samples:
+    samples, gain, loss, coordinates, profile_missing = _resolve_track(
+        row,
+        stored_gain=row.elevation_m,
+        stored_loss=row.elevation_loss_m,
+    )
+    if not samples:
         return _payload(
             kind="ride",
             id=row.id,
@@ -50,14 +52,21 @@ def activity_detail(db: Session, profile: Profile, activity_id: UUID) -> Optiona
             min_lng=row.min_lng,
             max_lng=row.max_lng,
         )
-    painted, mix, cached = _with_surface(
-        profile_samples,
+    painted, mix, fresh_cache = _paint_or_match(
+        samples,
         row.surface_profile if isinstance(row.surface_profile, dict) else None,
+        row.surface_mix if isinstance(row.surface_mix, list) else None,
         coordinates,
     )
-    if cached is not None and cached is not row.surface_profile:
-        row.surface_profile = cached
-        db.commit()
+    _commit_track_cache(
+        db,
+        row,
+        painted=painted,
+        mix=mix,
+        loss=loss,
+        fresh_cache=fresh_cache,
+        profile_missing=profile_missing,
+    )
     return _payload(
         kind="ride",
         id=row.id,
@@ -65,7 +74,7 @@ def activity_detail(db: Session, profile: Profile, activity_id: UUID) -> Optiona
         distance_m=row.distance_m,
         duration_s=row.duration_s,
         elevation_m=row.elevation_m if row.elevation_m is not None else gain,
-        elevation_loss_m=loss,
+        elevation_loss_m=loss if loss is not None else row.elevation_loss_m,
         coordinates=coordinates,
         waypoints=_endpoints(coordinates),
         elevation_profile=painted,
@@ -82,35 +91,36 @@ def route_detail(db: Session, profile: Profile, route_id: UUID) -> Optional[dict
     row = owned_gpx_route(db, profile.id, route_id)
     if row is None:
         return None
-    stored_profile = row.elevation_profile if isinstance(row.elevation_profile, list) else None
-    points = _gpx_points(row.gpx_storage_key)
-    coordinates = _line_coordinates(row.geometry_simplified, points)
-    if stored_profile:
-        profile_samples = stored_profile
-        gain = row.elevation_gain_m if row.elevation_gain_m is not None else row.elevation
-        loss = row.elevation_loss_m
-    else:
-        profile_samples, gain, loss = _profile_from_points(points)
-        if gain is None:
-            gain = row.elevation_gain_m if row.elevation_gain_m is not None else row.elevation
-        if loss is None:
-            loss = row.elevation_loss_m
-    has_surface = any(
-        isinstance(sample, dict) and sample.get("surface") not in (None, "", "unknown")
-        for sample in profile_samples
+    stored_gain = row.elevation_gain_m if row.elevation_gain_m is not None else row.elevation
+    samples, gain, loss, coordinates, profile_missing = _resolve_track(
+        row,
+        stored_gain=stored_gain,
+        stored_loss=row.elevation_loss_m,
     )
-    cached = row.surface_profile if isinstance(row.surface_profile, dict) else None
-    if has_surface:
-        painted = profile_samples
-        mix = row.surface_mix if isinstance(row.surface_mix, list) and row.surface_mix else surface_mix_from_samples(painted)
-        fresh_cache = None
-    else:
-        painted, mix, fresh_cache = _with_surface(profile_samples, cached, coordinates)
-    if fresh_cache is not None:
-        row.surface_profile = fresh_cache
-        row.surface_mix = mix
-        db.commit()
-    waypoints = row.waypoints if isinstance(row.waypoints, list) and len(row.waypoints) >= 2 else _endpoints(coordinates)
+    if gain is None:
+        gain = stored_gain
+    if loss is None:
+        loss = row.elevation_loss_m
+    painted, mix, fresh_cache = _paint_or_match(
+        samples,
+        row.surface_profile if isinstance(row.surface_profile, dict) else None,
+        row.surface_mix if isinstance(row.surface_mix, list) else None,
+        coordinates,
+    )
+    _commit_track_cache(
+        db,
+        row,
+        painted=painted,
+        mix=mix,
+        loss=loss,
+        fresh_cache=fresh_cache,
+        profile_missing=profile_missing,
+    )
+    waypoints = (
+        row.waypoints
+        if isinstance(row.waypoints, list) and len(row.waypoints) >= 2
+        else _endpoints(coordinates)
+    )
     return _payload(
         kind="route",
         id=row.id,
@@ -131,6 +141,62 @@ def route_detail(db: Session, profile: Profile, route_id: UUID) -> Optional[dict
         min_lng=row.min_lng,
         max_lng=row.max_lng,
     )
+
+
+def _resolve_track(row, *, stored_gain, stored_loss):
+    stored = _stored_list(getattr(row, "elevation_profile", None))
+    geometry = getattr(row, "geometry_simplified", None)
+    coordinates = _line_coordinates(geometry, [])
+    points = []
+    if not coordinates or not stored:
+        points = _gpx_points(getattr(row, "gpx_storage_key", None))
+        if not coordinates:
+            coordinates = _line_coordinates(geometry, points)
+    if stored:
+        return stored, stored_gain, stored_loss, coordinates, False
+    samples, gain, loss = _profile_from_points(points)
+    return samples, gain, loss, coordinates, True
+
+
+def _paint_or_match(
+    samples: list[dict],
+    cached: Optional[dict],
+    stored_mix: Optional[list],
+    coordinates: list[list[float]],
+) -> tuple[list[dict], list, Optional[dict]]:
+    if _has_known_surface(samples):
+        mix = stored_mix if stored_mix else surface_mix_from_samples(samples)
+        return samples, mix, None
+    return _with_surface(samples, cached, coordinates)
+
+
+def _commit_track_cache(
+    db: Session,
+    row,
+    *,
+    painted: list[dict],
+    mix: list,
+    loss: Optional[float],
+    fresh_cache: Optional[dict],
+    profile_missing: bool,
+) -> None:
+    dirty = False
+    stored = _stored_list(getattr(row, "elevation_profile", None))
+    if painted and (profile_missing or (not _has_known_surface(stored or []) and _has_known_surface(painted))):
+        row.elevation_profile = painted
+        dirty = True
+    if getattr(row, "elevation_loss_m", None) is None and loss is not None:
+        row.elevation_loss_m = loss
+        dirty = True
+    if fresh_cache is not None:
+        row.surface_profile = fresh_cache
+        dirty = True
+    stored_mix = getattr(row, "surface_mix", None)
+    if mix and (not isinstance(stored_mix, list) or not stored_mix):
+        row.surface_mix = mix
+        dirty = True
+    if dirty:
+        db.commit()
 
 
 def _with_surface(
@@ -202,6 +268,17 @@ def _profile_from_points(points) -> tuple[list[dict], Optional[float], Optional[
     elevations = [float(point.ele) for point in points if point.ele is not None]
     gain, loss = elevation_gain_loss(elevations)
     return samples, gain, loss
+
+
+def _has_known_surface(samples: list) -> bool:
+    return any(
+        isinstance(sample, dict) and sample.get("surface") not in (None, "", "unknown")
+        for sample in samples
+    )
+
+
+def _stored_list(value) -> Optional[list]:
+    return value if isinstance(value, list) and value else None
 
 
 def _endpoints(coordinates: list[list[float]]) -> list[list[float]]:

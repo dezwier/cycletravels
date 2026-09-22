@@ -16,6 +16,7 @@ from app.services.gpx_parse import (
     parse_gpx_bytes,
 )
 from app.services.gpx_storage import get_gpx_storage, gpx_key
+from app.services.track_detail import _profile_from_points
 
 
 @dataclass
@@ -113,6 +114,7 @@ def import_parsed_track(
     activity_id = uuid4()
     storage_key = gpx_key(profile_id, activity_id)
     get_gpx_storage().put(storage_key, gpx_bytes)
+    profile_samples, _, loss = _profile_from_points(parsed.points)
     activity = UserActivity(
         id=activity_id,
         profile_id=profile_id,
@@ -132,6 +134,8 @@ def import_parsed_track(
         min_lng=parsed.min_lng,
         max_lng=parsed.max_lng,
         geometry_simplified=geometry_geojson(parsed.points),
+        elevation_profile=profile_samples or None,
+        elevation_loss_m=loss,
         gpx_storage_key=storage_key,
         content_hash=digest,
         visibility="private",
