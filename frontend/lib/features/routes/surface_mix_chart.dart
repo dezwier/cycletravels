@@ -2,8 +2,8 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../../shared/services/route_builder_api_service.dart';
+import '../../shared/widgets/detail_screen_style.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
-import '../../theme/map_chrome_theme.dart';
 import 'surface_style.dart';
 
 /// Distance share of each surface, as a pie and a percentage legend.
@@ -12,12 +12,14 @@ class SurfaceMixChart extends StatelessWidget {
     super.key,
     required this.shares,
     this.loading = false,
+    this.style = DetailChartStyle.parchment,
   });
 
   static const double height = 168;
 
   final List<SurfaceShare> shares;
   final bool loading;
+  final DetailChartStyle style;
 
   @override
   Widget build(BuildContext context) {
@@ -31,17 +33,14 @@ class SurfaceMixChart extends StatelessWidget {
           : shares.isEmpty
           ? DecoratedBox(
               decoration: BoxDecoration(
-                color: MapChromeTheme.parchmentEdge.withValues(alpha: 0.35),
+                color: style.emptyFill,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Center(
+              child: Center(
                 child: Text(
                   'Surface mix appears with the route',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: MapChromeTheme.labelMuted,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: style.emptyText, fontSize: 12),
                 ),
               ),
             )
@@ -53,9 +52,9 @@ class SurfaceMixChart extends StatelessWidget {
     final total = shares.fold<double>(0, (sum, share) => sum + share.distanceM);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: MapChromeTheme.leather.withValues(alpha: 0.05),
+        color: style.cardFill,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: MapChromeTheme.parchmentEdge),
+        border: Border.all(color: style.cardBorder),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
@@ -104,8 +103,8 @@ class SurfaceMixChart extends StatelessWidget {
                               SurfaceStyle.label(share.surface),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: MapChromeTheme.brownText,
+                              style: TextStyle(
+                                color: style.legend,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -113,8 +112,8 @@ class SurfaceMixChart extends StatelessWidget {
                           ),
                           Text(
                             _percent(share, total),
-                            style: const TextStyle(
-                              color: MapChromeTheme.leather,
+                            style: TextStyle(
+                              color: style.legendValue,
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                             ),

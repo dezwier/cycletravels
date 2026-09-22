@@ -137,6 +137,71 @@ void main() {
     expect(find.text('Countries'), findsNothing);
   });
 
+  testWidgets('track stats grid shows distance, gain, loss, and time', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TrackStatsGrid(
+            distanceM: 12000,
+            durationS: 2400,
+            elevationM: 80,
+            elevationLossM: 70,
+            isRoute: false,
+            cardColor: Colors.grey.shade100,
+            textColor: Colors.black87,
+            textSecondaryColor: Colors.black54,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Distance'), findsOneWidget);
+    expect(find.text('12 km'), findsOneWidget);
+    expect(find.text('Elev gain'), findsOneWidget);
+    expect(find.text('80 m'), findsOneWidget);
+    expect(find.text('Elev loss'), findsOneWidget);
+    expect(find.text('70 m'), findsOneWidget);
+    expect(find.text('Time'), findsOneWidget);
+    expect(find.text('Est. time'), findsNothing);
+    expect(find.text('40m'), findsOneWidget);
+  });
+
+  testWidgets('route stats grid labels time as estimated', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TrackStatsGrid(
+            distanceM: 5000,
+            durationS: 900,
+            elevationM: 40,
+            elevationLossM: 30,
+            isRoute: true,
+            cardColor: Colors.grey.shade100,
+            textColor: Colors.black87,
+            textSecondaryColor: Colors.black54,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Est. time'), findsOneWidget);
+    expect(find.text('Time'), findsNothing);
+  });
+
+  test('StoryDetailRequest records the travel to open', () {
+    StoryDetailRequest.show(
+      'story-9',
+      initialStoryData: const {'id': 'story-9'},
+    );
+    expect(StoryDetailRequest.storyId, 'story-9');
+    expect(StoryDetailRequest.initialStoryData?['id'], 'story-9');
+    StoryDetailRequest.storyId = null;
+    StoryDetailRequest.initialStoryData = null;
+    StoryDetailRequest.onDeleted = null;
+  });
+
   test('story refresh keeps km and dates when GET omits them', () {
     final merged = mergeStoryPayload(
       {

@@ -50,7 +50,7 @@ class ActivityInfoOverlay extends StatelessWidget {
                     title: ride.title,
                     storyTitle: ride.hasCollection ? ride.storyTitle : null,
                     onStoryTap: ride.hasCollection
-                        ? () => showStoryDrawer(context, storyId: ride.storyId!)
+                        ? () => StoryDetailRequest.show(ride.storyId!)
                         : null,
                     titleStyle: const TextStyle(
                       color: MapChromeTheme.brownText,

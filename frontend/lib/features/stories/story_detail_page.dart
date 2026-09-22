@@ -6,6 +6,10 @@ import 'package:intl/intl.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
+import '../../shared/widgets/app_banner.dart';
+import '../../shared/widgets/detail_hero_header.dart';
+import '../../shared/widgets/detail_screen_style.dart';
+import '../../shell/shell_overlay_panel.dart';
 import '../profiles/ride_stats.dart';
 import '../rides/ride_list_tile.dart';
 import '../rides/ride_stat_metric_card.dart';
@@ -13,7 +17,6 @@ import 'story_catalog_store.dart';
 import 'story_edit_form.dart';
 import 'story_hero_layout.dart';
 import 'story_route_map.dart';
-import '../../shared/widgets/app_banner.dart';
 
 Map<String, dynamic> mergeStoryPayload(
   Map<String, dynamic>? current,
@@ -33,23 +36,23 @@ Map<String, dynamic> mergeStoryPayload(
   };
 }
 
-Future<void> showStoryDrawer(
-  BuildContext context, {
-  required String storyId,
-  Map<String, dynamic>? initialStoryData,
-  VoidCallback? onDeleted,
-}) {
-  return showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    enableDrag: true,
-    backgroundColor: Colors.transparent,
-    builder: (context) => StoryDetailPage(
-      storyId: storyId,
-      initialStoryData: initialStoryData,
-      onDeleted: onDeleted,
-    ),
-  );
+/// Opens the full-screen travel detail overlay.
+class StoryDetailRequest {
+  static final ValueNotifier<int> tick = ValueNotifier(0);
+  static String? storyId;
+  static Map<String, dynamic>? initialStoryData;
+  static VoidCallback? onDeleted;
+
+  static void show(
+    String storyId, {
+    Map<String, dynamic>? initialStoryData,
+    VoidCallback? onDeleted,
+  }) {
+    StoryDetailRequest.storyId = storyId;
+    StoryDetailRequest.initialStoryData = initialStoryData;
+    StoryDetailRequest.onDeleted = onDeleted;
+    tick.value++;
+  }
 }
 
 class StoryDetailPage extends StatefulWidget {
@@ -265,7 +268,6 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
       await _catalog.removeStory(widget.storyId);
       StoryCatalogRefresh.notify();
       if (mounted) {
-        Navigator.of(context).pop();
         widget.onDeleted?.call();
         AppBanner.show(context, 'Travel deleted successfully');
       }
@@ -352,42 +354,15 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.93,
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: Column(
-        children: [
-          SizedBox(
-            width: double.infinity,
-            height: 36,
-            child: ColoredBox(
-              color: const Color(0x00000000),
-              child: Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[300],
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: _story != null
-                ? _buildBody()
-                : _errorMessage != null
-                ? _buildError()
-                : _catalog.storyFetched(widget.storyId)
-                ? const Center(child: Text('Travel not found'))
-                : const SizedBox.shrink(),
-          ),
-        ],
-      ),
+    return ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: _story != null
+          ? _buildBody()
+          : _errorMessage != null
+          ? _buildError()
+          : _catalog.storyFetched(widget.storyId)
+          ? const Center(child: Text('Travel not found'))
+          : const SizedBox.shrink(),
     );
   }
 
@@ -427,10 +402,9 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
   }
 
   Widget _buildBody() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? Colors.grey[900]! : Colors.grey[100]!;
-    final textColor = isDark ? Colors.white : Colors.black87;
-    final textSecondaryColor = isDark ? Colors.white70 : Colors.black54;
+    final cardColor = DetailScreenPalette.cardColor(context);
+    final textColor = DetailScreenPalette.textColor(context);
+    final textSecondaryColor = DetailScreenPalette.textSecondaryColor(context);
     final imageUrl = _imageUrl;
     final visibleRides = _ridesExpanded
         ? _rides
@@ -438,115 +412,102 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
     final canShowMore =
         !_ridesExpanded &&
         (_rides.length > _previewRideCount || _ridesTotal > _previewRideCount);
+    final bottom = ShellOverlayPanel.contentBottomInset(context);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final bannerHeight = StoryHeroLayout.bannerHeight(
-          width: constraints.maxWidth,
-          hasImage: true,
-        );
-        return RefreshIndicator(
-          onRefresh: () async {
-            await _catalog.ensureStory(widget.storyId);
-          },
-          child: CustomScrollView(
-            physics: _mapInteracting
-                ? const NeverScrollableScrollPhysics()
-                : const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              if (_errorMessage != null && _story != null)
-                SliverToBoxAdapter(child: _refreshWarning()),
-              SliverToBoxAdapter(
-                child: StoryBannerImage(
-                  imageUrl: imageUrl,
-                  height: bannerHeight,
-                  title: _headerTitle,
-                  subtitle: _bannerSubtitle,
-                  showOwnerActions: _isCurrentUserAuthor(),
-                  isDeleting: _isDeleting,
-                  onEdit: _showEditStoryDialog,
-                  onDelete: _deleteStory,
-                ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  StoryHeroLayout.cardEdgeInset,
-                  16,
-                  StoryHeroLayout.cardEdgeInset,
-                  0,
-                ),
-                sliver: SliverToBoxAdapter(
-                  child: RidePeriodStatsGrid(
-                    period: _stats,
-                    cardColor: cardColor,
-                    textColor: textColor,
-                    textSecondaryColor: textSecondaryColor,
-                  ),
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  key: _mapCardKey,
-                  padding: const EdgeInsets.fromLTRB(
-                    StoryHeroLayout.cardEdgeInset,
-                    16,
-                    StoryHeroLayout.cardEdgeInset,
-                    16,
-                  ),
-                  child: Card(
-                    elevation: 2,
-                    margin: EdgeInsets.zero,
-                    clipBehavior: Clip.antiAlias,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: StoryRouteMap(
-                      key: _mapKey,
-                      storyId: widget.storyId,
-                      routeColor: _story!['route_color'] as String?,
-                      borderRadius: 0,
-                      onInteracting: (active) {
-                        if (_mapInteracting == active) return;
-                        setState(() => _mapInteracting = active);
-                      },
-                    ),
-                  ),
-                ),
-              ),
-              if (visibleRides.isNotEmpty)
-                SliverList(
-                  delegate: SliverChildBuilderDelegate((context, index) {
-                    final item = visibleRides[index];
-                    return RideListTile(
-                      item: item,
-                      index: index + 1,
-                      showStory: false,
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      cardColor: cardColor,
-                      textColor: textColor,
-                      textSecondaryColor: textSecondaryColor,
-                      onView: () => _focusRideOnMap(item),
-                    );
-                  }, childCount: visibleRides.length),
-                ),
-              if (canShowMore)
-                SliverToBoxAdapter(
-                  child: Center(
-                    child: TextButton(
-                      onPressed: _ridesLoading ? null : _showMoreRides,
-                      child: Text(_ridesLoading ? 'Loading…' : 'Show more'),
-                    ),
-                  ),
-                ),
-              if (_hasStoryText)
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 32),
-                  sliver: SliverToBoxAdapter(child: _buildText()),
-                ),
-            ],
-          ),
-        );
+    return RefreshIndicator(
+      onRefresh: () async {
+        await _catalog.ensureStory(widget.storyId);
       },
+      child: CustomScrollView(
+        physics: _mapInteracting
+            ? const NeverScrollableScrollPhysics()
+            : const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          if (_errorMessage != null && _story != null)
+            SliverToBoxAdapter(child: _refreshWarning()),
+          SliverToBoxAdapter(
+            child: DetailHeroHeader(
+              imageUrl: imageUrl,
+              title: _headerTitle,
+              subtitle: _bannerSubtitle,
+              showOwnerActions: _isCurrentUserAuthor(),
+              isDeleting: _isDeleting,
+              onEdit: _showEditStoryDialog,
+              onDelete: _deleteStory,
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              StoryHeroLayout.cardEdgeInset,
+              16,
+              StoryHeroLayout.cardEdgeInset,
+              0,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: RidePeriodStatsGrid(
+                period: _stats,
+                cardColor: cardColor,
+                textColor: textColor,
+                textSecondaryColor: textSecondaryColor,
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              key: _mapCardKey,
+              padding: const EdgeInsets.fromLTRB(
+                StoryHeroLayout.cardEdgeInset,
+                16,
+                StoryHeroLayout.cardEdgeInset,
+                16,
+              ),
+              child: DetailMapCard(
+                child: StoryRouteMap(
+                  key: _mapKey,
+                  storyId: widget.storyId,
+                  routeColor: _story!['route_color'] as String?,
+                  borderRadius: 0,
+                  onInteracting: (active) {
+                    if (_mapInteracting == active) return;
+                    setState(() => _mapInteracting = active);
+                  },
+                ),
+              ),
+            ),
+          ),
+          if (visibleRides.isNotEmpty)
+            SliverList(
+              delegate: SliverChildBuilderDelegate((context, index) {
+                final item = visibleRides[index];
+                return RideListTile(
+                  item: item,
+                  index: index + 1,
+                  showStory: false,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  cardColor: cardColor,
+                  textColor: textColor,
+                  textSecondaryColor: textSecondaryColor,
+                  onView: () => _focusRideOnMap(item),
+                );
+              }, childCount: visibleRides.length),
+            ),
+          if (canShowMore)
+            SliverToBoxAdapter(
+              child: Center(
+                child: TextButton(
+                  onPressed: _ridesLoading ? null : _showMoreRides,
+                  child: Text(_ridesLoading ? 'Loading…' : 'Show more'),
+                ),
+              ),
+            ),
+          if (_hasStoryText)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(22, 8, 22, 0),
+              sliver: SliverToBoxAdapter(child: _buildText()),
+            ),
+          SliverToBoxAdapter(child: SizedBox(height: bottom)),
+        ],
+      ),
     );
   }
 
