@@ -13,6 +13,7 @@ import '../stories/story_hero_layout.dart';
 import 'elevation_profile_chart.dart';
 import 'route_along.dart';
 import 'waypoint_insert.dart';
+import 'waypoint_map_style.dart';
 
 /// One ride or route, with numbered waypoint labels, inside a scrollable screen.
 /// Two fingers pan and zoom; one finger scrolls the screen.
@@ -54,6 +55,7 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
   static const _lineLayer = 'track-detail-line-layer';
   static const _circleLayer = 'track-detail-circles';
   static const _labelLayer = 'track-detail-labels';
+  static const _iconLayer = 'track-detail-waypoint-icons';
   static const _cursorSource = 'track-detail-cursor';
   static const _cursorLayer = 'track-detail-cursor-layer';
   static const _empty = '{"type":"FeatureCollection","features":[]}';
@@ -485,6 +487,7 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
       brightness: Theme.of(context).brightness,
       showPlaceLabels: true,
     );
+    await WaypointMapStyle.ensureImages(map);
     await _ensureSources(map);
     _ready = true;
     await _paint();
@@ -541,6 +544,7 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
       id: _labelLayer,
       sourceId: _pointSource,
       slot: LayerSlot.TOP,
+      filter: WaypointMapStyle.viaFilter,
       textFieldExpression: [
         'to-string',
         ['get', 'n'],
@@ -555,6 +559,11 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
     } else {
       await map.style.addLayer(labels);
     }
+    await WaypointMapStyle.upsertIconLayer(
+      map,
+      id: _iconLayer,
+      sourceId: _pointSource,
+    );
     final cursor = CircleLayer(
       id: _cursorLayer,
       sourceId: _cursorSource,
@@ -576,7 +585,10 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
     final map = _map;
     if (map == null || !_ready) return;
     await _setGeoJson(_lineSource, _lineGeoJson(widget.coordinates));
-    await _setGeoJson(_pointSource, _pointsGeoJson(widget.waypoints));
+    await _setGeoJson(
+      _pointSource,
+      WaypointMapStyle.pointsGeoJson(widget.waypoints),
+    );
     await _paintCursor();
   }
 
@@ -736,21 +748,6 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
           'properties': {},
           'geometry': {'type': 'LineString', 'coordinates': coordinates},
         },
-      ],
-    });
-  }
-
-  static String _pointsGeoJson(List<RouteWaypoint> waypoints) {
-    if (waypoints.isEmpty) return _empty;
-    return jsonEncode({
-      'type': 'FeatureCollection',
-      'features': [
-        for (var i = 0; i < waypoints.length; i++)
-          {
-            'type': 'Feature',
-            'properties': {'n': i + 1},
-            'geometry': {'type': 'Point', 'coordinates': waypoints[i].lngLat},
-          },
       ],
     });
   }

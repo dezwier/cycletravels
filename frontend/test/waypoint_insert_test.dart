@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cycle_travels/features/routes/waypoint_geocode.dart';
 import 'package:cycle_travels/features/routes/waypoint_insert.dart';
+import 'package:cycle_travels/features/routes/waypoint_map_style.dart';
 
 void main() {
   const start = RouteWaypoint(lat: 51.0, lng: 4.0);
@@ -29,7 +32,10 @@ void main() {
     expect(
       addressFromGeocodeJson({
         'features': [
-          {'place_name': 'Korenmarkt 1, 9000 Gent, Belgium', 'text': 'Korenmarkt 1'},
+          {
+            'place_name': 'Korenmarkt 1, 9000 Gent, Belgium',
+            'text': 'Korenmarkt 1',
+          },
         ],
       }),
       'Korenmarkt 1, 9000 Gent',
@@ -52,6 +58,24 @@ void main() {
     expect(waypointLabel(1, 2), 'End');
     expect(waypointLabel(1, 3), 'Via 1');
     expect(waypointLabel(2, 3), 'End');
+    expect(waypointRole(0, 1), 'start');
+    expect(waypointRole(0, 2), 'start');
+    expect(waypointRole(1, 2), 'finish');
+    expect(waypointRole(1, 3), 'via');
+    expect(waypointRole(2, 3), 'finish');
+  });
+
+  test('geojson marks the first and last waypoints', () {
+    const points = [
+      RouteWaypoint(lat: 51.0, lng: 4.0),
+      RouteWaypoint(lat: 51.1, lng: 4.1),
+      RouteWaypoint(lat: 51.2, lng: 4.2),
+    ];
+    final geo = jsonDecode(WaypointMapStyle.pointsGeoJson(points)) as Map;
+    final features = geo['features'] as List;
+    expect((features[0] as Map)['properties']['role'], 'start');
+    expect((features[1] as Map)['properties']['role'], 'via');
+    expect((features[2] as Map)['properties']['role'], 'finish');
   });
 
   test('waypoint index from GeoJSON properties', () {

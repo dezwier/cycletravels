@@ -4,7 +4,7 @@ import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
 import '../map/ride_line_style.dart';
 import 'route_builder_controller.dart';
-import 'waypoint_insert.dart';
+import 'waypoint_map_style.dart';
 
 const _emptyGeoJson = '{"type":"FeatureCollection","features":[]}';
 const _lineSourceId = 'route-builder-line';
@@ -12,6 +12,7 @@ const _pointSourceId = 'route-builder-points';
 const _lineLayerId = 'route-builder-line-layer';
 const circleLayerId = 'route-builder-circles';
 const labelLayerId = 'route-builder-labels';
+const iconLayerId = 'route-builder-waypoint-icons';
 
 class RouteBuilderLayer {
   MapboxMap? _map;
@@ -24,7 +25,13 @@ class RouteBuilderLayer {
       await _ensureSource(map, _pointSourceId);
       await _upsertLine(map);
       await _upsertCircles(map);
+      await WaypointMapStyle.ensureImages(map);
       await _upsertLabels(map);
+      await WaypointMapStyle.upsertIconLayer(
+        map,
+        id: iconLayerId,
+        sourceId: _pointSourceId,
+      );
       _ready = true;
     } catch (_) {
       _ready = false;
@@ -34,7 +41,10 @@ class RouteBuilderLayer {
   Future<void> paint(RouteBuilderController controller) async {
     if (!_ready) return;
     await _setGeoJson(_lineSourceId, _lineGeoJson(controller.coordinates));
-    await _setGeoJson(_pointSourceId, _pointsGeoJson(controller.waypoints));
+    await _setGeoJson(
+      _pointSourceId,
+      WaypointMapStyle.pointsGeoJson(controller.waypoints),
+    );
   }
 
   Future<void> paintLine(List<List<double>> coordinates) async {
@@ -101,6 +111,7 @@ class RouteBuilderLayer {
       id: labelLayerId,
       sourceId: _pointSourceId,
       slot: LayerSlot.TOP,
+      filter: WaypointMapStyle.viaFilter,
       textFieldExpression: [
         'to-string',
         ['get', 'n'],
@@ -138,24 +149,6 @@ class RouteBuilderLayer {
           'properties': {},
           'geometry': {'type': 'LineString', 'coordinates': coordinates},
         },
-      ],
-    });
-  }
-
-  static String _pointsGeoJson(List<RouteWaypoint> waypoints) {
-    if (waypoints.isEmpty) return _emptyGeoJson;
-    return jsonEncode({
-      'type': 'FeatureCollection',
-      'features': [
-        for (var i = 0; i < waypoints.length; i++)
-          {
-            'type': 'Feature',
-            'properties': {'i': i, 'n': i + 1},
-            'geometry': {
-              'type': 'Point',
-              'coordinates': waypoints[i].lngLat,
-            },
-          },
       ],
     });
   }
