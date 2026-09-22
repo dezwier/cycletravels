@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:cycle_travels/core/config/map_config.dart';
 import 'package:cycle_travels/features/rides/ride_stat_metric_card.dart';
 import 'package:cycle_travels/features/routes/route_builder_controller.dart';
+import 'package:cycle_travels/features/routes/route_builder_settings.dart';
 import 'package:cycle_travels/features/routes/route_builder_sheet.dart';
 import 'package:cycle_travels/features/routes/elevation_profile_chart.dart';
 import 'package:cycle_travels/shared/services/route_builder_api_service.dart';
@@ -57,45 +57,7 @@ void main() {
     );
   }
 
-  testWidgets('shows three tabs and settings stay expanded', (tester) async {
-    final controller = RouteBuilderController(
-      debounce: Duration.zero,
-      preview: ({required points, surface, directness, elevation}) async {
-        return const RoutePreview(
-          coordinates: [],
-          distanceM: 0,
-          elevationM: 0,
-        );
-      },
-    );
-    addTearDown(controller.dispose);
-    await pumpSheet(tester, controller);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Overview'), findsOneWidget);
-    expect(find.text('Waypoints'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
-    expect(find.byType(TabBarView), findsNothing);
-    expect(find.byTooltip('Minimize'), findsNothing);
-
-    await tester.drag(
-      find.byKey(const ValueKey('route-builder-sheet-handle')),
-      const Offset(0, -400),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
-    expect(find.text('Any'), findsNWidgets(3));
-    expect(find.text('Clear'), findsNothing);
-    expect(find.byKey(const ValueKey('route-builder-surface-slider')), findsNothing);
-
-    await tester.tap(find.byKey(const ValueKey('route-builder-surface-any')));
-    await tester.pump();
-    expect(controller.surface, 0.5);
-    expect(find.byKey(const ValueKey('route-builder-surface-slider')), findsOneWidget);
-  });
-
-  testWidgets('lists every waypoint for delete and reorder', (tester) async {
+  testWidgets('has no tabs and lists waypoints under surface', (tester) async {
     final controller = controllerWithPoints();
     addTearDown(controller.dispose);
     controller.addTap(lat: 51.05, lng: 4.1);
@@ -104,8 +66,23 @@ void main() {
 
     await pumpSheet(tester, controller);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Waypoints'));
+    await tester.drag(
+      find.byKey(const ValueKey('route-builder-sheet-handle')),
+      const Offset(0, -500),
+    );
     await tester.pumpAndSettle();
+
+    expect(find.text('Overview'), findsNothing);
+    expect(find.text('Settings'), findsNothing);
+    expect(find.byType(TabBar), findsNothing);
+    expect(find.byType(TabBarView), findsNothing);
+    expect(find.text('Elevation profile'), findsOneWidget);
+    expect(find.text('Surface'), findsOneWidget);
+    expect(find.text('Waypoints'), findsOneWidget);
+
+    final surface = tester.getTopLeft(find.text('Surface'));
+    final waypoints = tester.getTopLeft(find.text('Waypoints'));
+    expect(waypoints.dy, greaterThan(surface.dy));
 
     expect(find.text('Start'), findsNothing);
     expect(find.text('Via 1'), findsNothing);
@@ -131,7 +108,10 @@ void main() {
 
     await pumpSheet(tester, controller);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Waypoints'));
+    await tester.drag(
+      find.byKey(const ValueKey('route-builder-sheet-handle')),
+      const Offset(0, -500),
+    );
     await tester.pumpAndSettle();
 
     final list = tester.widget<ReorderableListView>(
@@ -215,6 +195,7 @@ void main() {
     expect(chart.bottom, lessThanOrEqualTo(900));
     expect(chart.height, greaterThan(100));
     expect(find.byType(TabBarView), findsNothing);
+    expect(find.byType(TabBar), findsNothing);
   });
 
   testWidgets('starts compact and opens to stats plus elevation after a route', (
@@ -280,8 +261,8 @@ void main() {
     expect(min, lessThan(peek));
     expect(RouteBuilderSheet.maxFraction, 0.90);
     expect(peek, lessThan(0.90));
-    expect(min * 900, closeTo(20 + kTextTabBarHeight, 1));
-    expect(min * 900, lessThan(100));
+    expect(min * 900, closeTo(20, 1));
+    expect(min * 900, lessThan(80));
     expect(peek * 900, greaterThan(300));
     expect(
       RouteBuilderSheet.fitBottomInsetFor(media),
@@ -289,8 +270,34 @@ void main() {
     );
   });
 
-  test('route builder map starts at overview zoom', () {
-    expect(MapConfig.builderLocationZoom, 4);
-    expect(MapConfig.builderLocationZoom, MapConfig.initialZoom);
+  testWidgets('settings sheet exposes routing preferences', (tester) async {
+    final controller = RouteBuilderController(
+      debounce: Duration.zero,
+      preview: ({required points, surface, directness, elevation}) async {
+        return const RoutePreview(
+          coordinates: [],
+          distanceM: 0,
+          elevationM: 0,
+        );
+      },
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RouteBuilderSettingsSheet(controller: controller),
+        ),
+      ),
+    );
+
+    expect(find.text('Route settings'), findsOneWidget);
+    expect(find.text('Any'), findsNWidgets(3));
+    expect(find.text('Clear'), findsNothing);
+    expect(find.byKey(const ValueKey('route-builder-surface-slider')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('route-builder-surface-any')));
+    await tester.pump();
+    expect(controller.surface, 0.5);
+    expect(find.byKey(const ValueKey('route-builder-surface-slider')), findsOneWidget);
   });
 }

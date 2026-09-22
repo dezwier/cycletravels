@@ -10,7 +10,7 @@ class MapConfig {
   static const double locationZoom = 8.0;
 
   /// Overview zoom while placing waypoints in the route builder.
-  static const double builderLocationZoom = initialZoom;
+  static const double builderLocationZoom = 16.0;
 
   /// Fallback when the user's location is unavailable. Belgium / Netherlands.
   static const double initialLat = 51.0;
