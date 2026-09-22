@@ -13,6 +13,8 @@ class SurfaceMixChart extends StatelessWidget {
     required this.shares,
     this.loading = false,
     this.style = DetailChartStyle.parchment,
+    this.framed = true,
+    this.emptyLabel = 'Surface mix appears with the route',
   });
 
   static const double height = 168;
@@ -20,6 +22,8 @@ class SurfaceMixChart extends StatelessWidget {
   final List<SurfaceShare> shares;
   final bool loading;
   final DetailChartStyle style;
+  final bool framed;
+  final String emptyLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -31,102 +35,112 @@ class SurfaceMixChart extends StatelessWidget {
               borderRadius: BorderRadius.all(Radius.circular(8)),
             )
           : shares.isEmpty
-          ? DecoratedBox(
-              decoration: BoxDecoration(
-                color: style.emptyFill,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Center(
-                child: Text(
-                  'Surface mix appears with the route',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: style.emptyText, fontSize: 12),
-                ),
-              ),
-            )
+          ? _empty()
           : _chart(),
+    );
+  }
+
+  Widget _empty() {
+    final text = Center(
+      child: Text(
+        emptyLabel,
+        textAlign: TextAlign.center,
+        style: TextStyle(color: style.emptyText, fontSize: 12),
+      ),
+    );
+    if (!framed) return text;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: style.emptyFill,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: text,
     );
   }
 
   Widget _chart() {
     final total = shares.fold<double>(0, (sum, share) => sum + share.distanceM);
+    final body = Padding(
+      padding: framed
+          ? const EdgeInsets.fromLTRB(8, 8, 12, 8)
+          : EdgeInsets.zero,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 132,
+            child: PieChart(
+              PieChartData(
+                sectionsSpace: 2,
+                centerSpaceRadius: 28,
+                startDegreeOffset: -90,
+                sections: [
+                  for (final share in shares)
+                    PieChartSectionData(
+                      value: share.distanceM <= 0 ? 0.01 : share.distanceM,
+                      color: SurfaceStyle.color(share.surface),
+                      radius: 36,
+                      showTitle: false,
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (final share in shares)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            color: SurfaceStyle.color(share.surface),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            SurfaceStyle.label(share.surface),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: style.legend,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          _percent(share, total),
+                          style: TextStyle(
+                            color: style.legendValue,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!framed) return body;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: style.cardFill,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: style.cardBorder),
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 132,
-              child: PieChart(
-                PieChartData(
-                  sectionsSpace: 2,
-                  centerSpaceRadius: 28,
-                  startDegreeOffset: -90,
-                  sections: [
-                    for (final share in shares)
-                      PieChartSectionData(
-                        value: share.distanceM <= 0 ? 0.01 : share.distanceM,
-                        color: SurfaceStyle.color(share.surface),
-                        radius: 36,
-                        showTitle: false,
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (final share in shares)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 10,
-                            height: 10,
-                            decoration: BoxDecoration(
-                              color: SurfaceStyle.color(share.surface),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              SurfaceStyle.label(share.surface),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: style.legend,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            _percent(share, total),
-                            style: TextStyle(
-                              color: style.legendValue,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+      child: body,
     );
   }
 

@@ -7,6 +7,7 @@ import 'package:cycle_travels/features/routes/route_builder_controller.dart';
 import 'package:cycle_travels/features/routes/surface_mix_chart.dart';
 import 'package:cycle_travels/features/routes/track_detail_page.dart';
 import 'package:cycle_travels/shared/services/route_builder_api_service.dart';
+import 'package:cycle_travels/shared/widgets/detail_screen_style.dart';
 import 'package:cycle_travels/shell/shell_overlay_panel.dart';
 
 void main() {
@@ -142,6 +143,9 @@ void main() {
     expect(find.text('Start'), findsOneWidget);
     expect(find.text('End'), findsOneWidget);
     expect(find.byType(SurfaceMixChart), findsOneWidget);
+    expect(find.text('Surface'), findsOneWidget);
+    expect(find.text('Waypoints'), findsOneWidget);
+    expect(find.byType(DetailSectionCard), findsNWidgets(3));
 
     final state = tester.state<TrackDetailPageState>(
       find.byType(TrackDetailPage),

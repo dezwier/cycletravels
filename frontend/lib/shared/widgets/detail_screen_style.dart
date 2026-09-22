@@ -100,9 +100,10 @@ class DetailChartStyle {
 }
 
 class DetailMapCard extends StatelessWidget {
-  const DetailMapCard({super.key, required this.child});
+  const DetailMapCard({super.key, required this.child, this.padding});
 
   final Widget child;
+  final EdgeInsetsGeometry? padding;
 
   @override
   Widget build(BuildContext context) {
@@ -111,7 +112,35 @@ class DetailMapCard extends StatelessWidget {
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      child: child,
+      child: padding == null ? child : Padding(padding: padding!, child: child),
+    );
+  }
+}
+
+/// Map-style card with optional section title, used for elevation / surface / waypoints.
+class DetailSectionCard extends StatelessWidget {
+  const DetailSectionCard({super.key, required this.child, this.title});
+
+  final Widget child;
+  final String? title;
+
+  static const padding = EdgeInsets.fromLTRB(12, 10, 12, 12);
+
+  @override
+  Widget build(BuildContext context) {
+    return DetailMapCard(
+      padding: padding,
+      child: title == null
+          ? child
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DetailSectionTitle(text: title!),
+                const SizedBox(height: 8),
+                child,
+              ],
+            ),
     );
   }
 }
