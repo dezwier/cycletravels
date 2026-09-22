@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../shared/services/route_builder_api_service.dart';
 import '../../shared/widgets/detail_screen_style.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
+import '../map/ride_line_style.dart';
 import '../map/two_finger_map.dart';
 import 'route_along.dart';
 import 'waypoint_insert.dart';
@@ -123,6 +124,11 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
+              final plotSize = Size(
+                constraints.maxWidth,
+                constraints.maxHeight,
+              );
+              final lineColor = widget.lineColor ?? style.accent;
               final plot = Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -132,19 +138,20 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
                       samples: samples,
                       extents: extents,
                       cursor: selected,
-                      waypoints: widget.waypoints,
                       style: style,
-                      lineColor: widget.lineColor ?? style.accent,
+                      lineColor: lineColor,
                     ),
                     child: const SizedBox.expand(),
                   ),
-                  if (selected != null && !widget.showTitle)
-                    _cursorReadout(
-                      selected,
-                      extents,
-                      Size(constraints.maxWidth, constraints.maxHeight),
-                      style,
+                  for (var i = 0; i < widget.waypoints.length; i++)
+                    _WaypointIndexMark(
+                      index: i + 1,
+                      offset: _plotOffset(widget.waypoints[i], extents, plotSize),
+                      fill: lineColor,
+                      ring: style.markerFill,
                     ),
+                  if (selected != null && !widget.showTitle)
+                    _cursorReadout(selected, extents, plotSize, style),
                 ],
               );
               return RawGestureDetector(
@@ -195,6 +202,26 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
     if (widget.onCursor != null) return;
     if (widget.showTitle || _cursorDist == null) return;
     setState(() => _cursorDist = null);
+  }
+
+  Offset _plotOffset(ElevationSample sample, _Extents extents, Size size) {
+    const left = ElevationProfileChart.leftAxis;
+    const bottom = ElevationProfileChart.bottomAxis;
+    final plotW = (size.width - left).clamp(1.0, size.width);
+    final plotH = (size.height - bottom).clamp(1.0, size.height);
+    final dx =
+        left +
+        plotW *
+            ((sample.distanceM - extents.minDist) / extents.spanDist).clamp(
+              0.0,
+              1.0,
+            );
+    final dy =
+        plotH *
+        (1 -
+            ((sample.elevationM - extents.lo) / (extents.hi - extents.lo))
+                .clamp(0.0, 1.0));
+    return Offset(dx, dy.clamp(0.0, plotH));
   }
 
   Widget _cursorReadout(
@@ -502,6 +529,15 @@ class RouteCursorReadout extends StatelessWidget {
       padRight: padRight,
       padBottom: padBottom,
     );
+    return atScreen(cursor: cursor, screen: screen, width: width, height: height);
+  }
+
+  static List<Widget> atScreen({
+    required RouteCursor cursor,
+    required Offset screen,
+    required double width,
+    required double height,
+  }) {
     final maxLeft = (width - RouteCursorReadout.width - 8).clamp(
       8.0,
       double.infinity,
@@ -509,6 +545,9 @@ class RouteCursorReadout extends StatelessWidget {
     final left = (screen.dx - RouteCursorReadout.width / 2).clamp(8.0, maxLeft);
     var top = screen.dy - RouteCursorReadout.height - 14;
     if (top < 8) top = screen.dy + 12;
+    if (top + RouteCursorReadout.height > height - 8) {
+      top = (height - RouteCursorReadout.height - 8).clamp(8.0, height);
+    }
     return [
       Positioned(
         left: left,
@@ -559,11 +598,56 @@ class RouteCursorReadout extends StatelessWidget {
   }
 }
 
+class _WaypointIndexMark extends StatelessWidget {
+  const _WaypointIndexMark({
+    required this.index,
+    required this.offset,
+    required this.fill,
+    required this.ring,
+  });
+
+  static const double size = 18;
+
+  final int index;
+  final Offset offset;
+  final Color fill;
+  final Color ring;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: offset.dx - size / 2,
+      top: offset.dy - size / 2,
+      width: size,
+      height: size,
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: fill,
+            shape: BoxShape.circle,
+            border: Border.all(color: ring, width: 1.5),
+          ),
+          child: Center(
+            child: Text(
+              '$index',
+              style: TextStyle(
+                color: RideLineStyle.borderColor,
+                fontSize: index >= 10 ? 8 : 10,
+                fontWeight: FontWeight.w800,
+                height: 1,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ElevationPainter extends CustomPainter {
   const _ElevationPainter({
     required this.samples,
     required this.extents,
-    required this.waypoints,
     required this.style,
     required this.lineColor,
     this.cursor,
@@ -571,7 +655,6 @@ class _ElevationPainter extends CustomPainter {
 
   final List<ElevationSample> samples;
   final _Extents extents;
-  final List<ElevationSample> waypoints;
   final DetailChartStyle style;
   final Color lineColor;
   final ElevationSample? cursor;
@@ -598,7 +681,6 @@ class _ElevationPainter extends CustomPainter {
     canvas.translate(left, 0);
     _paintGrid(canvas, plot);
     _paintProfile(canvas, plot);
-    _paintWaypoints(canvas, plot);
     if (cursor != null) _paintCursor(canvas, plot, cursor!);
     canvas.restore();
 
@@ -669,16 +751,6 @@ class _ElevationPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..isAntiAlias = true,
     );
-  }
-
-  void _paintWaypoints(Canvas canvas, Size plot) {
-    for (var i = 0; i < waypoints.length; i++) {
-      final point = _point(plot, waypoints[i]);
-      final end = i == 0 || i == waypoints.length - 1;
-      final radius = end ? 4.5 : 3.5;
-      canvas.drawCircle(point, radius + 1.4, Paint()..color = style.markerFill);
-      canvas.drawCircle(point, radius, Paint()..color = lineColor);
-    }
   }
 
   void _paintCursor(Canvas canvas, Size plot, ElevationSample cursor) {
@@ -776,7 +848,6 @@ class _ElevationPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _ElevationPainter oldDelegate) {
     return oldDelegate.samples != samples ||
-        oldDelegate.waypoints != waypoints ||
         oldDelegate.style != style ||
         oldDelegate.lineColor != lineColor ||
         oldDelegate.cursor?.distanceM != cursor?.distanceM ||

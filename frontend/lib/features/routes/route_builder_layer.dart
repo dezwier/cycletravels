@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
 import '../map/ride_line_style.dart';
+import 'route_along.dart';
 import 'route_builder_controller.dart';
 import 'waypoint_map_style.dart';
 
@@ -13,6 +14,8 @@ const _lineLayerId = 'route-builder-line-layer';
 const circleLayerId = 'route-builder-circles';
 const labelLayerId = 'route-builder-labels';
 const iconLayerId = 'route-builder-waypoint-icons';
+const _cursorSourceId = 'route-builder-cursor';
+const _cursorLayerId = 'route-builder-cursor-layer';
 
 class RouteBuilderLayer {
   MapboxMap? _map;
@@ -23,6 +26,7 @@ class RouteBuilderLayer {
     try {
       await _ensureSource(map, _lineSourceId);
       await _ensureSource(map, _pointSourceId);
+      await _ensureSource(map, _cursorSourceId);
       await _upsertLine(map);
       await _upsertCircles(map);
       await WaypointMapStyle.ensureImages(map);
@@ -32,6 +36,7 @@ class RouteBuilderLayer {
         id: iconLayerId,
         sourceId: _pointSourceId,
       );
+      await _upsertCursor(map);
       _ready = true;
     } catch (_) {
       _ready = false;
@@ -47,6 +52,11 @@ class RouteBuilderLayer {
     );
   }
 
+  Future<void> paintCursor(RouteCursor? cursor) async {
+    if (!_ready) return;
+    await _setGeoJson(_cursorSourceId, RouteAlong.pointGeoJson(cursor?.lngLat));
+  }
+
   Future<void> paintLine(List<List<double>> coordinates) async {
     if (!_ready) return;
     await _setGeoJson(_lineSourceId, _lineGeoJson(coordinates));
@@ -56,6 +66,7 @@ class RouteBuilderLayer {
   Future<void> clear() async {
     await _setGeoJson(_lineSourceId, _emptyGeoJson);
     await _setGeoJson(_pointSourceId, _emptyGeoJson);
+    await _setGeoJson(_cursorSourceId, _emptyGeoJson);
   }
 
   Future<void> _ensureSource(MapboxMap map, String id) async {
@@ -122,6 +133,24 @@ class RouteBuilderLayer {
       textIgnorePlacement: true,
     );
     if (await map.style.styleLayerExists(labelLayerId)) {
+      await map.style.updateLayer(layer);
+    } else {
+      await map.style.addLayer(layer);
+    }
+  }
+
+  Future<void> _upsertCursor(MapboxMap map) async {
+    final layer = CircleLayer(
+      id: _cursorLayerId,
+      sourceId: _cursorSourceId,
+      slot: LayerSlot.TOP,
+      circleRadius: 7,
+      circleColor: RideLineStyle.defaultColor.toARGB32(),
+      circleStrokeWidth: 3,
+      circleStrokeColor: RideLineStyle.borderColor.toARGB32(),
+      circleEmissiveStrength: 1,
+    );
+    if (await map.style.styleLayerExists(_cursorLayerId)) {
       await map.style.updateLayer(layer);
     } else {
       await map.style.addLayer(layer);

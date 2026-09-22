@@ -82,6 +82,31 @@ void main() {
     expect(marks[1].distanceM, lessThan(marks.last.distanceM));
   });
 
+  testWidgets('elevation chart numbers waypoints', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ElevationProfileChart(
+            showTitle: false,
+            samples: [
+              ElevationSample(distanceM: 0, elevationM: 10),
+              ElevationSample(distanceM: 500, elevationM: 25),
+              ElevationSample(distanceM: 1000, elevationM: 40),
+            ],
+            waypoints: [
+              ElevationSample(distanceM: 0, elevationM: 10),
+              ElevationSample(distanceM: 500, elevationM: 25),
+              ElevationSample(distanceM: 1000, elevationM: 40),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+  });
+
   testWidgets('tapping the elevation chart shows height and distance', (
     tester,
   ) async {

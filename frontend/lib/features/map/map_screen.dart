@@ -16,6 +16,8 @@ import '../../widgets/chrome_fab.dart';
 import '../rides/ride_list_tile.dart';
 import '../rides/rides_filter_drawer.dart';
 import '../rides/rides_filter_store.dart';
+import '../routes/elevation_profile_chart.dart';
+import '../routes/route_along.dart';
 import '../routes/route_builder_controller.dart';
 import '../routes/route_builder_layer.dart';
 import '../routes/route_builder_settings.dart';
@@ -61,6 +63,9 @@ class MapScreenState extends State<MapScreen> {
   late final RouteBuilderLayer _builderLayer = RouteBuilderLayer();
   bool _builderActive = false;
   final ValueNotifier<double> _builderSheetHeight = ValueNotifier(0);
+  final ValueNotifier<RouteCursor?> _builderCursor = ValueNotifier(null);
+  final ValueNotifier<Offset?> _builderCursorAnchor = ValueNotifier(null);
+  int _builderCursorRouteKey = 0;
   bool _didFitBuilderRoute = false;
   int? _selectedWaypoint;
   int? _replacingIndex;
@@ -113,6 +118,8 @@ class MapScreenState extends State<MapScreen> {
     _builder.removeListener(_onBuilderChanged);
     _unbindBuilderInteractions();
     _builderSheetHeight.dispose();
+    _builderCursor.dispose();
+    _builderCursorAnchor.dispose();
     _builder.dispose();
     _builderLayer.dispose();
     _rides.dispose();
@@ -158,6 +165,17 @@ class MapScreenState extends State<MapScreen> {
   void _onBuilderChanged() {
     unawaited(_builderLayer.paint(_builder));
     unawaited(_maybeFitBuilderRoute());
+    final coords = _builder.coordinates;
+    final routeKey = Object.hash(
+      coords.length,
+      coords.isEmpty ? 0 : coords.first[0],
+      coords.isEmpty ? 0 : coords.last[1],
+      _builder.distanceM,
+    );
+    if (routeKey != _builderCursorRouteKey) {
+      _builderCursorRouteKey = routeKey;
+      _clearBuilderCursor();
+    }
     final selected = _selectedWaypoint;
     if (selected != null && selected >= _builder.waypoints.length) {
       _clearWaypointSelection();
@@ -181,6 +199,7 @@ class MapScreenState extends State<MapScreen> {
   void startBuilder({TrackBuilderSeed? seed}) {
     if (_builderActive) return;
     _clearWaypointSelection();
+    _clearBuilderCursor();
     _didFitBuilderRoute = false;
     _suggestedTitle = seed?.title;
     setState(() {
@@ -210,6 +229,7 @@ class MapScreenState extends State<MapScreen> {
     }
     _unbindBuilderInteractions();
     _clearWaypointSelection();
+    _clearBuilderCursor();
     _suggestedTitle = null;
     _builder.clear();
     _builderSheetHeight.value = 0;
@@ -572,8 +592,49 @@ class MapScreenState extends State<MapScreen> {
   }
 
   void _onCameraChanged(CameraChangedEventData _) {
-    if (_selectedWaypoint == null) return;
-    unawaited(_syncDeleteAnchor());
+    if (_selectedWaypoint != null) {
+      unawaited(_syncDeleteAnchor());
+    }
+    if (_builderActive && _builderCursor.value != null) {
+      unawaited(_syncBuilderCursorAnchor());
+    }
+  }
+
+  void _clearBuilderCursor() {
+    if (_builderCursor.value != null) _builderCursor.value = null;
+    if (_builderCursorAnchor.value != null) _builderCursorAnchor.value = null;
+    unawaited(_builderLayer.paintCursor(null));
+  }
+
+  void _setBuilderCursorFromElevation(double distanceM) {
+    final along = RouteAlong.fromLngLats(_builder.coordinates);
+    if (along == null) return;
+    final next = along.cursorForProfileDistance(
+      distanceM,
+      _builder.elevationProfile,
+    );
+    if (next == null) return;
+    _builderCursor.value = next;
+    unawaited(_builderLayer.paintCursor(next));
+    unawaited(_syncBuilderCursorAnchor());
+  }
+
+  Future<void> _syncBuilderCursorAnchor() async {
+    final map = _map;
+    final cursor = _builderCursor.value;
+    if (map == null || cursor == null) {
+      if (_builderCursorAnchor.value != null) {
+        _builderCursorAnchor.value = null;
+      }
+      return;
+    }
+    try {
+      final pixel = await map.pixelForCoordinate(
+        Point(coordinates: Position(cursor.lng, cursor.lat)),
+      );
+      if (!mounted || _builderCursor.value == null) return;
+      _builderCursorAnchor.value = Offset(pixel.x, pixel.y);
+    } catch (_) {}
   }
 
   Future<void> showRide(
@@ -904,9 +965,38 @@ class MapScreenState extends State<MapScreen> {
               ),
             ),
           ),
+        if (_builderActive)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ListenableBuilder(
+                listenable: Listenable.merge([
+                  _builderCursor,
+                  _builderCursorAnchor,
+                ]),
+                builder: (context, _) {
+                  final cursor = _builderCursor.value;
+                  final anchor = _builderCursorAnchor.value;
+                  if (cursor == null || anchor == null) {
+                    return const SizedBox.shrink();
+                  }
+                  final size = MediaQuery.sizeOf(context);
+                  return Stack(
+                    children: RouteCursorReadout.atScreen(
+                      cursor: cursor,
+                      screen: anchor,
+                      width: size.width,
+                      height: size.height,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
         if (_builderActive && widget.showControls)
           RouteBuilderSheet(
             controller: _builder,
+            cursor: _builderCursor,
+            onCursor: _setBuilderCursorFromElevation,
             onHeightChanged: (height) {
               if (_builderSheetHeight.value == height) return;
               _builderSheetHeight.value = height;
