@@ -180,6 +180,10 @@ class TrackStatsGrid extends StatelessWidget {
     required this.textSecondaryColor,
   });
 
+  static const int columns = 3;
+  static const double spacing = 8;
+  static const double aspectRatio = 1.25;
+
   final double? distanceM;
   final int? durationS;
   final double? elevationM;
@@ -187,6 +191,12 @@ class TrackStatsGrid extends StatelessWidget {
   final Color cardColor;
   final Color textColor;
   final Color textSecondaryColor;
+
+  static double heightForWidth(double width) {
+    if (width <= 0) return 0;
+    final cardWidth = (width - spacing * (columns - 1)) / columns;
+    return cardWidth / aspectRatio;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -212,13 +222,13 @@ class TrackStatsGrid extends StatelessWidget {
     }
 
     return GridView.count(
-      crossAxisCount: 3,
+      crossAxisCount: TrackStatsGrid.columns,
       shrinkWrap: true,
       padding: EdgeInsets.zero,
       physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 8,
-      mainAxisSpacing: 8,
-      childAspectRatio: 1.25,
+      crossAxisSpacing: TrackStatsGrid.spacing,
+      mainAxisSpacing: TrackStatsGrid.spacing,
+      childAspectRatio: TrackStatsGrid.aspectRatio,
       children: [
         card(
           icon: Icons.straighten,

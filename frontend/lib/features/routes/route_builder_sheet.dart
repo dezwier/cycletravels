@@ -1,38 +1,52 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../shared/widgets/detail_screen_style.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
 import '../../theme/map_chrome_decorations.dart';
 import '../../theme/map_chrome_theme.dart';
 import '../map/ride_line_style.dart';
+import '../rides/ride_stat_metric_card.dart';
 import 'elevation_profile_chart.dart';
 import 'route_builder_controller.dart';
-import 'route_stat_badges.dart';
 import 'surface_mix_chart.dart';
 
 class RouteBuilderSheet extends StatefulWidget {
-  const RouteBuilderSheet({super.key, required this.controller});
+  const RouteBuilderSheet({
+    super.key,
+    required this.controller,
+    this.onHeightChanged,
+  });
 
   final RouteBuilderController controller;
+  final ValueChanged<double>? onHeightChanged;
 
   static const double maxFraction = 0.90;
   static const double _handleHeight = 20;
-  static const double _statsTop = 12;
-  static const double _statsBottom = 8;
-  static const double _overviewGap = 12;
-  static const double _overviewBottom = 16;
+  static const double _minBody = 56;
+  static const EdgeInsets _overviewPadding = EdgeInsets.fromLTRB(16, 12, 16, 16);
+  static const double _overviewGap = 16;
+  static const Duration _extentAnimation = Duration(milliseconds: 280);
 
   static double _chromeHeight(MediaQueryData media) =>
       _handleHeight + kTextTabBarHeight + media.padding.bottom;
 
+  static double _statsHeight(MediaQueryData media) {
+    return TrackStatsGrid.heightForWidth(
+      media.size.width - _overviewPadding.horizontal,
+    );
+  }
+
+  static double _elevationCardHeight() {
+    return DetailSectionCard.chromeHeight() + ElevationProfileChart.height;
+  }
+
   static double minFractionFor(MediaQueryData media) {
     final height = media.size.height;
-    if (height <= 0) return 0.2;
-    final content =
-        _chromeHeight(media) +
-        _statsTop +
-        RouteStatBadges.rowHeight +
-        _statsBottom;
-    return (content / height).clamp(0.16, maxFraction);
+    if (height <= 0) return 0.12;
+    final content = _chromeHeight(media) + _minBody;
+    return (content / height).clamp(0.10, maxFraction);
   }
 
   static double peekFractionFor(MediaQueryData media) {
@@ -41,12 +55,16 @@ class RouteBuilderSheet extends StatefulWidget {
     final min = minFractionFor(media);
     final content =
         _chromeHeight(media) +
-        _statsTop +
-        RouteStatBadges.rowHeight +
+        _overviewPadding.vertical +
+        _statsHeight(media) +
         _overviewGap +
-        ElevationProfileChart.height +
-        _overviewBottom;
+        _elevationCardHeight();
     return (content / height).clamp(min, maxFraction);
+  }
+
+  static double minHeight(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return minFractionFor(media) * media.size.height;
   }
 
   static double peekHeight(BuildContext context) {
@@ -62,21 +80,77 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs;
   final DraggableScrollableController _sheet = DraggableScrollableController();
+  bool _didAutoExpand = false;
 
   @override
   void initState() {
     super.initState();
+    _didAutoExpand = widget.controller.canPreview;
     _tabs = TabController(length: 3, vsync: this);
     _tabs.addListener(() {
       if (mounted) setState(() {});
+    });
+    widget.controller.addListener(_onController);
+    _sheet.addListener(_emitHeight);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _emitHeight();
+      _syncExtent();
     });
   }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_onController);
+    _sheet.removeListener(_emitHeight);
     _tabs.dispose();
     _sheet.dispose();
     super.dispose();
+  }
+
+  void _onController() {
+    if (!mounted) return;
+    _syncExtent();
+  }
+
+  void _emitHeight() {
+    if (!mounted || !_sheet.isAttached) return;
+    final height = MediaQuery.sizeOf(context).height;
+    if (height <= 0) return;
+    widget.onHeightChanged?.call(_sheet.size * height);
+  }
+
+  bool get _shouldPeek => widget.controller.canPreview;
+
+  void _syncExtent() {
+    if (!_sheet.isAttached) return;
+    final media = MediaQuery.of(context);
+    if (_shouldPeek) {
+      if (_didAutoExpand) return;
+      _didAutoExpand = true;
+      _animateTo(RouteBuilderSheet.peekFractionFor(media));
+      return;
+    }
+    if (!_didAutoExpand) return;
+    _didAutoExpand = false;
+    _animateTo(RouteBuilderSheet.minFractionFor(media));
+  }
+
+  void _animateTo(double fraction) {
+    if (!_sheet.isAttached) return;
+    final next = fraction.clamp(
+      RouteBuilderSheet.minFractionFor(MediaQuery.of(context)),
+      RouteBuilderSheet.maxFraction,
+    );
+    unawaited(() async {
+      try {
+        await _sheet.animateTo(
+          next,
+          duration: RouteBuilderSheet._extentAnimation,
+          curve: Curves.easeOutCubic,
+        );
+      } catch (_) {}
+    }());
   }
 
   void _nudgeSheet(double deltaDy) {
@@ -92,19 +166,46 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet>
     _sheet.jumpTo(next);
   }
 
+  void _snapSheet() {
+    if (!_sheet.isAttached) return;
+    final media = MediaQuery.of(context);
+    final min = RouteBuilderSheet.minFractionFor(media);
+    final peek = RouteBuilderSheet.peekFractionFor(media);
+    const max = RouteBuilderSheet.maxFraction;
+    final size = _sheet.size;
+    final targets = <double>[min, if ((peek - min).abs() > 0.02) peek, max];
+    var best = targets.first;
+    var bestDist = (size - best).abs();
+    for (final target in targets.skip(1)) {
+      final dist = (size - target).abs();
+      if (dist < bestDist) {
+        best = target;
+        bestDist = dist;
+      }
+    }
+    _animateTo(best);
+  }
+
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final min = RouteBuilderSheet.minFractionFor(media);
     final peek = RouteBuilderSheet.peekFractionFor(media);
+    final snapSizes = [
+      if ((peek - min).abs() > 0.02 && peek < RouteBuilderSheet.maxFraction)
+        peek,
+    ];
     return DraggableScrollableSheet(
       controller: _sheet,
       minChildSize: min,
-      initialChildSize: peek,
+      initialChildSize: _shouldPeek ? peek : min,
       maxChildSize: RouteBuilderSheet.maxFraction,
+      snap: snapSizes.isNotEmpty,
+      snapSizes: snapSizes.isEmpty ? null : snapSizes,
       shouldCloseOnMinExtent: false,
-      builder: (context, _) {
+      builder: (context, scrollController) {
         return Material(
+          key: const ValueKey('route-builder-sheet-panel'),
           color: Colors.transparent,
           child: DecoratedBox(
             decoration: MapChromeDecorations.parchmentPanel(
@@ -120,9 +221,11 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet>
                     if (event.delta.dy.abs() < event.delta.dx.abs()) return;
                     _nudgeSheet(event.delta.dy);
                   },
+                  onPointerUp: (_) => _snapSheet(),
                   child: Column(
                     children: [
                       SizedBox(
+                        key: const ValueKey('route-builder-sheet-handle'),
                         width: double.infinity,
                         height: RouteBuilderSheet._handleHeight,
                         child: Center(
@@ -158,7 +261,7 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet>
                     builder: (context, _) {
                       return KeyedSubtree(
                         key: ValueKey(_tabs.index),
-                        child: _tabBody(),
+                        child: _tabBody(scrollController),
                       );
                     },
                   ),
@@ -171,54 +274,62 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet>
     );
   }
 
-  Widget _tabBody() {
+  Widget _tabBody(ScrollController scrollController) {
     switch (_tabs.index) {
       case 1:
-        return _WaypointsTab(controller: widget.controller);
+        return _WaypointsTab(
+          controller: widget.controller,
+          scrollController: scrollController,
+        );
       case 2:
-        return _SettingsTab(controller: widget.controller);
+        return _SettingsTab(
+          controller: widget.controller,
+          scrollController: scrollController,
+        );
       default:
-        return _OverviewTab(controller: widget.controller);
+        return _OverviewTab(
+          controller: widget.controller,
+          scrollController: scrollController,
+        );
     }
   }
 }
 
 class _OverviewTab extends StatelessWidget {
-  const _OverviewTab({required this.controller});
+  const _OverviewTab({
+    required this.controller,
+    required this.scrollController,
+  });
 
   final RouteBuilderController controller;
+  final ScrollController scrollController;
 
   @override
   Widget build(BuildContext context) {
     return ListView(
-      primary: false,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      controller: scrollController,
+      padding: RouteBuilderSheet._overviewPadding,
       children: [
-        _StatsGrid(controller: controller),
+        _StatsBlock(controller: controller),
+        const SizedBox(height: RouteBuilderSheet._overviewGap),
+        _ElevationCard(controller: controller),
         const SizedBox(height: 12),
-        ElevationProfileChart(
-          samples: controller.elevationProfile,
-          waypoints: waypointMarksOnProfile(
-            waypoints: controller.waypoints,
-            coordinates: controller.coordinates,
-            profile: controller.elevationProfile,
+        DetailSectionCard(
+          title: 'Surface',
+          child: SurfaceMixChart(
+            shares: controller.surfaceMix,
+            loading: controller.loading && controller.canPreview,
+            style: DetailChartStyle.theme(context),
+            framed: false,
           ),
-          loading: controller.loading,
-          lineColor: RideLineStyle.defaultColor,
-        ),
-        const SizedBox(height: 12),
-        SurfaceMixChart(
-          shares: controller.surfaceMix,
-          loading: controller.loading && controller.canPreview,
         ),
       ],
     );
   }
 }
 
-class _StatsGrid extends StatelessWidget {
-  const _StatsGrid({required this.controller});
+class _StatsBlock extends StatelessWidget {
+  const _StatsBlock({required this.controller});
 
   final RouteBuilderController controller;
 
@@ -235,11 +346,24 @@ class _StatsGrid extends StatelessWidget {
       );
     }
     if (controller.loading) {
-      return const SizedBox(
-        height: RouteStatBadges.rowHeight,
+      final height = TrackStatsGrid.heightForWidth(
+        MediaQuery.sizeOf(context).width -
+            RouteBuilderSheet._overviewPadding.horizontal,
+      );
+      return SizedBox(
+        height: height,
         width: double.infinity,
-        child: PulsePlaceholder.image(
-          borderRadius: BorderRadius.all(Radius.circular(12)),
+        child: Row(
+          children: [
+            for (var i = 0; i < TrackStatsGrid.columns; i++) ...[
+              if (i > 0) const SizedBox(width: TrackStatsGrid.spacing),
+              const Expanded(
+                child: PulsePlaceholder.image(
+                  borderRadius: BorderRadius.all(Radius.circular(8)),
+                ),
+              ),
+            ],
+          ],
         ),
       );
     }
@@ -263,34 +387,79 @@ class _StatsGrid extends StatelessWidget {
         ),
       );
     }
-    return RouteStatBadges(
+    return TrackStatsGrid(
       distanceM: controller.distanceM,
       durationS: controller.durationS,
       elevationM: controller.elevationM,
-      elevationLossM: controller.elevationLossM,
+      isRoute: true,
+      cardColor: DetailScreenPalette.cardColor(context),
+      textColor: DetailScreenPalette.textColor(context),
+      textSecondaryColor: DetailScreenPalette.textSecondaryColor(context),
     );
   }
 }
 
-class _WaypointsTab extends StatelessWidget {
-  const _WaypointsTab({required this.controller});
+class _ElevationCard extends StatelessWidget {
+  const _ElevationCard({required this.controller});
 
   final RouteBuilderController controller;
 
   @override
   Widget build(BuildContext context) {
-    final waypoints = controller.waypoints;
-    if (waypoints.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
-        child: Text(
-          'Tap the map to add waypoints',
-          style: TextStyle(color: MapChromeTheme.labelMuted),
+    if (controller.loading) {
+      return SizedBox(
+        height: RouteBuilderSheet._elevationCardHeight(),
+        width: double.infinity,
+        child: const PulsePlaceholder.image(
+          borderRadius: BorderRadius.all(Radius.circular(8)),
         ),
       );
     }
+    return DetailSectionCard(
+      title: 'Elevation profile',
+      child: ElevationProfileChart(
+        samples: controller.elevationProfile,
+        waypoints: waypointMarksOnProfile(
+          waypoints: controller.waypoints,
+          coordinates: controller.coordinates,
+          profile: controller.elevationProfile,
+        ),
+        loading: false,
+        style: DetailChartStyle.theme(context),
+        framed: false,
+        showTitle: false,
+        lineColor: RideLineStyle.defaultColor,
+      ),
+    );
+  }
+}
+
+class _WaypointsTab extends StatelessWidget {
+  const _WaypointsTab({
+    required this.controller,
+    required this.scrollController,
+  });
+
+  final RouteBuilderController controller;
+  final ScrollController scrollController;
+
+  @override
+  Widget build(BuildContext context) {
+    final waypoints = controller.waypoints;
+    if (waypoints.isEmpty) {
+      return ListView(
+        controller: scrollController,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        children: const [
+          Text(
+            'Tap the map to add waypoints',
+            style: TextStyle(color: MapChromeTheme.labelMuted),
+          ),
+        ],
+      );
+    }
     return ReorderableListView.builder(
-      primary: false,
+      scrollController: scrollController,
       padding: const EdgeInsets.fromLTRB(8, 2, 8, 16),
       buildDefaultDragHandles: false,
       itemCount: waypoints.length,
@@ -418,14 +587,18 @@ class _WaypointCircleButton extends StatelessWidget {
 }
 
 class _SettingsTab extends StatelessWidget {
-  const _SettingsTab({required this.controller});
+  const _SettingsTab({
+    required this.controller,
+    required this.scrollController,
+  });
 
   final RouteBuilderController controller;
+  final ScrollController scrollController;
 
   @override
   Widget build(BuildContext context) {
     return ListView(
-      primary: false,
+      controller: scrollController,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
         _PreferenceRow(

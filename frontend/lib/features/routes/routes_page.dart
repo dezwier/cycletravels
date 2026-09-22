@@ -72,6 +72,8 @@ class RoutesPageState extends State<RoutesPage> {
     widget.onStartBuilder?.call();
   }
 
+  Future<void> reload() => _loadRoutes();
+
   @override
   Widget build(BuildContext context) {
     final bottom = ShellOverlayPanel.contentBottomInset(context);

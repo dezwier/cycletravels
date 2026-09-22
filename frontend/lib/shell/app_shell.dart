@@ -42,6 +42,7 @@ class _AppShellState extends State<AppShell> {
   final ActivityApiService _activityApi = ActivityApiService();
 
   bool _builderActive = false;
+  bool _restoreRoutesAfterBuilder = false;
   bool _profileOpen = false;
   bool _profileMounted = false;
   bool _communityOpen = false;
@@ -167,6 +168,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _editTrack(TrackBuilderSeed seed) {
+    _restoreRoutesAfterBuilder = false;
     _closeTrack();
     _closeOverlays();
     _mapKey.currentState?.startBuilder(seed: seed);
@@ -246,8 +248,21 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _startRouteBuilder() {
+    _restoreRoutesAfterBuilder = true;
     _closeOverlays();
     _mapKey.currentState?.startBuilder();
+  }
+
+  void _onBuilderActiveChanged(bool active) {
+    if (_builderActive == active) return;
+    setState(() => _builderActive = active);
+  }
+
+  void _onBuilderStopped(bool saved) {
+    if (!_restoreRoutesAfterBuilder) return;
+    _restoreRoutesAfterBuilder = false;
+    _openOnly(routes: true);
+    if (saved) unawaited(_routesKey.currentState?.reload());
   }
 
   @override
@@ -288,10 +303,8 @@ class _AppShellState extends State<AppShell> {
                 key: _mapKey,
                 showControls: !_anyOverlayOpen,
                 freezeGestures: _anyOverlayOpen,
-                onBuilderActiveChanged: (active) {
-                  if (_builderActive == active) return;
-                  setState(() => _builderActive = active);
-                },
+                onBuilderActiveChanged: _onBuilderActiveChanged,
+                onBuilderStopped: _onBuilderStopped,
               ),
               if (_profileMounted)
                 Offstage(
