@@ -157,7 +157,8 @@ def test_preview_without_prefs_skips_custom_model(monkeypatch):
 
     preview_route([[4.0, 51.0], [4.1, 51.1]], client=FakeClient())
     assert "custom_model" not in captured["json"]
-    assert "ch.disable" not in captured["json"]
+    assert captured["json"]["ch.disable"] is True
+    assert captured["json"]["details"] == ["surface"]
 
 
 def test_preview_upstream_error(monkeypatch):
