@@ -96,6 +96,10 @@ void main() {
     expect(mapRect.right, closeTo(tileRect.right - 16, 1.5));
     expect(mapRect.top, closeTo(tileRect.top + 6, 1.5));
     expect(mapRect.bottom, closeTo(tileRect.bottom - 6, 1.5));
+    expect(
+      mapRect.width,
+      closeTo((tileRect.width - 32) * RideListTile.mapWidthFraction, 1.5),
+    );
 
     await tester.tap(find.text('Canal ride'));
     expect(viewed, isTrue);

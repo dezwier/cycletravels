@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../shared/services/activity_api_service.dart';
 import '../../shared/services/api_service.dart';
@@ -360,7 +361,8 @@ class RidesPageState extends State<RidesPage> {
                     return const SizedBox(height: 24);
                   }
                   final item = _items[rideIndex];
-                  return RideListTile(
+                  final previous = rideIndex > 0 ? _items[rideIndex - 1] : null;
+                  final tile = RideListTile(
                     item: item,
                     selected: _selection.isSelected(item.ride.id),
                     onToggleSelect: _selecting
@@ -371,9 +373,86 @@ class RidesPageState extends State<RidesPage> {
                         ? () => StoryDetailRequest.show(item.ride.storyId!)
                         : null,
                   );
+                  if (!RideMonthSection.startsGroup(
+                    item.ride.startedAt,
+                    previous?.ride.startedAt,
+                  )) {
+                    return tile;
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      RideMonthDivider(
+                        startedAt: item.ride.startedAt,
+                        first: rideIndex == 0,
+                      ),
+                      tile,
+                    ],
+                  );
                 },
               ),
             ),
+    );
+  }
+}
+
+/// Groups rides by local calendar month for list headers.
+@visibleForTesting
+class RideMonthSection {
+  RideMonthSection._();
+
+  static String? key(DateTime? startedAt) {
+    if (startedAt == null) return null;
+    final local = startedAt.toLocal();
+    return '${local.year}-${local.month.toString().padLeft(2, '0')}';
+  }
+
+  static String label(DateTime? startedAt) {
+    if (startedAt == null) return 'Undated';
+    return DateFormat('MMMM y').format(startedAt.toLocal());
+  }
+
+  static bool startsGroup(DateTime? current, DateTime? previous) {
+    if (previous == null) return true;
+    return key(current) != key(previous);
+  }
+}
+
+@visibleForTesting
+class RideMonthDivider extends StatelessWidget {
+  const RideMonthDivider({
+    super.key,
+    required this.startedAt,
+    this.first = false,
+  });
+
+  final DateTime? startedAt;
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, first ? 2 : 10, 20, 2),
+      child: Row(
+        children: [
+          Text(
+            RideMonthSection.label(startedAt),
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.5),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.15,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: ColoredBox(
+              color: Colors.white.withValues(alpha: 0.14),
+              child: const SizedBox(height: 1),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

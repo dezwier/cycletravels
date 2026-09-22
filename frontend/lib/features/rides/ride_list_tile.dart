@@ -142,6 +142,8 @@ class RideListTile extends StatelessWidget {
     this.textSecondaryColor,
   });
 
+  static const mapWidthFraction = 2 / 5;
+
   final ActivityListItem item;
   final VoidCallback onView;
   final bool selected;
@@ -176,120 +178,129 @@ class RideListTile extends StatelessWidget {
       type: MaterialType.transparency,
       child: InkWell(
         onTap: onView,
-        child: Stack(
-          children: [
-            if (item.preview.length >= 2)
-              Positioned(
-                top: 0,
-                right: 0,
-                bottom: 0,
-                width: 132,
-                child: RideRouteMiniMap(
-                  points: item.preview,
-                  colorHex: item.routeColor,
-                ),
-              ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                onToggleSelect != null ? 10 : 16,
-                12,
-                12,
-                10,
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (onToggleSelect != null)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: SizedBox(
-                        width: 28,
-                        height: 28,
-                        child: Checkbox(
-                          value: selected,
-                          onChanged: (_) => onToggleSelect?.call(),
-                          side: BorderSide(
-                            color: MapChromeTheme.brownText.withValues(
-                              alpha: 0.32,
-                            ),
-                            width: 1.4,
-                          ),
-                          fillColor: WidgetStateProperty.resolveWith((states) {
-                            if (states.contains(WidgetState.selected)) {
-                              return MapChromeTheme.leather.withValues(
-                                alpha: 0.45,
-                              );
-                            }
-                            return Colors.transparent;
-                          }),
-                          checkColor: MapChromeTheme.parchment,
-                          visualDensity: VisualDensity.compact,
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                        ),
-                      ),
-                    ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        RideTitleLine(
-                          title: ride.title,
-                          index: index,
-                          storyTitle: showStory && ride.hasCollection
-                              ? ride.storyTitle
-                              : null,
-                          onStoryTap: showStory && ride.hasCollection
-                              ? onStoryTap
-                              : null,
-                          titleStyle: TextStyle(
-                            color: titleColor,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            height: 1.2,
-                          ),
-                        ),
-                        if (meta.isNotEmpty || stats.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (meta.isNotEmpty)
-                                  Text(
-                                    meta.join(' · '),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: metaColor,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                if (stats.isNotEmpty) ...[
-                                  if (meta.isNotEmpty)
-                                    const SizedBox(height: 6),
-                                  Text(
-                                    stats.join('  ·  '),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: statsColor,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                      ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final cardWidth = constraints.maxWidth.isFinite
+                ? constraints.maxWidth
+                : 330.0;
+            return Stack(
+              children: [
+                if (item.preview.length >= 2)
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    bottom: 0,
+                    width: cardWidth * RideListTile.mapWidthFraction,
+                    child: RideRouteMiniMap(
+                      points: item.preview,
+                      colorHex: item.routeColor,
                     ),
                   ),
-                ],
-              ),
-            ),
-          ],
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    onToggleSelect != null ? 10 : 16,
+                    12,
+                    12,
+                    10,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (onToggleSelect != null)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: SizedBox(
+                            width: 28,
+                            height: 28,
+                            child: Checkbox(
+                              value: selected,
+                              onChanged: (_) => onToggleSelect?.call(),
+                              side: BorderSide(
+                                color: MapChromeTheme.brownText.withValues(
+                                  alpha: 0.32,
+                                ),
+                                width: 1.4,
+                              ),
+                              fillColor: WidgetStateProperty.resolveWith((
+                                states,
+                              ) {
+                                if (states.contains(WidgetState.selected)) {
+                                  return MapChromeTheme.leather.withValues(
+                                    alpha: 0.45,
+                                  );
+                                }
+                                return Colors.transparent;
+                              }),
+                              checkColor: MapChromeTheme.parchment,
+                              visualDensity: VisualDensity.compact,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                        ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            RideTitleLine(
+                              title: ride.title,
+                              index: index,
+                              storyTitle: showStory && ride.hasCollection
+                                  ? ride.storyTitle
+                                  : null,
+                              onStoryTap: showStory && ride.hasCollection
+                                  ? onStoryTap
+                                  : null,
+                              titleStyle: TextStyle(
+                                color: titleColor,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                height: 1.2,
+                              ),
+                            ),
+                            if (meta.isNotEmpty || stats.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (meta.isNotEmpty)
+                                      Text(
+                                        meta.join(' · '),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: metaColor,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    if (stats.isNotEmpty) ...[
+                                      if (meta.isNotEmpty)
+                                        const SizedBox(height: 6),
+                                      Text(
+                                        stats.join('  ·  '),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: statsColor,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
