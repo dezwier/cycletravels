@@ -36,6 +36,16 @@ void main() {
     );
   });
 
+  test('sample keeps the ends and caps the count', () {
+    final line = [
+      for (var i = 0; i < 10; i++) [i.toDouble(), 50.0],
+    ];
+    final sampled = sampleLngLats(line, 4);
+    expect(sampled.length, 4);
+    expect(sampled.first, [0, 50]);
+    expect(sampled.last, [9, 50]);
+  });
+
   test('waypoint labels', () {
     expect(waypointLabel(0, 1), 'Start');
     expect(waypointLabel(0, 2), 'Start');

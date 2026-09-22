@@ -66,6 +66,19 @@ int cheapestInsertIndex(List<RouteWaypoint> waypoints, RouteWaypoint point) {
   return bestIndex;
 }
 
+/// Evenly sample a line down to [maxPoints], keeping the first and last points.
+List<List<double>> sampleLngLats(List<List<double>> points, int maxPoints) {
+  if (points.length <= maxPoints) return points;
+  if (maxPoints < 2) return points.take(1).toList();
+  final out = <List<double>>[];
+  final last = maxPoints - 1;
+  for (var i = 0; i < maxPoints; i++) {
+    final index = (i * (points.length - 1) / last).round();
+    out.add(points[index]);
+  }
+  return out;
+}
+
 String waypointLabel(int index, int total) {
   if (index <= 0) return 'Start';
   if (total > 1 && index == total - 1) return 'End';

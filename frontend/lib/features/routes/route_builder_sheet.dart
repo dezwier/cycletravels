@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
 import '../../theme/map_chrome_decorations.dart';
 import '../../theme/map_chrome_theme.dart';
-import '../map/map_ride_info.dart';
 import 'elevation_profile_chart.dart';
 import 'route_builder_controller.dart';
+import 'route_stat_badges.dart';
+import 'surface_mix_chart.dart';
 
 class RouteBuilderSheet extends StatefulWidget {
   const RouteBuilderSheet({super.key, required this.controller});
@@ -26,7 +27,10 @@ class RouteBuilderSheet extends StatefulWidget {
     final height = media.size.height;
     if (height <= 0) return 0.2;
     final content =
-        _chromeHeight(media) + _statsTop + _StatBadge.rowHeight + _statsBottom;
+        _chromeHeight(media) +
+        _statsTop +
+        RouteStatBadges.rowHeight +
+        _statsBottom;
     return (content / height).clamp(0.16, maxFraction);
   }
 
@@ -37,7 +41,7 @@ class RouteBuilderSheet extends StatefulWidget {
     final content =
         _chromeHeight(media) +
         _statsTop +
-        _StatBadge.rowHeight +
+        RouteStatBadges.rowHeight +
         _overviewGap +
         ElevationProfileChart.height +
         _overviewBottom;
@@ -87,8 +91,6 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet>
     _sheet.jumpTo(next);
   }
 
-  void _dragSheet(DragUpdateDetails details) => _nudgeSheet(details.delta.dy);
-
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -100,12 +102,14 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet>
       initialChildSize: peek,
       maxChildSize: RouteBuilderSheet.maxFraction,
       shouldCloseOnMinExtent: false,
-      builder: (context, _) {
+      builder: (context, scrollController) {
         return Material(
           color: Colors.transparent,
           child: DecoratedBox(
             decoration: MapChromeDecorations.parchmentPanel(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(16),
+              ),
             ),
             child: Column(
               children: [
@@ -148,16 +152,14 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet>
                   ),
                 ),
                 Expanded(
-                  child: PrimaryScrollController.none(
-                    child: ListenableBuilder(
-                      listenable: widget.controller,
-                      builder: (context, _) {
-                        return KeyedSubtree(
-                          key: ValueKey(_tabs.index),
-                          child: _tabBody(),
-                        );
-                      },
-                    ),
+                  child: ListenableBuilder(
+                    listenable: widget.controller,
+                    builder: (context, _) {
+                      return KeyedSubtree(
+                        key: ValueKey(_tabs.index),
+                        child: _tabBody(scrollController),
+                      );
+                    },
                   ),
                 ),
               ],
@@ -168,14 +170,23 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet>
     );
   }
 
-  Widget _tabBody() {
+  Widget _tabBody(ScrollController scrollController) {
     switch (_tabs.index) {
       case 1:
-        return _WaypointsTab(controller: widget.controller);
+        return _WaypointsTab(
+          controller: widget.controller,
+          scrollController: scrollController,
+        );
       case 2:
-        return _SettingsTab(controller: widget.controller);
+        return _SettingsTab(
+          controller: widget.controller,
+          scrollController: scrollController,
+        );
       default:
-        return _OverviewTab(controller: widget.controller);
+        return _OverviewTab(
+          controller: widget.controller,
+          scrollController: scrollController,
+        );
     }
   }
 }
@@ -202,6 +213,11 @@ class _OverviewTab extends StatelessWidget {
           samples: controller.elevationProfile,
           loading: controller.loading,
         ),
+        const SizedBox(height: 12),
+        SurfaceMixChart(
+          shares: controller.surfaceMix,
+          loading: controller.loading && controller.canPreview,
+        ),
       ],
     );
   }
@@ -226,7 +242,7 @@ class _StatsGrid extends StatelessWidget {
     }
     if (controller.loading) {
       return const SizedBox(
-        height: _StatBadge.rowHeight,
+        height: RouteStatBadges.rowHeight,
         width: double.infinity,
         child: PulsePlaceholder.image(
           borderRadius: BorderRadius.all(Radius.circular(12)),
@@ -253,103 +269,11 @@ class _StatsGrid extends StatelessWidget {
         ),
       );
     }
-    final ride = MapRideInfo(
-      id: 'preview',
+    return RouteStatBadges(
       distanceM: controller.distanceM,
       durationS: controller.durationS,
       elevationM: controller.elevationM,
-    );
-    final loss = controller.elevationLossM;
-    return SizedBox(
-      height: _StatBadge.rowHeight,
-      child: Row(
-        children: [
-          _StatBadge(
-            icon: Icons.straighten_rounded,
-            label: 'Distance',
-            value: ride.distanceLabel ?? '—',
-          ),
-          const SizedBox(width: 6),
-          _StatBadge(
-            icon: Icons.schedule_rounded,
-            label: 'Time',
-            value: ride.durationLabel ?? '—',
-          ),
-          const SizedBox(width: 6),
-          _StatBadge(
-            icon: Icons.trending_up_rounded,
-            label: 'Gain',
-            value: ride.elevationLabel ?? '—',
-          ),
-          const SizedBox(width: 6),
-          _StatBadge(
-            icon: Icons.trending_down_rounded,
-            label: 'Loss',
-            value: loss != null && loss > 0 ? '${loss.round()} m' : '—',
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatBadge extends StatelessWidget {
-  const _StatBadge({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  static const double rowHeight = 56;
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: MapChromeTheme.leather.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: MapChromeTheme.parchmentEdge),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 14, color: MapChromeTheme.leather),
-              const SizedBox(height: 2),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  value,
-                  maxLines: 1,
-                  style: const TextStyle(
-                    color: MapChromeTheme.leather,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    height: 1.1,
-                  ),
-                ),
-              ),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: MapChromeTheme.brownText.withValues(alpha: 0.65),
-                  fontSize: 9,
-                  fontWeight: FontWeight.w600,
-                  height: 1.2,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      elevationLossM: controller.elevationLossM,
     );
   }
 }

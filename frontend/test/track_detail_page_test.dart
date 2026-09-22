@@ -1,0 +1,135 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:cycle_travels/features/map/map_ride_info.dart';
+import 'package:cycle_travels/features/rides/ride_list_tile.dart';
+import 'package:cycle_travels/features/routes/route_builder_controller.dart';
+import 'package:cycle_travels/features/routes/surface_mix_chart.dart';
+import 'package:cycle_travels/features/routes/track_detail_page.dart';
+import 'package:cycle_travels/shared/services/route_builder_api_service.dart';
+import 'package:cycle_travels/shell/shell_overlay_panel.dart';
+
+void main() {
+  testWidgets('detail screen shows surface percentages and edit seed', (
+    tester,
+  ) async {
+    TrackBuilderSeed? seed;
+    final item = ActivityListItem(
+      ride: const MapRideInfo(
+        id: 'ride-1',
+        name: 'Morning loop',
+        distanceM: 12000,
+        durationS: 2400,
+        elevationM: 80,
+      ),
+      preview: const [
+        [4.0, 51.0],
+        [4.2, 51.1],
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ShellOverlayPanel(
+            onClose: () {},
+            actions: [
+              TextButton(onPressed: () {}, child: const Text('Dismiss')),
+            ],
+            child: TrackDetailPage(
+              item: item,
+              isRoute: false,
+              onEdit: (value) => seed = value,
+              loader: ({required id, required isRoute}) async {
+                return const TrackDetail(
+                  id: 'ride-1',
+                  kind: 'ride',
+                  name: 'Morning loop',
+                  distanceM: 12000,
+                  durationS: 2400,
+                  elevationM: 80,
+                  elevationLossM: 70,
+                  coordinates: [
+                    [4.0, 51.0],
+                    [4.1, 51.05],
+                    [4.2, 51.1],
+                  ],
+                  waypoints: [
+                    [4.0, 51.0],
+                    [4.2, 51.1],
+                  ],
+                  elevationProfile: [
+                    ElevationSample(
+                      distanceM: 0,
+                      elevationM: 10,
+                      surface: 'paved',
+                    ),
+                    ElevationSample(
+                      distanceM: 800,
+                      elevationM: 30,
+                      surface: 'gravel',
+                    ),
+                    ElevationSample(
+                      distanceM: 1000,
+                      elevationM: 20,
+                      surface: 'gravel',
+                    ),
+                  ],
+                  surfaceMix: [
+                    SurfaceShare(
+                      surface: 'paved',
+                      distanceM: 250,
+                      fraction: 0.25,
+                    ),
+                    SurfaceShare(
+                      surface: 'gravel',
+                      distanceM: 750,
+                      fraction: 0.75,
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Morning loop'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('12 km'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('12 km'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('25%'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Paved'), findsOneWidget);
+    expect(find.text('25%'), findsOneWidget);
+    expect(find.text('75%'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Start'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Start'), findsOneWidget);
+    expect(find.text('End'), findsOneWidget);
+    expect(find.byType(SurfaceMixChart), findsOneWidget);
+
+    final state = tester.state<TrackDetailPageState>(
+      find.byType(TrackDetailPage),
+    );
+    state.edit();
+    expect(seed, isNotNull);
+    expect(seed!.routeId, isNull);
+    expect(seed!.title, 'Morning loop');
+    expect(seed!.waypoints.length, greaterThanOrEqualTo(2));
+    expect(seed!.waypoints.first.lat, 51.0);
+    expect(seed!.waypoints.last.lng, 4.2);
+  });
+}

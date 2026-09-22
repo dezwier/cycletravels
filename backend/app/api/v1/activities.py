@@ -17,7 +17,9 @@ from app.schemas.activity import (
     ActivityStatsResponse,
     UploadResult,
 )
+from app.schemas.track_detail import TrackDetail
 from app.services.activity_import import import_gpx
+from app.services.track_detail import activity_detail
 from app.services.activity_list import (
     DEFAULT_LIMIT,
     MAX_LIMIT,
@@ -188,3 +190,15 @@ def map_activities(
 ):
     rows = map_activity_rows(db, profile.id, filters, after=after)
     return feature_collection(rows)
+
+
+@router.get("/activities/{activity_id}/detail", response_model=TrackDetail)
+def get_activity_detail_endpoint(
+    activity_id: UUID,
+    profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
+):
+    detail = activity_detail(db, profile, activity_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="Ride not found")
+    return TrackDetail(**detail)
