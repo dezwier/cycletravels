@@ -39,6 +39,7 @@ class UserActivity(Base):
     min_lng = Column(Float, nullable=True)
     max_lng = Column(Float, nullable=True)
     geometry_simplified = Column(JSONB, nullable=True)
+    surface_profile = Column(JSONB, nullable=True)
     gpx_storage_key = Column(String(500), nullable=True)
     content_hash = Column(String(64), nullable=True, index=True)
     duplicate_of_id = Column(UUID(as_uuid=True), ForeignKey("user_activity.id"), nullable=True)

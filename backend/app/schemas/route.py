@@ -74,6 +74,10 @@ class RouteSaveRequest(BaseModel):
     duration_s: Optional[int] = None
     elevation_m: Optional[float] = None
     elevation_loss_m: Optional[float] = None
+    waypoints: Optional[list[list[float]]] = None
+    builder_prefs: Optional[dict] = None
+    elevation_profile: Optional[list[dict]] = None
+    surface_mix: Optional[list[dict]] = None
 
 
 class RouteListItem(BaseModel):

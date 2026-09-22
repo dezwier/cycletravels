@@ -40,6 +40,21 @@ class GpxStorage:
         path.write_bytes(data)
         return key
 
+    def get(self, key: str) -> bytes | None:
+        if not key:
+            return None
+        if self._client is not None:
+            try:
+                obj = self._client.get_object(Bucket=self._bucket, Key=key)
+                return obj["Body"].read()
+            except Exception:
+                logger.warning("Failed to read S3 object %s", key, exc_info=True)
+                return None
+        path = self._local_path(key)
+        if path.exists():
+            return path.read_bytes()
+        return None
+
     def delete(self, key: str) -> None:
         if not key:
             return

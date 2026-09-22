@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../shared/widgets/media_card_shell.dart';
 import '../../../shared/widgets/guide_card.dart';
 import '../../rides/ride_list_tile.dart';
@@ -96,7 +97,10 @@ class ProfileRoutesSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (isLoading && routes.isEmpty) {
-      return const ProfileSectionWrapper(title: 'Routes', child: SizedBox(height: 8));
+      return const ProfileSectionWrapper(
+        title: 'Routes',
+        child: SizedBox(height: 8),
+      );
     }
     if (routes.isEmpty) {
       return ProfileSectionWrapper(
@@ -121,7 +125,10 @@ class ProfileRoutesSection extends StatelessWidget {
               showStory: false,
               cardColor: cardColor,
               onView: () {
-                RouteViewRequest.show(ActivityListItem.fromJson(json));
+                TrackDetailRequest.show(
+                  ActivityListItem.fromJson(json),
+                  isRoute: true,
+                );
               },
             ),
         ],

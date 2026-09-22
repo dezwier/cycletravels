@@ -6,13 +6,30 @@ import '../../shared/services/route_builder_api_service.dart';
 import 'waypoint_geocode.dart';
 import 'waypoint_insert.dart';
 
-typedef RoutePreviewFn =
-    Future<RoutePreview> Function({
-      required List<List<double>> points,
-      double? surface,
-      double? directness,
-      double? elevation,
-    });
+class TrackBuilderSeed {
+  const TrackBuilderSeed({
+    required this.waypoints,
+    this.routeId,
+    this.title,
+    this.surface,
+    this.directness,
+    this.elevation,
+  });
+
+  final List<RouteWaypoint> waypoints;
+  final String? routeId;
+  final String? title;
+  final double? surface;
+  final double? directness;
+  final double? elevation;
+}
+
+typedef RoutePreviewFn = Future<RoutePreview> Function({
+  required List<List<double>> points,
+  double? surface,
+  double? directness,
+  double? elevation,
+});
 
 class RouteBuilderController extends ChangeNotifier {
   RouteBuilderController({
@@ -45,6 +62,8 @@ class RouteBuilderController extends ChangeNotifier {
   List<List<double>> coordinates = const [];
   List<double>? elevations;
   List<ElevationSample> elevationProfile = const [];
+  List<SurfaceShare> surfaceMix = const [];
+  String? editingRouteId;
   double? distanceM;
   double? elevationM;
   double? elevationLossM;
@@ -171,8 +190,33 @@ class RouteBuilderController extends ChangeNotifier {
     _generation++;
     _history.clear();
     waypoints.clear();
+    surface = null;
+    directness = null;
+    elevation = null;
+    editingRouteId = null;
     _resetPreviewStats();
     notifyListeners();
+  }
+
+  void loadSeed(TrackBuilderSeed seed) {
+    _debounce?.cancel();
+    _generation++;
+    _history.clear();
+    waypoints
+      ..clear()
+      ..addAll(seed.waypoints);
+    surface = seed.surface;
+    directness = seed.directness;
+    elevation = seed.elevation;
+    editingRouteId = seed.routeId;
+    error = null;
+    if (!canPreview) {
+      _resetPreviewStats();
+      notifyListeners();
+      return;
+    }
+    notifyListeners();
+    _schedulePreview();
   }
 
   void _pushHistory() {
@@ -191,6 +235,7 @@ class RouteBuilderController extends ChangeNotifier {
     coordinates = const [];
     elevations = null;
     elevationProfile = const [];
+    surfaceMix = const [];
     distanceM = null;
     elevationM = null;
     elevationLossM = null;
@@ -222,6 +267,7 @@ class RouteBuilderController extends ChangeNotifier {
       coordinates = result.coordinates;
       elevations = result.elevations;
       elevationProfile = result.elevationProfile;
+      surfaceMix = result.surfaceMix;
       distanceM = result.distanceM;
       elevationM = result.elevationM;
       elevationLossM = result.elevationLossM;

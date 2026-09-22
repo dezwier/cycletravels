@@ -7,10 +7,19 @@ import httpx
 
 from app.core.config import settings
 from app.services.gpx_parse import haversine_m
+from app.services.surface import (
+    apply_surface_spans,
+    group_surface,
+    surface_mix_from_samples,
+    surface_spans,
+    surfaces_for_points,
+)
 
 
 GRAPHHOPPER_URL = "https://graphhopper.com/api/1/route"
+GRAPHHOPPER_MATCH_URL = "https://graphhopper.com/api/1/match"
 MAX_WAYPOINTS = 20
+MATCH_POINT_CAP = 120
 
 
 class RouteBuilderConfigError(Exception):
@@ -33,6 +42,7 @@ class RoutePreview:
     duration_s: int
     elevations: Optional[list[float]]
     elevation_profile: list[dict]
+    surface_mix: list[dict]
 
 
 def _clamp01(value: float) -> float:
@@ -158,17 +168,28 @@ def _extract_coordinates(path: dict) -> tuple[list[list[float]], Optional[list[f
 
 
 def _elevation_profile(
-    coordinates: list[list[float]], elevations: Optional[list[float]]
+    coordinates: list[list[float]],
+    elevations: Optional[list[float]],
+    surfaces: Optional[list[str]] = None,
 ) -> list[dict]:
     if not elevations or len(elevations) != len(coordinates):
         return []
     samples: list[dict] = []
     dist = 0.0
     prev: Optional[list[float]] = None
-    for point, ele in zip(coordinates, elevations):
+    for index, (point, ele) in enumerate(zip(coordinates, elevations)):
         if prev is not None:
             dist += haversine_m(prev[1], prev[0], point[1], point[0])
-        samples.append({"d_m": round(dist, 1), "ele_m": round(float(ele), 1)})
+        label = "unknown"
+        if surfaces is not None and index < len(surfaces):
+            label = group_surface(surfaces[index])
+        samples.append(
+            {
+                "d_m": round(dist, 1),
+                "ele_m": round(float(ele), 1),
+                "surface": label,
+            }
+        )
         prev = point
     if len(samples) <= PROFILE_POINT_CAP:
         return samples
@@ -177,6 +198,21 @@ def _elevation_profile(
     sampled = [samples[round(index * step)] for index in range(PROFILE_POINT_CAP - 1)]
     sampled.append(samples[-1])
     return sampled
+
+
+def elevation_gain_loss(elevations: list[float]) -> tuple[float, float]:
+    gain = 0.0
+    loss = 0.0
+    previous: Optional[float] = None
+    for value in elevations:
+        if previous is not None:
+            delta = value - previous
+            if delta > 0:
+                gain += delta
+            elif delta < 0:
+                loss -= delta
+        previous = value
+    return gain, loss
 
 
 def preview_route(
@@ -201,6 +237,7 @@ def preview_route(
         "elevation": True,
         "instructions": False,
         "points_encoded": False,
+        "details": ["surface"],
     }
     custom_model = build_custom_model(surface, directness, elevation)
     if custom_model is not None:
@@ -246,6 +283,8 @@ def preview_route(
         loss = float(path.get("descend") or 0)
     except (TypeError, ValueError):
         loss = 0.0
+    surfaces = surfaces_for_points(path, len(coordinates))
+    profile = _elevation_profile(coordinates, elevations, surfaces)
     return RoutePreview(
         coordinates=coordinates,
         distance_m=float(path.get("distance") or 0),
@@ -253,5 +292,100 @@ def preview_route(
         elevation_loss_m=loss,
         duration_s=duration_s,
         elevations=elevations,
-        elevation_profile=_elevation_profile(coordinates, elevations),
+        elevation_profile=profile,
+        surface_mix=surface_mix_from_samples(profile),
     )
+
+
+def match_surface(
+    points: list[list[float]],
+    *,
+    client: Optional[httpx.Client] = None,
+) -> Optional[dict]:
+    """Map-match a trace and return ``{mix, spans}``. ``None`` when unavailable."""
+    key = settings.GRAPHHOPPER_API_KEY
+    if not key or len(points) < 2:
+        return None
+    trimmed = _cap_points(points, MATCH_POINT_CAP)
+    payload = {
+        "points": trimmed,
+        "profile": "bike",
+        "points_encoded": False,
+        "instructions": False,
+        "elevation": True,
+        "details": ["surface"],
+    }
+    owns_client = client is None
+    http = client or httpx.Client(timeout=30)
+    try:
+        response = http.post(GRAPHHOPPER_MATCH_URL, params={"key": key}, json=payload)
+    except httpx.HTTPError:
+        return None
+    finally:
+        if owns_client:
+            http.close()
+    if response.status_code >= 400:
+        return None
+    try:
+        data = response.json()
+    except ValueError:
+        return None
+    paths = data.get("paths") if isinstance(data, dict) else None
+    if not paths:
+        return None
+    path = paths[0]
+    coordinates, elevations = _extract_coordinates(path)
+    if len(coordinates) < 2:
+        return None
+    surfaces = surfaces_for_points(path, len(coordinates))
+    profile = _elevation_profile(coordinates, elevations, surfaces)
+    if not profile:
+        profile = _profile_without_elevation(coordinates, surfaces)
+    return {
+        "mix": surface_mix_from_samples(profile),
+        "spans": surface_spans(profile),
+    }
+
+
+def paint_profile(samples: list[dict], cached: Optional[dict]) -> tuple[list[dict], list[dict]]:
+    """Apply a cached or empty surface profile onto elevation samples."""
+    if not samples:
+        mix = []
+        if isinstance(cached, dict) and isinstance(cached.get("mix"), list):
+            mix = cached["mix"]
+        return samples, mix
+    spans = cached.get("spans") if isinstance(cached, dict) else None
+    if isinstance(spans, list) and spans:
+        painted = apply_surface_spans(samples, spans)
+        mix = cached.get("mix") if isinstance(cached, dict) else None
+        if not isinstance(mix, list) or not mix:
+            mix = surface_mix_from_samples(painted)
+        return painted, mix
+    unknown = [{**sample, "surface": "unknown"} for sample in samples]
+    return unknown, surface_mix_from_samples(unknown)
+
+
+def _profile_without_elevation(
+    coordinates: list[list[float]], surfaces: list[str]
+) -> list[dict]:
+    samples: list[dict] = []
+    dist = 0.0
+    prev: Optional[list[float]] = None
+    for index, point in enumerate(coordinates):
+        if prev is not None:
+            dist += haversine_m(prev[1], prev[0], point[1], point[0])
+        label = surfaces[index] if index < len(surfaces) else "unknown"
+        samples.append({"d_m": round(dist, 1), "ele_m": 0.0, "surface": group_surface(label)})
+        prev = point
+    return samples
+
+
+def _cap_points(points: list[list[float]], cap: int) -> list[list[float]]:
+    if len(points) <= cap:
+        return points
+    last = cap - 1
+    selected = []
+    for index in range(cap):
+        source = round(index * (len(points) - 1) / last)
+        selected.append(points[source])
+    return selected
