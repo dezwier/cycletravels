@@ -81,6 +81,66 @@ def _clamp01(value: float) -> float:
     return max(0.0, min(1.0, value))
 
 
+def _upstream_message(response: httpx.Response) -> str:
+    try:
+        data = response.json()
+    except ValueError:
+        data = None
+    if isinstance(data, dict):
+        message = data.get("message")
+        if isinstance(message, str) and message.strip():
+            return message.strip()[:400]
+    text = (getattr(response, "text", None) or "").strip()
+    return text[:400] if text else f"HTTP {response.status_code}"
+
+
+def _flexible_mode_forbidden(response: httpx.Response) -> bool:
+    if response.status_code < 400:
+        return False
+    return "flexible" in _upstream_message(response).lower()
+
+
+def _points_gpx(points: list[list[float]]) -> str:
+    track = []
+    for point in points:
+        if len(point) < 2:
+            continue
+        track.append(f'<trkpt lat="{point[1]}" lon="{point[0]}"></trkpt>')
+    body = "".join(track)
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<gpx version="1.1" creator="cycle-travels">'
+        f"<trk><trkseg>{body}</trkseg></trk></gpx>"
+    )
+
+
+def _route_payload(
+    points: list[list[float]],
+    *,
+    surface: Optional[float],
+    directness: Optional[float],
+    elevation: Optional[float],
+    flexible: bool,
+) -> dict:
+    payload: dict = {
+        "points": points,
+        "profile": "bike",
+        "elevation": True,
+        "instructions": False,
+        "points_encoded": False,
+        "details": ["surface"],
+    }
+    if not flexible:
+        return payload
+    custom_model = build_custom_model(surface, directness, elevation)
+    if custom_model is None:
+        return payload
+    payload["custom_model"] = custom_model
+    # Custom models need flexible mode; GraphHopper free packages reject this.
+    payload["ch.disable"] = True
+    return payload
+
+
 def _factor(value: float) -> str:
     return f"{value:.2f}"
 
@@ -257,37 +317,45 @@ def preview_route(
     if len(points) > MAX_WAYPOINTS:
         raise ValueError(f"At most {MAX_WAYPOINTS} waypoints")
 
-    payload: dict = {
-        "points": points,
-        "profile": "bike",
-        "elevation": True,
-        "instructions": False,
-        "points_encoded": False,
-        "details": ["surface"],
-        # Path details are unavailable on contraction hierarchies.
-        "ch.disable": True,
-    }
-    custom_model = build_custom_model(surface, directness, elevation)
-    if custom_model is not None:
-        payload["custom_model"] = custom_model
+    payload = _route_payload(
+        points,
+        surface=surface,
+        directness=directness,
+        elevation=elevation,
+        flexible=True,
+    )
 
     owns_client = client is None
     http = client or httpx.Client(timeout=30)
     try:
-        response = http.post(
-            GRAPHHOPPER_URL,
-            params={"key": key},
-            json=payload,
-        )
-    except httpx.HTTPError as exc:
-        raise RouteBuilderUpstreamError("Could not reach the routing service") from exc
+        try:
+            response = http.post(
+                GRAPHHOPPER_URL,
+                params={"key": key},
+                json=payload,
+            )
+            if _flexible_mode_forbidden(response):
+                response = http.post(
+                    GRAPHHOPPER_URL,
+                    params={"key": key},
+                    json=_route_payload(
+                        points,
+                        surface=surface,
+                        directness=directness,
+                        elevation=elevation,
+                        flexible=False,
+                    ),
+                )
+        except httpx.HTTPError as exc:
+            raise RouteBuilderUpstreamError(
+                "Could not reach the routing service"
+            ) from exc
     finally:
         if owns_client:
             http.close()
 
     if response.status_code >= 400:
-        detail = response.text.strip() or f"HTTP {response.status_code}"
-        raise RouteBuilderUpstreamError(detail[:400])
+        raise RouteBuilderUpstreamError(_upstream_message(response))
 
     try:
         data = response.json()
@@ -334,19 +402,24 @@ def match_surface(
     if not key or len(points) < 2:
         return None
     trimmed = _cap_points(points, MATCH_POINT_CAP)
-    payload = {
-        "points": trimmed,
-        "profile": "bike",
-        "points_encoded": False,
-        "instructions": False,
-        "elevation": True,
-        "details": ["surface"],
-        "ch.disable": True,
-    }
     owns_client = client is None
     http = client or httpx.Client(timeout=30)
     try:
-        response = http.post(GRAPHHOPPER_MATCH_URL, params={"key": key}, json=payload)
+        response = http.post(
+            GRAPHHOPPER_MATCH_URL,
+            params={
+                "key": key,
+                "vehicle": "bike",
+                "profile": "bike",
+                "type": "json",
+                "points_encoded": "false",
+                "instructions": "false",
+                "elevation": "true",
+                "details": "surface",
+            },
+            content=_points_gpx(trimmed),
+            headers={"Content-Type": "application/gpx+xml"},
+        )
     except httpx.HTTPError:
         return None
     finally:
