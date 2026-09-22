@@ -24,4 +24,27 @@ void main() {
     final filter = tester.getCenter(find.byTooltip('Filter rides'));
     expect(filter.dy, greaterThan(location.dy));
   });
+
+  testWidgets('center FAB can show an eye to fit a route', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Stack(
+            children: [
+              MapControlButtons(
+                onCenterLocation: () {},
+                centerIcon: Icons.visibility_rounded,
+                centerTooltip: 'Center route',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byTooltip('Center on my location'), findsNothing);
+    expect(find.byTooltip('Center route'), findsOneWidget);
+    expect(find.byIcon(Icons.visibility_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.my_location), findsNothing);
+  });
 }

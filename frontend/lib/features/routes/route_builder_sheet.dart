@@ -31,7 +31,7 @@ class RouteBuilderSheet extends StatefulWidget {
   static const double _handleHeight = 20;
   static const EdgeInsets _overviewPadding = EdgeInsets.fromLTRB(16, 12, 16, 16);
   static const double _overviewGap = 16;
-  static const double _fitGap = 16;
+  static const double fitGap = 16;
   static const Duration _extentAnimation = Duration(milliseconds: 280);
 
   static const double _statsSlack = 16;
@@ -87,7 +87,7 @@ class RouteBuilderSheet extends StatefulWidget {
 
   /// Bottom camera padding so a route sits in the map above the open drawer.
   static double fitBottomInsetFor(MediaQueryData media) =>
-      peekFractionFor(media) * media.size.height + _fitGap;
+      peekFractionFor(media) * media.size.height + fitGap;
 
   @override
   State<RouteBuilderSheet> createState() => _RouteBuilderSheetState();
