@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/themes/app_theme.dart';
 import '../../shared/services/auth_service.dart';
 import 'story_catalog_store.dart';
 import 'story_overview_card.dart';
@@ -122,7 +123,6 @@ class _StoryPickerSheetState extends State<StoryPickerSheet> {
         ),
       );
     }
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ListView.separated(
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
@@ -131,7 +131,7 @@ class _StoryPickerSheetState extends State<StoryPickerSheet> {
       itemBuilder: (context, index) {
         return StoryOverviewCard(
           story: _stories[index],
-          cardColor: isDark ? Colors.grey[900]! : Colors.grey[100]!,
+          cardColor: AppTheme.cardFill(context),
           onSelect: () {
             final id = _stories[index]['id'] as String?;
             if (id != null) Navigator.of(context).pop(id);

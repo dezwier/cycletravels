@@ -3,7 +3,9 @@ import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
 
 import '../rides/ride_route_preview.dart';
+import '../../core/themes/app_theme.dart';
 import '../../shared/cache/app_cache.dart';
+import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
 import 'story_detail_page.dart';
 
@@ -118,8 +120,7 @@ class StoryOverviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final backgroundColor =
-        cardColor ?? (isDark ? Colors.grey[900]! : Colors.grey[100]!);
+    final backgroundColor = cardColor ?? AppTheme.cardFill(context);
     final title = story['title'] as String? ?? 'Untitled';
     final imageUrlRaw = story['image_url'];
     final imageUrl =
@@ -139,12 +140,9 @@ class StoryOverviewCard extends StatelessWidget {
       lastActivityAt: storyDateFromJson(story['last_activity_at']),
     );
 
-    return Card(
-      elevation: 2,
-      margin: EdgeInsets.zero,
+    return AppCard(
       color: backgroundColor,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: InkWell(
         onTap: () {
           if (onSelect != null) {

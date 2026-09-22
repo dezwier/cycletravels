@@ -4,6 +4,45 @@ class AppTheme {
   /// Muted sage used as the Material seed / primary / FAB / switch color.
   static const Color darkGreen = Color(0xFF5E8B73);
 
+  /// Page behind cards. Slightly darker than the card face so white cards read.
+  static const Color pageLight = Color(0xFFEEEEEE);
+  static const Color pageDark = Color(0xFF121212);
+
+  /// Same fill as the elevation / map cards.
+  static const Color cardLight = Color(0xFFFFFFFF);
+  static const Color cardDark = Color(0xFF1E1E1E);
+
+  static const BorderRadius cardRadius = BorderRadius.all(Radius.circular(8));
+
+  static Color cardFill(BuildContext context) {
+    return Theme.of(context).brightness == Brightness.dark
+        ? cardDark
+        : cardLight;
+  }
+
+  static List<BoxShadow> cardShadows(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return [
+      BoxShadow(
+        color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.12),
+        blurRadius: 8,
+        spreadRadius: 0,
+        offset: Offset.zero,
+      ),
+    ];
+  }
+
+  static CardThemeData _cardTheme(Color fill) {
+    return CardThemeData(
+      color: fill,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(borderRadius: cardRadius),
+    );
+  }
+
   static SwitchThemeData get _switchTheme => SwitchThemeData(
     thumbColor: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.selected)) return darkGreen;
@@ -23,11 +62,12 @@ class AppTheme {
       colorScheme: ColorScheme.fromSeed(
         seedColor: darkGreen,
         brightness: Brightness.light,
-      ),
+      ).copyWith(surface: pageLight, surfaceTint: Colors.transparent),
       primaryColor: darkGreen,
-      scaffoldBackgroundColor: Colors.white,
+      scaffoldBackgroundColor: pageLight,
+      cardTheme: _cardTheme(cardLight),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.white,
+        backgroundColor: pageLight,
         foregroundColor: Colors.black87,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
@@ -50,7 +90,7 @@ class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.white,
+        backgroundColor: pageLight,
         indicatorColor: darkGreen.withValues(alpha: 0.2),
         labelTextStyle: WidgetStateProperty.all(const TextStyle(fontSize: 12)),
         iconTheme: WidgetStateProperty.resolveWith(
@@ -63,17 +103,17 @@ class AppTheme {
   }
 
   static ThemeData get darkTheme {
-    const Color darkBackground = Color(0xFF121212);
     return ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
         seedColor: darkGreen,
         brightness: Brightness.dark,
-      ),
+      ).copyWith(surface: pageDark, surfaceTint: Colors.transparent),
       primaryColor: darkGreen,
-      scaffoldBackgroundColor: darkBackground,
+      scaffoldBackgroundColor: pageDark,
+      cardTheme: _cardTheme(cardDark),
       appBarTheme: const AppBarTheme(
-        backgroundColor: darkBackground,
+        backgroundColor: pageDark,
         foregroundColor: Colors.white,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
@@ -96,7 +136,7 @@ class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: darkBackground,
+        backgroundColor: pageDark,
         indicatorColor: darkGreen.withValues(alpha: 0.3),
         labelTextStyle: WidgetStateProperty.all(const TextStyle(fontSize: 12)),
         iconTheme: WidgetStateProperty.resolveWith(

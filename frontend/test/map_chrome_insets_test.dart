@@ -47,6 +47,47 @@ void main() {
     );
   });
 
+  test('builder chrome fades as the drawer approaches max', () {
+    expect(
+      MapChromeInsets.builderChromeOpacity(
+        sheetHeight: 300,
+        screenHeight: 900,
+        maxFraction: RouteBuilderSheet.maxFraction,
+      ),
+      1,
+    );
+    expect(
+      MapChromeInsets.builderChromeOpacity(
+        sheetHeight: 0.68 * 900,
+        screenHeight: 900,
+        maxFraction: RouteBuilderSheet.maxFraction,
+      ),
+      1,
+    );
+    expect(
+      MapChromeInsets.builderChromeOpacity(
+        sheetHeight: 0.79 * 900,
+        screenHeight: 900,
+        maxFraction: RouteBuilderSheet.maxFraction,
+      ),
+      closeTo(0.5, 0.02),
+    );
+    expect(
+      MapChromeInsets.builderChromeOpacity(
+        sheetHeight: 0.90 * 900,
+        screenHeight: 900,
+        maxFraction: RouteBuilderSheet.maxFraction,
+      ),
+      0,
+    );
+  });
+
+  test('scale bar color keeps RGB and applies fade alpha', () {
+    expect(MapChromeInsets.scaleBarArgb(0xff000000, 1), 0xff000000);
+    expect(MapChromeInsets.scaleBarArgb(0xffffffff, 0.5), 0x80ffffff);
+    expect(MapChromeInsets.scaleBarArgb(0xff000000, 0), 0x00000000);
+  });
+
   testWidgets('builder FABs rest on the home indicator without a drawer', (
     tester,
   ) async {

@@ -45,13 +45,39 @@ class MapChromeInsets {
     );
   }
 
+  /// Screen-fraction over which builder FABs and the scale bar fade to 0.
+  static const double builderChromeFadeSpan = 0.22;
+
+  /// 1 while the drawer is below the fade window, 0 at max size.
+  static double builderChromeOpacity({
+    required double sheetHeight,
+    required double screenHeight,
+    required double maxFraction,
+  }) {
+    if (sheetHeight <= 0 || screenHeight <= 0) return 1;
+    final fraction = sheetHeight / screenHeight;
+    final fadeStart = maxFraction - builderChromeFadeSpan;
+    if (fraction <= fadeStart) return 1;
+    if (fraction >= maxFraction - 8 / screenHeight) return 0;
+    return (1 - (fraction - fadeStart) / builderChromeFadeSpan).clamp(0.0, 1.0);
+  }
+
   static bool hidesBuilderMapChrome({
     required double sheetHeight,
     required double screenHeight,
     required double maxFraction,
   }) {
-    if (sheetHeight <= 0 || screenHeight <= 0) return false;
-    return sheetHeight >= screenHeight * maxFraction - 8;
+    return builderChromeOpacity(
+          sheetHeight: sheetHeight,
+          screenHeight: screenHeight,
+          maxFraction: maxFraction,
+        ) <=
+        0;
+  }
+
+  static int scaleBarArgb(int opaqueArgb, double opacity) {
+    final alpha = (opacity.clamp(0.0, 1.0) * 255).round() & 0xff;
+    return (alpha << 24) | (opaqueArgb & 0x00ffffff);
   }
 
   /// Gap between the scale bar and the top of the Travels/Routes/Guides HUD.

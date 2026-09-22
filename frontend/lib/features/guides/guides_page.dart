@@ -7,6 +7,7 @@ import '../../shared/widgets/media_card_shell.dart';
 import '../../shell/shell_overlay_panel.dart';
 import 'guide_create_form.dart';
 import '../../shared/widgets/app_banner.dart';
+import '../../shared/widgets/app_card.dart';
 
 class GuidesPage extends StatefulWidget {
   const GuidesPage({super.key});
@@ -51,7 +52,7 @@ class GuidesPageState extends State<GuidesPage> {
   Widget build(BuildContext context) {
     return _errorMessage != null
         ? Center(
-            child: Card(
+            child: AppCard(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
@@ -96,7 +97,7 @@ class GuidesPageState extends State<GuidesPage> {
           )
         : _guides.isEmpty && !_isLoadingGuides
         ? Center(
-            child: Card(
+            child: AppCard(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
@@ -140,11 +141,10 @@ class GuidesPageState extends State<GuidesPage> {
               ),
               itemCount: _guides.length,
               itemBuilder: (context, index) {
-                final isDark = Theme.of(context).brightness == Brightness.dark;
                 return GuideCard(
                   guide: _guides[index],
                   onDeleted: _loadGuides,
-                  cardColor: isDark ? Colors.grey[900]! : Colors.grey[100]!,
+                  cardColor: AppTheme.cardFill(context),
                 );
               },
             ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/themes/app_theme.dart';
 import '../../../shared/services/profile_avatar_cache.dart';
+import '../../../shared/widgets/app_card.dart';
 import '../../../widgets/brand_logo.dart';
 
 class ProfileHeaderCard extends StatelessWidget {
@@ -47,10 +48,7 @@ class ProfileHeaderCard extends StatelessWidget {
     final imageUrl = profile['image_url'] as String?;
     final joinedSince = profile['joined_since'] as String?;
 
-    return Card(
-      elevation: 2,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+    return AppCard(
       color: cardColor,
       child: Container(
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),

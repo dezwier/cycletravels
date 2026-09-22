@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/themes/app_theme.dart';
-import '../../theme/map_chrome_decorations.dart';
+import '../../shared/widgets/app_card.dart';
+import '../../shared/widgets/detail_screen_style.dart';
 import '../../theme/map_chrome_theme.dart';
 import '../map/map_ride_info.dart';
 import 'ride_route_preview.dart';
@@ -168,12 +169,10 @@ class RideListTile extends StatelessWidget {
       if (ride.durationLabel != null) ride.durationLabel!,
       if (ride.elevationLabel != null) ride.elevationLabel!,
     ];
-    final titleColor = textColor ?? MapChromeTheme.brownText;
+    final titleColor = textColor ?? DetailScreenPalette.textColor(context);
     final metaColor =
-        textSecondaryColor ?? MapChromeTheme.brownText.withValues(alpha: 0.7);
-    final statsColor = textColor != null
-        ? AppTheme.darkGreen
-        : MapChromeTheme.leather;
+        textSecondaryColor ?? DetailScreenPalette.textSecondaryColor(context);
+    final statsColor = AppTheme.darkGreen;
     final inner = Material(
       type: MaterialType.transparency,
       child: InkWell(
@@ -306,26 +305,11 @@ class RideListTile extends StatelessWidget {
     );
     return Padding(
       padding: padding,
-      child: cardColor != null
-          ? Card(
-              elevation: 2,
-              margin: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-              color: cardColor,
-              child: inner,
-            )
-          : DecoratedBox(
-              decoration: MapChromeDecorations.parchmentPanel(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Material(type: MaterialType.transparency, child: inner),
-              ),
-            ),
+      child: AppCard(
+        color: cardColor,
+        clipBehavior: Clip.antiAlias,
+        child: inner,
+      ),
     );
   }
 }

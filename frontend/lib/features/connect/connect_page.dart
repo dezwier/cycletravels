@@ -7,6 +7,7 @@ import '../profiles/widgets/profile_section_wrapper.dart';
 import 'topic_create_form.dart';
 import 'topic_messages_page.dart';
 import '../../shared/widgets/app_banner.dart';
+import '../../shared/widgets/app_card.dart';
 
 class ConnectPage extends StatefulWidget {
   const ConnectPage({super.key});
@@ -216,12 +217,7 @@ class ConnectPageState extends State<ConnectPage> {
                   children: [
                     ProfileSectionWrapper(
                       title: 'Recent Topics',
-                      child: Card(
-                        elevation: 2,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        color: isDark ? Colors.grey[900] : Colors.grey[100],
+                      child: AppCard(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16.0,
@@ -430,12 +426,7 @@ class ConnectPageState extends State<ConnectPage> {
                     const SizedBox(height: 8),
                     ProfileSectionWrapper(
                       title: 'All Forums',
-                      child: Card(
-                        elevation: 2,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        color: isDark ? Colors.grey[900] : Colors.grey[100],
+                      child: AppCard(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16.0,
