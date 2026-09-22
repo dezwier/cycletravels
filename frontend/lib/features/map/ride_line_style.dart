@@ -15,6 +15,14 @@ class RideLineStyle {
   static const double lineOpacity = 0.92;
   static const double dimmedLineOpacity = 0.4;
 
+  static Color parse(String? hex) {
+    final raw = hex?.trim().replaceFirst('#', '') ?? '';
+    if (raw.isEmpty) return defaultColor;
+    final parsed = int.tryParse(raw.length == 6 ? 'FF$raw' : raw, radix: 16);
+    if (parsed == null) return defaultColor;
+    return Color(parsed);
+  }
+
   static List<Object> colorExpression() => [
     'coalesce',
     ['get', 'route_color'],

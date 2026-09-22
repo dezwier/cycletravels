@@ -167,14 +167,13 @@ class RidePeriodStatsGrid extends StatelessWidget {
   }
 }
 
-/// Distance, gain, loss, and time for a single ride or route.
+/// Distance, elevation, and time for a single ride or route.
 class TrackStatsGrid extends StatelessWidget {
   const TrackStatsGrid({
     super.key,
     required this.distanceM,
     required this.durationS,
     required this.elevationM,
-    required this.elevationLossM,
     required this.isRoute,
     required this.cardColor,
     required this.textColor,
@@ -184,7 +183,6 @@ class TrackStatsGrid extends StatelessWidget {
   final double? distanceM;
   final int? durationS;
   final double? elevationM;
-  final double? elevationLossM;
   final bool isRoute;
   final Color cardColor;
   final Color textColor;
@@ -198,7 +196,6 @@ class TrackStatsGrid extends StatelessWidget {
       durationS: durationS,
       elevationM: elevationM,
     );
-    final loss = elevationLossM;
     RideStatMetricCard card({
       required IconData icon,
       required String label,
@@ -215,13 +212,13 @@ class TrackStatsGrid extends StatelessWidget {
     }
 
     return GridView.count(
-      crossAxisCount: 2,
+      crossAxisCount: 3,
       shrinkWrap: true,
       padding: EdgeInsets.zero,
       physics: const NeverScrollableScrollPhysics(),
       crossAxisSpacing: 8,
       mainAxisSpacing: 8,
-      childAspectRatio: 1.85,
+      childAspectRatio: 1.25,
       children: [
         card(
           icon: Icons.straighten,
@@ -230,13 +227,8 @@ class TrackStatsGrid extends StatelessWidget {
         ),
         card(
           icon: Icons.trending_up,
-          label: 'Elev gain',
+          label: 'Elevation',
           value: ride.elevationLabel ?? '—',
-        ),
-        card(
-          icon: Icons.trending_down,
-          label: 'Elev loss',
-          value: loss != null && loss > 0 ? '${loss.round()} m' : '—',
         ),
         card(
           icon: Icons.schedule,

@@ -232,3 +232,27 @@ class StoryMapTwoFingerCamera {
     return 180.0 / math.pi * math.atan(0.5 * (math.exp(n) - math.exp(-n)));
   }
 }
+
+/// Detects a second tap in the same spot within the double-tap window.
+class MapDoubleTap {
+  static const timeout = Duration(milliseconds: 300);
+  static const slop = 24.0;
+  static const tapSlop = 18.0;
+
+  DateTime? _lastAt;
+  Offset? _lastPos;
+
+  static bool isTap({required Offset start, required Offset end}) =>
+      (end - start).distance <= tapSlop;
+
+  bool register(Offset position, {DateTime? now}) {
+    final at = now ?? DateTime.now();
+    final lastAt = _lastAt;
+    final lastPos = _lastPos;
+    _lastAt = at;
+    _lastPos = position;
+    if (lastAt == null || lastPos == null) return false;
+    return at.difference(lastAt) <= timeout &&
+        (position - lastPos).distance <= slop;
+  }
+}

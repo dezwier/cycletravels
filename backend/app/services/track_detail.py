@@ -12,6 +12,7 @@ from app.models.user_activity import UserActivity
 from app.services.gpx_parse import haversine_m, parse_gpx_bytes
 from app.services.gpx_storage import get_gpx_storage
 from app.services.route_builder import (
+    downsample_elevation_profile,
     elevation_gain_loss,
     match_surface,
     paint_profile,
@@ -259,12 +260,7 @@ def _profile_from_points(points) -> tuple[list[dict], Optional[float], Optional[
             }
         )
         previous = point
-    if len(samples) > 240:
-        last = len(samples) - 1
-        step = last / 239
-        reduced = [samples[round(index * step)] for index in range(239)]
-        reduced.append(samples[-1])
-        samples = reduced
+    samples = downsample_elevation_profile(samples)
     elevations = [float(point.ele) for point in points if point.ele is not None]
     gain, loss = elevation_gain_loss(elevations)
     return samples, gain, loss

@@ -21,6 +21,21 @@ void main() {
     expect(combined.last.surface, 'gravel');
   });
 
+  test('downsample keeps elevation peaks', () {
+    final samples = [
+      for (var i = 0; i <= 1000; i++)
+        ElevationSample(
+          distanceM: i.toDouble(),
+          elevationM: i == 503 ? 100 : 10,
+        ),
+    ];
+    final down = downsampleElevation(samples, 40);
+    expect(down.length, lessThanOrEqualTo(40));
+    expect(down.any((sample) => sample.elevationM == 100), isTrue);
+    expect(down.first.distanceM, 0);
+    expect(down.last.distanceM, 1000);
+  });
+
   test('merges surface mixes by distance', () {
     final mix = combineSurfaceMixes([
       const [SurfaceShare(surface: 'paved', distanceM: 100, fraction: 1)],

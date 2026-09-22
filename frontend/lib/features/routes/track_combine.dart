@@ -1,10 +1,12 @@
+import 'dart:math' as math;
+
 import '../../shared/services/route_builder_api_service.dart';
 import 'surface_style.dart';
 
 /// Concatenate ride profiles along one distance axis.
 List<ElevationSample> combineElevationProfiles(
   Iterable<List<ElevationSample>> profiles, {
-  int maxSamples = 600,
+  int maxSamples = 1600,
 }) {
   final out = <ElevationSample>[];
   var offset = 0.0;
@@ -25,16 +27,35 @@ List<ElevationSample> combineElevationProfiles(
   return downsampleElevation(out, maxSamples);
 }
 
+/// Keeps first/last plus min and max in each bucket so peaks stay visible.
 List<ElevationSample> downsampleElevation(
   List<ElevationSample> samples,
   int maxSamples,
 ) {
   if (samples.length <= maxSamples) return samples;
-  final step = (samples.length - 1) / (maxSamples - 1);
-  return [
-    for (var i = 0; i < maxSamples; i++)
-      samples[(i * step).round().clamp(0, samples.length - 1)],
-  ];
+  if (maxSamples < 3) return [samples.first, samples.last];
+  final out = <ElevationSample>[samples.first];
+  final innerCount = samples.length - 2;
+  final buckets = math.max(1, (maxSamples - 2) ~/ 2);
+  for (var b = 0; b < buckets; b++) {
+    final start = 1 + (b * innerCount / buckets).floor();
+    final end = 1 + ((b + 1) * innerCount / buckets).floor();
+    if (start >= end || start >= samples.length - 1) continue;
+    var minI = start;
+    var maxI = start;
+    for (var i = start; i < end && i < samples.length - 1; i++) {
+      if (samples[i].elevationM < samples[minI].elevationM) minI = i;
+      if (samples[i].elevationM > samples[maxI].elevationM) maxI = i;
+    }
+    final first = math.min(minI, maxI);
+    final second = math.max(minI, maxI);
+    if (out.length < maxSamples - 1) out.add(samples[first]);
+    if (first != second && out.length < maxSamples - 1) {
+      out.add(samples[second]);
+    }
+  }
+  out.add(samples.last);
+  return out;
 }
 
 List<SurfaceShare> combineSurfaceMixes(Iterable<List<SurfaceShare>> mixes) {

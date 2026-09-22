@@ -117,12 +117,11 @@ void main() {
     );
     expect(find.text('12 km'), findsOneWidget);
     expect(find.text('Distance'), findsOneWidget);
-    expect(find.text('Elev gain'), findsOneWidget);
-    expect(find.text('Elev loss'), findsOneWidget);
+    expect(find.text('Elevation'), findsOneWidget);
+    expect(find.text('Elev loss'), findsNothing);
     expect(find.text('Time'), findsOneWidget);
     expect(find.text('Est. time'), findsNothing);
     expect(find.text('80 m'), findsOneWidget);
-    expect(find.text('70 m'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('25%'),
       300,
