@@ -7,10 +7,12 @@ import '../../shared/widgets/detail_hero_header.dart';
 import '../../shared/widgets/detail_screen_style.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
 import '../../shell/shell_overlay_panel.dart';
+import '../map/ride_line_style.dart';
 import '../rides/ride_list_tile.dart';
 import '../rides/ride_stat_metric_card.dart';
 import '../stories/story_hero_layout.dart';
 import 'elevation_profile_chart.dart';
+import 'route_along.dart';
 import 'route_builder_controller.dart';
 import 'surface_mix_chart.dart';
 import 'track_detail_map.dart';
@@ -47,6 +49,13 @@ class TrackDetailPageState extends State<TrackDetailPage> {
   String? _error;
   bool _mapInteracting = false;
   int _request = 0;
+  final ValueNotifier<RouteCursor?> _cursor = ValueNotifier(null);
+
+  @override
+  void dispose() {
+    _cursor.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -65,6 +74,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
 
   Future<void> _load({bool initial = false}) async {
     final request = ++_request;
+    _cursor.value = null;
     final custom = widget.loader;
     if (custom != null) {
       if (!initial && mounted) {
@@ -84,6 +94,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
           _detail = detail;
           _loading = false;
         });
+        _cursor.value = null;
       } catch (error) {
         if (!mounted || request != _request) return;
         setState(() {
@@ -175,6 +186,29 @@ class TrackDetailPageState extends State<TrackDetailPage> {
     return '';
   }
 
+  RouteAlong? get _along =>
+      RouteAlong.fromLngLats(_detail?.coordinates ?? widget.item.preview);
+
+  void _setCursorFromElevation(double distanceM) {
+    final along = _along;
+    if (along == null) return;
+    final next = along.cursorForProfileDistance(
+      distanceM,
+      _detail?.elevationProfile ?? const [],
+    );
+    if (next != null) _cursor.value = next;
+  }
+
+  void _setCursorFromMap({required double lng, required double lat}) {
+    final along = _along;
+    if (along == null) return;
+    _cursor.value = along.cursorForLngLat(
+      lng,
+      lat,
+      _detail?.elevationProfile ?? const [],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ride = widget.item.ride;
@@ -207,7 +241,6 @@ class TrackDetailPageState extends State<TrackDetailPage> {
                 distanceM: detail?.distanceM ?? ride.distanceM,
                 durationS: detail?.durationS ?? ride.durationS,
                 elevationM: detail?.elevationM ?? ride.elevationM,
-                elevationLossM: detail?.elevationLossM,
                 isRoute: widget.isRoute,
                 cardColor: DetailScreenPalette.cardColor(context),
                 textColor: DetailScreenPalette.textColor(context),
@@ -221,18 +254,25 @@ class TrackDetailPageState extends State<TrackDetailPage> {
             child: Padding(
               padding: EdgeInsets.fromLTRB(insets, 16, insets, 16),
               child: DetailMapCard(
-                child: TrackDetailMap(
-                  coordinates: detail?.coordinates ?? widget.item.preview,
-                  waypoints: waypoints,
-                  routeColor: widget.item.routeColor,
-                  minLat: detail?.minLat ?? widget.item.minLat,
-                  maxLat: detail?.maxLat ?? widget.item.maxLat,
-                  minLng: detail?.minLng ?? widget.item.minLng,
-                  maxLng: detail?.maxLng ?? widget.item.maxLng,
-                  loading: _loading && (detail == null),
-                  onInteracting: (active) {
-                    if (_mapInteracting == active) return;
-                    setState(() => _mapInteracting = active);
+                child: ValueListenableBuilder<RouteCursor?>(
+                  valueListenable: _cursor,
+                  builder: (context, cursor, _) {
+                    return TrackDetailMap(
+                      coordinates: detail?.coordinates ?? widget.item.preview,
+                      waypoints: waypoints,
+                      routeColor: widget.item.routeColor,
+                      minLat: detail?.minLat ?? widget.item.minLat,
+                      maxLat: detail?.maxLat ?? widget.item.maxLat,
+                      minLng: detail?.minLng ?? widget.item.minLng,
+                      maxLng: detail?.maxLng ?? widget.item.maxLng,
+                      cursorLngLat: cursor?.lngLat,
+                      onRouteTap: _setCursorFromMap,
+                      loading: _loading && (detail == null),
+                      onInteracting: (active) {
+                        if (_mapInteracting == active) return;
+                        setState(() => _mapInteracting = active);
+                      },
+                    );
                   },
                 ),
               ),
@@ -257,12 +297,20 @@ class TrackDetailPageState extends State<TrackDetailPage> {
             sliver: SliverToBoxAdapter(
               child: DetailSectionCard(
                 title: 'Elevation profile',
-                child: ElevationProfileChart(
-                  samples: detail?.elevationProfile ?? const [],
-                  loading: _loading,
-                  style: chartStyle,
-                  framed: false,
-                  showTitle: false,
+                child: ValueListenableBuilder<RouteCursor?>(
+                  valueListenable: _cursor,
+                  builder: (context, cursor, _) {
+                    return ElevationProfileChart(
+                      samples: detail?.elevationProfile ?? const [],
+                      loading: _loading,
+                      style: chartStyle,
+                      framed: false,
+                      showTitle: false,
+                      lineColor: RideLineStyle.parse(widget.item.routeColor),
+                      cursorDistanceM: cursor?.distanceM,
+                      onCursor: _setCursorFromElevation,
+                    );
+                  },
                 ),
               ),
             ),

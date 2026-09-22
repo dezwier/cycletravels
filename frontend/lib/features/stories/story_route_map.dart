@@ -10,8 +10,9 @@ import '../../shared/widgets/pulse_placeholder.dart';
 import '../map/ride_geojson_cache.dart';
 import '../map/ride_line_style.dart';
 import '../map/two_finger_map.dart';
+import '../routes/route_along.dart';
 
-export '../map/two_finger_map.dart' show StoryMapTwoFingerCamera;
+export '../map/two_finger_map.dart' show StoryMapTwoFingerCamera, MapDoubleTap;
 import 'story_catalog_store.dart';
 import 'story_hero_layout.dart';
 
@@ -20,12 +21,21 @@ class StoryRouteMap extends StatefulWidget {
     super.key,
     required this.storyId,
     this.routeColor,
+    this.cursorLngLat,
+    this.onRouteTap,
     this.onInteracting,
     this.borderRadius = 8,
   });
 
   final String storyId;
   final String? routeColor;
+  final List<double>? cursorLngLat;
+  final void Function({
+    required String rideId,
+    required double lng,
+    required double lat,
+  })?
+  onRouteTap;
   final ValueChanged<bool>? onInteracting;
   final double borderRadius;
 
@@ -37,6 +47,8 @@ class StoryRouteMapState extends State<StoryRouteMap> {
   static const _sourceId = 'story-rides';
   static const _layerId = 'story-rides-line';
   static const _selectedLayerId = 'story-rides-line-selected';
+  static const _cursorSourceId = 'story-rides-cursor';
+  static const _cursorLayerId = 'story-rides-cursor-layer';
   static const _emptyGeoJson = '{"type":"FeatureCollection","features":[]}';
 
   final StoryCatalogStore _catalog = StoryCatalogStore.instance;
@@ -63,6 +75,7 @@ class StoryRouteMapState extends State<StoryRouteMap> {
   CameraOptions? _pendingCamera;
   Offset? _tapOrigin;
   int? _tapPointer;
+  final _doubleTap = MapDoubleTap();
 
   @override
   void initState() {
@@ -96,6 +109,9 @@ class StoryRouteMapState extends State<StoryRouteMap> {
     if (oldWidget.storyId != widget.storyId ||
         oldWidget.routeColor != widget.routeColor) {
       unawaited(_prefetch());
+    }
+    if (!_sameLngLat(oldWidget.cursorLngLat, widget.cursorLngLat)) {
+      unawaited(_paintCursor());
     }
   }
 
@@ -276,7 +292,7 @@ class StoryRouteMapState extends State<StoryRouteMap> {
   void _onPointerMove(PointerMoveEvent event) {
     final origin = _tapOrigin;
     if (origin == null) return;
-    if (!StoryMapTap.isTap(start: origin, end: event.localPosition)) {
+    if (!MapDoubleTap.isTap(start: origin, end: event.localPosition)) {
       _tapOrigin = null;
     }
   }
@@ -287,20 +303,87 @@ class StoryRouteMapState extends State<StoryRouteMap> {
         origin != null &&
         event.pointer == _tapPointer &&
         _pointers == 1 &&
-        _selectedId != null &&
-        StoryMapTap.isTap(start: origin, end: event.localPosition);
+        MapDoubleTap.isTap(start: origin, end: event.localPosition);
+    final position = event.localPosition;
     _handlePointerChange(-1);
     _tapOrigin = null;
     _tapPointer = null;
-    if (wasTap) {
-      unawaited(_clearSelectionIfElsewhere(event.localPosition));
+    if (!wasTap) return;
+    if (_doubleTap.register(position)) {
+      unawaited(_resetToInitialView());
+      return;
     }
+    unawaited(_handleRouteTap(position));
   }
 
   void _onPointerCancel(PointerCancelEvent event) {
     _tapOrigin = null;
     _tapPointer = null;
     _handlePointerChange(-1);
+  }
+
+  Future<void> _handleRouteTap(Offset local) async {
+    final map = _map;
+    if (map == null) return;
+    String? rideId;
+    try {
+      const radius = StoryMapTap.hitRadius;
+      final hits = await map.queryRenderedFeatures(
+        RenderedQueryGeometry.fromScreenBox(
+          ScreenBox(
+            min: ScreenCoordinate(x: local.dx - radius, y: local.dy - radius),
+            max: ScreenCoordinate(x: local.dx + radius, y: local.dy + radius),
+          ),
+        ),
+        RenderedQueryOptions(
+          layerIds: [_layerId, _selectedLayerId],
+          filter: null,
+        ),
+      );
+      for (final hit in hits) {
+        rideId = StoryMapTap.rideIdFromFeature(hit?.queriedFeature.feature);
+        if (rideId != null) break;
+      }
+    } catch (_) {}
+    if (rideId != null && widget.onRouteTap != null) {
+      final geo = await _lngLatFor(local);
+      if (geo == null) return;
+      widget.onRouteTap!(rideId: rideId, lng: geo.lng, lat: geo.lat);
+      return;
+    }
+    if (_selectedId != null) {
+      await _clearSelectionIfElsewhere(local);
+    }
+  }
+
+  Future<({double lng, double lat})?> _lngLatFor(Offset local) async {
+    final map = _map;
+    if (map == null || _mapWidth < 2 || _mapHeight < 2) return null;
+    try {
+      final camera = await map.getCameraState();
+      return StoryMapTwoFingerCamera.screenToLngLat(
+        screen: local,
+        centerLng: camera.center.coordinates.lng.toDouble(),
+        centerLat: camera.center.coordinates.lat.toDouble(),
+        zoom: camera.zoom,
+        width: _mapWidth,
+        height: _mapHeight,
+        padLeft: camera.padding.left,
+        padTop: camera.padding.top,
+        padRight: camera.padding.right,
+        padBottom: camera.padding.bottom,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static bool _sameLngLat(List<double>? a, List<double>? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null || a.length < 2 || b.length < 2) {
+      return a == b;
+    }
+    return a[0] == b[0] && a[1] == b[1];
   }
 
   Future<void> _clearSelectionIfElsewhere(Offset local) async {
@@ -328,6 +411,14 @@ class StoryRouteMapState extends State<StoryRouteMap> {
       } catch (_) {}
     }
     await clearSelection();
+  }
+
+  Future<void> _resetToInitialView() async {
+    if (_selectedId != null || _pendingFocus != null) {
+      await clearSelection();
+      return;
+    }
+    await _fit(animate: true);
   }
 
   Future<void> clearSelection() async {
@@ -492,8 +583,30 @@ class StoryRouteMapState extends State<StoryRouteMap> {
         borderWidth: 1.4,
         filter: _idFilter(_selectedId),
       );
+      if (!await map.style.styleSourceExists(_cursorSourceId)) {
+        await map.style.addSource(
+          GeoJsonSource(id: _cursorSourceId, data: _emptyGeoJson),
+        );
+      }
+      final cursorColor = RideLineStyle.parse(widget.routeColor);
+      final cursor = CircleLayer(
+        id: _cursorLayerId,
+        sourceId: _cursorSourceId,
+        slot: LayerSlot.TOP,
+        circleRadius: 7,
+        circleColor: cursorColor.toARGB32(),
+        circleStrokeWidth: 3,
+        circleStrokeColor: RideLineStyle.borderColor.toARGB32(),
+        circleEmissiveStrength: 1,
+      );
+      if (await map.style.styleLayerExists(_cursorLayerId)) {
+        await map.style.updateLayer(cursor);
+      } else {
+        await map.style.addLayer(cursor);
+      }
       _ready = true;
       await _pushToMap();
+      await _paintCursor();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || _selectedId != null) return;
         unawaited(_fit());
@@ -531,6 +644,19 @@ class StoryRouteMapState extends State<StoryRouteMap> {
     } else {
       await map.style.addLayer(layer);
     }
+  }
+
+  Future<void> _paintCursor() async {
+    final map = _map;
+    if (map == null || !_ready) return;
+    try {
+      final source = await map.style.getSource(_cursorSourceId);
+      if (source is GeoJsonSource) {
+        await source.updateGeoJSON(
+          RouteAlong.pointGeoJson(widget.cursorLngLat),
+        );
+      }
+    } catch (_) {}
   }
 
   Future<void> _pushToMap() async {

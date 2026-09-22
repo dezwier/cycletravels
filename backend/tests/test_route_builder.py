@@ -8,6 +8,7 @@ from app.services.route_builder import (
     RouteBuilderConfigError,
     RouteBuilderUpstreamError,
     build_custom_model,
+    downsample_elevation_profile,
     preview_route,
 )
 
@@ -236,3 +237,16 @@ def test_preview_attaches_surface_mix(monkeypatch):
     surfaces = {item["surface"] for item in result.surface_mix}
     assert surfaces == {"paved", "gravel"}
     assert sum(item["fraction"] for item in result.surface_mix) == pytest.approx(1, abs=0.02)
+
+
+def test_downsample_keeps_elevation_peaks():
+    samples = [
+        {"d_m": float(i), "ele_m": 100.0 if i == 503 else 10.0, "surface": "paved"}
+        for i in range(1001)
+    ]
+    down = downsample_elevation_profile(samples, cap=40)
+    assert len(down) <= 40
+    assert down[0]["d_m"] == 0
+    assert down[-1]["d_m"] == 1000
+    assert any(sample["ele_m"] == 100.0 for sample in down)
+

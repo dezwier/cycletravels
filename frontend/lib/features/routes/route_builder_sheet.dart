@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
 import '../../theme/map_chrome_decorations.dart';
 import '../../theme/map_chrome_theme.dart';
+import '../map/ride_line_style.dart';
 import 'elevation_profile_chart.dart';
 import 'route_builder_controller.dart';
 import 'route_stat_badges.dart';
@@ -204,6 +205,7 @@ class _OverviewTab extends StatelessWidget {
             profile: controller.elevationProfile,
           ),
           loading: controller.loading,
+          lineColor: RideLineStyle.defaultColor,
         ),
         const SizedBox(height: 12),
         SurfaceMixChart(

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../../shared/services/route_builder_api_service.dart';
 import '../../shared/widgets/detail_screen_style.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
-import 'surface_style.dart';
 import 'waypoint_insert.dart';
 
 class ElevationProfileChart extends StatefulWidget {
@@ -17,6 +16,9 @@ class ElevationProfileChart extends StatefulWidget {
     this.style = DetailChartStyle.parchment,
     this.framed = true,
     this.showTitle = true,
+    this.lineColor,
+    this.cursorDistanceM,
+    this.onCursor,
     this.emptyLabel = 'Elevation profile appears after a route is drawn',
   });
 
@@ -31,6 +33,9 @@ class ElevationProfileChart extends StatefulWidget {
   final DetailChartStyle style;
   final bool framed;
   final bool showTitle;
+  final Color? lineColor;
+  final double? cursorDistanceM;
+  final ValueChanged<double>? onCursor;
   final String emptyLabel;
 
   @override
@@ -86,7 +91,11 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
   Widget _chart(DetailChartStyle style) {
     final samples = widget.samples;
     final extents = _Extents.from(samples);
-    final selected = _sampleAtDistance(samples, extents, _cursorDist);
+    final selected = _sampleAtDistance(
+      samples,
+      extents,
+      widget.cursorDistanceM ?? _cursorDist,
+    );
     return Column(
       children: [
         if (widget.showTitle)
@@ -129,6 +138,7 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
                         cursor: selected,
                         waypoints: widget.waypoints,
                         style: style,
+                        lineColor: widget.lineColor ?? style.accent,
                       ),
                       child: const SizedBox.expand(),
                     ),
@@ -150,6 +160,7 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
   }
 
   void _clearCursorIfExternalTitle() {
+    if (widget.onCursor != null) return;
     if (widget.showTitle || _cursorDist == null) return;
     setState(() => _cursorDist = null);
   }
@@ -220,7 +231,12 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
     final plotWidth = (box.size.width - plotLeft).clamp(1.0, box.size.width);
     final x = (local.dx - plotLeft).clamp(0.0, plotWidth);
     final t = x / plotWidth;
-    setState(() => _cursorDist = extents.minDist + t * extents.spanDist);
+    final dist = extents.minDist + t * extents.spanDist;
+    if (widget.onCursor != null) {
+      widget.onCursor!(dist);
+    } else {
+      setState(() => _cursorDist = dist);
+    }
   }
 }
 
@@ -425,6 +441,7 @@ class _ElevationPainter extends CustomPainter {
     required this.extents,
     required this.waypoints,
     required this.style,
+    required this.lineColor,
     this.cursor,
   });
 
@@ -432,6 +449,7 @@ class _ElevationPainter extends CustomPainter {
   final _Extents extents;
   final List<ElevationSample> waypoints;
   final DetailChartStyle style;
+  final Color lineColor;
   final ElevationSample? cursor;
 
   Offset _point(Size plot, ElevationSample sample) {
@@ -494,30 +512,13 @@ class _ElevationPainter extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [style.fillTop, style.fillBottom],
+          colors: [
+            lineColor.withValues(alpha: 0.22),
+            lineColor.withValues(alpha: 0.04),
+          ],
         ).createShader(Rect.fromLTWH(0, 0, plot.width, plot.height)),
     );
-    final colored = samples.any(
-      (sample) => sample.surface != null && sample.surface != 'unknown',
-    );
-    if (!colored) {
-      _stroke(canvas, path, style.accent);
-      return;
-    }
-    var index = 0;
-    while (index < samples.length - 1) {
-      final surface = samples[index + 1].surface;
-      var end = index + 1;
-      while (end < samples.length - 1 && samples[end + 1].surface == surface) {
-        end++;
-      }
-      _stroke(
-        canvas,
-        _pathFor(plot, samples.sublist(index, end + 1)),
-        SurfaceStyle.color(surface),
-      );
-      index = end;
-    }
+    _stroke(canvas, path, lineColor);
   }
 
   Path _pathFor(Size plot, List<ElevationSample> run) {
@@ -552,7 +553,7 @@ class _ElevationPainter extends CustomPainter {
       final end = i == 0 || i == waypoints.length - 1;
       final radius = end ? 4.5 : 3.5;
       canvas.drawCircle(point, radius + 1.4, Paint()..color = style.markerFill);
-      canvas.drawCircle(point, radius, Paint()..color = style.accent);
+      canvas.drawCircle(point, radius, Paint()..color = lineColor);
     }
   }
 
@@ -562,11 +563,11 @@ class _ElevationPainter extends CustomPainter {
       Offset(point.dx, 0),
       Offset(point.dx, plot.height),
       Paint()
-        ..color = style.accent.withValues(alpha: 0.45)
+        ..color = lineColor.withValues(alpha: 0.45)
         ..strokeWidth = 1.2,
     );
     canvas.drawCircle(point, 5, Paint()..color = style.markerFill);
-    canvas.drawCircle(point, 4, Paint()..color = style.accent);
+    canvas.drawCircle(point, 4, Paint()..color = lineColor);
   }
 
   void _paintYLabels(Canvas canvas, Size plot) {
@@ -653,6 +654,7 @@ class _ElevationPainter extends CustomPainter {
     return oldDelegate.samples != samples ||
         oldDelegate.waypoints != waypoints ||
         oldDelegate.style != style ||
+        oldDelegate.lineColor != lineColor ||
         oldDelegate.cursor?.distanceM != cursor?.distanceM ||
         oldDelegate.cursor?.elevationM != cursor?.elevationM;
   }

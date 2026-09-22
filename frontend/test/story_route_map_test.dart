@@ -153,6 +153,41 @@ void main() {
     );
   });
 
+  test('two taps in the same spot count as a double tap', () {
+    final detector = MapDoubleTap();
+    const point = Offset(40, 40);
+    final first = DateTime.utc(2026, 1, 1, 12);
+    expect(detector.register(point, now: first), isFalse);
+    expect(
+      detector.register(
+        point + const Offset(4, 2),
+        now: first.add(const Duration(milliseconds: 180)),
+      ),
+      isTrue,
+    );
+  });
+
+  test('a slow or distant second tap is not a double tap', () {
+    final detector = MapDoubleTap();
+    const point = Offset(40, 40);
+    final first = DateTime.utc(2026, 1, 1, 12);
+    expect(detector.register(point, now: first), isFalse);
+    expect(
+      detector.register(
+        point,
+        now: first.add(const Duration(milliseconds: 500)),
+      ),
+      isFalse,
+    );
+    expect(
+      detector.register(
+        point + const Offset(80, 0),
+        now: first.add(const Duration(milliseconds: 700)),
+      ),
+      isFalse,
+    );
+  });
+
   test('ride id is read from the feature or its properties', () {
     expect(StoryMapTap.rideIdFromFeature({'id': 'ride-1'}), 'ride-1');
     expect(

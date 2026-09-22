@@ -144,4 +144,34 @@ void main() {
     await tester.pump();
     expect(find.textContaining(' · '), findsNothing);
   });
+
+  testWidgets('linked chart keeps the cursor after the pointer lifts', (
+    tester,
+  ) async {
+    double? dist;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              return ElevationProfileChart(
+                showTitle: false,
+                cursorDistanceM: dist,
+                onCursor: (value) => setState(() => dist = value),
+                samples: const [
+                  ElevationSample(distanceM: 0, elevationM: 10),
+                  ElevationSample(distanceM: 1000, elevationM: 40),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('elevation-profile-plot')));
+    await tester.pump();
+    expect(find.textContaining(' · '), findsOneWidget);
+    expect(dist, isNotNull);
+  });
 }

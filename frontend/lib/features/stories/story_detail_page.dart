@@ -11,10 +11,12 @@ import '../../shared/widgets/app_banner.dart';
 import '../../shared/widgets/detail_hero_header.dart';
 import '../../shared/widgets/detail_screen_style.dart';
 import '../../shell/shell_overlay_panel.dart';
+import '../map/ride_line_style.dart';
 import '../profiles/ride_stats.dart';
 import '../rides/ride_list_tile.dart';
 import '../rides/ride_stat_metric_card.dart';
 import '../routes/elevation_profile_chart.dart';
+import '../routes/route_along.dart';
 import '../routes/surface_mix_chart.dart';
 import '../routes/track_combine.dart';
 import '../routes/track_detail_store.dart';
@@ -102,6 +104,8 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
   final GlobalKey<StoryRouteMapState> _mapKey = GlobalKey<StoryRouteMapState>();
   List<ElevationSample> _elevation = const [];
   List<SurfaceShare> _surfaceMix = const [];
+  CombinedRouteAlong _combined = CombinedRouteAlong.fromTracks(const []);
+  final ValueNotifier<RouteCursor?> _cursor = ValueNotifier(null);
   bool _trackLoading = false;
   String? _trackIdsKey;
   int _trackRequest = 0;
@@ -118,6 +122,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
   @override
   void dispose() {
     _catalog.removeListener(_onCatalog);
+    _cursor.dispose();
     super.dispose();
   }
 
@@ -269,8 +274,10 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
       _surfaceMix = combineSurfaceMixes([
         for (final detail in loaded) detail.surfaceMix,
       ]);
+      _combined = CombinedRouteAlong.fromTracks(loaded);
       _trackLoading = false;
     });
+    _cursor.value = null;
   }
 
   Future<void> _focusRideOnMap(ActivityListItem item) async {
@@ -292,6 +299,20 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
       maxLng: item.maxLng,
       preview: item.preview,
     );
+  }
+
+  void _setCursorFromElevation(double distanceM) {
+    final next = _combined.pointAt(distanceM);
+    if (next != null) _cursor.value = next;
+  }
+
+  void _setCursorFromMap({
+    required String rideId,
+    required double lng,
+    required double lat,
+  }) {
+    final next = _combined.cursorForTap(rideId: rideId, lng: lng, lat: lat);
+    if (next != null) _cursor.value = next;
   }
 
   Future<void> _showEditStoryDialog() async {
@@ -547,15 +568,74 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                 16,
               ),
               child: DetailMapCard(
-                child: StoryRouteMap(
-                  key: _mapKey,
-                  storyId: widget.storyId,
-                  routeColor: _story!['route_color'] as String?,
-                  borderRadius: 0,
-                  onInteracting: (active) {
-                    if (_mapInteracting == active) return;
-                    setState(() => _mapInteracting = active);
+                child: ValueListenableBuilder<RouteCursor?>(
+                  valueListenable: _cursor,
+                  builder: (context, cursor, _) {
+                    return StoryRouteMap(
+                      key: _mapKey,
+                      storyId: widget.storyId,
+                      routeColor: _story!['route_color'] as String?,
+                      borderRadius: 0,
+                      cursorLngLat: cursor?.lngLat,
+                      onRouteTap: _setCursorFromMap,
+                      onInteracting: (active) {
+                        if (_mapInteracting == active) return;
+                        setState(() => _mapInteracting = active);
+                      },
+                    );
                   },
+                ),
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              StoryHeroLayout.cardEdgeInset,
+              8,
+              StoryHeroLayout.cardEdgeInset,
+              12,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: DetailSectionCard(
+                title: 'Elevation profile',
+                child: ValueListenableBuilder<RouteCursor?>(
+                  valueListenable: _cursor,
+                  builder: (context, cursor, _) {
+                    return ElevationProfileChart(
+                      samples: _elevation,
+                      loading: _trackLoading,
+                      style: DetailChartStyle.theme(context),
+                      framed: false,
+                      showTitle: false,
+                      lineColor: RideLineStyle.parse(
+                        _story!['route_color'] as String?,
+                      ),
+                      cursorDistanceM: cursor?.distanceM,
+                      onCursor: _setCursorFromElevation,
+                      emptyLabel:
+                          'Elevation profile appears when rides have GPS data',
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              StoryHeroLayout.cardEdgeInset,
+              0,
+              StoryHeroLayout.cardEdgeInset,
+              12,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: DetailSectionCard(
+                title: 'Surface',
+                child: SurfaceMixChart(
+                  shares: _surfaceMix,
+                  loading: _trackLoading,
+                  style: DetailChartStyle.theme(context),
+                  framed: false,
+                  emptyLabel: 'Surface mix appears when rides have GPS data',
                 ),
               ),
             ),
@@ -585,48 +665,6 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                 ),
               ),
             ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-              StoryHeroLayout.cardEdgeInset,
-              8,
-              StoryHeroLayout.cardEdgeInset,
-              12,
-            ),
-            sliver: SliverToBoxAdapter(
-              child: DetailSectionCard(
-                title: 'Elevation profile',
-                child: ElevationProfileChart(
-                  samples: _elevation,
-                  loading: _trackLoading,
-                  style: DetailChartStyle.theme(context),
-                  framed: false,
-                  showTitle: false,
-                  emptyLabel:
-                      'Elevation profile appears when rides have GPS data',
-                ),
-              ),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-              StoryHeroLayout.cardEdgeInset,
-              0,
-              StoryHeroLayout.cardEdgeInset,
-              12,
-            ),
-            sliver: SliverToBoxAdapter(
-              child: DetailSectionCard(
-                title: 'Surface',
-                child: SurfaceMixChart(
-                  shares: _surfaceMix,
-                  loading: _trackLoading,
-                  style: DetailChartStyle.theme(context),
-                  framed: false,
-                  emptyLabel: 'Surface mix appears when rides have GPS data',
-                ),
-              ),
-            ),
-          ),
           if (_hasStoryText)
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(22, 8, 22, 0),

@@ -10,6 +10,7 @@ import '../../shared/widgets/pulse_placeholder.dart';
 import '../map/ride_line_style.dart';
 import '../map/two_finger_map.dart';
 import '../stories/story_hero_layout.dart';
+import 'route_along.dart';
 import 'waypoint_insert.dart';
 
 /// One ride or route, with numbered waypoint labels, inside a scrollable screen.
@@ -24,6 +25,8 @@ class TrackDetailMap extends StatefulWidget {
     this.maxLat,
     this.minLng,
     this.maxLng,
+    this.cursorLngLat,
+    this.onRouteTap,
     this.onInteracting,
     this.loading = false,
   });
@@ -35,6 +38,8 @@ class TrackDetailMap extends StatefulWidget {
   final double? maxLat;
   final double? minLng;
   final double? maxLng;
+  final List<double>? cursorLngLat;
+  final void Function({required double lng, required double lat})? onRouteTap;
   final ValueChanged<bool>? onInteracting;
   final bool loading;
 
@@ -48,6 +53,8 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
   static const _lineLayer = 'track-detail-line-layer';
   static const _circleLayer = 'track-detail-circles';
   static const _labelLayer = 'track-detail-labels';
+  static const _cursorSource = 'track-detail-cursor';
+  static const _cursorLayer = 'track-detail-cursor-layer';
   static const _empty = '{"type":"FeatureCollection","features":[]}';
 
   MapboxMap? _map;
@@ -64,6 +71,9 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
   bool _cameraBusy = false;
   ViewportState? _initialViewport;
   bool _releasedViewport = false;
+  Offset? _tapOrigin;
+  int? _tapPointer;
+  final _doubleTap = MapDoubleTap();
 
   bool get _hasLine => widget.coordinates.length >= 2;
 
@@ -79,6 +89,9 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
           if (mounted) unawaited(_fit());
         });
       }
+    }
+    if (!_sameLngLat(oldWidget.cursorLngLat, widget.cursorLngLat)) {
+      unawaited(_paintCursor());
     }
   }
 
@@ -128,9 +141,10 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
             height: height,
             width: double.infinity,
             child: Listener(
-              onPointerDown: (_) => _pointersChanged(1),
-              onPointerUp: (_) => _pointersChanged(-1),
-              onPointerCancel: (_) => _pointersChanged(-1),
+              onPointerDown: _onPointerDown,
+              onPointerMove: _onPointerMove,
+              onPointerUp: _onPointerUp,
+              onPointerCancel: _onPointerCancel,
               child: mapChild,
             ),
           ),
@@ -203,6 +217,51 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
   void _pointersChanged(int delta) {
     _pointers = (_pointers + delta).clamp(0, 8);
     widget.onInteracting?.call(_pointers >= 2);
+  }
+
+  void _onPointerDown(PointerDownEvent event) {
+    _pointersChanged(1);
+    if (_pointers == 1) {
+      _tapOrigin = event.localPosition;
+      _tapPointer = event.pointer;
+    } else {
+      _tapOrigin = null;
+      _tapPointer = null;
+    }
+  }
+
+  void _onPointerMove(PointerMoveEvent event) {
+    final origin = _tapOrigin;
+    if (origin == null) return;
+    if (!MapDoubleTap.isTap(start: origin, end: event.localPosition)) {
+      _tapOrigin = null;
+    }
+  }
+
+  void _onPointerUp(PointerUpEvent event) {
+    final origin = _tapOrigin;
+    final wasTap =
+        origin != null &&
+        event.pointer == _tapPointer &&
+        _pointers == 1 &&
+        MapDoubleTap.isTap(start: origin, end: event.localPosition);
+    final position = event.localPosition;
+    _pointersChanged(-1);
+    _tapOrigin = null;
+    _tapPointer = null;
+    if (wasTap && _doubleTap.register(position)) {
+      unawaited(_fit(animate: true));
+      return;
+    }
+    if (wasTap && widget.onRouteTap != null) {
+      unawaited(_handleRouteTap(position));
+    }
+  }
+
+  void _onPointerCancel(PointerCancelEvent event) {
+    _tapOrigin = null;
+    _tapPointer = null;
+    _pointersChanged(-1);
   }
 
   void _onTwoFingerStart(Offset focal) {
@@ -347,6 +406,9 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
     if (!await map.style.styleSourceExists(_pointSource)) {
       await map.style.addSource(GeoJsonSource(id: _pointSource, data: _empty));
     }
+    if (!await map.style.styleSourceExists(_cursorSource)) {
+      await map.style.addSource(GeoJsonSource(id: _cursorSource, data: _empty));
+    }
     final color = _lineColor(widget.routeColor);
     final line = LineLayer(
       id: _lineLayer,
@@ -400,6 +462,21 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
     } else {
       await map.style.addLayer(labels);
     }
+    final cursor = CircleLayer(
+      id: _cursorLayer,
+      sourceId: _cursorSource,
+      slot: LayerSlot.TOP,
+      circleRadius: 7,
+      circleColor: color.toARGB32(),
+      circleStrokeWidth: 3,
+      circleStrokeColor: RideLineStyle.borderColor.toARGB32(),
+      circleEmissiveStrength: 1,
+    );
+    if (await map.style.styleLayerExists(_cursorLayer)) {
+      await map.style.updateLayer(cursor);
+    } else {
+      await map.style.addLayer(cursor);
+    }
   }
 
   Future<void> _paint() async {
@@ -407,9 +484,73 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
     if (map == null || !_ready) return;
     await _setGeoJson(_lineSource, _lineGeoJson(widget.coordinates));
     await _setGeoJson(_pointSource, _pointsGeoJson(widget.waypoints));
+    await _paintCursor();
   }
 
-  Future<void> _fit() async {
+  Future<void> _paintCursor() async {
+    if (!_ready) return;
+    await _setGeoJson(
+      _cursorSource,
+      RouteAlong.pointGeoJson(widget.cursorLngLat),
+    );
+  }
+
+  Future<void> _handleRouteTap(Offset local) async {
+    final map = _map;
+    final onTap = widget.onRouteTap;
+    if (map == null || onTap == null) return;
+    try {
+      const radius = MapDoubleTap.slop;
+      final hits = await map.queryRenderedFeatures(
+        RenderedQueryGeometry.fromScreenBox(
+          ScreenBox(
+            min: ScreenCoordinate(x: local.dx - radius, y: local.dy - radius),
+            max: ScreenCoordinate(x: local.dx + radius, y: local.dy + radius),
+          ),
+        ),
+        RenderedQueryOptions(layerIds: [_lineLayer], filter: null),
+      );
+      if (hits.isEmpty) return;
+    } catch (_) {
+      return;
+    }
+    final geo = await _lngLatFor(local);
+    if (geo == null) return;
+    onTap(lng: geo.lng, lat: geo.lat);
+  }
+
+  Future<({double lng, double lat})?> _lngLatFor(Offset local) async {
+    final map = _map;
+    final size = context.size;
+    if (map == null || size == null || size.width < 2) return null;
+    try {
+      final camera = await map.getCameraState();
+      return StoryMapTwoFingerCamera.screenToLngLat(
+        screen: local,
+        centerLng: camera.center.coordinates.lng.toDouble(),
+        centerLat: camera.center.coordinates.lat.toDouble(),
+        zoom: camera.zoom,
+        width: size.width,
+        height: size.height,
+        padLeft: camera.padding.left,
+        padTop: camera.padding.top,
+        padRight: camera.padding.right,
+        padBottom: camera.padding.bottom,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static bool _sameLngLat(List<double>? a, List<double>? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null || a.length < 2 || b.length < 2) {
+      return a == b;
+    }
+    return a[0] == b[0] && a[1] == b[1];
+  }
+
+  Future<void> _fit({bool animate = false}) async {
     final map = _map;
     final bounds = _bounds();
     final size = context.size;
@@ -422,15 +563,18 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
       width: size.width,
       height: size.height,
     );
+    final options = CameraOptions(
+      center: Point(coordinates: Position(camera.lng, camera.lat)),
+      zoom: camera.zoom,
+      bearing: 0,
+      pitch: 0,
+    );
     try {
-      await map.setCamera(
-        CameraOptions(
-          center: Point(coordinates: Position(camera.lng, camera.lat)),
-          zoom: camera.zoom,
-          bearing: 0,
-          pitch: 0,
-        ),
-      );
+      if (animate) {
+        await map.flyTo(options, MapAnimationOptions(duration: 550));
+      } else {
+        await map.setCamera(options);
+      }
     } catch (_) {}
   }
 
@@ -490,10 +634,4 @@ class _Bounds {
 double mathMin(double a, double b) => a < b ? a : b;
 double mathMax(double a, double b) => a > b ? a : b;
 
-Color _lineColor(String? hex) {
-  final raw = hex?.trim().replaceFirst('#', '') ?? '';
-  if (raw.isEmpty) return RideLineStyle.defaultColor;
-  final parsed = int.tryParse(raw.length == 6 ? 'FF$raw' : raw, radix: 16);
-  if (parsed == null) return RideLineStyle.defaultColor;
-  return Color(parsed);
-}
+Color _lineColor(String? hex) => RideLineStyle.parse(hex);

@@ -100,7 +100,7 @@ void main() {
 
     expect(find.text('Alps'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Surface'),
+      find.text('Day 1'),
       300,
       scrollable: find
           .descendant(
@@ -115,5 +115,14 @@ void main() {
     expect(find.text('Surface'), findsOneWidget);
     expect(find.byType(SurfaceMixChart), findsOneWidget);
     expect(find.text('Paved'), findsOneWidget);
+    expect(find.text('Day 1'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Elevation profile')).dy,
+      lessThan(tester.getTopLeft(find.text('Surface')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('Surface')).dy,
+      lessThan(tester.getTopLeft(find.text('Day 1')).dy),
+    );
   });
 }

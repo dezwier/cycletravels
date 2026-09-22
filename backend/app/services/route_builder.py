@@ -30,7 +30,39 @@ class RouteBuilderUpstreamError(Exception):
     """GraphHopper rejected the request or returned no path."""
 
 
-PROFILE_POINT_CAP = 240
+PROFILE_POINT_CAP = 1200
+
+
+def downsample_elevation_profile(
+    samples: list[dict], cap: int = PROFILE_POINT_CAP
+) -> list[dict]:
+    """Keep first/last plus min and max in each bucket so peaks stay visible."""
+    if len(samples) <= cap:
+        return samples
+    if cap < 3:
+        return [samples[0], samples[-1]]
+    out = [samples[0]]
+    inner_count = len(samples) - 2
+    buckets = max(1, (cap - 2) // 2)
+    for bucket in range(buckets):
+        start = 1 + int(bucket * inner_count / buckets)
+        end = 1 + int((bucket + 1) * inner_count / buckets)
+        if start >= end or start >= len(samples) - 1:
+            continue
+        min_i = max_i = start
+        for index in range(start, min(end, len(samples) - 1)):
+            elevation = samples[index]["ele_m"]
+            if elevation < samples[min_i]["ele_m"]:
+                min_i = index
+            if elevation > samples[max_i]["ele_m"]:
+                max_i = index
+        first, second = (min_i, max_i) if min_i <= max_i else (max_i, min_i)
+        if len(out) < cap - 1:
+            out.append(samples[first])
+        if first != second and len(out) < cap - 1:
+            out.append(samples[second])
+    out.append(samples[-1])
+    return out
 
 
 @dataclass(frozen=True)
@@ -191,13 +223,7 @@ def _elevation_profile(
             }
         )
         prev = point
-    if len(samples) <= PROFILE_POINT_CAP:
-        return samples
-    last_index = len(samples) - 1
-    step = last_index / (PROFILE_POINT_CAP - 1)
-    sampled = [samples[round(index * step)] for index in range(PROFILE_POINT_CAP - 1)]
-    sampled.append(samples[-1])
-    return sampled
+    return downsample_elevation_profile(samples)
 
 
 def elevation_gain_loss(elevations: list[float]) -> tuple[float, float]:
