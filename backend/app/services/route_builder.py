@@ -238,10 +238,11 @@ def preview_route(
         "instructions": False,
         "points_encoded": False,
         "details": ["surface"],
+        # Path details are unavailable on contraction hierarchies.
+        "ch.disable": True,
     }
     custom_model = build_custom_model(surface, directness, elevation)
     if custom_model is not None:
-        payload["ch.disable"] = True
         payload["custom_model"] = custom_model
 
     owns_client = client is None
@@ -314,6 +315,7 @@ def match_surface(
         "instructions": False,
         "elevation": True,
         "details": ["surface"],
+        "ch.disable": True,
     }
     owns_client = client is None
     http = client or httpx.Client(timeout=30)

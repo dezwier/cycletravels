@@ -34,7 +34,7 @@ def activity_detail(db: Session, profile: Profile, activity_id: UUID) -> Optiona
     if not profile_samples:
         return _payload(
             kind="ride",
-            row_id=row.id,
+            id=row.id,
             name=row.name or "Ride",
             distance_m=row.distance_m,
             duration_s=row.duration_s,
@@ -60,7 +60,7 @@ def activity_detail(db: Session, profile: Profile, activity_id: UUID) -> Optiona
         db.commit()
     return _payload(
         kind="ride",
-        row_id=row.id,
+        id=row.id,
         name=row.name or "Ride",
         distance_m=row.distance_m,
         duration_s=row.duration_s,
@@ -113,7 +113,7 @@ def route_detail(db: Session, profile: Profile, route_id: UUID) -> Optional[dict
     waypoints = row.waypoints if isinstance(row.waypoints, list) and len(row.waypoints) >= 2 else _endpoints(coordinates)
     return _payload(
         kind="route",
-        row_id=row.id,
+        id=row.id,
         name=row.title or "Route",
         distance_m=row.distance_m if row.distance_m is not None else (
             (row.length or 0) * 1000 if row.length else None
