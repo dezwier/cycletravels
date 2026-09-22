@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/themes/app_theme.dart';
+import '../../../shared/cache/app_cache.dart';
 import '../../../shared/services/api_service.dart';
 
 class RoutesListTab extends StatefulWidget {
@@ -147,12 +148,12 @@ class _RouteCard extends StatelessWidget {
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(12),
                 ),
-                child: Image.network(
-                  imageUrl,
+                child: AppCachedImage(
+                  imageUrl: imageUrl,
                   height: 200,
                   width: double.infinity,
                   fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Container(
+                  errorWidget: (context, url, error) => Container(
                     height: 200,
                     color: Colors.grey[300],
                     child: const Icon(Icons.image_not_supported, size: 48),

@@ -11,6 +11,7 @@ from app.models.route_profile import RouteProfile
 from app.services.activity_list import isoformat_utc, preview_coordinates
 from app.services.gpx_parse import TrackPoint, geometry_geojson, gpx_from_streams
 from app.services.gpx_storage import get_gpx_storage
+from app.services.surface import surface_profile_from_samples
 
 
 def route_gpx_key(profile_id, route_id) -> str:
@@ -69,7 +70,7 @@ def _track_payload(
         "builder_prefs": builder_prefs,
         "elevation_profile": elevation_profile,
         "surface_mix": surface_mix,
-        "surface_profile": None,
+        "surface_profile": surface_profile_from_samples(elevation_profile, surface_mix),
     }
     return gpx_bytes, fields
 

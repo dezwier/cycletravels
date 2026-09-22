@@ -102,6 +102,22 @@ def surface_mix_from_samples(samples: list[dict]) -> list[dict]:
     return mix
 
 
+def surface_profile_from_samples(
+    samples: Optional[list],
+    mix: Optional[list] = None,
+) -> Optional[dict]:
+    """``{mix, spans}`` when samples carry known surfaces; otherwise ``None``."""
+    if not isinstance(samples, list) or not samples:
+        return None
+    if not any(
+        isinstance(sample, dict) and sample.get("surface") not in (None, "", "unknown")
+        for sample in samples
+    ):
+        return None
+    resolved = mix if isinstance(mix, list) and mix else surface_mix_from_samples(samples)
+    return {"mix": resolved, "spans": surface_spans(samples)}
+
+
 def surface_spans(samples: list[dict]) -> list[dict]:
     """Start distance of each contiguous surface run."""
     spans: list[dict] = []

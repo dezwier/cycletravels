@@ -70,6 +70,76 @@ class TrackDetail {
   final double? maxLng;
 
   bool get isRoute => kind == 'route';
+
+  factory TrackDetail.fromJson(
+    Map<String, dynamic> json, {
+    bool isRoute = false,
+  }) {
+    final prefs = json['builder_prefs'];
+    return TrackDetail(
+      id: '${json['id']}',
+      kind: '${json['kind'] ?? (isRoute ? 'route' : 'ride')}',
+      name: '${json['name'] ?? ''}',
+      distanceM: _asOptionalDouble(json['distance_m']),
+      durationS: json['duration_s'] == null ? null : _asInt(json['duration_s']),
+      elevationM: _asOptionalDouble(json['elevation_m']),
+      elevationLossM: _asOptionalDouble(json['elevation_loss_m']),
+      coordinates: _asLngLats(json['coordinates']),
+      waypoints: _asLngLats(json['waypoints']),
+      elevationProfile: _asProfile(json['elevation_profile']),
+      surfaceMix: _asMix(json['surface_mix']),
+      surfacePref: prefs is Map ? _asOptionalDouble(prefs['surface']) : null,
+      directnessPref: prefs is Map
+          ? _asOptionalDouble(prefs['directness'])
+          : null,
+      elevationPref: prefs is Map
+          ? _asOptionalDouble(prefs['elevation'])
+          : null,
+      minLat: _asOptionalDouble(json['min_lat']),
+      maxLat: _asOptionalDouble(json['max_lat']),
+      minLng: _asOptionalDouble(json['min_lng']),
+      maxLng: _asOptionalDouble(json['max_lng']),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'kind': kind,
+      'name': name,
+      'distance_m': distanceM,
+      'duration_s': durationS,
+      'elevation_m': elevationM,
+      'elevation_loss_m': elevationLossM,
+      'coordinates': coordinates,
+      'waypoints': waypoints,
+      'elevation_profile': [
+        for (final sample in elevationProfile)
+          {
+            'd_m': sample.distanceM,
+            'ele_m': sample.elevationM,
+            if (sample.surface != null) 'surface': sample.surface,
+          },
+      ],
+      'surface_mix': [
+        for (final share in surfaceMix)
+          {
+            'surface': share.surface,
+            'distance_m': share.distanceM,
+            'fraction': share.fraction,
+          },
+      ],
+      'builder_prefs': {
+        'surface': surfacePref,
+        'directness': directnessPref,
+        'elevation': elevationPref,
+      },
+      'min_lat': minLat,
+      'max_lat': maxLat,
+      'min_lng': minLng,
+      'max_lng': maxLng,
+    };
+  }
 }
 
 class RoutePreview {
@@ -216,119 +286,93 @@ class RouteBuilderApiService extends BaseApiService {
         throw handleError(response, 'load track');
       }
       final data = jsonDecode(response.body) as Map<String, dynamic>;
-      final prefs = data['builder_prefs'];
-      return TrackDetail(
-        id: '${data['id']}',
-        kind: '${data['kind'] ?? (isRoute ? 'route' : 'ride')}',
-        name: '${data['name'] ?? ''}',
-        distanceM: _asOptionalDouble(data['distance_m']),
-        durationS: data['duration_s'] == null
-            ? null
-            : _asInt(data['duration_s']),
-        elevationM: _asOptionalDouble(data['elevation_m']),
-        elevationLossM: _asOptionalDouble(data['elevation_loss_m']),
-        coordinates: _asLngLats(data['coordinates']),
-        waypoints: _asLngLats(data['waypoints']),
-        elevationProfile: _asProfile(data['elevation_profile']),
-        surfaceMix: _asMix(data['surface_mix']),
-        surfacePref: prefs is Map ? _asOptionalDouble(prefs['surface']) : null,
-        directnessPref: prefs is Map
-            ? _asOptionalDouble(prefs['directness'])
-            : null,
-        elevationPref: prefs is Map
-            ? _asOptionalDouble(prefs['elevation'])
-            : null,
-        minLat: _asOptionalDouble(data['min_lat']),
-        maxLat: _asOptionalDouble(data['max_lat']),
-        minLng: _asOptionalDouble(data['min_lng']),
-        maxLng: _asOptionalDouble(data['max_lng']),
-      );
+      return TrackDetail.fromJson(data, isRoute: isRoute);
     } catch (e) {
       if (e is Exception) rethrow;
       throw handleNetworkError(e);
     }
   }
+}
 
-  static List<List<double>> _asLngLats(dynamic raw) {
-    if (raw is! List) return const [];
-    final out = <List<double>>[];
-    for (final item in raw) {
-      if (item is! List || item.length < 2) continue;
-      final lng = item[0];
-      final lat = item[1];
-      if (lng is num && lat is num) {
-        out.add([lng.toDouble(), lat.toDouble()]);
-      }
+List<List<double>> _asLngLats(dynamic raw) {
+  if (raw is! List) return const [];
+  final out = <List<double>>[];
+  for (final item in raw) {
+    if (item is! List || item.length < 2) continue;
+    final lng = item[0];
+    final lat = item[1];
+    if (lng is num && lat is num) {
+      out.add([lng.toDouble(), lat.toDouble()]);
     }
-    return out;
   }
+  return out;
+}
 
-  static List<double>? _asDoubles(dynamic raw) {
-    if (raw is! List) return null;
-    final out = <double>[];
-    for (final item in raw) {
-      if (item is num) {
-        out.add(item.toDouble());
-      } else {
-        return null;
-      }
+List<double>? _asDoubles(dynamic raw) {
+  if (raw is! List) return null;
+  final out = <double>[];
+  for (final item in raw) {
+    if (item is num) {
+      out.add(item.toDouble());
+    } else {
+      return null;
     }
-    return out;
   }
+  return out;
+}
 
-  static List<ElevationSample> _asProfile(dynamic raw) {
-    if (raw is! List) return const [];
-    final out = <ElevationSample>[];
-    for (final item in raw) {
-      if (item is! Map) continue;
-      final distance = item['d_m'];
-      final elevation = item['ele_m'];
-      if (distance is num && elevation is num) {
-        final surface = item['surface'];
-        out.add(
-          ElevationSample(
-            distanceM: distance.toDouble(),
-            elevationM: elevation.toDouble(),
-            surface: surface is String && surface.isNotEmpty ? surface : null,
-          ),
-        );
-      }
-    }
-    return out;
-  }
-
-  static List<SurfaceShare> _asMix(dynamic raw) {
-    if (raw is! List) return const [];
-    final out = <SurfaceShare>[];
-    for (final item in raw) {
-      if (item is! Map) continue;
+List<ElevationSample> _asProfile(dynamic raw) {
+  if (raw is! List) return const [];
+  final out = <ElevationSample>[];
+  for (final item in raw) {
+    if (item is! Map) continue;
+    final distance = item['d_m'];
+    final elevation = item['ele_m'];
+    if (distance is num && elevation is num) {
       final surface = item['surface'];
-      if (surface is! String || surface.isEmpty) continue;
       out.add(
-        SurfaceShare(
-          surface: surface,
-          distanceM: _asDouble(item['distance_m']),
-          fraction: _asDouble(item['fraction']),
+        ElevationSample(
+          distanceM: distance.toDouble(),
+          elevationM: elevation.toDouble(),
+          surface: surface is String && surface.isNotEmpty ? surface : null,
         ),
       );
     }
-    return out;
   }
+  return out;
+}
 
-  static double? _asOptionalDouble(dynamic value) {
-    if (value == null) return null;
-    if (value is num) return value.toDouble();
-    return double.tryParse('$value');
+List<SurfaceShare> _asMix(dynamic raw) {
+  if (raw is! List) return const [];
+  final out = <SurfaceShare>[];
+  for (final item in raw) {
+    if (item is! Map) continue;
+    final surface = item['surface'];
+    if (surface is! String || surface.isEmpty) continue;
+    out.add(
+      SurfaceShare(
+        surface: surface,
+        distanceM: _asDouble(item['distance_m']),
+        fraction: _asDouble(item['fraction']),
+      ),
+    );
   }
+  return out;
+}
 
-  static double _asDouble(dynamic value) {
-    if (value is num) return value.toDouble();
-    return double.tryParse('$value') ?? 0;
-  }
+double? _asOptionalDouble(dynamic value) {
+  if (value == null) return null;
+  if (value is num) return value.toDouble();
+  return double.tryParse('$value');
+}
 
-  static int _asInt(dynamic value) {
-    if (value is int) return value;
-    if (value is num) return value.round();
-    return int.tryParse('$value') ?? 0;
-  }
+double _asDouble(dynamic value) {
+  if (value is num) return value.toDouble();
+  return double.tryParse('$value') ?? 0;
+}
+
+int _asInt(dynamic value) {
+  if (value is int) return value;
+  if (value is num) return value.round();
+  return int.tryParse('$value') ?? 0;
 }

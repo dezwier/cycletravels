@@ -14,6 +14,7 @@ import 'elevation_profile_chart.dart';
 import 'route_builder_controller.dart';
 import 'surface_mix_chart.dart';
 import 'track_detail_map.dart';
+import 'track_detail_store.dart';
 import 'waypoint_insert.dart';
 import 'waypoint_list.dart';
 
@@ -64,24 +65,60 @@ class TrackDetailPageState extends State<TrackDetailPage> {
 
   Future<void> _load({bool initial = false}) async {
     final request = ++_request;
+    final custom = widget.loader;
+    if (custom != null) {
+      if (!initial && mounted) {
+        setState(() {
+          _loading = true;
+          _error = null;
+          _detail = null;
+        });
+      }
+      try {
+        final detail = await custom(
+          id: widget.item.ride.id,
+          isRoute: widget.isRoute,
+        );
+        if (!mounted || request != _request) return;
+        setState(() {
+          _detail = detail;
+          _loading = false;
+        });
+      } catch (error) {
+        if (!mounted || request != _request) return;
+        setState(() {
+          _loading = false;
+          _error = error.toString().replaceFirst('Exception: ', '');
+        });
+      }
+      return;
+    }
+    final store = TrackDetailStore.instance;
+    final cached = store.get(widget.item.ride.id, isRoute: widget.isRoute);
     if (!initial && mounted) {
       setState(() {
-        _loading = true;
         _error = null;
-        _detail = null;
+        _detail = cached;
+        _loading = cached == null;
+      });
+    } else if (cached != null && mounted) {
+      setState(() {
+        _detail = cached;
+        _loading = false;
       });
     }
     try {
-      final load =
-          widget.loader ??
-          ({required String id, required bool isRoute}) {
-            return RouteBuilderApiService().fetchDetail(
-              id: id,
-              isRoute: isRoute,
-            );
-          };
-      final detail = await load(
-        id: widget.item.ride.id,
+      await store.hydrate(widget.item.ride.id, isRoute: widget.isRoute);
+      if (!mounted || request != _request) return;
+      final hydrated = store.get(widget.item.ride.id, isRoute: widget.isRoute);
+      if (hydrated != null) {
+        setState(() {
+          _detail = hydrated;
+          _loading = false;
+        });
+      }
+      final detail = await store.refresh(
+        widget.item.ride.id,
         isRoute: widget.isRoute,
       );
       if (!mounted || request != _request) return;
@@ -91,6 +128,10 @@ class TrackDetailPageState extends State<TrackDetailPage> {
       });
     } catch (error) {
       if (!mounted || request != _request) return;
+      if (_detail != null) {
+        setState(() => _loading = false);
+        return;
+      }
       setState(() {
         _loading = false;
         _error = error.toString().replaceFirst('Exception: ', '');

@@ -17,6 +17,7 @@ import '../rides/ride_stat_metric_card.dart';
 import '../routes/elevation_profile_chart.dart';
 import '../routes/surface_mix_chart.dart';
 import '../routes/track_combine.dart';
+import '../routes/track_detail_store.dart';
 import 'story_catalog_store.dart';
 import 'story_edit_form.dart';
 import 'story_hero_layout.dart';
@@ -223,21 +224,40 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
       return;
     }
     setState(() => _trackLoading = true);
-    final load =
-        widget.trackLoader ??
-        ({required String id, required bool isRoute}) {
-          return RouteBuilderApiService().fetchDetail(id: id, isRoute: isRoute);
-        };
-    final details = await Future.wait(
-      ids.map((id) async {
-        try {
-          return await load(id: id, isRoute: false);
-        } catch (_) {
-          return null;
-        }
-      }),
-    );
+    final custom = widget.trackLoader;
+    if (custom != null) {
+      final details = await Future.wait(
+        ids.map((id) async {
+          try {
+            return await custom(id: id, isRoute: false);
+          } catch (_) {
+            return null;
+          }
+        }),
+      );
+      if (!mounted || request != _trackRequest) return;
+      _applyTrackOverview(details);
+      return;
+    }
+    final store = TrackDetailStore.instance;
+    await Future.wait([
+      for (final id in ids) store.hydrate(id, isRoute: false),
+    ]);
     if (!mounted || request != _trackRequest) return;
+    _applyTrackOverview([for (final id in ids) store.get(id, isRoute: false)]);
+    await Future.wait([
+      for (final id in ids)
+        () async {
+          try {
+            await store.refresh(id, isRoute: false);
+          } catch (_) {}
+        }(),
+    ]);
+    if (!mounted || request != _trackRequest) return;
+    _applyTrackOverview([for (final id in ids) store.get(id, isRoute: false)]);
+  }
+
+  void _applyTrackOverview(List<TrackDetail?> details) {
     final loaded = [
       for (final detail in details)
         if (detail != null) detail,

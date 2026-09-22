@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cycle_travels/features/rides/ride_catalog_store.dart';
 import 'package:cycle_travels/features/rides/rides_filter.dart';
 import 'package:cycle_travels/features/rides/rides_filter_store.dart';
+import 'package:cycle_travels/shared/cache/app_cache.dart';
 import 'package:cycle_travels/shared/cache/json_disk_cache.dart';
 import 'package:cycle_travels/shared/services/auth_service.dart';
 
@@ -45,7 +46,7 @@ class _FakeRideSource implements RideCatalogSource {
 
 void main() {
   late Directory root;
-  late JsonDiskCache disk;
+  late AppCache cache;
   late _FakeRideSource source;
   late RidesFilterStore filters;
   late RideCatalogStore store;
@@ -53,7 +54,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     root = await Directory.systemTemp.createTemp('ride_catalog_');
-    disk = JsonDiskCache(root: root);
+    cache = AppCache(json: JsonDiskCache(root: root));
     source = _FakeRideSource(
       list: {
         'items': [
@@ -86,7 +87,7 @@ void main() {
     filters = RidesFilterStore();
     filters.ready = true;
     store = RideCatalogStore.forTest(
-      disk: disk,
+      cache: cache,
       source: source,
       filters: filters,
     );
@@ -108,13 +109,13 @@ void main() {
   });
 
   test('hydrate reads disk then refreshes from the network', () async {
-    await disk.write('users/user-1/rides/list_all', {
+    await cache.write('users/user-1/rides/list_all', {
       'items': [
         {'id': 'cached', 'name': 'Old'},
       ],
       'total': 1,
     });
-    await disk.write('users/user-1/rides/map_all', {
+    await cache.write('users/user-1/rides/map_all', {
       'features': [
         {
           'id': 'cached',
@@ -175,7 +176,7 @@ void main() {
 
   test('filter keys isolate cached geojson', () async {
     await store.hydrate();
-    expect(await disk.read('users/user-1/rides/list_all'), isNotNull);
+    expect(await cache.read('users/user-1/rides/list_all'), isNotNull);
 
     final otherFilters = RidesFilterStore();
     otherFilters.ready = true;
@@ -189,15 +190,15 @@ void main() {
     };
     source.map = {'type': 'FeatureCollection', 'features': []};
     final other = RideCatalogStore.forTest(
-      disk: disk,
+      cache: cache,
       source: source,
       filters: otherFilters,
     );
     await other.hydrate();
     expect(other.listItems.single.ride.id, 'alps-1');
-    expect(await disk.read('users/user-1/rides/list_all'), isNotNull);
+    expect(await cache.read('users/user-1/rides/list_all'), isNotNull);
     expect(
-      await disk.read(
+      await cache.read(
         'users/user-1/rides/list_${rideFilterCacheKey(otherFilters.filter)}',
       ),
       isNotNull,
@@ -207,10 +208,10 @@ void main() {
 
   test('clearUser wipes the signed-in rider directory', () async {
     await store.hydrate();
-    expect(await disk.read('users/user-1/rides/list_all'), isNotNull);
+    expect(await cache.read('users/user-1/rides/list_all'), isNotNull);
     await store.clearUser();
     expect(store.listItems, isEmpty);
     expect(store.mapCache.isEmpty, isTrue);
-    expect(await disk.read('users/user-1/rides/list_all'), isNull);
+    expect(await cache.read('users/user-1/rides/list_all'), isNull);
   });
 }
