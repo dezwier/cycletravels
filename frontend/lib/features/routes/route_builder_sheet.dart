@@ -24,9 +24,9 @@ class RouteBuilderSheet extends StatefulWidget {
 
   static const double maxFraction = 0.90;
   static const double _handleHeight = 20;
-  static const double _minBody = 56;
   static const EdgeInsets _overviewPadding = EdgeInsets.fromLTRB(16, 12, 16, 16);
   static const double _overviewGap = 16;
+  static const double _fitGap = 16;
   static const Duration _extentAnimation = Duration(milliseconds: 280);
 
   static double _chromeHeight(MediaQueryData media) =>
@@ -42,11 +42,11 @@ class RouteBuilderSheet extends StatefulWidget {
     return DetailSectionCard.chromeHeight() + ElevationProfileChart.height;
   }
 
+  /// Header only: drag handle plus tabs, as a fraction of the screen.
   static double minFractionFor(MediaQueryData media) {
     final height = media.size.height;
-    if (height <= 0) return 0.12;
-    final content = _chromeHeight(media) + _minBody;
-    return (content / height).clamp(0.10, maxFraction);
+    if (height <= 0) return 0.08;
+    return (_chromeHeight(media) / height).clamp(0.05, maxFraction);
   }
 
   static double peekFractionFor(MediaQueryData media) {
@@ -71,6 +71,10 @@ class RouteBuilderSheet extends StatefulWidget {
     final media = MediaQuery.of(context);
     return peekFractionFor(media) * media.size.height;
   }
+
+  /// Bottom camera padding so a route sits in the map above the open drawer.
+  static double fitBottomInsetFor(MediaQueryData media) =>
+      peekFractionFor(media) * media.size.height + _fitGap;
 
   @override
   State<RouteBuilderSheet> createState() => _RouteBuilderSheetState();

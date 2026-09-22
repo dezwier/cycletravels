@@ -60,6 +60,7 @@ class MapScreenState extends State<MapScreen> {
   late final RouteBuilderLayer _builderLayer = RouteBuilderLayer();
   bool _builderActive = false;
   final ValueNotifier<double> _builderSheetHeight = ValueNotifier(0);
+  bool _didFitBuilderRoute = false;
   int? _selectedWaypoint;
   int? _replacingIndex;
   Offset? _deleteAnchor;
@@ -155,6 +156,7 @@ class MapScreenState extends State<MapScreen> {
 
   void _onBuilderChanged() {
     unawaited(_builderLayer.paint(_builder));
+    unawaited(_maybeFitBuilderRoute());
     final selected = _selectedWaypoint;
     if (selected != null && selected >= _builder.waypoints.length) {
       _clearWaypointSelection();
@@ -178,6 +180,7 @@ class MapScreenState extends State<MapScreen> {
   void startBuilder({TrackBuilderSeed? seed}) {
     if (_builderActive) return;
     _clearWaypointSelection();
+    _didFitBuilderRoute = false;
     _suggestedTitle = seed?.title;
     setState(() {
       _builderActive = true;
@@ -191,6 +194,9 @@ class MapScreenState extends State<MapScreen> {
     unawaited(_enableBuilderOnMap());
     if (seed != null && seed.waypoints.isNotEmpty) {
       _builder.loadSeed(seed);
+    }
+    if (seed == null || seed.waypoints.length < 2) {
+      unawaited(_applyBuilderDefaultZoom());
     }
     unawaited(_refreshBasemap());
   }
@@ -206,6 +212,7 @@ class MapScreenState extends State<MapScreen> {
     _suggestedTitle = null;
     _builder.clear();
     _builderSheetHeight.value = 0;
+    _didFitBuilderRoute = false;
     unawaited(_builderLayer.clear());
     unawaited(_rides.setVisible(true));
     unawaited(_rides.setSelectionEnabled(true));
@@ -346,6 +353,78 @@ class MapScreenState extends State<MapScreen> {
     await _builderLayer.attach(map);
     _bindBuilderInteractions(map);
     await _builderLayer.paint(_builder);
+  }
+
+  Future<void> _applyBuilderDefaultZoom() async {
+    final map = _map;
+    if (map == null) return;
+    try {
+      final current = await map.getCameraState();
+      final zoom = MapConfig.clampZoom(MapConfig.builderLocationZoom);
+      if ((current.zoom - zoom).abs() < 0.05) return;
+      await map.flyTo(
+        CameraOptions(
+          center: current.center,
+          zoom: zoom,
+          bearing: 0,
+          pitch: 0,
+        ),
+        MapAnimationOptions(duration: 500),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _maybeFitBuilderRoute() async {
+    if (!_builderActive) return;
+    if (!_builder.canPreview) {
+      _didFitBuilderRoute = false;
+      return;
+    }
+    if (_didFitBuilderRoute || _builder.coordinates.length < 2) return;
+    _didFitBuilderRoute = true;
+    await _fitBuilderRoute();
+  }
+
+  Future<void> _fitBuilderRoute() async {
+    if (!mounted) return;
+    final bounds = _lngLatBounds(_builder.coordinates);
+    if (bounds == null) return;
+    await _fitRide(
+      'builder',
+      minLat: bounds.minLat,
+      maxLat: bounds.maxLat,
+      minLng: bounds.minLng,
+      maxLng: bounds.maxLng,
+      fallback: _builder.coordinates,
+      padding: MbxEdgeInsets(
+        top: MapChromeInsets.profileHudBottom(context) + 16,
+        left: 48,
+        bottom: RouteBuilderSheet.fitBottomInsetFor(MediaQuery.of(context)),
+        right: 48,
+      ),
+    );
+  }
+
+  ({double minLat, double maxLat, double minLng, double maxLng})? _lngLatBounds(
+    List<List<double>> coordinates,
+  ) {
+    double? minLat;
+    double? maxLat;
+    double? minLng;
+    double? maxLng;
+    for (final point in coordinates) {
+      if (point.length < 2) continue;
+      final lng = point[0];
+      final lat = point[1];
+      minLat = minLat == null ? lat : (lat < minLat ? lat : minLat);
+      maxLat = maxLat == null ? lat : (lat > maxLat ? lat : maxLat);
+      minLng = minLng == null ? lng : (lng < minLng ? lng : minLng);
+      maxLng = maxLng == null ? lng : (lng > maxLng ? lng : maxLng);
+    }
+    if (minLat == null || maxLat == null || minLng == null || maxLng == null) {
+      return null;
+    }
+    return (minLat: minLat, maxLat: maxLat, minLng: minLng, maxLng: maxLng);
   }
 
   void _bindBuilderInteractions(MapboxMap map) {
@@ -530,6 +609,7 @@ class MapScreenState extends State<MapScreen> {
     double? minLng,
     double? maxLng,
     List<List<double>>? fallback,
+    MbxEdgeInsets? padding,
   }) async {
     final map = _map;
     if (map == null) return;
@@ -543,16 +623,18 @@ class MapScreenState extends State<MapScreen> {
     );
     if (points.isEmpty) return;
     try {
-      final padding = MbxEdgeInsets(
-        top: MapChromeInsets.topRowHeight + 28,
-        left: 48,
-        bottom: MapChromeInsets.bottomRowHeight + 96,
-        right: 48,
-      );
+      final insets =
+          padding ??
+          MbxEdgeInsets(
+            top: MapChromeInsets.topRowHeight + 28,
+            left: 48,
+            bottom: MapChromeInsets.bottomRowHeight + 96,
+            right: 48,
+          );
       final camera = await map.cameraForCoordinatesPadding(
         points,
         CameraOptions(bearing: 0, pitch: 0),
-        padding,
+        insets,
         MapConfig.maxZoom,
         null,
       );

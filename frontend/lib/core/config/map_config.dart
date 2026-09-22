@@ -9,8 +9,8 @@ class MapConfig {
   /// Regional zoom when centering on the user from a far-out view.
   static const double locationZoom = 8.0;
 
-  /// Street-level zoom while placing waypoints in the route builder.
-  static const double builderLocationZoom = 14.0;
+  /// Overview zoom while placing waypoints in the route builder.
+  static const double builderLocationZoom = initialZoom;
 
   /// Fallback when the user's location is unavailable. Belgium / Netherlands.
   static const double initialLat = 51.0;

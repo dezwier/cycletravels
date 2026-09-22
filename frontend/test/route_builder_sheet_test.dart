@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:cycle_travels/core/config/map_config.dart';
 import 'package:cycle_travels/features/rides/ride_stat_metric_card.dart';
 import 'package:cycle_travels/features/routes/route_builder_controller.dart';
 import 'package:cycle_travels/features/routes/route_builder_sheet.dart';
@@ -158,7 +159,8 @@ void main() {
 
     controller.addTap(lat: 51.0, lng: 4.0);
     controller.addTap(lat: 51.1, lng: 4.2);
-    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(PulsePlaceholder), findsWidgets);
 
     pending.complete(
@@ -271,14 +273,24 @@ void main() {
     expect(sheetSize(tester).height, greaterThan(before + 40));
   });
 
-  test('sheet min is compact, peek shows stats and profile, max is 90%', () {
+  test('sheet min is header only, peek shows stats and profile, max is 90%', () {
     const media = MediaQueryData(size: Size(400, 900));
     final min = RouteBuilderSheet.minFractionFor(media);
     final peek = RouteBuilderSheet.peekFractionFor(media);
     expect(min, lessThan(peek));
     expect(RouteBuilderSheet.maxFraction, 0.90);
     expect(peek, lessThan(0.90));
-    expect(min * 900, lessThan(200));
+    expect(min * 900, closeTo(20 + kTextTabBarHeight, 1));
+    expect(min * 900, lessThan(100));
     expect(peek * 900, greaterThan(300));
+    expect(
+      RouteBuilderSheet.fitBottomInsetFor(media),
+      greaterThan(peek * 900),
+    );
+  });
+
+  test('route builder map starts at overview zoom', () {
+    expect(MapConfig.builderLocationZoom, 4);
+    expect(MapConfig.builderLocationZoom, MapConfig.initialZoom);
   });
 }
