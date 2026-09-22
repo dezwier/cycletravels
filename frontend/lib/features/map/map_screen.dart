@@ -61,6 +61,7 @@ class MapScreenState extends State<MapScreen> {
   int? _replacingIndex;
   Offset? _deleteAnchor;
   bool _savingRoute = false;
+  String? _suggestedTitle;
 
   static const _builderTapId = 'route-builder-map-tap';
   static const _builderPointTapId = 'route-builder-point-tap';
@@ -170,9 +171,10 @@ class MapScreenState extends State<MapScreen> {
     widget.onBuilderActiveChanged?.call(value);
   }
 
-  void startBuilder() {
+  void startBuilder({TrackBuilderSeed? seed}) {
     if (_builderActive) return;
     _clearWaypointSelection();
+    _suggestedTitle = seed?.title;
     setState(() {
       _builderActive = true;
       _selectedRide = null;
@@ -183,6 +185,9 @@ class MapScreenState extends State<MapScreen> {
     });
     widget.onBuilderActiveChanged?.call(true);
     unawaited(_enableBuilderOnMap());
+    if (seed != null && seed.waypoints.isNotEmpty) {
+      _builder.loadSeed(seed);
+    }
     unawaited(_refreshBasemap());
   }
 
@@ -194,6 +199,7 @@ class MapScreenState extends State<MapScreen> {
     }
     _unbindBuilderInteractions();
     _clearWaypointSelection();
+    _suggestedTitle = null;
     _builder.clear();
     unawaited(_builderLayer.clear());
     unawaited(_rides.setVisible(true));
@@ -245,6 +251,15 @@ class MapScreenState extends State<MapScreen> {
         durationS: _builder.durationS,
         elevationM: _builder.elevationM,
         elevationLossM: _builder.elevationLossM,
+        waypoints: [for (final point in _builder.waypoints) point.lngLat],
+        builderPrefs: {
+          if (_builder.surface != null) 'surface': _builder.surface,
+          if (_builder.directness != null) 'directness': _builder.directness,
+          if (_builder.elevation != null) 'elevation': _builder.elevation,
+        },
+        elevationProfile: _builder.elevationProfile,
+        surfaceMix: _builder.surfaceMix,
+        routeId: _builder.editingRouteId,
       );
       if (!mounted) return;
       final item = ActivityListItem.fromJson(saved);
@@ -262,7 +277,9 @@ class MapScreenState extends State<MapScreen> {
 
   Future<String?> _promptRouteTitle() {
     final draft = TextEditingController(
-      text: 'Route, ${DateFormat('d MMM').format(DateTime.now())}',
+      text: _suggestedTitle?.trim().isNotEmpty == true
+          ? _suggestedTitle!.trim()
+          : 'Route, ${DateFormat('d MMM').format(DateTime.now())}',
     );
     return showDialog<String>(
       context: context,
@@ -757,6 +774,18 @@ class MapScreenState extends State<MapScreen> {
             ride: _selectedRide!,
             preview: _overlayPreview,
             routeColor: _overlayRouteColor,
+            onOpen: () {
+              final ride = _selectedRide;
+              if (ride == null) return;
+              TrackDetailRequest.show(
+                ActivityListItem(
+                  ride: ride,
+                  preview: _overlayPreview,
+                  routeColor: _overlayRouteColor,
+                ),
+                isRoute: ride.provider == 'route',
+              );
+            },
           ),
         if (_builderActive &&
             _selectedWaypoint != null &&
@@ -779,7 +808,9 @@ class MapScreenState extends State<MapScreen> {
                   color: MapChromeTheme.cream,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  shadows: const [Shadow(blurRadius: 6, color: Color(0xCC000000))],
+                  shadows: const [
+                    Shadow(blurRadius: 6, color: Color(0xCC000000)),
+                  ],
                 ),
               ),
             ),

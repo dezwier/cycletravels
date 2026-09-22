@@ -1,0 +1,234 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+
+import '../../core/config/map_config.dart';
+import '../stories/story_hero_layout.dart';
+
+/// Mapbox native pan is one-finger. Two fingers moving together never start a
+/// pinch, so Flutter drives both pan and zoom through [setCamera].
+class TwoFingerMapGestureRecognizer extends OneSequenceGestureRecognizer {
+  VoidCallback? onEnd;
+  void Function(Offset focal)? onStart;
+  void Function(Offset focal, double scale)? onUpdate;
+
+  final Map<int, Offset> _pointers = {};
+  Offset _startFocal = Offset.zero;
+  double _startSpan = 1;
+  bool _started = false;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    startTrackingPointer(event.pointer, event.transform);
+    _pointers[event.pointer] = event.localPosition;
+    if (_pointers.length >= 2) {
+      resolve(GestureDisposition.accepted);
+    }
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerDownEvent || event is PointerMoveEvent) {
+      _pointers[event.pointer] = event.localPosition;
+      if (_started && _pointers.length >= 2) {
+        onUpdate?.call(_focal(), _span() / _startSpan);
+      }
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _pointers.remove(event.pointer);
+      stopTrackingPointer(event.pointer);
+      if (_started && _pointers.length < 2) {
+        _finish();
+      }
+    }
+  }
+
+  @override
+  void acceptGesture(int pointer) {
+    if (_started || _pointers.length < 2) return;
+    _started = true;
+    _startFocal = _focal();
+    _startSpan = math.max(_span(), 1);
+    onStart?.call(_startFocal);
+  }
+
+  @override
+  void rejectGesture(int pointer) {
+    stopTrackingPointer(pointer);
+    _pointers.remove(pointer);
+    if (_started && _pointers.length < 2) {
+      _finish();
+    }
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    _pointers.clear();
+    _finish();
+  }
+
+  void _finish() {
+    if (!_started) return;
+    _started = false;
+    onEnd?.call();
+  }
+
+  Offset _focal() {
+    var sum = Offset.zero;
+    for (final point in _pointers.values) {
+      sum += point;
+    }
+    return sum / _pointers.length.toDouble();
+  }
+
+  double _span() {
+    final focal = _focal();
+    var total = 0.0;
+    for (final point in _pointers.values) {
+      total += (point - focal).distance;
+    }
+    return total / _pointers.length;
+  }
+
+  @override
+  String get debugDescription => 'two-finger-map';
+}
+
+/// Web-Mercator camera update for a two-finger pan + pinch on an untilted map.
+class StoryMapTwoFingerCamera {
+  StoryMapTwoFingerCamera._();
+
+  static const double tileSize = 512;
+  static const double minSpan = 0.0002;
+  static const double padSpan = 0.01;
+
+  static ({double lng, double lat, double zoom}) fit({
+    required double minLng,
+    required double minLat,
+    required double maxLng,
+    required double maxLat,
+    required double width,
+    required double height,
+    double inset = StoryHeroLayout.mapRouteInset,
+  }) {
+    var west = minLng;
+    var east = maxLng;
+    var south = minLat;
+    var north = maxLat;
+    if ((north - south).abs() < minSpan) {
+      south -= padSpan;
+      north += padSpan;
+    }
+    if ((east - west).abs() < minSpan) {
+      west -= padSpan;
+      east += padSpan;
+    }
+    final innerW = (width - 2 * inset).clamp(1.0, double.infinity);
+    final innerH = (height - 2 * inset).clamp(1.0, double.infinity);
+    final spanX = (_lngToX(east) - _lngToX(west)).abs().clamp(1e-12, 1.0);
+    final spanY = (_latToY(south) - _latToY(north)).abs().clamp(1e-12, 1.0);
+    final zoomX = math.log(innerW / (spanX * tileSize)) / math.ln2;
+    final zoomY = math.log(innerH / (spanY * tileSize)) / math.ln2;
+    return (
+      lng: _xToLng((_lngToX(west) + _lngToX(east)) / 2),
+      lat: _yToLat((_latToY(south) + _latToY(north)) / 2),
+      zoom: MapConfig.clampZoom(math.min(zoomX, zoomY)),
+    );
+  }
+
+  static ({double lng, double lat, double zoom}) apply({
+    required double startLng,
+    required double startLat,
+    required double startZoom,
+    required double width,
+    required double height,
+    required Offset startFocal,
+    required Offset currentFocal,
+    required double scale,
+    double padLeft = 0,
+    double padTop = 0,
+    double padRight = 0,
+    double padBottom = 0,
+  }) {
+    final zoom = MapConfig.clampZoom(
+      startZoom + math.log(scale.clamp(1 / 32, 32)) / math.ln2,
+    );
+    final center = Offset(
+      padLeft + (width - padLeft - padRight) / 2,
+      padTop + (height - padTop - padBottom) / 2,
+    );
+    final startWorld = tileSize * math.pow(2.0, startZoom);
+    final newWorld = tileSize * math.pow(2.0, zoom);
+    final startMx = _lngToX(startLng);
+    final startMy = _latToY(startLat);
+    final focalMx = startMx + (startFocal.dx - center.dx) / startWorld;
+    final focalMy = startMy + (startFocal.dy - center.dy) / startWorld;
+    return (
+      lng: _xToLng(focalMx - (currentFocal.dx - center.dx) / newWorld),
+      lat: _yToLat(focalMy - (currentFocal.dy - center.dy) / newWorld),
+      zoom: zoom,
+    );
+  }
+
+  static Offset lngLatToScreen({
+    required double lng,
+    required double lat,
+    required double centerLng,
+    required double centerLat,
+    required double zoom,
+    required double width,
+    required double height,
+    double padLeft = 0,
+    double padTop = 0,
+    double padRight = 0,
+    double padBottom = 0,
+  }) {
+    final center = Offset(
+      padLeft + (width - padLeft - padRight) / 2,
+      padTop + (height - padTop - padBottom) / 2,
+    );
+    final world = tileSize * math.pow(2.0, zoom);
+    return Offset(
+      center.dx + (_lngToX(lng) - _lngToX(centerLng)) * world,
+      center.dy + (_latToY(lat) - _latToY(centerLat)) * world,
+    );
+  }
+
+  static ({double lng, double lat}) screenToLngLat({
+    required Offset screen,
+    required double centerLng,
+    required double centerLat,
+    required double zoom,
+    required double width,
+    required double height,
+    double padLeft = 0,
+    double padTop = 0,
+    double padRight = 0,
+    double padBottom = 0,
+  }) {
+    final center = Offset(
+      padLeft + (width - padLeft - padRight) / 2,
+      padTop + (height - padTop - padBottom) / 2,
+    );
+    final world = tileSize * math.pow(2.0, zoom);
+    return (
+      lng: _xToLng(_lngToX(centerLng) + (screen.dx - center.dx) / world),
+      lat: _yToLat(_latToY(centerLat) + (screen.dy - center.dy) / world),
+    );
+  }
+
+  static double _lngToX(double lng) => (lng + 180.0) / 360.0;
+
+  static double _latToY(double lat) {
+    final clamped = lat.clamp(-85.051129, 85.051129);
+    final sin = math.sin(clamped * math.pi / 180.0);
+    return 0.5 - math.log((1 + sin) / (1 - sin)) / (4 * math.pi);
+  }
+
+  static double _xToLng(double x) => x * 360.0 - 180.0;
+
+  static double _yToLat(double y) {
+    final n = math.pi - 2 * math.pi * y;
+    return 180.0 / math.pi * math.atan(0.5 * (math.exp(n) - math.exp(-n)));
+  }
+}

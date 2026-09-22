@@ -11,7 +11,9 @@ import '../features/rides/ride_catalog_store.dart';
 import '../features/rides/ride_list_tile.dart';
 import '../features/rides/ride_sync_watcher.dart';
 import '../features/rides/rides_page.dart';
+import '../features/routes/route_builder_controller.dart';
 import '../features/routes/routes_page.dart';
+import '../features/routes/track_detail_page.dart';
 import '../features/stories/stories_page.dart';
 import '../features/stories/story_catalog_store.dart';
 import '../shared/services/activity_api_service.dart';
@@ -52,6 +54,11 @@ class _AppShellState extends State<AppShell> {
   bool _ridesOpen = false;
   bool _ridesMounted = false;
   int _ridesSelectedCount = 0;
+  bool _trackOpen = false;
+  bool _trackIsRoute = false;
+  ActivityListItem? _trackItem;
+  final GlobalKey<TrackDetailPageState> _trackKey =
+      GlobalKey<TrackDetailPageState>();
 
   int _profileRebuildKey = 0;
   Map<String, dynamic>? _hudProfile;
@@ -68,7 +75,8 @@ class _AppShellState extends State<AppShell> {
       _routesOpen ||
       _storiesOpen ||
       _guidesOpen ||
-      _ridesOpen;
+      _ridesOpen ||
+      _trackOpen;
 
   @override
   void initState() {
@@ -76,6 +84,7 @@ class _AppShellState extends State<AppShell> {
     RideMapRefresh.tick.addListener(_onRidesChanged);
     RideViewRequest.tick.addListener(_onRideViewRequest);
     RouteViewRequest.tick.addListener(_onRouteViewRequest);
+    TrackDetailRequest.tick.addListener(_onTrackDetailRequest);
     RideSyncWatcher.instance.start();
     unawaited(RideCatalogStore.instance.hydrate());
     unawaited(StoryCatalogStore.instance.hydrate());
@@ -90,6 +99,7 @@ class _AppShellState extends State<AppShell> {
     RideMapRefresh.tick.removeListener(_onRidesChanged);
     RideViewRequest.tick.removeListener(_onRideViewRequest);
     RouteViewRequest.tick.removeListener(_onRouteViewRequest);
+    TrackDetailRequest.tick.removeListener(_onTrackDetailRequest);
     super.dispose();
   }
 
@@ -106,6 +116,31 @@ class _AppShellState extends State<AppShell> {
     if (item == null) return;
     _closeOverlays();
     unawaited(_mapKey.currentState?.showCatalogRoute(item));
+  }
+
+  void _onTrackDetailRequest() {
+    final item = TrackDetailRequest.item;
+    if (item == null) return;
+    _openTrack(item, isRoute: TrackDetailRequest.isRoute);
+  }
+
+  void _openTrack(ActivityListItem item, {required bool isRoute}) {
+    setState(() {
+      _trackItem = item;
+      _trackIsRoute = isRoute;
+      _trackOpen = true;
+    });
+  }
+
+  void _closeTrack() {
+    if (!_trackOpen) return;
+    setState(() => _trackOpen = false);
+  }
+
+  void _editTrack(TrackBuilderSeed seed) {
+    _closeTrack();
+    _closeOverlays();
+    _mapKey.currentState?.startBuilder(seed: seed);
   }
 
   Future<void> _loadHudProfile() async {
@@ -178,16 +213,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _viewRide(ActivityListItem item) {
-    _closeOverlays();
-    _mapKey.currentState?.showRide(
-      item.ride,
-      minLat: item.minLat,
-      maxLat: item.maxLat,
-      minLng: item.minLng,
-      maxLng: item.maxLng,
-      preview: item.preview,
-      routeColor: item.routeColor,
-    );
+    _openTrack(item, isRoute: false);
   }
 
   void _startRouteBuilder() {
@@ -202,6 +228,10 @@ class _AppShellState extends State<AppShell> {
       canPop: !_anyOverlayOpen && !_builderActive,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
+        if (_trackOpen) {
+          _closeTrack();
+          return;
+        }
         if (_anyOverlayOpen) {
           _closeOverlays();
           return;
@@ -349,6 +379,32 @@ class _AppShellState extends State<AppShell> {
                         onSelectionCountChanged: _onRideSelectionCountChanged,
                       ),
                     ),
+                  ),
+                ),
+              if (_trackOpen && _trackItem != null)
+                ShellOverlayPanel(
+                  opaque: true,
+                  onClose: _closeTrack,
+                  actions: [
+                    OverlayChromeButton(
+                      onPressed: () => _trackKey.currentState?.edit(),
+                      icon: _trackIsRoute
+                          ? Icons.edit_rounded
+                          : Icons.alt_route_rounded,
+                      label: _trackIsRoute ? 'Edit' : 'Make route',
+                      labelMaxLines: 2,
+                    ),
+                    OverlayChromeButton(
+                      onPressed: _closeTrack,
+                      icon: Icons.close_rounded,
+                      label: 'Dismiss',
+                    ),
+                  ],
+                  child: TrackDetailPage(
+                    key: _trackKey,
+                    item: _trackItem!,
+                    isRoute: _trackIsRoute,
+                    onEdit: _editTrack,
                   ),
                 ),
               if (!_anyOverlayOpen) ...[

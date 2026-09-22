@@ -52,9 +52,7 @@ class RoutesPageState extends State<RoutesPage> {
     try {
       final routes = await _apiService.getAllRoutes();
       setState(() {
-        _routes = [
-          for (final json in routes) ActivityListItem.fromJson(json),
-        ];
+        _routes = [for (final json in routes) ActivityListItem.fromJson(json)];
         _isLoadingRoutes = false;
       });
     } catch (e) {
@@ -99,7 +97,7 @@ class RoutesPageState extends State<RoutesPage> {
           return RideListTile(
             item: item,
             showStory: false,
-            onView: () => RouteViewRequest.show(item),
+            onView: () => TrackDetailRequest.show(item, isRoute: true),
           );
         },
       ),

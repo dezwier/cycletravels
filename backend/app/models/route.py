@@ -40,6 +40,11 @@ class Route(Base):
     max_lat = Column(Float, nullable=True)
     min_lng = Column(Float, nullable=True)
     max_lng = Column(Float, nullable=True)
+    waypoints = Column(JSONB, nullable=True)
+    builder_prefs = Column(JSONB, nullable=True)
+    elevation_profile = Column(JSONB, nullable=True)
+    surface_mix = Column(JSONB, nullable=True)
+    surface_profile = Column(JSONB, nullable=True)
 
     # Many-to-many relationship with Profile
     profiles = relationship("RouteProfile", back_populates="route", cascade="all, delete-orphan")

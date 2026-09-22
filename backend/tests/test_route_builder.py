@@ -189,3 +189,49 @@ def test_preview_http_error(monkeypatch):
 
     with pytest.raises(RouteBuilderUpstreamError, match="Could not reach"):
         preview_route([[4.0, 51.0], [4.1, 51.1]], client=FakeClient())
+
+
+def test_preview_attaches_surface_mix(monkeypatch):
+    monkeypatch.setattr(settings, "GRAPHHOPPER_API_KEY", "test-key")
+    captured: dict = {}
+
+    class FakeClient:
+        def post(self, url, params=None, json=None):
+            captured["json"] = json
+            response = MagicMock()
+            response.status_code = 200
+            response.json.return_value = {
+                "paths": [
+                    {
+                        "distance": 200,
+                        "ascend": 5,
+                        "descend": 1,
+                        "time": 1000,
+                        "points": {
+                            "coordinates": [
+                                [4.0, 51.0, 10],
+                                [4.01, 51.0, 12],
+                                [4.02, 51.0, 11],
+                            ]
+                        },
+                        "details": {
+                            "surface": [[0, 2, "asphalt"], [2, 3, "gravel"]],
+                        },
+                    }
+                ]
+            }
+            return response
+
+        def close(self):
+            pass
+
+    result = preview_route([[4.0, 51.0], [4.02, 51.0]], client=FakeClient())
+    assert captured["json"]["details"] == ["surface"]
+    assert [sample["surface"] for sample in result.elevation_profile] == [
+        "paved",
+        "paved",
+        "gravel",
+    ]
+    surfaces = {item["surface"] for item in result.surface_mix}
+    assert surfaces == {"paved", "gravel"}
+    assert sum(item["fraction"] for item in result.surface_mix) == pytest.approx(1, abs=0.02)

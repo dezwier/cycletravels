@@ -114,7 +114,7 @@ void main() {
     final list = tester.widget<ReorderableListView>(
       find.byType(ReorderableListView),
     );
-    list.onReorder(0, 2);
+    list.onReorder!(0, 2);
     await tester.pump(const Duration(milliseconds: 1));
 
     expect(controller.waypoints.first.lat, 51.1);

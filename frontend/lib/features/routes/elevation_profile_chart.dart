@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../shared/services/route_builder_api_service.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
 import '../../theme/map_chrome_theme.dart';
+import 'surface_style.dart';
 
 class ElevationProfileChart extends StatefulWidget {
   const ElevationProfileChart({
@@ -95,8 +96,10 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
               return Listener(
                 key: const ValueKey('elevation-profile-plot'),
                 behavior: HitTestBehavior.opaque,
-                onPointerDown: (event) => _setFromGlobal(event.position, extents),
-                onPointerMove: (event) => _setFromGlobal(event.position, extents),
+                onPointerDown: (event) =>
+                    _setFromGlobal(event.position, extents),
+                onPointerMove: (event) =>
+                    _setFromGlobal(event.position, extents),
                 child: CustomPaint(
                   key: _plotKey,
                   painter: _ElevationPainter(
@@ -275,8 +278,11 @@ class _ElevationPainter extends CustomPainter {
   final ElevationSample? cursor;
 
   Offset _point(Size plot, ElevationSample sample) {
-    final x = plot.width * ((sample.distanceM - extents.minDist) / extents.spanDist);
-    final y = plot.height * (1 - ((sample.elevationM - extents.lo) / (extents.hi - extents.lo)));
+    final x =
+        plot.width * ((sample.distanceM - extents.minDist) / extents.spanDist);
+    final y =
+        plot.height *
+        (1 - ((sample.elevationM - extents.lo) / (extents.hi - extents.lo)));
     return Offset(x.clamp(0, plot.width), y.clamp(0, plot.height));
   }
 
@@ -319,18 +325,10 @@ class _ElevationPainter extends CustomPainter {
 
   void _paintProfile(Canvas canvas, Size plot) {
     if (samples.length < 2) return;
-    final path = Path();
-    for (var i = 0; i < samples.length; i++) {
-      final point = _point(plot, samples[i]);
-      if (i == 0) {
-        path.moveTo(point.dx, point.dy);
-      } else {
-        path.lineTo(point.dx, point.dy);
-      }
-    }
+    final path = _pathFor(plot, samples);
     final fill = Path.from(path)
-      ..lineTo(plot.width, plot.height)
-      ..lineTo(0, plot.height)
+      ..lineTo(_point(plot, samples.last).dx, plot.height)
+      ..lineTo(_point(plot, samples.first).dx, plot.height)
       ..close();
     canvas.drawPath(
       fill,
@@ -344,12 +342,49 @@ class _ElevationPainter extends CustomPainter {
           ],
         ).createShader(Rect.fromLTWH(0, 0, plot.width, plot.height)),
     );
+    final colored = samples.any(
+      (sample) => sample.surface != null && sample.surface != 'unknown',
+    );
+    if (!colored) {
+      _stroke(canvas, path, MapChromeTheme.leather);
+      return;
+    }
+    var index = 0;
+    while (index < samples.length - 1) {
+      final surface = samples[index + 1].surface;
+      var end = index + 1;
+      while (end < samples.length - 1 && samples[end + 1].surface == surface) {
+        end++;
+      }
+      _stroke(
+        canvas,
+        _pathFor(plot, samples.sublist(index, end + 1)),
+        SurfaceStyle.color(surface),
+      );
+      index = end;
+    }
+  }
+
+  Path _pathFor(Size plot, List<ElevationSample> run) {
+    final path = Path();
+    for (var i = 0; i < run.length; i++) {
+      final point = _point(plot, run[i]);
+      if (i == 0) {
+        path.moveTo(point.dx, point.dy);
+      } else {
+        path.lineTo(point.dx, point.dy);
+      }
+    }
+    return path;
+  }
+
+  void _stroke(Canvas canvas, Path path, Color color) {
     canvas.drawPath(
       path,
       Paint()
-        ..color = MapChromeTheme.leather
+        ..color = color
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
+        ..strokeWidth = 2.4
         ..strokeJoin = StrokeJoin.round
         ..strokeCap = StrokeCap.round
         ..isAntiAlias = true,
@@ -365,16 +400,8 @@ class _ElevationPainter extends CustomPainter {
         ..color = MapChromeTheme.leather.withValues(alpha: 0.45)
         ..strokeWidth = 1.2,
     );
-    canvas.drawCircle(
-      point,
-      5,
-      Paint()..color = MapChromeTheme.creamCard,
-    );
-    canvas.drawCircle(
-      point,
-      4,
-      Paint()..color = MapChromeTheme.leather,
-    );
+    canvas.drawCircle(point, 5, Paint()..color = MapChromeTheme.creamCard);
+    canvas.drawCircle(point, 4, Paint()..color = MapChromeTheme.leather);
   }
 
   void _paintYLabels(Canvas canvas, Size plot) {
@@ -409,7 +436,10 @@ class _ElevationPainter extends CustomPainter {
       _drawLabel(
         canvas,
         formatDistanceTick(tick, span),
-        Offset(left.clamp(ElevationProfileChart.leftAxis, plot.width), plot.height + 4),
+        Offset(
+          left.clamp(ElevationProfileChart.leftAxis, plot.width),
+          plot.height + 4,
+        ),
         width: width,
         align: align,
       );
@@ -421,7 +451,8 @@ class _ElevationPainter extends CustomPainter {
   }
 
   double _yFor(Size plot, double elevation) {
-    return plot.height * (1 - ((elevation - extents.lo) / (extents.hi - extents.lo)));
+    return plot.height *
+        (1 - ((elevation - extents.lo) / (extents.hi - extents.lo)));
   }
 
   void _drawLabel(
