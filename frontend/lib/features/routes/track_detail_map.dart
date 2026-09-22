@@ -1,0 +1,499 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
+
+import '../../core/config/map_config.dart';
+import '../../core/config/mapbox_basemap_config.dart';
+import '../../shared/widgets/pulse_placeholder.dart';
+import '../map/ride_line_style.dart';
+import '../map/two_finger_map.dart';
+import '../stories/story_hero_layout.dart';
+import 'waypoint_insert.dart';
+
+/// One ride or route, with numbered waypoint labels, inside a scrollable screen.
+/// Two fingers pan and zoom; one finger scrolls the screen.
+class TrackDetailMap extends StatefulWidget {
+  const TrackDetailMap({
+    super.key,
+    required this.coordinates,
+    this.waypoints = const [],
+    this.routeColor,
+    this.minLat,
+    this.maxLat,
+    this.minLng,
+    this.maxLng,
+    this.onInteracting,
+    this.loading = false,
+  });
+
+  final List<List<double>> coordinates;
+  final List<RouteWaypoint> waypoints;
+  final String? routeColor;
+  final double? minLat;
+  final double? maxLat;
+  final double? minLng;
+  final double? maxLng;
+  final ValueChanged<bool>? onInteracting;
+  final bool loading;
+
+  @override
+  State<TrackDetailMap> createState() => _TrackDetailMapState();
+}
+
+class _TrackDetailMapState extends State<TrackDetailMap> {
+  static const _lineSource = 'track-detail-line';
+  static const _pointSource = 'track-detail-points';
+  static const _lineLayer = 'track-detail-line-layer';
+  static const _circleLayer = 'track-detail-circles';
+  static const _labelLayer = 'track-detail-labels';
+  static const _empty = '{"type":"FeatureCollection","features":[]}';
+
+  MapboxMap? _map;
+  bool _ready = false;
+  bool _cameraReady = false;
+  int _pointers = 0;
+  CameraState? _gestureCamera;
+  Offset? _gestureStartFocal;
+  Offset? _gestureFocal;
+  double _gestureScale = 1;
+  double _gestureWidth = 0;
+  double _gestureHeight = 0;
+  CameraOptions? _pendingCamera;
+  bool _cameraBusy = false;
+  ViewportState? _initialViewport;
+  bool _releasedViewport = false;
+
+  bool get _hasLine => widget.coordinates.length >= 2;
+
+  @override
+  void didUpdateWidget(covariant TrackDetailMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.coordinates != widget.coordinates ||
+        oldWidget.waypoints != widget.waypoints ||
+        oldWidget.routeColor != widget.routeColor) {
+      unawaited(_paint());
+      if (oldWidget.coordinates != widget.coordinates) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_fit());
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth.isFinite && constraints.maxWidth > 0
+            ? constraints.maxWidth
+            : MediaQuery.sizeOf(context).width - 32;
+        final height = _heightFor(width);
+        final showMap =
+            MapConfig.hasMapboxAccessToken && _hasLine && !widget.loading;
+        final mapChild = !showMap
+            ? const PulsePlaceholder.map()
+            : RawGestureDetector(
+                gestures: {
+                  TwoFingerMapGestureRecognizer:
+                      GestureRecognizerFactoryWithHandlers<
+                        TwoFingerMapGestureRecognizer
+                      >(() => TwoFingerMapGestureRecognizer(), (instance) {
+                        instance
+                          ..onStart = _onTwoFingerStart
+                          ..onUpdate = _onTwoFingerUpdate
+                          ..onEnd = _onTwoFingerEnd;
+                      }),
+                },
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    MapWidget(
+                      key: const ValueKey('track-detail-map'),
+                      styleUri: MapboxStyles.STANDARD,
+                      viewport: _releasedViewport
+                          ? const IdleViewportState()
+                          : _viewportFor(width, height),
+                      onMapCreated: _onMapCreated,
+                      onStyleLoadedListener: (_) => unawaited(_onStyleLoaded()),
+                    ),
+                    if (!_cameraReady) const PulsePlaceholder.map(),
+                  ],
+                ),
+              );
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: SizedBox(
+            height: height,
+            width: double.infinity,
+            child: Listener(
+              onPointerDown: (_) => _pointersChanged(1),
+              onPointerUp: (_) => _pointersChanged(-1),
+              onPointerCancel: (_) => _pointersChanged(-1),
+              child: mapChild,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  double _heightFor(double width) {
+    final bounds = _bounds();
+    if (bounds == null) return StoryHeroLayout.placeholderMapHeight(width);
+    return StoryHeroLayout.mapHeightFor(
+      mapWidth: width,
+      mercatorAspect: StoryHeroLayout.mercatorAspect(
+        minLng: bounds.minLng,
+        minLat: bounds.minLat,
+        maxLng: bounds.maxLng,
+        maxLat: bounds.maxLat,
+      ),
+    );
+  }
+
+  _Bounds? _bounds() {
+    final minLat = widget.minLat;
+    final maxLat = widget.maxLat;
+    final minLng = widget.minLng;
+    final maxLng = widget.maxLng;
+    if (minLat != null && maxLat != null && minLng != null && maxLng != null) {
+      return _Bounds(
+        minLat: minLat,
+        maxLat: maxLat,
+        minLng: minLng,
+        maxLng: maxLng,
+      );
+    }
+    if (widget.coordinates.length < 2) return null;
+    var south = widget.coordinates.first[1];
+    var north = south;
+    var west = widget.coordinates.first[0];
+    var east = west;
+    for (final point in widget.coordinates) {
+      west = mathMin(west, point[0]);
+      east = mathMax(east, point[0]);
+      south = mathMin(south, point[1]);
+      north = mathMax(north, point[1]);
+    }
+    return _Bounds(minLat: south, maxLat: north, minLng: west, maxLng: east);
+  }
+
+  ViewportState _viewportFor(double width, double height) {
+    final bounds = _bounds();
+    if (bounds == null) return const IdleViewportState();
+    final camera = StoryMapTwoFingerCamera.fit(
+      minLng: bounds.minLng,
+      minLat: bounds.minLat,
+      maxLng: bounds.maxLng,
+      maxLat: bounds.maxLat,
+      width: width,
+      height: height,
+    );
+    _initialViewport ??= CameraViewportState(
+      center: Point(coordinates: Position(camera.lng, camera.lat)),
+      zoom: camera.zoom,
+      bearing: 0,
+      pitch: 0,
+    );
+    return _initialViewport!;
+  }
+
+  void _pointersChanged(int delta) {
+    _pointers = (_pointers + delta).clamp(0, 8);
+    widget.onInteracting?.call(_pointers >= 2);
+  }
+
+  void _onTwoFingerStart(Offset focal) {
+    _gestureStartFocal = focal;
+    _gestureFocal = focal;
+    _gestureScale = 1;
+    final size = context.size;
+    _gestureWidth = size?.width ?? 0;
+    _gestureHeight = size?.height ?? 0;
+    unawaited(_captureGestureCamera());
+  }
+
+  void _onTwoFingerUpdate(Offset focal, double scale) {
+    _gestureFocal = focal;
+    _gestureScale = scale;
+    _applyTwoFingerCamera();
+  }
+
+  void _onTwoFingerEnd() {
+    _gestureCamera = null;
+    _gestureStartFocal = null;
+    _gestureFocal = null;
+    _gestureScale = 1;
+    _pendingCamera = null;
+    final map = _map;
+    if (map != null) unawaited(map.setGestureInProgress(false));
+  }
+
+  Future<void> _captureGestureCamera() async {
+    final map = _map;
+    if (map == null) return;
+    try {
+      _gestureCamera = await map.getCameraState();
+      await map.setGestureInProgress(true);
+      _applyTwoFingerCamera();
+    } catch (_) {
+      _gestureCamera = null;
+    }
+  }
+
+  void _applyTwoFingerCamera() {
+    final map = _map;
+    final start = _gestureCamera;
+    final startFocal = _gestureStartFocal;
+    final focal = _gestureFocal;
+    if (map == null ||
+        start == null ||
+        startFocal == null ||
+        focal == null ||
+        _gestureWidth <= 0 ||
+        _gestureHeight <= 0) {
+      return;
+    }
+    final next = StoryMapTwoFingerCamera.apply(
+      startLng: start.center.coordinates.lng.toDouble(),
+      startLat: start.center.coordinates.lat.toDouble(),
+      startZoom: start.zoom,
+      width: _gestureWidth,
+      height: _gestureHeight,
+      startFocal: startFocal,
+      currentFocal: focal,
+      scale: _gestureScale,
+      padLeft: start.padding.left,
+      padTop: start.padding.top,
+      padRight: start.padding.right,
+      padBottom: start.padding.bottom,
+    );
+    _enqueueCamera(
+      CameraOptions(
+        center: Point(coordinates: Position(next.lng, next.lat)),
+        zoom: next.zoom,
+        bearing: 0,
+        pitch: 0,
+      ),
+    );
+  }
+
+  void _enqueueCamera(CameraOptions options) {
+    _pendingCamera = options;
+    if (_cameraBusy) return;
+    unawaited(_flushCamera());
+  }
+
+  Future<void> _flushCamera() async {
+    final map = _map;
+    if (map == null) return;
+    _cameraBusy = true;
+    while (_pendingCamera != null && mounted) {
+      final next = _pendingCamera!;
+      _pendingCamera = null;
+      try {
+        await map.setCamera(next);
+      } catch (_) {}
+    }
+    _cameraBusy = false;
+  }
+
+  Future<void> _onMapCreated(MapboxMap map) async {
+    _map = map;
+    if (mounted) setState(() => _releasedViewport = true);
+    try {
+      await map.gestures.updateSettings(
+        GesturesSettings(
+          rotateEnabled: false,
+          pitchEnabled: false,
+          scrollEnabled: false,
+          pinchToZoomEnabled: false,
+          pinchPanEnabled: false,
+          doubleTapToZoomInEnabled: false,
+          doubleTouchToZoomOutEnabled: false,
+          quickZoomEnabled: false,
+          simultaneousRotateAndPinchToZoomEnabled: false,
+        ),
+      );
+      await map.scaleBar.updateSettings(ScaleBarSettings(enabled: false));
+      await map.compass.updateSettings(CompassSettings(enabled: false));
+      await map.logo.updateSettings(LogoSettings(enabled: false));
+      await map.attribution.updateSettings(AttributionSettings(enabled: false));
+    } catch (_) {}
+    await _fit();
+  }
+
+  Future<void> _onStyleLoaded() async {
+    final map = _map;
+    if (map == null || !mounted) return;
+    await MapboxBasemapConfig.apply(
+      map,
+      brightness: Theme.of(context).brightness,
+      showPlaceLabels: true,
+    );
+    await _ensureSources(map);
+    _ready = true;
+    await _paint();
+    await _fit();
+    if (mounted) setState(() => _cameraReady = true);
+  }
+
+  Future<void> _ensureSources(MapboxMap map) async {
+    if (!await map.style.styleSourceExists(_lineSource)) {
+      await map.style.addSource(GeoJsonSource(id: _lineSource, data: _empty));
+    }
+    if (!await map.style.styleSourceExists(_pointSource)) {
+      await map.style.addSource(GeoJsonSource(id: _pointSource, data: _empty));
+    }
+    final color = _lineColor(widget.routeColor);
+    final line = LineLayer(
+      id: _lineLayer,
+      sourceId: _lineSource,
+      slot: LayerSlot.TOP,
+      lineColor: color.toARGB32(),
+      lineOpacity: RideLineStyle.lineOpacity,
+      lineWidth: RideLineStyle.selectedLineWidth,
+      lineWidthUnit: LineWidthUnit.PIXELS,
+      lineEmissiveStrength: 1,
+      lineCap: LineCap.ROUND,
+      lineJoin: LineJoin.ROUND,
+      lineBorderWidth: 1.2,
+      lineBorderColor: RideLineStyle.borderColor.toARGB32(),
+    );
+    if (await map.style.styleLayerExists(_lineLayer)) {
+      await map.style.updateLayer(line);
+    } else {
+      await map.style.addLayer(line);
+    }
+    final circles = CircleLayer(
+      id: _circleLayer,
+      sourceId: _pointSource,
+      slot: LayerSlot.TOP,
+      circleRadius: 11,
+      circleColor: color.toARGB32(),
+      circleStrokeWidth: 2,
+      circleStrokeColor: RideLineStyle.borderColor.toARGB32(),
+      circleEmissiveStrength: 1,
+    );
+    if (await map.style.styleLayerExists(_circleLayer)) {
+      await map.style.updateLayer(circles);
+    } else {
+      await map.style.addLayer(circles);
+    }
+    final labels = SymbolLayer(
+      id: _labelLayer,
+      sourceId: _pointSource,
+      slot: LayerSlot.TOP,
+      textFieldExpression: [
+        'to-string',
+        ['get', 'n'],
+      ],
+      textSize: 11,
+      textColor: RideLineStyle.borderColor.toARGB32(),
+      textAllowOverlap: true,
+      textIgnorePlacement: true,
+    );
+    if (await map.style.styleLayerExists(_labelLayer)) {
+      await map.style.updateLayer(labels);
+    } else {
+      await map.style.addLayer(labels);
+    }
+  }
+
+  Future<void> _paint() async {
+    final map = _map;
+    if (map == null || !_ready) return;
+    await _setGeoJson(_lineSource, _lineGeoJson(widget.coordinates));
+    await _setGeoJson(_pointSource, _pointsGeoJson(widget.waypoints));
+  }
+
+  Future<void> _fit() async {
+    final map = _map;
+    final bounds = _bounds();
+    final size = context.size;
+    if (map == null || bounds == null || size == null || size.width < 2) return;
+    final camera = StoryMapTwoFingerCamera.fit(
+      minLng: bounds.minLng,
+      minLat: bounds.minLat,
+      maxLng: bounds.maxLng,
+      maxLat: bounds.maxLat,
+      width: size.width,
+      height: size.height,
+    );
+    try {
+      await map.setCamera(
+        CameraOptions(
+          center: Point(coordinates: Position(camera.lng, camera.lat)),
+          zoom: camera.zoom,
+          bearing: 0,
+          pitch: 0,
+        ),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _setGeoJson(String sourceId, String data) async {
+    final map = _map;
+    if (map == null) return;
+    try {
+      final source = await map.style.getSource(sourceId);
+      if (source is GeoJsonSource) await source.updateGeoJSON(data);
+    } catch (_) {}
+  }
+
+  static String _lineGeoJson(List<List<double>> coordinates) {
+    if (coordinates.length < 2) return _empty;
+    return jsonEncode({
+      'type': 'FeatureCollection',
+      'features': [
+        {
+          'type': 'Feature',
+          'properties': {},
+          'geometry': {'type': 'LineString', 'coordinates': coordinates},
+        },
+      ],
+    });
+  }
+
+  static String _pointsGeoJson(List<RouteWaypoint> waypoints) {
+    if (waypoints.isEmpty) return _empty;
+    return jsonEncode({
+      'type': 'FeatureCollection',
+      'features': [
+        for (var i = 0; i < waypoints.length; i++)
+          {
+            'type': 'Feature',
+            'properties': {'n': i + 1},
+            'geometry': {'type': 'Point', 'coordinates': waypoints[i].lngLat},
+          },
+      ],
+    });
+  }
+}
+
+class _Bounds {
+  const _Bounds({
+    required this.minLat,
+    required this.maxLat,
+    required this.minLng,
+    required this.maxLng,
+  });
+
+  final double minLat;
+  final double maxLat;
+  final double minLng;
+  final double maxLng;
+}
+
+double mathMin(double a, double b) => a < b ? a : b;
+double mathMax(double a, double b) => a > b ? a : b;
+
+Color _lineColor(String? hex) {
+  final raw = hex?.trim().replaceFirst('#', '') ?? '';
+  if (raw.isEmpty) return RideLineStyle.defaultColor;
+  final parsed = int.tryParse(raw.length == 6 ? 'FF$raw' : raw, radix: 16);
+  if (parsed == null) return RideLineStyle.defaultColor;
+  return Color(parsed);
+}

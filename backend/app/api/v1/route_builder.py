@@ -33,4 +33,5 @@ def preview_route_endpoint(body: RoutePreviewRequest) -> RoutePreviewResponse:
         duration_s=preview.duration_s,
         elevations=preview.elevations,
         elevation_profile=preview.elevation_profile,
+        surface_mix=preview.surface_mix,
     )

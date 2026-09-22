@@ -22,11 +22,14 @@ from app.services.route import (
     get_route_with_author,
     update_route,
 )
+from app.schemas.track_detail import TrackDetail
 from app.services.route_gpx import (
     list_profile_gpx_routes,
     route_to_list_item,
     save_planned_route,
+    update_planned_route,
 )
+from app.services.track_detail import route_detail
 
 router = APIRouter()
 
@@ -48,6 +51,10 @@ def save_planned_route_endpoint(
             duration_s=body.duration_s,
             elevation_m=body.elevation_m,
             elevation_loss_m=body.elevation_loss_m,
+            waypoints=body.waypoints,
+            builder_prefs=body.builder_prefs,
+            elevation_profile=body.elevation_profile,
+            surface_mix=body.surface_mix,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -78,6 +85,49 @@ def get_all_routes_endpoint(
     """Current user's GPX-backed routes."""
     routes = list_profile_gpx_routes(db, profile.id)
     return [RouteListItem(**route_to_list_item(route)) for route in routes]
+
+
+@router.get("/routes/{route_id}/detail", response_model=TrackDetail)
+def get_route_detail_endpoint(
+    route_id: UUID,
+    profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
+):
+    detail = route_detail(db, profile, route_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="Route not found")
+    return TrackDetail(**detail)
+
+
+@router.put("/routes/{route_id}/track", response_model=RouteListItem)
+def update_planned_route_endpoint(
+    route_id: UUID,
+    body: RouteSaveRequest,
+    profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
+):
+    try:
+        route = update_planned_route(
+            db,
+            profile,
+            route_id,
+            title=body.title,
+            coordinates=body.coordinates,
+            elevations=body.elevations,
+            distance_m=body.distance_m,
+            duration_s=body.duration_s,
+            elevation_m=body.elevation_m,
+            elevation_loss_m=body.elevation_loss_m,
+            waypoints=body.waypoints,
+            builder_prefs=body.builder_prefs,
+            elevation_profile=body.elevation_profile,
+            surface_mix=body.surface_mix,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if route is None:
+        raise HTTPException(status_code=404, detail="Route not found")
+    return RouteListItem(**route_to_list_item(route))
 
 
 @router.get("/routes/{route_id}", response_model=RouteWithAuthor)

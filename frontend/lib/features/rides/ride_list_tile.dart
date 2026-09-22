@@ -113,6 +113,19 @@ class RouteViewRequest {
   }
 }
 
+/// Opens the full-screen ride or route detail.
+class TrackDetailRequest {
+  static final ValueNotifier<int> tick = ValueNotifier(0);
+  static ActivityListItem? item;
+  static bool isRoute = false;
+
+  static void show(ActivityListItem value, {required bool isRoute}) {
+    item = value;
+    TrackDetailRequest.isRoute = isRoute;
+    tick.value++;
+  }
+}
+
 class RideListTile extends StatelessWidget {
   const RideListTile({
     super.key,
