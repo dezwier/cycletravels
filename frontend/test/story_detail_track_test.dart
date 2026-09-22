@@ -111,6 +111,7 @@ void main() {
     );
     expect(find.byType(ElevationProfileChart), findsOneWidget);
     expect(find.byType(DetailSectionCard), findsNWidgets(2));
+    expect(find.text('Elevation profile'), findsOneWidget);
     expect(find.text('Surface'), findsOneWidget);
     expect(find.byType(SurfaceMixChart), findsOneWidget);
     expect(find.text('Paved'), findsOneWidget);

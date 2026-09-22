@@ -16,6 +16,7 @@ class ElevationProfileChart extends StatefulWidget {
     this.loading = false,
     this.style = DetailChartStyle.parchment,
     this.framed = true,
+    this.showTitle = true,
     this.emptyLabel = 'Elevation profile appears after a route is drawn',
   });
 
@@ -29,6 +30,7 @@ class ElevationProfileChart extends StatefulWidget {
   final bool loading;
   final DetailChartStyle style;
   final bool framed;
+  final bool showTitle;
   final String emptyLabel;
 
   @override
@@ -87,22 +89,23 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
     final selected = _sampleAtDistance(samples, extents, _cursorDist);
     return Column(
       children: [
-        SizedBox(
-          height: ElevationProfileChart.titleHeight,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              selected == null
-                  ? 'Elevation Profile'
-                  : '${formatDistanceM(selected.distanceM)}  ·  ${formatElevationM(selected.elevationM)}',
-              style: TextStyle(
-                color: style.title,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+        if (widget.showTitle)
+          SizedBox(
+            height: ElevationProfileChart.titleHeight,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                selected == null
+                    ? 'Elevation Profile'
+                    : '${formatDistanceM(selected.distanceM)}  ·  ${formatElevationM(selected.elevationM)}',
+                style: TextStyle(
+                  color: style.title,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),
-        ),
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -113,22 +116,99 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
                     _setFromGlobal(event.position, extents),
                 onPointerMove: (event) =>
                     _setFromGlobal(event.position, extents),
-                child: CustomPaint(
-                  key: _plotKey,
-                  painter: _ElevationPainter(
-                    samples: samples,
-                    extents: extents,
-                    cursor: selected,
-                    waypoints: widget.waypoints,
-                    style: style,
-                  ),
-                  child: const SizedBox.expand(),
+                onPointerUp: (_) => _clearCursorIfExternalTitle(),
+                onPointerCancel: (_) => _clearCursorIfExternalTitle(),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    CustomPaint(
+                      key: _plotKey,
+                      painter: _ElevationPainter(
+                        samples: samples,
+                        extents: extents,
+                        cursor: selected,
+                        waypoints: widget.waypoints,
+                        style: style,
+                      ),
+                      child: const SizedBox.expand(),
+                    ),
+                    if (selected != null && !widget.showTitle)
+                      _cursorReadout(
+                        selected,
+                        extents,
+                        Size(constraints.maxWidth, constraints.maxHeight),
+                        style,
+                      ),
+                  ],
                 ),
               );
             },
           ),
         ),
       ],
+    );
+  }
+
+  void _clearCursorIfExternalTitle() {
+    if (widget.showTitle || _cursorDist == null) return;
+    setState(() => _cursorDist = null);
+  }
+
+  Widget _cursorReadout(
+    ElevationSample selected,
+    _Extents extents,
+    Size size,
+    DetailChartStyle style,
+  ) {
+    const left = ElevationProfileChart.leftAxis;
+    const bottom = ElevationProfileChart.bottomAxis;
+    const labelWidth = 112.0;
+    const labelHeight = 22.0;
+    final plotW = (size.width - left).clamp(1.0, size.width);
+    final plotH = (size.height - bottom).clamp(1.0, size.height);
+    final dx =
+        left +
+        plotW *
+            ((selected.distanceM - extents.minDist) / extents.spanDist).clamp(
+              0.0,
+              1.0,
+            );
+    final dy =
+        plotH *
+        (1 - ((selected.elevationM - extents.lo) / (extents.hi - extents.lo)))
+            .clamp(0.0, 1.0);
+    var leftPos = (dx - labelWidth / 2).clamp(left, size.width - labelWidth);
+    var topPos = dy - labelHeight - 8;
+    if (topPos < 0) topPos = dy + 10;
+    return Positioned(
+      left: leftPos,
+      top: topPos,
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: style.markerFill.withValues(alpha: 0.94),
+            borderRadius: BorderRadius.circular(6),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.12),
+                blurRadius: 4,
+                offset: const Offset(0, 1),
+              ),
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            child: Text(
+              '${formatDistanceM(selected.distanceM)}  ·  ${formatElevationM(selected.elevationM)}',
+              style: TextStyle(
+                color: style.title,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -459,7 +539,7 @@ class _ElevationPainter extends CustomPainter {
       Paint()
         ..color = color
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.4
+        ..strokeWidth = style.strokeWidth
         ..strokeJoin = StrokeJoin.round
         ..strokeCap = StrokeCap.round
         ..isAntiAlias = true,

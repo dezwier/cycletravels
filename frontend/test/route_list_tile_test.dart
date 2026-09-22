@@ -82,7 +82,9 @@ void main() {
     expect(marks[1].distanceM, lessThan(marks.last.distanceM));
   });
 
-  testWidgets('tapping the elevation chart shows height and distance', (tester) async {
+  testWidgets('tapping the elevation chart shows height and distance', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -108,5 +110,38 @@ void main() {
     );
     await tester.pump();
     expect(find.textContaining(' · '), findsOneWidget);
+  });
+
+  testWidgets('detail chart keeps title and shows live values at the cursor', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ElevationProfileChart(
+            showTitle: false,
+            samples: [
+              ElevationSample(distanceM: 0, elevationM: 10),
+              ElevationSample(distanceM: 1000, elevationM: 40),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Elevation Profile'), findsNothing);
+
+    final plot = find.byKey(const ValueKey('elevation-profile-plot'));
+    final gesture = await tester.startGesture(tester.getCenter(plot));
+    await tester.pump();
+    expect(find.textContaining(' · '), findsOneWidget);
+
+    await gesture.moveBy(const Offset(90, 0));
+    await tester.pump();
+    expect(find.textContaining(' · '), findsOneWidget);
+
+    await gesture.up();
+    await tester.pump();
+    expect(find.textContaining(' · '), findsNothing);
   });
 }

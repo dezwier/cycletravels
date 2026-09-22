@@ -149,6 +149,7 @@ void main() {
     expect(find.text('Start'), findsOneWidget);
     expect(find.text('End'), findsOneWidget);
     expect(find.byType(SurfaceMixChart), findsOneWidget);
+    expect(find.text('Elevation profile'), findsOneWidget);
     expect(find.text('Surface'), findsOneWidget);
     expect(find.text('Waypoints'), findsOneWidget);
     expect(find.byType(DetailSectionCard), findsNWidgets(3));
