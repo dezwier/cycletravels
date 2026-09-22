@@ -34,10 +34,7 @@ class RouteBuilderSheet extends StatefulWidget {
   static const double _fitGap = 16;
   static const Duration _extentAnimation = Duration(milliseconds: 280);
 
-  static const double _statsSlack = 8;
-
-  static double _chromeHeight(MediaQueryData media) =>
-      _handleHeight + media.padding.bottom;
+  static const double _statsSlack = 16;
 
   static double _statsHeight(MediaQueryData media) {
     return TrackStatsGrid.heightForWidth(
@@ -49,37 +46,38 @@ class RouteBuilderSheet extends StatefulWidget {
     return DetailSectionCard.chromeHeight() + ElevationProfileChart.height;
   }
 
+  /// Handle, stats cards, and space above the home indicator.
   static double _statsMinHeight(MediaQueryData media) {
     return _handleHeight +
         _overviewPadding.top +
         _statsHeight(media) +
-        _statsSlack;
+        _statsSlack +
+        media.viewPadding.bottom;
   }
 
-  /// Handle only, or handle plus the three stat cards when [withStats] is set.
-  static double minFractionFor(MediaQueryData media, {bool withStats = false}) {
+  static double minFractionFor(MediaQueryData media) {
     final height = media.size.height;
     if (height <= 0) return 0.08;
-    final pixels = withStats ? _statsMinHeight(media) : _chromeHeight(media);
-    return (pixels / height).clamp(withStats ? 0.08 : 0.02, maxFraction);
+    return (_statsMinHeight(media) / height).clamp(0.08, maxFraction);
   }
 
   static double peekFractionFor(MediaQueryData media) {
     final height = media.size.height;
     if (height <= 0) return 0.4;
-    final min = minFractionFor(media, withStats: true);
+    final min = minFractionFor(media);
     final content =
         _handleHeight +
         _overviewPadding.vertical +
         _statsHeight(media) +
         _overviewGap +
-        _elevationCardHeight();
+        _elevationCardHeight() +
+        media.viewPadding.bottom;
     return (content / height).clamp(min, maxFraction);
   }
 
-  static double minHeight(BuildContext context, {bool withStats = false}) {
+  static double minHeight(BuildContext context) {
     final media = MediaQuery.of(context);
-    return minFractionFor(media, withStats: withStats) * media.size.height;
+    return minFractionFor(media) * media.size.height;
   }
 
   static double peekHeight(BuildContext context) {
@@ -122,35 +120,42 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet> {
 
   void _onController() {
     if (!mounted) return;
-    _syncExtent();
+    if (!widget.controller.canPreview) {
+      _didAutoExpand = false;
+    }
+    setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!widget.controller.canPreview) {
+        widget.onHeightChanged?.call(0);
+        return;
+      }
+      _syncExtent();
+      _emitHeight();
+    });
   }
 
   void _emitHeight() {
-    if (!mounted || !_sheet.isAttached) return;
+    if (!mounted) return;
+    if (!widget.controller.canPreview) {
+      widget.onHeightChanged?.call(0);
+      return;
+    }
+    if (!_sheet.isAttached) return;
     final height = MediaQuery.sizeOf(context).height;
     if (height <= 0) return;
     widget.onHeightChanged?.call(_sheet.size * height);
   }
 
-  bool get _shouldPeek => widget.controller.canPreview;
-
   double _minFraction([MediaQueryData? media]) {
-    final query = media ?? MediaQuery.of(context);
-    return RouteBuilderSheet.minFractionFor(query, withStats: _shouldPeek);
+    return RouteBuilderSheet.minFractionFor(media ?? MediaQuery.of(context));
   }
 
   void _syncExtent() {
-    if (!_sheet.isAttached) return;
-    final media = MediaQuery.of(context);
-    if (_shouldPeek) {
-      if (_didAutoExpand) return;
-      _didAutoExpand = true;
-      _animateTo(RouteBuilderSheet.peekFractionFor(media));
-      return;
-    }
-    if (!_didAutoExpand) return;
-    _didAutoExpand = false;
-    _animateTo(_minFraction(media));
+    if (!_sheet.isAttached || !widget.controller.canPreview) return;
+    if (_didAutoExpand) return;
+    _didAutoExpand = true;
+    _animateTo(RouteBuilderSheet.peekFractionFor(MediaQuery.of(context)));
   }
 
   void _animateTo(double fraction) {
@@ -205,6 +210,9 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.controller.canPreview) {
+      return const SizedBox.shrink();
+    }
     final media = MediaQuery.of(context);
     final min = _minFraction(media);
     final peek = RouteBuilderSheet.peekFractionFor(media);
@@ -215,7 +223,7 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet> {
     return DraggableScrollableSheet(
       controller: _sheet,
       minChildSize: min,
-      initialChildSize: _shouldPeek ? peek : min,
+      initialChildSize: peek,
       maxChildSize: RouteBuilderSheet.maxFraction,
       snap: snapSizes.isNotEmpty,
       snapSizes: snapSizes.isEmpty ? null : snapSizes,
@@ -310,7 +318,7 @@ class _OverviewBody extends StatelessWidget {
           title: 'Surface',
           child: SurfaceMixChart(
             shares: controller.surfaceMix,
-            loading: controller.loading && controller.canPreview,
+            loading: controller.loading && controller.surfaceMix.isEmpty,
             style: DetailChartStyle.theme(context),
             framed: false,
           ),
@@ -339,7 +347,7 @@ class _StatsBlock extends StatelessWidget {
         ),
       );
     }
-    if (controller.loading) {
+    if (controller.loading && controller.distanceM == null) {
       final height = TrackStatsGrid.heightForWidth(
         MediaQuery.sizeOf(context).width -
             RouteBuilderSheet._overviewPadding.horizontal,
@@ -406,7 +414,7 @@ class _ElevationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (controller.loading) {
+    if (controller.loading && controller.elevationProfile.length < 2) {
       return SizedBox(
         height: RouteBuilderSheet._elevationCardHeight(),
         width: double.infinity,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cycle_travels/features/routes/route_builder_controller.dart';
@@ -133,6 +135,69 @@ void main() {
     controller.undo();
     expect(controller.waypoints, isEmpty);
     expect(controller.canUndo, isFalse);
+  });
+
+  test('first preview loads once; extra waypoints keep previous stats', () async {
+    var calls = 0;
+    final pending = <Completer<RoutePreview>>[];
+    final controller = RouteBuilderController(
+      debounce: Duration.zero,
+      preview: ({required points, surface, directness, elevation}) {
+        calls += 1;
+        final completer = Completer<RoutePreview>();
+        pending.add(completer);
+        return completer.future;
+      },
+    );
+    addTearDown(controller.dispose);
+
+    controller.addTap(lat: 51.0, lng: 4.0);
+    expect(controller.loading, isFalse);
+    expect(calls, 0);
+
+    controller.addTap(lat: 51.0, lng: 4.2);
+    expect(controller.loading, isTrue);
+    expect(calls, 0);
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, 1);
+    expect(controller.loading, isTrue);
+
+    pending.first.complete(
+      RoutePreview(
+        coordinates: const [
+          [4.0, 51.0],
+          [4.2, 51.0],
+        ],
+        distanceM: 10,
+        elevationM: 1,
+        durationS: 60,
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.loading, isFalse);
+    expect(controller.distanceM, 10);
+
+    controller.addTap(lat: 51.0, lng: 4.1);
+    expect(controller.loading, isFalse);
+    expect(controller.distanceM, 10);
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, 2);
+    expect(controller.loading, isFalse);
+    pending.last.complete(
+      RoutePreview(
+        coordinates: const [
+          [4.0, 51.0],
+          [4.1, 51.0],
+          [4.2, 51.0],
+        ],
+        distanceM: 20,
+        elevationM: 2,
+        durationS: 90,
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.distanceM, 20);
+    expect(controller.loading, isFalse);
   });
 
   test('fills waypoint addresses from reverse geocode', () async {
