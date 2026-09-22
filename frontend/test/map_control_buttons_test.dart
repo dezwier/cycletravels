@@ -47,4 +47,57 @@ void main() {
     expect(find.byIcon(Icons.visibility_rounded), findsOneWidget);
     expect(find.byIcon(Icons.my_location), findsNothing);
   });
+
+  testWidgets('FABs fade and ignore taps at max drawer', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Stack(
+            children: [
+              MapControlButtons(
+                onCenterLocation: () {},
+                opacity: 0.4,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final fade = find.byKey(const ValueKey('map-control-buttons-fade'));
+    expect(
+      tester
+          .widget<Opacity>(
+            find.descendant(of: fade, matching: find.byType(Opacity)),
+          )
+          .opacity,
+      0.4,
+    );
+    expect(tester.widget<IgnorePointer>(fade).ignoring, isFalse);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Stack(
+            children: [
+              MapControlButtons(
+                onCenterLocation: () {},
+                opacity: 0,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      tester
+          .widget<Opacity>(
+            find.descendant(of: fade, matching: find.byType(Opacity)),
+          )
+          .opacity,
+      0,
+    );
+    expect(tester.widget<IgnorePointer>(fade).ignoring, isTrue);
+  });
 }

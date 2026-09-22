@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../core/themes/app_theme.dart';
 import '../../theme/map_chrome_theme.dart';
+import 'app_card.dart';
 
 /// Colors shared by travel and ride/route detail screens.
 abstract final class DetailScreenPalette {
-  static Color cardColor(BuildContext context) {
-    return Theme.of(context).brightness == Brightness.dark
-        ? Colors.grey[900]!
-        : Colors.grey[100]!;
-  }
+  static Color cardColor(BuildContext context) => AppTheme.cardFill(context);
 
   static Color textColor(BuildContext context) {
     return Theme.of(context).brightness == Brightness.dark
@@ -79,7 +77,6 @@ class DetailChartStyle {
   );
 
   factory DetailChartStyle.theme(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
     final card = DetailScreenPalette.cardColor(context);
     return DetailChartStyle(
@@ -91,7 +88,7 @@ class DetailChartStyle {
       accent: onSurface.withValues(alpha: 0.72),
       fillTop: onSurface.withValues(alpha: 0.12),
       fillBottom: onSurface.withValues(alpha: 0.03),
-      markerFill: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+      markerFill: AppTheme.cardFill(context),
       axis: onSurface.withValues(alpha: 0.55),
       cardFill: card,
       cardBorder: onSurface.withValues(alpha: 0.08),
@@ -110,15 +107,8 @@ class DetailMapCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 2,
-      margin: EdgeInsets.zero,
-      color: Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xFF1E1E1E)
-          : Colors.white,
-      surfaceTintColor: Colors.transparent,
+    return AppCard(
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: padding == null ? child : Padding(padding: padding!, child: child),
     );
   }

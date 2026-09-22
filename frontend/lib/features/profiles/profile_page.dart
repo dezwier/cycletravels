@@ -349,7 +349,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
     final profile = _profileData!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? Colors.grey[900]! : Colors.grey[100]!;
+    final cardColor = AppTheme.cardFill(context);
     final textColor = isDark ? Colors.white : Colors.black87;
     final textSecondaryColor = isDark ? Colors.white70 : Colors.black54;
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/themes/app_theme.dart';
+import '../../shared/widgets/app_card.dart';
 import '../map/map_ride_info.dart';
 import '../profiles/ride_stats.dart';
 
@@ -24,10 +25,7 @@ class RideStatMetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 2,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+    return AppCard(
       color: cardColor,
       child: Padding(
         padding: const EdgeInsets.all(10),

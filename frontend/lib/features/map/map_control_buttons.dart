@@ -15,6 +15,7 @@ class MapControlButtons extends StatelessWidget {
     this.actions = const [],
     this.centerIcon = Icons.my_location,
     this.centerTooltip = 'Center on my location',
+    this.opacity = 1,
   });
 
   final VoidCallback onCenterLocation;
@@ -25,38 +26,46 @@ class MapControlButtons extends StatelessWidget {
   final List<Widget> actions;
   final IconData centerIcon;
   final String centerTooltip;
+  final double opacity;
 
   @override
   Widget build(BuildContext context) {
     return Positioned(
       right: 12,
       bottom: bottom ?? MapChromeInsets.fabBottom(context),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ChromeFab(
-            heroTag: 'map_location',
-            tooltip: centerTooltip,
-            tone: ChromeFabTone.warm,
-            onPressed: locationBusy ? null : onCenterLocation,
-            child: Icon(centerIcon),
+      child: IgnorePointer(
+        key: const ValueKey('map-control-buttons-fade'),
+        ignoring: opacity <= 0,
+        child: Opacity(
+          opacity: opacity.clamp(0.0, 1.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ChromeFab(
+                heroTag: 'map_location',
+                tooltip: centerTooltip,
+                tone: ChromeFabTone.warm,
+                onPressed: locationBusy ? null : onCenterLocation,
+                child: Icon(centerIcon),
+              ),
+              if (onFilter != null) ...[
+                const SizedBox(height: 8),
+                ChromeFab(
+                  heroTag: 'map_filter',
+                  tooltip: 'Filter rides',
+                  tone: ChromeFabTone.warm,
+                  active: filterActive,
+                  onPressed: onFilter,
+                  child: const Icon(Icons.filter_alt_rounded),
+                ),
+              ],
+              for (final action in actions) ...[
+                const SizedBox(height: 8),
+                action,
+              ],
+            ],
           ),
-          if (onFilter != null) ...[
-            const SizedBox(height: 8),
-            ChromeFab(
-              heroTag: 'map_filter',
-              tooltip: 'Filter rides',
-              tone: ChromeFabTone.warm,
-              active: filterActive,
-              onPressed: onFilter,
-              child: const Icon(Icons.filter_alt_rounded),
-            ),
-          ],
-          for (final action in actions) ...[
-            const SizedBox(height: 8),
-            action,
-          ],
-        ],
+        ),
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/app_card.dart';
 import '../../../core/themes/app_theme.dart';
 import '../../../shared/cache/app_cache.dart';
 import '../../../shared/services/api_service.dart';
@@ -131,9 +132,9 @@ class _RouteCard extends StatelessWidget {
     final country = route['country'] as String?;
     final imageUrl = route['image_url'] as String?;
 
-    return Card(
+    return AppCard(
       margin: const EdgeInsets.only(bottom: 16),
-      elevation: 2,
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: InkWell(
         onTap: () {

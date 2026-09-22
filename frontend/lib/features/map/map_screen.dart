@@ -68,6 +68,7 @@ class MapScreenState extends State<MapScreen> {
   int _builderCursorRouteKey = 0;
   double _scaleMarginBottom = -1;
   bool _scaleEnabled = true;
+  double _scaleOpacity = 1;
   bool _didFitBuilderRoute = false;
   int? _selectedWaypoint;
   int? _replacingIndex;
@@ -205,8 +206,9 @@ class MapScreenState extends State<MapScreen> {
     return RouteBuilderSheet.peekHeight(context);
   }
 
-  bool _hidesBuilderMapChrome(BuildContext context) {
-    return MapChromeInsets.hidesBuilderMapChrome(
+  double _builderChromeOpacity(BuildContext context) {
+    if (!_builderActive) return 1;
+    return MapChromeInsets.builderChromeOpacity(
       sheetHeight: _builderSheetExtent(context),
       screenHeight: MediaQuery.sizeOf(context).height,
       maxFraction: RouteBuilderSheet.maxFraction,
@@ -217,19 +219,22 @@ class MapScreenState extends State<MapScreen> {
     final map = _map;
     if (map == null || !mounted) return;
     final media = MediaQuery.of(context);
-    final hide = _builderActive && _hidesBuilderMapChrome(context);
-    final enabled = !hide;
+    final opacity = _builderChromeOpacity(context);
+    final enabled = opacity > 0;
     final bottom = _builderActive
         ? MapChromeInsets.builderScaleMargin(
             sheetHeight: _builderSheetExtent(context),
             paddingBottom: media.padding.bottom,
           )
         : MapChromeInsets.scaleBarBottom;
-    if (enabled == _scaleEnabled && (bottom - _scaleMarginBottom).abs() < 1) {
+    if (enabled == _scaleEnabled &&
+        (bottom - _scaleMarginBottom).abs() < 1 &&
+        (opacity - _scaleOpacity).abs() < 0.02) {
       return;
     }
     _scaleEnabled = enabled;
     _scaleMarginBottom = bottom;
+    _scaleOpacity = opacity;
     try {
       await map.scaleBar.updateSettings(
         ScaleBarSettings(
@@ -237,6 +242,9 @@ class MapScreenState extends State<MapScreen> {
           position: OrnamentPosition.BOTTOM_LEFT,
           marginBottom: bottom,
           marginLeft: MapChromeInsets.scaleBarLeft,
+          textColor: MapChromeInsets.scaleBarArgb(0xff000000, opacity),
+          primaryColor: MapChromeInsets.scaleBarArgb(0xff000000, opacity),
+          secondaryColor: MapChromeInsets.scaleBarArgb(0xffffffff, opacity),
         ),
       );
     } catch (_) {}
@@ -1108,11 +1116,9 @@ class MapScreenState extends State<MapScreen> {
               _builderSheetHeight,
             ]),
             builder: (context, _) {
-              if (_builderActive && _hidesBuilderMapChrome(context)) {
-                return const SizedBox.shrink();
-              }
               final sheetHeight = _builderSheetExtent(context);
               return MapControlButtons(
+                opacity: _builderChromeOpacity(context),
                 onCenterLocation: _builderActive && _builder.canPreview
                     ? () => unawaited(_fitBuilderRoute())
                     : _centerOnLocation,

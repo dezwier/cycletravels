@@ -2,7 +2,9 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/themes/app_theme.dart';
 import '../cache/app_cache.dart';
+import 'app_card.dart';
 import 'pulse_placeholder.dart';
 
 /// Opaque image tile used by profile and catalog grids.
@@ -35,20 +37,16 @@ class MediaCardShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final backgroundColor =
-        cardColor ?? (isDark ? Colors.grey[900]! : Colors.grey[100]!);
+    final backgroundColor = cardColor ?? AppTheme.cardFill(context);
     final placeholderColor = PulsePlaceholder.imageColor(
       isDark ? Brightness.dark : Brightness.light,
     );
     final iconColor = isDark ? Colors.grey[600]! : Colors.grey[500]!;
     final summaryText = summary;
 
-    return Card(
-      elevation: 2,
-      margin: EdgeInsets.zero,
+    return AppCard(
       color: backgroundColor,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: InkWell(
         onTap: onTap,
         child: Column(

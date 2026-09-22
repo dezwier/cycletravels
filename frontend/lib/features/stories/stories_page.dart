@@ -9,6 +9,7 @@ import 'story_catalog_store.dart';
 import 'story_create_form.dart';
 import 'story_overview_card.dart';
 import '../../shared/widgets/app_banner.dart';
+import '../../shared/widgets/app_card.dart';
 
 class StoriesPage extends StatefulWidget {
   const StoriesPage({super.key});
@@ -62,7 +63,7 @@ class StoriesPageState extends State<StoriesPage> {
   Widget build(BuildContext context) {
     return _errorMessage != null && _stories.isEmpty
         ? Center(
-            child: Card(
+            child: AppCard(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
@@ -107,7 +108,7 @@ class StoriesPageState extends State<StoriesPage> {
           )
         : _stories.isEmpty && _catalog.listFetched
         ? Center(
-            child: Card(
+            child: AppCard(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
@@ -155,13 +156,12 @@ class StoriesPageState extends State<StoriesPage> {
   }
 
   Widget _storyTile(int index, {required bool reorderable}) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final card = Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: StoryOverviewCard(
         story: _stories[index],
         onDeleted: _loadStories,
-        cardColor: isDark ? Colors.grey[900]! : Colors.grey[100]!,
+        cardColor: AppTheme.cardFill(context),
       ),
     );
     if (!reorderable) return card;

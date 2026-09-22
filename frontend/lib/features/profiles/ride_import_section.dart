@@ -9,6 +9,7 @@ import '../../core/themes/app_theme.dart';
 import '../../shared/services/activity_api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/widgets/app_banner.dart';
+import '../../shared/widgets/app_card.dart';
 import '../rides/ride_sync_watcher.dart';
 
 class RideImportSection extends StatefulWidget {
@@ -343,7 +344,7 @@ class _PlatformCard extends StatelessWidget {
     );
 
     final theme = Theme.of(context);
-    return Card(
+    return AppCard(
       margin: const EdgeInsets.fromLTRB(8, 4, 8, 4),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),

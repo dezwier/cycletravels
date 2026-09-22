@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/themes/app_theme.dart';
 import '../../../shared/widgets/media_card_shell.dart';
+import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/guide_card.dart';
 import '../../rides/ride_list_tile.dart';
 import '../../stories/story_overview_card.dart';
@@ -30,17 +32,14 @@ class ProfileContentSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? Colors.grey[900]! : Colors.grey[100]!;
+    final cardColor = AppTheme.cardFill(context);
     final textSecondaryColor = isDark ? Colors.white70 : Colors.black54;
 
     Widget content;
     if (items.isEmpty && isLoading) {
       content = const SizedBox(height: 8);
     } else if (items.isEmpty) {
-      content = Card(
-        elevation: 2,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      content = AppCard(
         color: cardColor,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -158,10 +157,7 @@ class ProfileStoriesSection extends StatelessWidget {
     if (stories.isEmpty && isLoading) {
       content = const SizedBox(height: 8);
     } else if (stories.isEmpty) {
-      content = Card(
-        elevation: 2,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      content = AppCard(
         color: cardColor,
         child: const Padding(
           padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),

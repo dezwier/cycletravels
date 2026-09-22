@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:cycle_travels/core/themes/app_theme.dart';
 import 'package:cycle_travels/features/map/map_ride_info.dart';
 import 'package:cycle_travels/features/rides/ride_list_tile.dart';
 import 'package:cycle_travels/features/rides/ride_route_preview.dart';
@@ -118,7 +119,7 @@ void main() {
               ride: const MapRideInfo(id: 'ride-1', name: 'Canal ride'),
             ),
             onView: () {},
-            cardColor: Colors.grey.shade100,
+            cardColor: AppTheme.cardLight,
             textColor: Colors.black87,
             textSecondaryColor: Colors.black54,
           ),
@@ -127,7 +128,7 @@ void main() {
     );
 
     final card = tester.widget<Card>(find.byType(Card));
-    expect(card.color, Colors.grey.shade100);
-    expect(card.elevation, 2);
+    expect(card.color, AppTheme.cardLight);
+    expect(card.elevation, 0);
   });
 }
