@@ -9,6 +9,7 @@ from app.services.route_builder import (
     RouteBuilderUpstreamError,
     build_custom_model,
     downsample_elevation_profile,
+    match_surface,
     preview_route,
 )
 
@@ -158,7 +159,7 @@ def test_preview_without_prefs_skips_custom_model(monkeypatch):
 
     preview_route([[4.0, 51.0], [4.1, 51.1]], client=FakeClient())
     assert "custom_model" not in captured["json"]
-    assert captured["json"]["ch.disable"] is True
+    assert "ch.disable" not in captured["json"]
     assert captured["json"]["details"] == ["surface"]
 
 
@@ -176,6 +177,71 @@ def test_preview_upstream_error(monkeypatch):
             pass
 
     with pytest.raises(RouteBuilderUpstreamError, match="Cannot find point"):
+        preview_route([[4.0, 51.0], [4.1, 51.1]], client=FakeClient())
+
+
+def test_preview_retries_without_flexible_mode(monkeypatch):
+    monkeypatch.setattr(settings, "GRAPHHOPPER_API_KEY", "test-key")
+    calls: list[dict] = []
+
+    class FakeClient:
+        def post(self, url, params=None, json=None, **_kwargs):
+            calls.append(json or {})
+            response = MagicMock()
+            if json and json.get("ch.disable"):
+                response.status_code = 400
+                response.text = (
+                    '{"message":"free packages cannot use flexible mode"}'
+                )
+                response.json.return_value = {
+                    "message": "free packages cannot use flexible mode"
+                }
+                return response
+            response.status_code = 200
+            response.json.return_value = {
+                "paths": [
+                    {
+                        "distance": 10,
+                        "ascend": 0,
+                        "points": {"coordinates": [[4.0, 51.0], [4.1, 51.1]]},
+                    }
+                ]
+            }
+            return response
+
+        def close(self):
+            pass
+
+    result = preview_route(
+        [[4.0, 51.0], [4.1, 51.1]],
+        surface=0.0,
+        client=FakeClient(),
+    )
+    assert len(calls) == 2
+    assert calls[0]["ch.disable"] is True
+    assert "ch.disable" not in calls[1]
+    assert "custom_model" not in calls[1]
+    assert result.coordinates == [[4.0, 51.0], [4.1, 51.1]]
+
+
+def test_preview_extracts_json_error_message(monkeypatch):
+    monkeypatch.setattr(settings, "GRAPHHOPPER_API_KEY", "test-key")
+
+    class FakeClient:
+        def post(self, url, params=None, json=None, **_kwargs):
+            response = MagicMock()
+            response.status_code = 400
+            response.text = '{"message":"Cannot find point 0"}'
+            response.json.return_value = {"message": "Cannot find point 0"}
+            return response
+
+        def close(self):
+            pass
+
+    with pytest.raises(
+        RouteBuilderUpstreamError,
+        match="Cannot find point 0",
+    ):
         preview_route([[4.0, 51.0], [4.1, 51.1]], client=FakeClient())
 
 
@@ -249,4 +315,39 @@ def test_downsample_keeps_elevation_peaks():
     assert down[0]["d_m"] == 0
     assert down[-1]["d_m"] == 1000
     assert any(sample["ele_m"] == 100.0 for sample in down)
+
+
+def test_match_surface_posts_gpx(monkeypatch):
+    monkeypatch.setattr(settings, "GRAPHHOPPER_API_KEY", "test-key")
+    captured: dict = {}
+
+    class FakeClient:
+        def post(self, url, params=None, json=None, content=None, headers=None):
+            captured["url"] = url
+            captured["params"] = params
+            captured["json"] = json
+            captured["content"] = content
+            captured["headers"] = headers
+            response = MagicMock()
+            response.status_code = 200
+            response.json.return_value = {
+                "paths": [
+                    {
+                        "points": {"coordinates": [[4.0, 51.0, 10], [4.1, 51.1, 12]]},
+                        "details": {"surface": [[0, 2, "asphalt"]]},
+                    }
+                ]
+            }
+            return response
+
+        def close(self):
+            pass
+
+    result = match_surface([[4.0, 51.0], [4.1, 51.1]], client=FakeClient())
+    assert captured["json"] is None
+    assert captured["headers"]["Content-Type"] == "application/gpx+xml"
+    assert "<trkpt lat=\"51.0\" lon=\"4.0\">" in captured["content"]
+    assert captured["params"]["profile"] == "bike"
+    assert result is not None
+    assert result["mix"]
 
