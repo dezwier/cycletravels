@@ -13,7 +13,7 @@ class RouteStatBadges extends StatelessWidget {
     required this.elevationLossM,
   });
 
-  static const double rowHeight = 56;
+  static const double rowHeight = 44;
 
   final double? distanceM;
   final int? durationS;
@@ -83,11 +83,30 @@ class _StatBadge extends StatelessWidget {
           border: Border.all(color: MapChromeTheme.parchmentEdge),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 14, color: MapChromeTheme.leather),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 13, color: MapChromeTheme.leather),
+                  const SizedBox(width: 3),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: MapChromeTheme.brownText.withValues(alpha: 0.65),
+                        fontSize: 9,
+                        fontWeight: FontWeight.w600,
+                        height: 1.1,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 2),
               FittedBox(
                 fit: BoxFit.scaleDown,
@@ -96,21 +115,10 @@ class _StatBadge extends StatelessWidget {
                   maxLines: 1,
                   style: const TextStyle(
                     color: MapChromeTheme.leather,
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                     height: 1.1,
                   ),
-                ),
-              ),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: MapChromeTheme.brownText.withValues(alpha: 0.65),
-                  fontSize: 9,
-                  fontWeight: FontWeight.w600,
-                  height: 1.2,
                 ),
               ),
             ],

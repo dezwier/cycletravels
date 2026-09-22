@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cycle_travels/features/rides/ride_list_tile.dart';
 import 'package:cycle_travels/shared/services/route_builder_api_service.dart';
 import 'package:cycle_travels/features/routes/elevation_profile_chart.dart';
+import 'package:cycle_travels/features/routes/waypoint_insert.dart';
 
 void main() {
   testWidgets('route json renders as an activity-style tile', (tester) async {
@@ -54,6 +55,31 @@ void main() {
     expect(niceAxisTicks(10, 40).length, greaterThan(2));
     expect(niceAxisTicks(10, 40).first, lessThanOrEqualTo(10));
     expect(niceAxisTicks(10, 40).last, greaterThanOrEqualTo(40));
+  });
+
+  test('waypoint marks sit on the elevation profile', () {
+    final marks = waypointMarksOnProfile(
+      waypoints: const [
+        RouteWaypoint(lat: 51.0, lng: 4.0),
+        RouteWaypoint(lat: 51.05, lng: 4.1),
+        RouteWaypoint(lat: 51.1, lng: 4.2),
+      ],
+      coordinates: const [
+        [4.0, 51.0],
+        [4.1, 51.05],
+        [4.2, 51.1],
+      ],
+      profile: const [
+        ElevationSample(distanceM: 0, elevationM: 10),
+        ElevationSample(distanceM: 500, elevationM: 25),
+        ElevationSample(distanceM: 1000, elevationM: 40),
+      ],
+    );
+    expect(marks, hasLength(3));
+    expect(marks.first.distanceM, closeTo(0, 1));
+    expect(marks.last.distanceM, closeTo(1000, 1));
+    expect(marks[1].distanceM, greaterThan(marks.first.distanceM));
+    expect(marks[1].distanceM, lessThan(marks.last.distanceM));
   });
 
   testWidgets('tapping the elevation chart shows height and distance', (tester) async {
