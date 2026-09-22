@@ -66,6 +66,8 @@ class MapScreenState extends State<MapScreen> {
   final ValueNotifier<RouteCursor?> _builderCursor = ValueNotifier(null);
   final ValueNotifier<Offset?> _builderCursorAnchor = ValueNotifier(null);
   int _builderCursorRouteKey = 0;
+  double _scaleMarginBottom = -1;
+  bool _scaleEnabled = true;
   bool _didFitBuilderRoute = false;
   int? _selectedWaypoint;
   int? _replacingIndex;
@@ -98,6 +100,7 @@ class MapScreenState extends State<MapScreen> {
     AuthService.loginListenable.addListener(_onAuthChanged);
     MapSettingsStore.instance.addListener(_onMapSettingsChanged);
     _builder.addListener(_onBuilderChanged);
+    _builderSheetHeight.addListener(_onBuilderChromeChanged);
     unawaited(_filters.ensureLoaded());
     unawaited(MapSettingsStore.instance.ensureLoaded());
     _startupFix = _loadStartupFix();
@@ -116,6 +119,7 @@ class MapScreenState extends State<MapScreen> {
     AuthService.loginListenable.removeListener(_onAuthChanged);
     MapSettingsStore.instance.removeListener(_onMapSettingsChanged);
     _builder.removeListener(_onBuilderChanged);
+    _builderSheetHeight.removeListener(_onBuilderChromeChanged);
     _unbindBuilderInteractions();
     _builderSheetHeight.dispose();
     _builderCursor.dispose();
@@ -176,6 +180,7 @@ class MapScreenState extends State<MapScreen> {
       _builderCursorRouteKey = routeKey;
       _clearBuilderCursor();
     }
+    unawaited(_syncScaleBar());
     final selected = _selectedWaypoint;
     if (selected != null && selected >= _builder.waypoints.length) {
       _clearWaypointSelection();
@@ -188,6 +193,53 @@ class MapScreenState extends State<MapScreen> {
     if (selected != null) {
       unawaited(_syncDeleteAnchor());
     }
+  }
+
+  void _onBuilderChromeChanged() {
+    unawaited(_syncScaleBar());
+  }
+
+  double _builderSheetExtent(BuildContext context) {
+    if (!_builderActive || !_builder.canPreview) return 0;
+    if (_builderSheetHeight.value > 0) return _builderSheetHeight.value;
+    return RouteBuilderSheet.peekHeight(context);
+  }
+
+  bool _hidesBuilderMapChrome(BuildContext context) {
+    return MapChromeInsets.hidesBuilderMapChrome(
+      sheetHeight: _builderSheetExtent(context),
+      screenHeight: MediaQuery.sizeOf(context).height,
+      maxFraction: RouteBuilderSheet.maxFraction,
+    );
+  }
+
+  Future<void> _syncScaleBar() async {
+    final map = _map;
+    if (map == null || !mounted) return;
+    final media = MediaQuery.of(context);
+    final hide = _builderActive && _hidesBuilderMapChrome(context);
+    final enabled = !hide;
+    final bottom = _builderActive
+        ? MapChromeInsets.builderScaleMargin(
+            sheetHeight: _builderSheetExtent(context),
+            paddingBottom: media.padding.bottom,
+          )
+        : MapChromeInsets.scaleBarBottom;
+    if (enabled == _scaleEnabled && (bottom - _scaleMarginBottom).abs() < 1) {
+      return;
+    }
+    _scaleEnabled = enabled;
+    _scaleMarginBottom = bottom;
+    try {
+      await map.scaleBar.updateSettings(
+        ScaleBarSettings(
+          enabled: enabled,
+          position: OrnamentPosition.BOTTOM_LEFT,
+          marginBottom: bottom,
+          marginLeft: MapChromeInsets.scaleBarLeft,
+        ),
+      );
+    } catch (_) {}
   }
 
   void _setBuilderActive(bool value) {
@@ -219,6 +271,7 @@ class MapScreenState extends State<MapScreen> {
       unawaited(_applyBuilderDefaultZoom());
     }
     unawaited(_refreshBasemap());
+    unawaited(_syncScaleBar());
   }
 
   void stopBuilder({bool saved = false}) {
@@ -240,6 +293,7 @@ class MapScreenState extends State<MapScreen> {
     widget.onBuilderStopped?.call(saved);
     _setBuilderActive(false);
     unawaited(_refreshBasemap());
+    unawaited(_syncScaleBar());
   }
 
   Future<void> showCatalogRoute(ActivityListItem item) async {
@@ -379,14 +433,25 @@ class MapScreenState extends State<MapScreen> {
   Future<void> _applyBuilderDefaultZoom() async {
     final map = _map;
     if (map == null) return;
+    LocationFix? fix;
     try {
-      final current = await map.getCameraState();
-      final zoom = MapConfig.clampZoom(MapConfig.builderLocationZoom);
-      if ((current.zoom - zoom).abs() < 0.05) return;
+      fix = await LocationHelper.currentFix();
+    } catch (_) {
+      try {
+        fix = await _startupFix;
+      } catch (_) {}
+    }
+    if (!mounted || !_builderActive) return;
+    try {
       await map.flyTo(
         CameraOptions(
-          center: current.center,
-          zoom: zoom,
+          center: Point(
+            coordinates: Position(
+              fix?.longitude ?? MapConfig.initialLng,
+              fix?.latitude ?? MapConfig.initialLat,
+            ),
+          ),
+          zoom: MapConfig.clampZoom(MapConfig.builderLocationZoom),
           bearing: 0,
           pitch: 0,
         ),
@@ -407,20 +472,27 @@ class MapScreenState extends State<MapScreen> {
   }
 
   Future<void> _fitBuilderRoute() async {
-    if (!mounted) return;
-    final bounds = _lngLatBounds(_builder.coordinates);
+    if (!mounted || !_builderActive) return;
+    final line = _builder.coordinates.length >= 2
+        ? _builder.coordinates
+        : [for (final point in _builder.waypoints) point.lngLat];
+    final bounds = _lngLatBounds(line);
     if (bounds == null) return;
+    final media = MediaQuery.of(context);
+    final sheet = _builderSheetExtent(context);
+    final bottom = (sheet > 0 ? sheet : media.padding.bottom) +
+        RouteBuilderSheet.fitGap;
     await _fitRide(
       'builder',
       minLat: bounds.minLat,
       maxLat: bounds.maxLat,
       minLng: bounds.minLng,
       maxLng: bounds.maxLng,
-      fallback: _builder.coordinates,
+      fallback: line,
       padding: MbxEdgeInsets(
         top: MapChromeInsets.profileHudBottom(context) + 16,
         left: 48,
-        bottom: RouteBuilderSheet.fitBottomInsetFor(MediaQuery.of(context)),
+        bottom: bottom,
         right: 48,
       ),
     );
@@ -739,8 +811,6 @@ class MapScreenState extends State<MapScreen> {
 
   Future<void> _onMapCreated(MapboxMap map) async {
     _map = map;
-    final scaleBottom = MapChromeInsets.scaleBarBottom;
-    final scaleLeft = MapChromeInsets.scaleBarLeft;
     if (mounted) {
       setState(() => _viewport = const IdleViewportState());
     }
@@ -762,20 +832,13 @@ class MapScreenState extends State<MapScreen> {
     } catch (_) {}
     await _applyGestureMode();
     try {
-      await map.scaleBar.updateSettings(
-        ScaleBarSettings(
-          enabled: true,
-          position: OrnamentPosition.BOTTOM_LEFT,
-          marginBottom: scaleBottom,
-          marginLeft: scaleLeft,
-        ),
-      );
       await map.compass.updateSettings(CompassSettings(enabled: false));
       await map.logo.updateSettings(LogoSettings(enabled: false));
       await map.attribution.updateSettings(AttributionSettings(enabled: false));
     } catch (_) {
       // Ornaments are best-effort.
     }
+    await _syncScaleBar();
   }
 
   @override
@@ -816,6 +879,7 @@ class MapScreenState extends State<MapScreen> {
     if (_styleReady && _appliedBrightness != brightness) {
       _applyBasemapConfig(brightness);
     }
+    unawaited(_syncScaleBar());
   }
 
   Future<void> _onStyleLoaded(StyleLoadedEventData _) async {
@@ -1044,17 +1108,29 @@ class MapScreenState extends State<MapScreen> {
               _builderSheetHeight,
             ]),
             builder: (context, _) {
-              final sheetHeight = !_builder.canPreview
-                  ? 0.0
-                  : _builderSheetHeight.value > 0
-                  ? _builderSheetHeight.value
-                  : RouteBuilderSheet.peekHeight(context);
+              if (_builderActive && _hidesBuilderMapChrome(context)) {
+                return const SizedBox.shrink();
+              }
+              final sheetHeight = _builderSheetExtent(context);
               return MapControlButtons(
-                onCenterLocation: _centerOnLocation,
-                locationBusy: _centeringLocation,
+                onCenterLocation: _builderActive && _builder.canPreview
+                    ? () => unawaited(_fitBuilderRoute())
+                    : _centerOnLocation,
+                locationBusy: _builderActive && _builder.canPreview
+                    ? false
+                    : _centeringLocation,
+                centerIcon: _builderActive && _builder.canPreview
+                    ? Icons.visibility_rounded
+                    : Icons.my_location,
+                centerTooltip: _builderActive && _builder.canPreview
+                    ? 'Center route'
+                    : 'Center on my location',
                 filterActive: _filters.filter.hasActiveFilters,
-                bottom: _builderActive && sheetHeight > 0
-                    ? sheetHeight + 8
+                bottom: _builderActive
+                    ? MapChromeInsets.builderFabBottom(
+                        context,
+                        sheetHeight: sheetHeight,
+                      )
                     : null,
                 onFilter: _builderActive
                     ? null

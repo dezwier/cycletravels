@@ -13,6 +13,8 @@ class MapControlButtons extends StatelessWidget {
     this.locationBusy = false,
     this.bottom,
     this.actions = const [],
+    this.centerIcon = Icons.my_location,
+    this.centerTooltip = 'Center on my location',
   });
 
   final VoidCallback onCenterLocation;
@@ -21,6 +23,8 @@ class MapControlButtons extends StatelessWidget {
   final bool locationBusy;
   final double? bottom;
   final List<Widget> actions;
+  final IconData centerIcon;
+  final String centerTooltip;
 
   @override
   Widget build(BuildContext context) {
@@ -32,10 +36,10 @@ class MapControlButtons extends StatelessWidget {
         children: [
           ChromeFab(
             heroTag: 'map_location',
-            tooltip: 'Center on my location',
+            tooltip: centerTooltip,
             tone: ChromeFabTone.warm,
             onPressed: locationBusy ? null : onCenterLocation,
-            child: const Icon(Icons.my_location),
+            child: Icon(centerIcon),
           ),
           if (onFilter != null) ...[
             const SizedBox(height: 8),
