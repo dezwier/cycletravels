@@ -203,53 +203,53 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet> {
       builder: (context, scrollController) {
         return Material(
           key: const ValueKey('route-builder-sheet-panel'),
-          color: Colors.transparent,
-          child: DecoratedBox(
-            decoration: MapChromeDecorations.parchmentPanel(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(16),
-              ),
-            ),
-            child: Column(
-              children: [
-                Listener(
-                  behavior: HitTestBehavior.opaque,
-                  onPointerMove: (event) {
-                    if (event.delta.dy.abs() < event.delta.dx.abs()) return;
-                    _nudgeSheet(event.delta.dy);
-                  },
-                  onPointerUp: (_) => _snapSheet(),
-                  child: SizedBox(
-                    key: const ValueKey('route-builder-sheet-handle'),
-                    width: double.infinity,
-                    height: RouteBuilderSheet._handleHeight,
-                    child: Center(
-                      child: Container(
-                        width: 36,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: MapChromeTheme.brownText.withValues(
-                            alpha: 0.28,
-                          ),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
+          color: Theme.of(context).scaffoldBackgroundColor,
+          elevation: 8,
+          shadowColor: Colors.black26,
+          surfaceTintColor: Colors.transparent,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerMove: (event) {
+                  if (event.delta.dy.abs() < event.delta.dx.abs()) return;
+                  _nudgeSheet(event.delta.dy);
+                },
+                onPointerUp: (_) => _snapSheet(),
+                child: SizedBox(
+                  key: const ValueKey('route-builder-sheet-handle'),
+                  width: double.infinity,
+                  height: RouteBuilderSheet._handleHeight,
+                  child: Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withValues(alpha: 0.28),
+                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
                   ),
                 ),
-                Expanded(
-                  child: ListenableBuilder(
-                    listenable: widget.controller,
-                    builder: (context, _) {
-                      return _OverviewBody(
-                        controller: widget.controller,
-                        scrollController: scrollController,
-                      );
-                    },
-                  ),
+              ),
+              Expanded(
+                child: ListenableBuilder(
+                  listenable: widget.controller,
+                  builder: (context, _) {
+                    return _OverviewBody(
+                      controller: widget.controller,
+                      scrollController: scrollController,
+                    );
+                  },
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },
@@ -302,8 +302,8 @@ class _StatsBlock extends StatelessWidget {
     if (controller.error != null && controller.error!.isNotEmpty) {
       return Text(
         controller.error!,
-        style: const TextStyle(
-          color: MapChromeTheme.leather,
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.error,
           fontSize: 13,
           fontWeight: FontWeight.w600,
         ),
@@ -332,20 +332,20 @@ class _StatsBlock extends StatelessWidget {
       );
     }
     if (!controller.hasStart) {
-      return const Text(
+      return Text(
         'Tap the map to set a start',
         style: TextStyle(
-          color: MapChromeTheme.labelMuted,
+          color: DetailScreenPalette.textSecondaryColor(context),
           fontSize: 13,
           fontWeight: FontWeight.w500,
         ),
       );
     }
     if (!controller.canPreview) {
-      return const Text(
+      return Text(
         'Tap to add a waypoint',
         style: TextStyle(
-          color: MapChromeTheme.labelMuted,
+          color: DetailScreenPalette.textSecondaryColor(context),
           fontSize: 13,
           fontWeight: FontWeight.w500,
         ),

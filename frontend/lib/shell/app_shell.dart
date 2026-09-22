@@ -467,15 +467,14 @@ class _AppShellState extends State<AppShell> {
                     },
                   ),
                 ),
-              if (!_anyOverlayOpen) ...[
+              if (!_anyOverlayOpen && !_builderActive) ...[
                 const MapTopFade(),
-                if (!_builderActive)
-                  MapBottomChrome(
-                    onOpenRides: () => _openOnly(rides: true),
-                    onOpenRoutes: () => _openOnly(routes: true),
-                    onOpenStories: () => _openOnly(stories: true),
-                    onOpenGuides: () => _openOnly(guides: true),
-                  ),
+                MapBottomChrome(
+                  onOpenRides: () => _openOnly(rides: true),
+                  onOpenRoutes: () => _openOnly(routes: true),
+                  onOpenStories: () => _openOnly(stories: true),
+                  onOpenGuides: () => _openOnly(guides: true),
+                ),
               ],
               MapTopChrome(
                 visible: !_anyOverlayOpen && !_builderActive,

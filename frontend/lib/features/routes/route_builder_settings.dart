@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/map_chrome_decorations.dart';
-import '../../theme/map_chrome_theme.dart';
 import 'route_builder_controller.dart';
 
 class RouteBuilderSettingsSheet extends StatelessWidget {
@@ -24,81 +22,82 @@ class RouteBuilderSettingsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.transparent,
-      child: DecoratedBox(
-        decoration: MapChromeDecorations.parchmentPanel(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            child: ListenableBuilder(
-              listenable: controller,
-              builder: (context, _) {
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 36,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: 12),
-                        decoration: BoxDecoration(
-                          color: MapChromeTheme.brownText.withValues(
-                            alpha: 0.28,
-                          ),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
+      color: Theme.of(context).scaffoldBackgroundColor,
+      elevation: 8,
+      shadowColor: Colors.black26,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) {
+              final onSurface = Theme.of(context).colorScheme.onSurface;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                        color: onSurface.withValues(alpha: 0.28),
+                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Route settings',
-                        style: TextStyle(
-                          color: MapChromeTheme.brownText,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Route settings',
+                      style: TextStyle(
+                        color: onSurface,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    _PreferenceRow(
-                      label: 'Surface',
-                      leftLabel: 'Paved',
-                      rightLabel: 'Unpaved',
-                      value: controller.surface,
-                      anyKey: const ValueKey('route-builder-surface-any'),
-                      sliderKey: const ValueKey('route-builder-surface-slider'),
-                      onChanged: controller.setSurface,
+                  ),
+                  const SizedBox(height: 12),
+                  _PreferenceRow(
+                    label: 'Surface',
+                    leftLabel: 'Paved',
+                    rightLabel: 'Unpaved',
+                    value: controller.surface,
+                    anyKey: const ValueKey('route-builder-surface-any'),
+                    sliderKey: const ValueKey('route-builder-surface-slider'),
+                    onChanged: controller.setSurface,
+                  ),
+                  _PreferenceRow(
+                    label: 'Direct vs scenic',
+                    leftLabel: 'Direct',
+                    rightLabel: 'Scenic',
+                    value: controller.directness,
+                    anyKey: const ValueKey('route-builder-directness-any'),
+                    sliderKey: const ValueKey(
+                      'route-builder-directness-slider',
                     ),
-                    _PreferenceRow(
-                      label: 'Direct vs scenic',
-                      leftLabel: 'Direct',
-                      rightLabel: 'Scenic',
-                      value: controller.directness,
-                      anyKey: const ValueKey('route-builder-directness-any'),
-                      sliderKey: const ValueKey(
-                        'route-builder-directness-slider',
-                      ),
-                      onChanged: controller.setDirectness,
+                    onChanged: controller.setDirectness,
+                  ),
+                  _PreferenceRow(
+                    label: 'Elevation',
+                    leftLabel: 'Flatter',
+                    rightLabel: 'Hillier',
+                    value: controller.elevation,
+                    anyKey: const ValueKey('route-builder-elevation-any'),
+                    sliderKey: const ValueKey(
+                      'route-builder-elevation-slider',
                     ),
-                    _PreferenceRow(
-                      label: 'Elevation',
-                      leftLabel: 'Flatter',
-                      rightLabel: 'Hillier',
-                      value: controller.elevation,
-                      anyKey: const ValueKey('route-builder-elevation-any'),
-                      sliderKey: const ValueKey(
-                        'route-builder-elevation-slider',
-                      ),
-                      onChanged: controller.setElevation,
-                    ),
-                  ],
-                );
-              },
-            ),
+                    onChanged: controller.setElevation,
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -128,6 +127,7 @@ class _PreferenceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final any = value == null;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Column(
@@ -138,8 +138,8 @@ class _PreferenceRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  style: const TextStyle(
-                    color: MapChromeTheme.brownText,
+                  style: TextStyle(
+                    color: onSurface,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -166,7 +166,7 @@ class _PreferenceRow extends StatelessWidget {
                 Text(
                   leftLabel,
                   style: TextStyle(
-                    color: MapChromeTheme.brownText.withValues(alpha: 0.65),
+                    color: onSurface.withValues(alpha: 0.65),
                     fontSize: 10,
                   ),
                 ),
@@ -190,7 +190,7 @@ class _PreferenceRow extends StatelessWidget {
                 Text(
                   rightLabel,
                   style: TextStyle(
-                    color: MapChromeTheme.brownText.withValues(alpha: 0.65),
+                    color: onSurface.withValues(alpha: 0.65),
                     fontSize: 10,
                   ),
                 ),

@@ -167,6 +167,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(TrackStatsGrid), findsOneWidget);
+    expect(find.byType(RideStatMetricCard), findsNWidgets(3));
     expect(find.text('3.2 km'), findsOneWidget);
     expect(find.text('15m'), findsOneWidget);
     expect(find.text('40 m'), findsOneWidget);
@@ -196,6 +197,16 @@ void main() {
     expect(chart.height, greaterThan(100));
     expect(find.byType(TabBarView), findsNothing);
     expect(find.byType(TabBar), findsNothing);
+
+    final panel = tester.widget<Material>(
+      find.byKey(const ValueKey('route-builder-sheet-panel')),
+    );
+    expect(
+      panel.color,
+      Theme.of(
+        tester.element(find.byKey(const ValueKey('route-builder-sheet-panel'))),
+      ).scaffoldBackgroundColor,
+    );
   });
 
   testWidgets('starts compact and opens to stats plus elevation after a route', (

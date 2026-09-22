@@ -23,8 +23,8 @@ abstract final class DetailScreenPalette {
   }
 }
 
-/// Elevation / surface chrome. Parchment for the builder sheet; theme
-/// colors for the travel-style detail screens.
+/// Elevation / surface chrome. Theme colors for ride/route detail and the
+/// builder sheet; parchment remains for map overlays that still use it.
 class DetailChartStyle {
   const DetailChartStyle({
     required this.emptyFill,
