@@ -18,6 +18,7 @@ import '../rides/rides_filter_drawer.dart';
 import '../rides/rides_filter_store.dart';
 import '../routes/route_builder_controller.dart';
 import '../routes/route_builder_layer.dart';
+import '../routes/route_builder_settings.dart';
 import '../routes/route_builder_sheet.dart';
 import '../routes/route_builder_waypoint_delete.dart';
 import '../routes/waypoint_insert.dart';
@@ -922,14 +923,24 @@ class MapScreenState extends State<MapScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: SizedBox(
                   height: MapChromeInsets.topRowHeight,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: ChromeFab(
-                      tooltip: 'Close',
-                      heroTag: 'builder_dismiss',
-                      onPressed: stopBuilder,
-                      child: const Icon(Icons.close_rounded),
-                    ),
+                  child: Row(
+                    children: [
+                      ChromeFab(
+                        tooltip: 'Settings',
+                        heroTag: 'builder_settings',
+                        onPressed: () => unawaited(
+                          RouteBuilderSettingsSheet.show(context, _builder),
+                        ),
+                        child: const Icon(Icons.tune_rounded),
+                      ),
+                      const Spacer(),
+                      ChromeFab(
+                        tooltip: 'Close',
+                        heroTag: 'builder_dismiss',
+                        onPressed: stopBuilder,
+                        child: const Icon(Icons.close_rounded),
+                      ),
+                    ],
                   ),
                 ),
               ),

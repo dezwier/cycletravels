@@ -30,7 +30,7 @@ class RouteBuilderSheet extends StatefulWidget {
   static const Duration _extentAnimation = Duration(milliseconds: 280);
 
   static double _chromeHeight(MediaQueryData media) =>
-      _handleHeight + kTextTabBarHeight + media.padding.bottom;
+      _handleHeight + media.padding.bottom;
 
   static double _statsHeight(MediaQueryData media) {
     return TrackStatsGrid.heightForWidth(
@@ -42,11 +42,11 @@ class RouteBuilderSheet extends StatefulWidget {
     return DetailSectionCard.chromeHeight() + ElevationProfileChart.height;
   }
 
-  /// Header only: drag handle plus tabs, as a fraction of the screen.
+  /// Header only: drag handle, as a fraction of the screen.
   static double minFractionFor(MediaQueryData media) {
     final height = media.size.height;
     if (height <= 0) return 0.08;
-    return (_chromeHeight(media) / height).clamp(0.05, maxFraction);
+    return (_chromeHeight(media) / height).clamp(0.02, maxFraction);
   }
 
   static double peekFractionFor(MediaQueryData media) {
@@ -80,9 +80,7 @@ class RouteBuilderSheet extends StatefulWidget {
   State<RouteBuilderSheet> createState() => _RouteBuilderSheetState();
 }
 
-class _RouteBuilderSheetState extends State<RouteBuilderSheet>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabs;
+class _RouteBuilderSheetState extends State<RouteBuilderSheet> {
   final DraggableScrollableController _sheet = DraggableScrollableController();
   bool _didAutoExpand = false;
 
@@ -90,10 +88,6 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet>
   void initState() {
     super.initState();
     _didAutoExpand = widget.controller.canPreview;
-    _tabs = TabController(length: 3, vsync: this);
-    _tabs.addListener(() {
-      if (mounted) setState(() {});
-    });
     widget.controller.addListener(_onController);
     _sheet.addListener(_emitHeight);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -107,7 +101,6 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet>
   void dispose() {
     widget.controller.removeListener(_onController);
     _sheet.removeListener(_emitHeight);
-    _tabs.dispose();
     _sheet.dispose();
     super.dispose();
   }
@@ -226,46 +219,31 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet>
                     _nudgeSheet(event.delta.dy);
                   },
                   onPointerUp: (_) => _snapSheet(),
-                  child: Column(
-                    children: [
-                      SizedBox(
-                        key: const ValueKey('route-builder-sheet-handle'),
-                        width: double.infinity,
-                        height: RouteBuilderSheet._handleHeight,
-                        child: Center(
-                          child: Container(
-                            width: 36,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: MapChromeTheme.brownText.withValues(
-                                alpha: 0.28,
-                              ),
-                              borderRadius: BorderRadius.circular(2),
-                            ),
+                  child: SizedBox(
+                    key: const ValueKey('route-builder-sheet-handle'),
+                    width: double.infinity,
+                    height: RouteBuilderSheet._handleHeight,
+                    child: Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: MapChromeTheme.brownText.withValues(
+                            alpha: 0.28,
                           ),
+                          borderRadius: BorderRadius.circular(2),
                         ),
                       ),
-                      TabBar(
-                        controller: _tabs,
-                        labelColor: MapChromeTheme.brownText,
-                        unselectedLabelColor: MapChromeTheme.labelMuted,
-                        indicatorColor: MapChromeTheme.leather,
-                        tabs: const [
-                          Tab(text: 'Overview'),
-                          Tab(text: 'Waypoints'),
-                          Tab(text: 'Settings'),
-                        ],
-                      ),
-                    ],
+                    ),
                   ),
                 ),
                 Expanded(
                   child: ListenableBuilder(
                     listenable: widget.controller,
                     builder: (context, _) {
-                      return KeyedSubtree(
-                        key: ValueKey(_tabs.index),
-                        child: _tabBody(scrollController),
+                      return _OverviewBody(
+                        controller: widget.controller,
+                        scrollController: scrollController,
                       );
                     },
                   ),
@@ -277,30 +255,10 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet>
       },
     );
   }
-
-  Widget _tabBody(ScrollController scrollController) {
-    switch (_tabs.index) {
-      case 1:
-        return _WaypointsTab(
-          controller: widget.controller,
-          scrollController: scrollController,
-        );
-      case 2:
-        return _SettingsTab(
-          controller: widget.controller,
-          scrollController: scrollController,
-        );
-      default:
-        return _OverviewTab(
-          controller: widget.controller,
-          scrollController: scrollController,
-        );
-    }
-  }
 }
 
-class _OverviewTab extends StatelessWidget {
-  const _OverviewTab({
+class _OverviewBody extends StatelessWidget {
+  const _OverviewBody({
     required this.controller,
     required this.scrollController,
   });
@@ -327,6 +285,8 @@ class _OverviewTab extends StatelessWidget {
             framed: false,
           ),
         ),
+        const SizedBox(height: 12),
+        _WaypointsCard(controller: controller),
       ],
     );
   }
@@ -438,108 +398,110 @@ class _ElevationCard extends StatelessWidget {
   }
 }
 
-class _WaypointsTab extends StatelessWidget {
-  const _WaypointsTab({
-    required this.controller,
-    required this.scrollController,
-  });
+class _WaypointsCard extends StatelessWidget {
+  const _WaypointsCard({required this.controller});
 
   final RouteBuilderController controller;
-  final ScrollController scrollController;
 
   @override
   Widget build(BuildContext context) {
     final waypoints = controller.waypoints;
-    if (waypoints.isEmpty) {
-      return ListView(
-        controller: scrollController,
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-        children: const [
-          Text(
-            'Tap the map to add waypoints',
-            style: TextStyle(color: MapChromeTheme.labelMuted),
-          ),
-        ],
-      );
-    }
-    return ReorderableListView.builder(
-      scrollController: scrollController,
-      padding: const EdgeInsets.fromLTRB(8, 2, 8, 16),
-      buildDefaultDragHandles: false,
-      itemCount: waypoints.length,
-      onReorder: controller.reorder,
-      proxyDecorator: (child, index, animation) {
-        return Material(
-          elevation: 2,
-          color: MapChromeTheme.parchment,
-          borderRadius: BorderRadius.circular(10),
-          child: child,
-        );
-      },
-      itemBuilder: (context, index) {
-        final point = waypoints[index];
-        final isStart = index == 0;
-        final isFinish = waypoints.length > 1 && index == waypoints.length - 1;
-        return Padding(
-          key: ValueKey('wp-${point.id}'),
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: SizedBox(
-            height: 40,
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 28,
-                  child: isStart
-                      ? const Icon(
-                          Icons.flag_rounded,
-                          size: 18,
-                          color: MapChromeTheme.leather,
-                        )
-                      : isFinish
-                      ? const Icon(
-                          Icons.sports_score_rounded,
-                          size: 18,
-                          color: MapChromeTheme.leather,
-                        )
-                      : null,
-                ),
-                Expanded(
-                  child: point.address == null
-                      ? const SizedBox(
-                          height: 14,
-                          child: PulsePlaceholder.image(
-                            borderRadius: BorderRadius.all(Radius.circular(4)),
-                          ),
-                        )
-                      : Text(
-                          point.address!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: MapChromeTheme.brownText,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
+    return DetailSectionCard(
+      title: 'Waypoints',
+      child: waypoints.isEmpty
+          ? Text(
+              'Tap the map to add waypoints',
+              style: TextStyle(
+                color: DetailScreenPalette.textSecondaryColor(context),
+                fontSize: 13,
+              ),
+            )
+          : ReorderableListView.builder(
+              shrinkWrap: true,
+              primary: false,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              buildDefaultDragHandles: false,
+              itemCount: waypoints.length,
+              onReorder: controller.reorder,
+              proxyDecorator: (child, index, animation) {
+                return Material(
+                  elevation: 2,
+                  color: DetailScreenPalette.cardColor(context),
+                  borderRadius: BorderRadius.circular(10),
+                  child: child,
+                );
+              },
+              itemBuilder: (context, index) {
+                final point = waypoints[index];
+                final isStart = index == 0;
+                final isFinish =
+                    waypoints.length > 1 && index == waypoints.length - 1;
+                return Padding(
+                  key: ValueKey('wp-${point.id}'),
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: SizedBox(
+                    height: 40,
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 28,
+                          child: isStart
+                              ? Icon(
+                                  Icons.flag_rounded,
+                                  size: 18,
+                                  color: DetailScreenPalette.textColor(context),
+                                )
+                              : isFinish
+                              ? Icon(
+                                  Icons.sports_score_rounded,
+                                  size: 18,
+                                  color: DetailScreenPalette.textColor(context),
+                                )
+                              : null,
+                        ),
+                        Expanded(
+                          child: point.address == null
+                              ? const SizedBox(
+                                  height: 14,
+                                  child: PulsePlaceholder.image(
+                                    borderRadius: BorderRadius.all(
+                                      Radius.circular(4),
+                                    ),
+                                  ),
+                                )
+                              : Text(
+                                  point.address!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: DetailScreenPalette.textColor(
+                                      context,
+                                    ),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                        ),
+                        _WaypointCircleButton(
+                          tooltip: 'Remove waypoint',
+                          icon: Icons.close_rounded,
+                          onPressed: () => controller.removeAt(index),
+                        ),
+                        const SizedBox(width: 6),
+                        ReorderableDragStartListener(
+                          index: index,
+                          child: const _WaypointCircleButton(
+                            tooltip: 'Reorder waypoint',
+                            icon: Icons.drag_handle_rounded,
                           ),
                         ),
-                ),
-                _WaypointCircleButton(
-                  tooltip: 'Remove waypoint',
-                  icon: Icons.close_rounded,
-                  onPressed: () => controller.removeAt(index),
-                ),
-                const SizedBox(width: 6),
-                ReorderableDragStartListener(
-                  index: index,
-                  child: const _WaypointCircleButton(
-                    tooltip: 'Reorder waypoint',
-                    icon: Icons.drag_handle_rounded,
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                );
+              },
             ),
-          ),
-        );
-      },
     );
   }
 }
@@ -585,149 +547,6 @@ class _WaypointCircleButton extends StatelessWidget {
           ),
           child: face,
         ),
-      ),
-    );
-  }
-}
-
-class _SettingsTab extends StatelessWidget {
-  const _SettingsTab({
-    required this.controller,
-    required this.scrollController,
-  });
-
-  final RouteBuilderController controller;
-  final ScrollController scrollController;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      controller: scrollController,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-      children: [
-        _PreferenceRow(
-          label: 'Surface',
-          leftLabel: 'Paved',
-          rightLabel: 'Unpaved',
-          value: controller.surface,
-          anyKey: const ValueKey('route-builder-surface-any'),
-          sliderKey: const ValueKey('route-builder-surface-slider'),
-          onChanged: controller.setSurface,
-        ),
-        _PreferenceRow(
-          label: 'Direct vs scenic',
-          leftLabel: 'Direct',
-          rightLabel: 'Scenic',
-          value: controller.directness,
-          anyKey: const ValueKey('route-builder-directness-any'),
-          sliderKey: const ValueKey('route-builder-directness-slider'),
-          onChanged: controller.setDirectness,
-        ),
-        _PreferenceRow(
-          label: 'Elevation',
-          leftLabel: 'Flatter',
-          rightLabel: 'Hillier',
-          value: controller.elevation,
-          anyKey: const ValueKey('route-builder-elevation-any'),
-          sliderKey: const ValueKey('route-builder-elevation-slider'),
-          onChanged: controller.setElevation,
-        ),
-      ],
-    );
-  }
-}
-
-class _PreferenceRow extends StatelessWidget {
-  const _PreferenceRow({
-    required this.label,
-    required this.leftLabel,
-    required this.rightLabel,
-    required this.value,
-    required this.anyKey,
-    required this.sliderKey,
-    required this.onChanged,
-  });
-
-  final String label;
-  final String leftLabel;
-  final String rightLabel;
-  final double? value;
-  final Key anyKey;
-  final Key sliderKey;
-  final ValueChanged<double?> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final any = value == null;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: const TextStyle(
-                    color: MapChromeTheme.brownText,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              FilterChip(
-                key: anyKey,
-                label: const Text('Any'),
-                labelStyle: const TextStyle(fontSize: 11, height: 1),
-                selected: any,
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-                onSelected: (selected) {
-                  onChanged(selected ? null : 0.5);
-                },
-              ),
-            ],
-          ),
-          if (!any)
-            Row(
-              children: [
-                Text(
-                  leftLabel,
-                  style: TextStyle(
-                    color: MapChromeTheme.brownText.withValues(alpha: 0.65),
-                    fontSize: 10,
-                  ),
-                ),
-                Expanded(
-                  child: SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      trackHeight: 2,
-                      overlayShape: SliderComponentShape.noOverlay,
-                      thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 6,
-                      ),
-                      padding: EdgeInsets.zero,
-                    ),
-                    child: Slider(
-                      key: sliderKey,
-                      value: value ?? 0.5,
-                      onChanged: onChanged,
-                    ),
-                  ),
-                ),
-                Text(
-                  rightLabel,
-                  style: TextStyle(
-                    color: MapChromeTheme.brownText.withValues(alpha: 0.65),
-                    fontSize: 10,
-                  ),
-                ),
-              ],
-            ),
-        ],
       ),
     );
   }
