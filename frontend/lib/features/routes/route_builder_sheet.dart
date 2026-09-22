@@ -9,6 +9,7 @@ import '../../theme/map_chrome_theme.dart';
 import '../map/ride_line_style.dart';
 import '../rides/ride_stat_metric_card.dart';
 import 'elevation_profile_chart.dart';
+import 'route_along.dart';
 import 'route_builder_controller.dart';
 import 'surface_mix_chart.dart';
 
@@ -17,10 +18,14 @@ class RouteBuilderSheet extends StatefulWidget {
     super.key,
     required this.controller,
     this.onHeightChanged,
+    this.cursor,
+    this.onCursor,
   });
 
   final RouteBuilderController controller;
   final ValueChanged<double>? onHeightChanged;
+  final ValueNotifier<RouteCursor?>? cursor;
+  final ValueChanged<double>? onCursor;
 
   static const double maxFraction = 0.90;
   static const double _handleHeight = 20;
@@ -28,6 +33,8 @@ class RouteBuilderSheet extends StatefulWidget {
   static const double _overviewGap = 16;
   static const double _fitGap = 16;
   static const Duration _extentAnimation = Duration(milliseconds: 280);
+
+  static const double _statsSlack = 8;
 
   static double _chromeHeight(MediaQueryData media) =>
       _handleHeight + media.padding.bottom;
@@ -42,19 +49,27 @@ class RouteBuilderSheet extends StatefulWidget {
     return DetailSectionCard.chromeHeight() + ElevationProfileChart.height;
   }
 
-  /// Header only: drag handle, as a fraction of the screen.
-  static double minFractionFor(MediaQueryData media) {
+  static double _statsMinHeight(MediaQueryData media) {
+    return _handleHeight +
+        _overviewPadding.top +
+        _statsHeight(media) +
+        _statsSlack;
+  }
+
+  /// Handle only, or handle plus the three stat cards when [withStats] is set.
+  static double minFractionFor(MediaQueryData media, {bool withStats = false}) {
     final height = media.size.height;
     if (height <= 0) return 0.08;
-    return (_chromeHeight(media) / height).clamp(0.02, maxFraction);
+    final pixels = withStats ? _statsMinHeight(media) : _chromeHeight(media);
+    return (pixels / height).clamp(withStats ? 0.08 : 0.02, maxFraction);
   }
 
   static double peekFractionFor(MediaQueryData media) {
     final height = media.size.height;
     if (height <= 0) return 0.4;
-    final min = minFractionFor(media);
+    final min = minFractionFor(media, withStats: true);
     final content =
-        _chromeHeight(media) +
+        _handleHeight +
         _overviewPadding.vertical +
         _statsHeight(media) +
         _overviewGap +
@@ -62,9 +77,9 @@ class RouteBuilderSheet extends StatefulWidget {
     return (content / height).clamp(min, maxFraction);
   }
 
-  static double minHeight(BuildContext context) {
+  static double minHeight(BuildContext context, {bool withStats = false}) {
     final media = MediaQuery.of(context);
-    return minFractionFor(media) * media.size.height;
+    return minFractionFor(media, withStats: withStats) * media.size.height;
   }
 
   static double peekHeight(BuildContext context) {
@@ -119,6 +134,11 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet> {
 
   bool get _shouldPeek => widget.controller.canPreview;
 
+  double _minFraction([MediaQueryData? media]) {
+    final query = media ?? MediaQuery.of(context);
+    return RouteBuilderSheet.minFractionFor(query, withStats: _shouldPeek);
+  }
+
   void _syncExtent() {
     if (!_sheet.isAttached) return;
     final media = MediaQuery.of(context);
@@ -130,13 +150,13 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet> {
     }
     if (!_didAutoExpand) return;
     _didAutoExpand = false;
-    _animateTo(RouteBuilderSheet.minFractionFor(media));
+    _animateTo(_minFraction(media));
   }
 
   void _animateTo(double fraction) {
     if (!_sheet.isAttached) return;
     final next = fraction.clamp(
-      RouteBuilderSheet.minFractionFor(MediaQuery.of(context)),
+      _minFraction(),
       RouteBuilderSheet.maxFraction,
     );
     unawaited(() async {
@@ -155,7 +175,7 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet> {
     final media = MediaQuery.of(context);
     final height = media.size.height;
     if (height <= 0) return;
-    final min = RouteBuilderSheet.minFractionFor(media);
+    final min = _minFraction(media);
     final next = (_sheet.size - deltaDy / height).clamp(
       min,
       RouteBuilderSheet.maxFraction,
@@ -166,7 +186,7 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet> {
   void _snapSheet() {
     if (!_sheet.isAttached) return;
     final media = MediaQuery.of(context);
-    final min = RouteBuilderSheet.minFractionFor(media);
+    final min = _minFraction(media);
     final peek = RouteBuilderSheet.peekFractionFor(media);
     const max = RouteBuilderSheet.maxFraction;
     final size = _sheet.size;
@@ -186,7 +206,7 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet> {
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    final min = RouteBuilderSheet.minFractionFor(media);
+    final min = _minFraction(media);
     final peek = RouteBuilderSheet.peekFractionFor(media);
     final snapSizes = [
       if ((peek - min).abs() > 0.02 && peek < RouteBuilderSheet.maxFraction)
@@ -242,10 +262,12 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet> {
                 child: ListenableBuilder(
                   listenable: widget.controller,
                   builder: (context, _) {
-                    return _OverviewBody(
-                      controller: widget.controller,
-                      scrollController: scrollController,
-                    );
+                      return _OverviewBody(
+                        controller: widget.controller,
+                        scrollController: scrollController,
+                        cursor: widget.cursor,
+                        onCursor: widget.onCursor,
+                      );
                   },
                 ),
               ),
@@ -261,10 +283,14 @@ class _OverviewBody extends StatelessWidget {
   const _OverviewBody({
     required this.controller,
     required this.scrollController,
+    this.cursor,
+    this.onCursor,
   });
 
   final RouteBuilderController controller;
   final ScrollController scrollController;
+  final ValueNotifier<RouteCursor?>? cursor;
+  final ValueChanged<double>? onCursor;
 
   @override
   Widget build(BuildContext context) {
@@ -274,7 +300,11 @@ class _OverviewBody extends StatelessWidget {
       children: [
         _StatsBlock(controller: controller),
         const SizedBox(height: RouteBuilderSheet._overviewGap),
-        _ElevationCard(controller: controller),
+        _ElevationCard(
+          controller: controller,
+          cursor: cursor,
+          onCursor: onCursor,
+        ),
         const SizedBox(height: 12),
         DetailSectionCard(
           title: 'Surface',
@@ -364,9 +394,15 @@ class _StatsBlock extends StatelessWidget {
 }
 
 class _ElevationCard extends StatelessWidget {
-  const _ElevationCard({required this.controller});
+  const _ElevationCard({
+    required this.controller,
+    this.cursor,
+    this.onCursor,
+  });
 
   final RouteBuilderController controller;
+  final ValueNotifier<RouteCursor?>? cursor;
+  final ValueChanged<double>? onCursor;
 
   @override
   Widget build(BuildContext context) {
@@ -379,9 +415,8 @@ class _ElevationCard extends StatelessWidget {
         ),
       );
     }
-    return DetailSectionCard(
-      title: 'Elevation profile',
-      child: ElevationProfileChart(
+    Widget chart(RouteCursor? value) {
+      return ElevationProfileChart(
         samples: controller.elevationProfile,
         waypoints: waypointMarksOnProfile(
           waypoints: controller.waypoints,
@@ -393,7 +428,20 @@ class _ElevationCard extends StatelessWidget {
         framed: false,
         showTitle: false,
         lineColor: RideLineStyle.defaultColor,
-      ),
+        cursorDistanceM: value?.distanceM,
+        onCursor: onCursor,
+      );
+    }
+
+    final notifier = cursor;
+    return DetailSectionCard(
+      title: 'Elevation profile',
+      child: notifier == null
+          ? chart(null)
+          : ValueListenableBuilder<RouteCursor?>(
+              valueListenable: notifier,
+              builder: (context, value, _) => chart(value),
+            ),
     );
   }
 }

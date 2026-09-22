@@ -302,6 +302,12 @@ class TrackDetailPageState extends State<TrackDetailPage> {
                   builder: (context, cursor, _) {
                     return ElevationProfileChart(
                       samples: detail?.elevationProfile ?? const [],
+                      waypoints: waypointMarksOnProfile(
+                        waypoints: waypoints,
+                        coordinates:
+                            detail?.coordinates ?? widget.item.preview,
+                        profile: detail?.elevationProfile ?? const [],
+                      ),
                       loading: _loading,
                       style: chartStyle,
                       framed: false,

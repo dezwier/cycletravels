@@ -8,6 +8,7 @@ import 'package:cycle_travels/features/routes/route_builder_controller.dart';
 import 'package:cycle_travels/features/routes/route_builder_settings.dart';
 import 'package:cycle_travels/features/routes/route_builder_sheet.dart';
 import 'package:cycle_travels/features/routes/elevation_profile_chart.dart';
+import 'package:cycle_travels/features/routes/route_along.dart';
 import 'package:cycle_travels/shared/services/route_builder_api_service.dart';
 import 'package:cycle_travels/shared/widgets/detail_screen_style.dart';
 import 'package:cycle_travels/shared/widgets/pulse_placeholder.dart';
@@ -23,6 +24,13 @@ void main() {
           elevationM: 40,
           durationS: 900,
           elevationLossM: 12,
+          elevationProfile: [
+            for (var i = 0; i < points.length; i++)
+              ElevationSample(
+                distanceM: i * 1000,
+                elevationM: 10 + i * 15,
+              ),
+          ],
         );
       },
       geocode: ({required lat, required lng}) async {
@@ -36,8 +44,10 @@ void main() {
 
   Future<void> pumpSheet(
     WidgetTester tester,
-    RouteBuilderController controller,
-  ) {
+    RouteBuilderController controller, {
+    ValueNotifier<RouteCursor?>? cursor,
+    ValueChanged<double>? onCursor,
+  }) {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -45,7 +55,11 @@ void main() {
     return tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: RouteBuilderSheet(controller: controller),
+          body: RouteBuilderSheet(
+            controller: controller,
+            cursor: cursor,
+            onCursor: onCursor,
+          ),
         ),
       ),
     );
@@ -192,6 +206,8 @@ void main() {
 
     expect(find.text('Elevation profile'), findsOneWidget);
     expect(find.byType(DetailSectionCard), findsWidgets);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
     final chart = tester.getRect(find.byType(ElevationProfileChart));
     expect(chart.bottom, lessThanOrEqualTo(900));
     expect(chart.height, greaterThan(100));
@@ -235,7 +251,7 @@ void main() {
     final minH = RouteBuilderSheet.minFractionFor(media) * 900;
     final peekH = RouteBuilderSheet.peekFractionFor(media) * 900;
     expect(sheetSize(tester).height, closeTo(minH, 2));
-    expect(sheetSize(tester).height, lessThan(200));
+    expect(sheetSize(tester).height, lessThan(80));
 
     controller.addTap(lat: 51.0, lng: 4.0);
     await tester.pump();
@@ -247,6 +263,69 @@ void main() {
     expect(sheetSize(tester).height, closeTo(peekH, 8));
     expect(find.byType(TrackStatsGrid), findsOneWidget);
     expect(find.text('Elevation profile'), findsOneWidget);
+  });
+
+  testWidgets('collapsed drawer after a route still shows the three stats', (
+    tester,
+  ) async {
+    final controller = controllerWithPoints();
+    addTearDown(controller.dispose);
+    await tester.pump(const Duration(milliseconds: 1));
+    await pumpSheet(tester, controller);
+    await tester.pumpAndSettle();
+
+    const media = MediaQueryData(size: Size(400, 900));
+    final minH =
+        RouteBuilderSheet.minFractionFor(media, withStats: true) * 900;
+    await tester.drag(
+      find.byKey(const ValueKey('route-builder-sheet-handle')),
+      const Offset(0, 400),
+    );
+    await tester.pumpAndSettle();
+
+    expect(sheetSize(tester).height, closeTo(minH, 8));
+    expect(find.byType(TrackStatsGrid), findsOneWidget);
+    expect(find.byType(RideStatMetricCard), findsNWidgets(3));
+    final stats = tester.getRect(find.byType(TrackStatsGrid));
+    final panel = tester.getRect(
+      find.byKey(const ValueKey('route-builder-sheet-panel')),
+    );
+    expect(stats.top, greaterThanOrEqualTo(panel.top));
+    expect(stats.bottom, lessThanOrEqualTo(panel.bottom + 1));
+  });
+
+  testWidgets('elevation drag reports a cursor distance', (tester) async {
+    final distances = <double>[];
+    final cursor = ValueNotifier<RouteCursor?>(null);
+    addTearDown(cursor.dispose);
+    final controller = controllerWithPoints();
+    addTearDown(controller.dispose);
+    await tester.pump(const Duration(milliseconds: 1));
+    await pumpSheet(
+      tester,
+      controller,
+      cursor: cursor,
+      onCursor: (value) {
+        distances.add(value);
+        cursor.value = RouteCursor(
+          distanceM: value,
+          lng: 4.0,
+          lat: 51.0,
+          elevationM: 20,
+        );
+      },
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byKey(const ValueKey('route-builder-sheet-handle')),
+      const Offset(0, -500),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('elevation-profile-plot')));
+    await tester.pump();
+    expect(distances, isNotEmpty);
+    expect(find.textContaining(' · '), findsWidgets);
   });
 
   testWidgets('sheet handle drags the drawer taller', (tester) async {
@@ -268,12 +347,15 @@ void main() {
   test('sheet min is header only, peek shows stats and profile, max is 90%', () {
     const media = MediaQueryData(size: Size(400, 900));
     final min = RouteBuilderSheet.minFractionFor(media);
+    final statsMin = RouteBuilderSheet.minFractionFor(media, withStats: true);
     final peek = RouteBuilderSheet.peekFractionFor(media);
-    expect(min, lessThan(peek));
+    expect(min, lessThan(statsMin));
+    expect(statsMin, lessThan(peek));
     expect(RouteBuilderSheet.maxFraction, 0.90);
     expect(peek, lessThan(0.90));
     expect(min * 900, closeTo(20, 1));
     expect(min * 900, lessThan(80));
+    expect(statsMin * 900, greaterThan(100));
     expect(peek * 900, greaterThan(300));
     expect(
       RouteBuilderSheet.fitBottomInsetFor(media),
