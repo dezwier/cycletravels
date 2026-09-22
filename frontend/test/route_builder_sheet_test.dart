@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:cycle_travels/features/rides/ride_stat_metric_card.dart';
 import 'package:cycle_travels/features/routes/route_builder_controller.dart';
 import 'package:cycle_travels/features/routes/route_builder_sheet.dart';
 import 'package:cycle_travels/features/routes/elevation_profile_chart.dart';
 import 'package:cycle_travels/shared/services/route_builder_api_service.dart';
+import 'package:cycle_travels/shared/widgets/detail_screen_style.dart';
 import 'package:cycle_travels/shared/widgets/pulse_placeholder.dart';
 
 void main() {
@@ -48,6 +50,12 @@ void main() {
     );
   }
 
+  Size sheetSize(WidgetTester tester) {
+    return tester.getSize(
+      find.byKey(const ValueKey('route-builder-sheet-panel')),
+    );
+  }
+
   testWidgets('shows three tabs and settings stay expanded', (tester) async {
     final controller = RouteBuilderController(
       debounce: Duration.zero,
@@ -69,6 +77,11 @@ void main() {
     expect(find.byType(TabBarView), findsNothing);
     expect(find.byTooltip('Minimize'), findsNothing);
 
+    await tester.drag(
+      find.byKey(const ValueKey('route-builder-sheet-handle')),
+      const Offset(0, -400),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Any'), findsNWidgets(3));
@@ -123,7 +136,7 @@ void main() {
     final list = tester.widget<ReorderableListView>(
       find.byType(ReorderableListView),
     );
-    list.onReorder!(0, 2);
+    list.onReorder(0, 2);
     await tester.pump(const Duration(milliseconds: 1));
 
     expect(controller.waypoints.first.lat, 51.1);
@@ -161,7 +174,9 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('overview stats sit on one badge row', (tester) async {
+  testWidgets('overview uses three ride-style stat cards and an elevation card', (
+    tester,
+  ) async {
     final controller = controllerWithPoints();
     addTearDown(controller.dispose);
     await tester.pump(const Duration(milliseconds: 1));
@@ -169,33 +184,94 @@ void main() {
     await pumpSheet(tester, controller);
     await tester.pumpAndSettle();
 
+    expect(find.byType(TrackStatsGrid), findsOneWidget);
     expect(find.text('3.2 km'), findsOneWidget);
     expect(find.text('15m'), findsOneWidget);
     expect(find.text('40 m'), findsOneWidget);
-    expect(find.text('12 m'), findsOneWidget);
+    expect(find.text('Est. time'), findsOneWidget);
+    expect(find.text('Elevation'), findsOneWidget);
+    expect(find.text('Distance'), findsOneWidget);
+    expect(find.text('Gain'), findsNothing);
+    expect(find.text('Loss'), findsNothing);
 
     final distance = tester.getCenter(find.text('3.2 km'));
+    final elevation = tester.getCenter(find.text('40 m'));
     final time = tester.getCenter(find.text('15m'));
-    final gain = tester.getCenter(find.text('40 m'));
-    final loss = tester.getCenter(find.text('12 m'));
-    expect(time.dy, closeTo(distance.dy, 1));
-    expect(gain.dy, closeTo(distance.dy, 1));
-    expect(loss.dy, closeTo(distance.dy, 1));
-    expect(time.dx, greaterThan(distance.dx));
-    expect(gain.dx, greaterThan(time.dx));
-    expect(loss.dx, greaterThan(gain.dx));
+    expect(elevation.dy, closeTo(distance.dy, 2));
+    expect(time.dy, closeTo(distance.dy, 2));
+    expect(elevation.dx, greaterThan(distance.dx));
+    expect(time.dx, greaterThan(elevation.dx));
 
-    final distanceIcon = tester.getCenter(find.byIcon(Icons.straighten_rounded));
+    final distanceIcon = tester.getCenter(find.byIcon(Icons.straighten));
     final distanceLabel = tester.getCenter(find.text('Distance'));
-    expect(distanceIcon.dy, closeTo(distanceLabel.dy, 2));
-    expect(distanceIcon.dx, lessThan(distanceLabel.dx));
+    expect(distanceIcon.dy, lessThan(distanceLabel.dy));
+    expect(distanceIcon.dx, closeTo(distanceLabel.dx, 12));
 
+    expect(find.text('Elevation profile'), findsOneWidget);
+    expect(find.byType(DetailSectionCard), findsWidgets);
     final chart = tester.getRect(find.byType(ElevationProfileChart));
     expect(chart.bottom, lessThanOrEqualTo(900));
+    expect(chart.height, greaterThan(100));
     expect(find.byType(TabBarView), findsNothing);
   });
 
-  test('sheet min is stats only, default includes profile, max is 90%', () {
+  testWidgets('starts compact and opens to stats plus elevation after a route', (
+    tester,
+  ) async {
+    final controller = RouteBuilderController(
+      debounce: Duration.zero,
+      preview: ({required points, surface, directness, elevation}) async {
+        return RoutePreview(
+          coordinates: points,
+          distanceM: 3200,
+          elevationM: 40,
+          durationS: 900,
+        );
+      },
+      geocode: ({required lat, required lng}) async {
+        return 'Place';
+      },
+    );
+    addTearDown(controller.dispose);
+
+    await pumpSheet(tester, controller);
+    await tester.pumpAndSettle();
+
+    const media = MediaQueryData(size: Size(400, 900));
+    final minH = RouteBuilderSheet.minFractionFor(media) * 900;
+    final peekH = RouteBuilderSheet.peekFractionFor(media) * 900;
+    expect(sheetSize(tester).height, closeTo(minH, 2));
+    expect(sheetSize(tester).height, lessThan(200));
+
+    controller.addTap(lat: 51.0, lng: 4.0);
+    await tester.pump();
+    expect(sheetSize(tester).height, closeTo(minH, 2));
+
+    controller.addTap(lat: 51.1, lng: 4.2);
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(sheetSize(tester).height, closeTo(peekH, 8));
+    expect(find.byType(TrackStatsGrid), findsOneWidget);
+    expect(find.text('Elevation profile'), findsOneWidget);
+  });
+
+  testWidgets('sheet handle drags the drawer taller', (tester) async {
+    final controller = controllerWithPoints();
+    addTearDown(controller.dispose);
+    await tester.pump(const Duration(milliseconds: 1));
+    await pumpSheet(tester, controller);
+    await tester.pumpAndSettle();
+
+    final before = sheetSize(tester).height;
+    await tester.drag(
+      find.byKey(const ValueKey('route-builder-sheet-handle')),
+      const Offset(0, -280),
+    );
+    await tester.pumpAndSettle();
+    expect(sheetSize(tester).height, greaterThan(before + 40));
+  });
+
+  test('sheet min is compact, peek shows stats and profile, max is 90%', () {
     const media = MediaQueryData(size: Size(400, 900));
     final min = RouteBuilderSheet.minFractionFor(media);
     final peek = RouteBuilderSheet.peekFractionFor(media);

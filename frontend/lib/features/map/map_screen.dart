@@ -33,11 +33,13 @@ class MapScreen extends StatefulWidget {
     this.showControls = true,
     this.freezeGestures = false,
     this.onBuilderActiveChanged,
+    this.onBuilderStopped,
   });
 
   final bool showControls;
   final bool freezeGestures;
   final ValueChanged<bool>? onBuilderActiveChanged;
+  final ValueChanged<bool>? onBuilderStopped;
 
   @override
   State<MapScreen> createState() => MapScreenState();
@@ -57,6 +59,7 @@ class MapScreenState extends State<MapScreen> {
   late final RouteBuilderController _builder = RouteBuilderController();
   late final RouteBuilderLayer _builderLayer = RouteBuilderLayer();
   bool _builderActive = false;
+  final ValueNotifier<double> _builderSheetHeight = ValueNotifier(0);
   int? _selectedWaypoint;
   int? _replacingIndex;
   Offset? _deleteAnchor;
@@ -107,6 +110,7 @@ class MapScreenState extends State<MapScreen> {
     MapSettingsStore.instance.removeListener(_onMapSettingsChanged);
     _builder.removeListener(_onBuilderChanged);
     _unbindBuilderInteractions();
+    _builderSheetHeight.dispose();
     _builder.dispose();
     _builderLayer.dispose();
     _rides.dispose();
@@ -191,7 +195,7 @@ class MapScreenState extends State<MapScreen> {
     unawaited(_refreshBasemap());
   }
 
-  void stopBuilder() {
+  void stopBuilder({bool saved = false}) {
     if (!_builderActive &&
         _builder.waypoints.isEmpty &&
         _builder.coordinates.isEmpty) {
@@ -201,9 +205,11 @@ class MapScreenState extends State<MapScreen> {
     _clearWaypointSelection();
     _suggestedTitle = null;
     _builder.clear();
+    _builderSheetHeight.value = 0;
     unawaited(_builderLayer.clear());
     unawaited(_rides.setVisible(true));
     unawaited(_rides.setSelectionEnabled(true));
+    widget.onBuilderStopped?.call(saved);
     _setBuilderActive(false);
     unawaited(_refreshBasemap());
   }
@@ -263,7 +269,7 @@ class MapScreenState extends State<MapScreen> {
       );
       if (!mounted) return;
       final item = ActivityListItem.fromJson(saved);
-      stopBuilder();
+      stopBuilder(saved: true);
       await showCatalogRoute(item);
       if (!mounted) return;
       AppBanner.show(context, 'Route saved');
@@ -816,7 +822,13 @@ class MapScreenState extends State<MapScreen> {
             ),
           ),
         if (_builderActive && widget.showControls)
-          RouteBuilderSheet(controller: _builder),
+          RouteBuilderSheet(
+            controller: _builder,
+            onHeightChanged: (height) {
+              if (_builderSheetHeight.value == height) return;
+              _builderSheetHeight.value = height;
+            },
+          ),
         if (_builderActive && widget.showControls)
           Positioned(
             top: 0,
@@ -843,15 +855,20 @@ class MapScreenState extends State<MapScreen> {
           ),
         if (widget.showControls)
           ListenableBuilder(
-            listenable: Listenable.merge([_filters, _builder]),
+            listenable: Listenable.merge([
+              _filters,
+              _builder,
+              _builderSheetHeight,
+            ]),
             builder: (context, _) {
+              final sheetHeight = _builderSheetHeight.value > 0
+                  ? _builderSheetHeight.value
+                  : RouteBuilderSheet.minHeight(context);
               return MapControlButtons(
                 onCenterLocation: _centerOnLocation,
                 locationBusy: _centeringLocation,
                 filterActive: _filters.filter.hasActiveFilters,
-                bottom: _builderActive
-                    ? RouteBuilderSheet.peekHeight(context) + 8
-                    : null,
+                bottom: _builderActive ? sheetHeight + 8 : null,
                 onFilter: _builderActive
                     ? null
                     : () => RidesFilterDrawer.show(context),

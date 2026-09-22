@@ -132,6 +132,14 @@ class DetailSectionCard extends StatelessWidget {
   final String? title;
 
   static const padding = EdgeInsets.fromLTRB(12, 10, 12, 12);
+  static const titleGap = 8.0;
+  static const titleHeight = 20.0;
+
+  /// Title, gap, and card padding around a fixed-height child.
+  static double chromeHeight({bool hasTitle = true}) {
+    const vertical = 10.0 + 12.0;
+    return hasTitle ? vertical + titleHeight + titleGap : vertical;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -144,7 +152,7 @@ class DetailSectionCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 DetailSectionTitle(text: title!),
-                const SizedBox(height: 8),
+                const SizedBox(height: titleGap),
                 child,
               ],
             ),
