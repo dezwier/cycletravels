@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../shared/services/route_builder_api_service.dart';
+import '../../shared/widgets/detail_screen_style.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
-import '../../theme/map_chrome_theme.dart';
 import 'surface_style.dart';
 import 'waypoint_insert.dart';
 
@@ -14,6 +14,7 @@ class ElevationProfileChart extends StatefulWidget {
     required this.samples,
     this.waypoints = const [],
     this.loading = false,
+    this.style = DetailChartStyle.parchment,
   });
 
   static const double height = 180;
@@ -24,6 +25,7 @@ class ElevationProfileChart extends StatefulWidget {
   final List<ElevationSample> samples;
   final List<ElevationSample> waypoints;
   final bool loading;
+  final DetailChartStyle style;
 
   @override
   State<ElevationProfileChart> createState() => _ElevationProfileChartState();
@@ -43,6 +45,7 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
 
   @override
   Widget build(BuildContext context) {
+    final style = widget.style;
     return SizedBox(
       height: ElevationProfileChart.height,
       width: double.infinity,
@@ -53,25 +56,22 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
           : widget.samples.length < 2
           ? DecoratedBox(
               decoration: BoxDecoration(
-                color: MapChromeTheme.parchmentEdge.withValues(alpha: 0.35),
+                color: style.emptyFill,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Center(
+              child: Center(
                 child: Text(
                   'Elevation profile appears after a route is drawn',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: MapChromeTheme.labelMuted,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: style.emptyText, fontSize: 12),
                 ),
               ),
             )
-          : _chart(),
+          : _chart(style),
     );
   }
 
-  Widget _chart() {
+  Widget _chart(DetailChartStyle style) {
     final samples = widget.samples;
     final extents = _Extents.from(samples);
     final selected = _sampleAtDistance(samples, extents, _cursorDist);
@@ -85,8 +85,8 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
               selected == null
                   ? 'Elevation Profile'
                   : '${formatDistanceM(selected.distanceM)}  ·  ${formatElevationM(selected.elevationM)}',
-              style: const TextStyle(
-                color: MapChromeTheme.leather,
+              style: TextStyle(
+                color: style.title,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
@@ -110,6 +110,7 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
                     extents: extents,
                     cursor: selected,
                     waypoints: widget.waypoints,
+                    style: style,
                   ),
                   child: const SizedBox.expand(),
                 ),
@@ -333,12 +334,14 @@ class _ElevationPainter extends CustomPainter {
     required this.samples,
     required this.extents,
     required this.waypoints,
+    required this.style,
     this.cursor,
   });
 
   final List<ElevationSample> samples;
   final _Extents extents;
   final List<ElevationSample> waypoints;
+  final DetailChartStyle style;
   final ElevationSample? cursor;
 
   Offset _point(Size plot, ElevationSample sample) {
@@ -373,14 +376,14 @@ class _ElevationPainter extends CustomPainter {
 
   void _paintGrid(Canvas canvas, Size plot) {
     final paint = Paint()
-      ..color = MapChromeTheme.parchmentEdge.withValues(alpha: 0.85)
+      ..color = style.grid
       ..strokeWidth = 1;
     for (final tick in extents.yTicks) {
       final y = _yFor(plot, tick);
       canvas.drawLine(Offset(0, y), Offset(plot.width, y), paint);
     }
     final vPaint = Paint()
-      ..color = MapChromeTheme.parchmentEdge.withValues(alpha: 0.55)
+      ..color = style.gridSoft
       ..strokeWidth = 1;
     for (final tick in extents.xTicks) {
       final x = _xFor(plot, tick);
@@ -401,17 +404,14 @@ class _ElevationPainter extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [
-            MapChromeTheme.leather.withValues(alpha: 0.28),
-            MapChromeTheme.leather.withValues(alpha: 0.05),
-          ],
+          colors: [style.fillTop, style.fillBottom],
         ).createShader(Rect.fromLTWH(0, 0, plot.width, plot.height)),
     );
     final colored = samples.any(
       (sample) => sample.surface != null && sample.surface != 'unknown',
     );
     if (!colored) {
-      _stroke(canvas, path, MapChromeTheme.leather);
+      _stroke(canvas, path, style.accent);
       return;
     }
     var index = 0;
@@ -461,16 +461,8 @@ class _ElevationPainter extends CustomPainter {
       final point = _point(plot, waypoints[i]);
       final end = i == 0 || i == waypoints.length - 1;
       final radius = end ? 4.5 : 3.5;
-      canvas.drawCircle(
-        point,
-        radius + 1.4,
-        Paint()..color = MapChromeTheme.creamCard,
-      );
-      canvas.drawCircle(
-        point,
-        radius,
-        Paint()..color = MapChromeTheme.leather,
-      );
+      canvas.drawCircle(point, radius + 1.4, Paint()..color = style.markerFill);
+      canvas.drawCircle(point, radius, Paint()..color = style.accent);
     }
   }
 
@@ -480,11 +472,11 @@ class _ElevationPainter extends CustomPainter {
       Offset(point.dx, 0),
       Offset(point.dx, plot.height),
       Paint()
-        ..color = MapChromeTheme.leather.withValues(alpha: 0.45)
+        ..color = style.accent.withValues(alpha: 0.45)
         ..strokeWidth = 1.2,
     );
-    canvas.drawCircle(point, 5, Paint()..color = MapChromeTheme.creamCard);
-    canvas.drawCircle(point, 4, Paint()..color = MapChromeTheme.leather);
+    canvas.drawCircle(point, 5, Paint()..color = style.markerFill);
+    canvas.drawCircle(point, 4, Paint()..color = style.accent);
   }
 
   void _paintYLabels(Canvas canvas, Size plot) {
@@ -546,7 +538,14 @@ class _ElevationPainter extends CustomPainter {
     TextAlign align = TextAlign.left,
   }) {
     final painter = TextPainter(
-      text: TextSpan(text: text, style: _axisStyle),
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          color: style.axis,
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
       textAlign: align,
       textDirection: TextDirection.ltr,
       maxLines: 1,
@@ -563,13 +562,8 @@ class _ElevationPainter extends CustomPainter {
   bool shouldRepaint(covariant _ElevationPainter oldDelegate) {
     return oldDelegate.samples != samples ||
         oldDelegate.waypoints != waypoints ||
+        oldDelegate.style != style ||
         oldDelegate.cursor?.distanceM != cursor?.distanceM ||
         oldDelegate.cursor?.elevationM != cursor?.elevationM;
   }
 }
-
-const _axisStyle = TextStyle(
-  color: MapChromeTheme.labelMuted,
-  fontSize: 10,
-  fontWeight: FontWeight.w600,
-);

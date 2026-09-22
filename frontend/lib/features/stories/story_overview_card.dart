@@ -152,9 +152,8 @@ class StoryOverviewCard extends StatelessWidget {
             return;
           }
           if (storyId == null) return;
-          showStoryDrawer(
-            context,
-            storyId: storyId,
+          StoryDetailRequest.show(
+            storyId,
             initialStoryData: story,
             onDeleted: onDeleted,
           );

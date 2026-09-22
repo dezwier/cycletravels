@@ -16,6 +16,7 @@ import '../features/routes/routes_page.dart';
 import '../features/routes/track_detail_page.dart';
 import '../features/stories/stories_page.dart';
 import '../features/stories/story_catalog_store.dart';
+import '../features/stories/story_detail_page.dart';
 import '../shared/services/activity_api_service.dart';
 import '../shared/services/api_service.dart';
 import '../shared/services/auth_service.dart';
@@ -59,6 +60,10 @@ class _AppShellState extends State<AppShell> {
   ActivityListItem? _trackItem;
   final GlobalKey<TrackDetailPageState> _trackKey =
       GlobalKey<TrackDetailPageState>();
+  bool _storyOpen = false;
+  String? _storyDetailId;
+  Map<String, dynamic>? _storyDetailInitial;
+  VoidCallback? _storyDetailOnDeleted;
 
   int _profileRebuildKey = 0;
   Map<String, dynamic>? _hudProfile;
@@ -76,7 +81,8 @@ class _AppShellState extends State<AppShell> {
       _storiesOpen ||
       _guidesOpen ||
       _ridesOpen ||
-      _trackOpen;
+      _trackOpen ||
+      _storyOpen;
 
   @override
   void initState() {
@@ -85,6 +91,7 @@ class _AppShellState extends State<AppShell> {
     RideViewRequest.tick.addListener(_onRideViewRequest);
     RouteViewRequest.tick.addListener(_onRouteViewRequest);
     TrackDetailRequest.tick.addListener(_onTrackDetailRequest);
+    StoryDetailRequest.tick.addListener(_onStoryDetailRequest);
     RideSyncWatcher.instance.start();
     unawaited(RideCatalogStore.instance.hydrate());
     unawaited(StoryCatalogStore.instance.hydrate());
@@ -100,6 +107,7 @@ class _AppShellState extends State<AppShell> {
     RideViewRequest.tick.removeListener(_onRideViewRequest);
     RouteViewRequest.tick.removeListener(_onRouteViewRequest);
     TrackDetailRequest.tick.removeListener(_onTrackDetailRequest);
+    StoryDetailRequest.tick.removeListener(_onStoryDetailRequest);
     super.dispose();
   }
 
@@ -124,6 +132,17 @@ class _AppShellState extends State<AppShell> {
     _openTrack(item, isRoute: TrackDetailRequest.isRoute);
   }
 
+  void _onStoryDetailRequest() {
+    final storyId = StoryDetailRequest.storyId;
+    if (storyId == null) return;
+    setState(() {
+      _storyDetailId = storyId;
+      _storyDetailInitial = StoryDetailRequest.initialStoryData;
+      _storyDetailOnDeleted = StoryDetailRequest.onDeleted;
+      _storyOpen = true;
+    });
+  }
+
   void _openTrack(ActivityListItem item, {required bool isRoute}) {
     setState(() {
       _trackItem = item;
@@ -135,6 +154,16 @@ class _AppShellState extends State<AppShell> {
   void _closeTrack() {
     if (!_trackOpen) return;
     setState(() => _trackOpen = false);
+  }
+
+  void _closeStory() {
+    if (!_storyOpen) return;
+    setState(() {
+      _storyOpen = false;
+      _storyDetailId = null;
+      _storyDetailInitial = null;
+      _storyDetailOnDeleted = null;
+    });
   }
 
   void _editTrack(TrackBuilderSeed seed) {
@@ -228,6 +257,10 @@ class _AppShellState extends State<AppShell> {
       canPop: !_anyOverlayOpen && !_builderActive,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
+        if (_storyOpen) {
+          _closeStory();
+          return;
+        }
         if (_trackOpen) {
           _closeTrack();
           return;
@@ -405,6 +438,20 @@ class _AppShellState extends State<AppShell> {
                     item: _trackItem!,
                     isRoute: _trackIsRoute,
                     onEdit: _editTrack,
+                  ),
+                ),
+              if (_storyOpen && _storyDetailId != null)
+                ShellOverlayPanel(
+                  opaque: true,
+                  onClose: _closeStory,
+                  child: StoryDetailPage(
+                    key: ValueKey(_storyDetailId),
+                    storyId: _storyDetailId!,
+                    initialStoryData: _storyDetailInitial,
+                    onDeleted: () {
+                      _storyDetailOnDeleted?.call();
+                      _closeStory();
+                    },
                   ),
                 ),
               if (!_anyOverlayOpen) ...[

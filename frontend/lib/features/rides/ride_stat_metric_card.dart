@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/themes/app_theme.dart';
+import '../map/map_ride_info.dart';
 import '../profiles/ride_stats.dart';
 
 class RideStatMetricCard extends StatelessWidget {
@@ -53,10 +54,7 @@ class RideStatMetricCard extends StatelessWidget {
             Flexible(
               child: Text(
                 label,
-                style: TextStyle(
-                  fontSize: 10,
-                  color: textSecondaryColor,
-                ),
+                style: TextStyle(fontSize: 10, color: textSecondaryColor),
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -165,6 +163,87 @@ class RidePeriodStatsGrid extends StatelessWidget {
       mainAxisSpacing: 8,
       childAspectRatio: 1.25,
       children: cards,
+    );
+  }
+}
+
+/// Distance, gain, loss, and time for a single ride or route.
+class TrackStatsGrid extends StatelessWidget {
+  const TrackStatsGrid({
+    super.key,
+    required this.distanceM,
+    required this.durationS,
+    required this.elevationM,
+    required this.elevationLossM,
+    required this.isRoute,
+    required this.cardColor,
+    required this.textColor,
+    required this.textSecondaryColor,
+  });
+
+  final double? distanceM;
+  final int? durationS;
+  final double? elevationM;
+  final double? elevationLossM;
+  final bool isRoute;
+  final Color cardColor;
+  final Color textColor;
+  final Color textSecondaryColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final ride = MapRideInfo(
+      id: 'stats',
+      distanceM: distanceM,
+      durationS: durationS,
+      elevationM: elevationM,
+    );
+    final loss = elevationLossM;
+    RideStatMetricCard card({
+      required IconData icon,
+      required String label,
+      required String value,
+    }) {
+      return RideStatMetricCard(
+        icon: icon,
+        label: label,
+        value: value,
+        cardColor: cardColor,
+        textColor: textColor,
+        textSecondaryColor: textSecondaryColor,
+      );
+    }
+
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      padding: EdgeInsets.zero,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisSpacing: 8,
+      mainAxisSpacing: 8,
+      childAspectRatio: 1.85,
+      children: [
+        card(
+          icon: Icons.straighten,
+          label: 'Distance',
+          value: ride.distanceLabel ?? '—',
+        ),
+        card(
+          icon: Icons.trending_up,
+          label: 'Elev gain',
+          value: ride.elevationLabel ?? '—',
+        ),
+        card(
+          icon: Icons.trending_down,
+          label: 'Elev loss',
+          value: loss != null && loss > 0 ? '${loss.round()} m' : '—',
+        ),
+        card(
+          icon: Icons.schedule,
+          label: isRoute ? 'Est. time' : 'Time',
+          value: ride.durationLabel ?? '—',
+        ),
+      ],
     );
   }
 }

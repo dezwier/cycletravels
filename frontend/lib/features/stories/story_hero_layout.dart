@@ -75,6 +75,8 @@ class StoryBannerImage extends StatefulWidget {
     this.isDeleting = false,
     this.onEdit,
     this.onDelete,
+    this.editTooltip = 'Edit travel',
+    this.deleteTooltip = 'Delete travel',
   });
 
   final String? imageUrl;
@@ -85,6 +87,8 @@ class StoryBannerImage extends StatefulWidget {
   final bool isDeleting;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+  final String editTooltip;
+  final String deleteTooltip;
 
   @override
   State<StoryBannerImage> createState() => _StoryBannerImageState();
@@ -142,13 +146,13 @@ class _StoryBannerImageState extends State<StoryBannerImage> {
                       children: [
                         _BannerIconButton(
                           icon: Icons.edit_outlined,
-                          tooltip: 'Edit travel',
+                          tooltip: widget.editTooltip,
                           onPressed: widget.onEdit,
                         ),
                         const SizedBox(width: 8),
                         _BannerIconButton(
                           icon: Icons.delete_outline,
-                          tooltip: 'Delete travel',
+                          tooltip: widget.deleteTooltip,
                           color: const Color(0xFFFF8A80),
                           onPressed: widget.onDelete,
                         ),

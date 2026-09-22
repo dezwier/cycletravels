@@ -368,10 +368,7 @@ class RidesPageState extends State<RidesPage> {
                         : null,
                     onView: () => widget.onViewRide(item),
                     onStoryTap: item.ride.hasCollection
-                        ? () => showStoryDrawer(
-                            context,
-                            storyId: item.ride.storyId!,
-                          )
+                        ? () => StoryDetailRequest.show(item.ride.storyId!)
                         : null,
                   );
                 },

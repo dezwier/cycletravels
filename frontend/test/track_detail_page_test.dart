@@ -101,13 +101,30 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('12 km'),
       300,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     expect(find.text('12 km'), findsOneWidget);
+    expect(find.text('Distance'), findsOneWidget);
+    expect(find.text('Elev gain'), findsOneWidget);
+    expect(find.text('Elev loss'), findsOneWidget);
+    expect(find.text('Time'), findsOneWidget);
+    expect(find.text('Est. time'), findsNothing);
+    expect(find.text('80 m'), findsOneWidget);
+    expect(find.text('70 m'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('25%'),
       300,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     expect(find.text('Paved'), findsOneWidget);
     expect(find.text('25%'), findsOneWidget);
@@ -115,7 +132,12 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Start'),
       300,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     expect(find.text('Start'), findsOneWidget);
     expect(find.text('End'), findsOneWidget);

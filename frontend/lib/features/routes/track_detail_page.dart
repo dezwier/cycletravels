@@ -3,13 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../shared/services/route_builder_api_service.dart';
+import '../../shared/widgets/detail_hero_header.dart';
+import '../../shared/widgets/detail_screen_style.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
 import '../../shell/shell_overlay_panel.dart';
-import '../../theme/map_chrome_theme.dart';
 import '../rides/ride_list_tile.dart';
+import '../rides/ride_stat_metric_card.dart';
+import '../stories/story_hero_layout.dart';
 import 'elevation_profile_chart.dart';
 import 'route_builder_controller.dart';
-import 'route_stat_badges.dart';
 import 'surface_mix_chart.dart';
 import 'track_detail_map.dart';
 import 'waypoint_insert.dart';
@@ -118,125 +120,136 @@ class TrackDetailPageState extends State<TrackDetailPage> {
     );
   }
 
+  String get _title {
+    final name = _detail?.name.trim() ?? '';
+    if (name.isNotEmpty) return name;
+    return widget.item.ride.title;
+  }
+
+  String get _subtitle {
+    final ride = widget.item.ride;
+    final date = ride.dateTimeLabel;
+    if (date != null && date.isNotEmpty) return date;
+    if (widget.isRoute) return ride.durationLabel ?? '';
+    return '';
+  }
+
   @override
   Widget build(BuildContext context) {
     final ride = widget.item.ride;
     final detail = _detail;
     final bottom = ShellOverlayPanel.contentBottomInset(context);
+    final insets = StoryHeroLayout.cardEdgeInset;
+    final chartStyle = DetailChartStyle.theme(context);
     final waypoints = [
       for (final point in detail?.waypoints ?? const <List<double>>[])
         if (point.length >= 2) RouteWaypoint(lng: point[0], lat: point[1]),
     ];
     return ColoredBox(
-      color: MapChromeTheme.parchment,
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: CustomScrollView(
         physics: _mapInteracting
             ? const NeverScrollableScrollPhysics()
             : const AlwaysScrollableScrollPhysics(),
         slivers: [
+          SliverToBoxAdapter(
+            child: DetailHeroHeader(
+              imageUrl: null,
+              title: _title,
+              subtitle: _subtitle,
+            ),
+          ),
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(16, 16, 16, bottom),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate([
-                Text(
-                  detail?.name.isNotEmpty == true ? detail!.name : ride.title,
-                  style: const TextStyle(
-                    color: MapChromeTheme.brownText,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    height: 1.2,
-                  ),
+            padding: EdgeInsets.fromLTRB(insets, 16, insets, 0),
+            sliver: SliverToBoxAdapter(
+              child: TrackStatsGrid(
+                distanceM: detail?.distanceM ?? ride.distanceM,
+                durationS: detail?.durationS ?? ride.durationS,
+                elevationM: detail?.elevationM ?? ride.elevationM,
+                elevationLossM: detail?.elevationLossM,
+                isRoute: widget.isRoute,
+                cardColor: DetailScreenPalette.cardColor(context),
+                textColor: DetailScreenPalette.textColor(context),
+                textSecondaryColor: DetailScreenPalette.textSecondaryColor(
+                  context,
                 ),
-                if (ride.metaChips.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    ride.metaChips.join(' · '),
-                    style: const TextStyle(
-                      color: MapChromeTheme.labelMuted,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                Card(
-                  elevation: 2,
-                  margin: EdgeInsets.zero,
-                  clipBehavior: Clip.antiAlias,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: TrackDetailMap(
-                    coordinates: detail?.coordinates ?? widget.item.preview,
-                    waypoints: waypoints,
-                    routeColor: widget.item.routeColor,
-                    minLat: detail?.minLat ?? widget.item.minLat,
-                    maxLat: detail?.maxLat ?? widget.item.maxLat,
-                    minLng: detail?.minLng ?? widget.item.minLng,
-                    maxLng: detail?.maxLng ?? widget.item.maxLng,
-                    loading: _loading && (detail == null),
-                    onInteracting: (active) {
-                      if (_mapInteracting == active) return;
-                      setState(() => _mapInteracting = active);
-                    },
-                  ),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(insets, 16, insets, 16),
+              child: DetailMapCard(
+                child: TrackDetailMap(
+                  coordinates: detail?.coordinates ?? widget.item.preview,
+                  waypoints: waypoints,
+                  routeColor: widget.item.routeColor,
+                  minLat: detail?.minLat ?? widget.item.minLat,
+                  maxLat: detail?.maxLat ?? widget.item.maxLat,
+                  minLng: detail?.minLng ?? widget.item.minLng,
+                  maxLng: detail?.maxLng ?? widget.item.maxLng,
+                  loading: _loading && (detail == null),
+                  onInteracting: (active) {
+                    if (_mapInteracting == active) return;
+                    setState(() => _mapInteracting = active);
+                  },
                 ),
-                const SizedBox(height: 16),
-                if (_loading)
-                  const SizedBox(
-                    height: RouteStatBadges.rowHeight,
-                    child: PulsePlaceholder.image(
-                      borderRadius: BorderRadius.all(Radius.circular(12)),
-                    ),
-                  )
-                else
-                  RouteStatBadges(
-                    distanceM: detail?.distanceM ?? ride.distanceM,
-                    durationS: detail?.durationS ?? ride.durationS,
-                    elevationM: detail?.elevationM ?? ride.elevationM,
-                    elevationLossM: detail?.elevationLossM,
-                  ),
-                if (_error != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    _error!,
-                    style: const TextStyle(
-                      color: MapChromeTheme.leather,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                ElevationProfileChart(
-                  samples: detail?.elevationProfile ?? const [],
-                  loading: _loading,
-                ),
-                const SizedBox(height: 12),
-                SurfaceMixChart(
-                  shares: detail?.surfaceMix ?? const [],
-                  loading: _loading,
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Waypoints',
+              ),
+            ),
+          ),
+          if (_error != null)
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(insets, 0, insets, 12),
+              sliver: SliverToBoxAdapter(
+                child: Text(
+                  _error!,
                   style: TextStyle(
-                    color: MapChromeTheme.brownText,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).colorScheme.error,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 4),
-                if (_loading)
-                  const SizedBox(
-                    height: 72,
-                    child: PulsePlaceholder.image(
-                      borderRadius: BorderRadius.all(Radius.circular(12)),
-                    ),
-                  )
-                else
-                  WaypointList(waypoints: waypoints),
-              ]),
+              ),
+            ),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(insets, 0, insets, 12),
+            sliver: SliverToBoxAdapter(
+              child: ElevationProfileChart(
+                samples: detail?.elevationProfile ?? const [],
+                loading: _loading,
+                style: chartStyle,
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(insets, 0, insets, 16),
+            sliver: SliverToBoxAdapter(
+              child: SurfaceMixChart(
+                shares: detail?.surfaceMix ?? const [],
+                loading: _loading,
+                style: chartStyle,
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(insets, 0, insets, bottom),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const DetailSectionTitle(text: 'Waypoints'),
+                  const SizedBox(height: 4),
+                  if (_loading)
+                    const SizedBox(
+                      height: 72,
+                      child: PulsePlaceholder.image(
+                        borderRadius: BorderRadius.all(Radius.circular(12)),
+                      ),
+                    )
+                  else
+                    WaypointList(waypoints: waypoints),
+                ],
+              ),
             ),
           ),
         ],
