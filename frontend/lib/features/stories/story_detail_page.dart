@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
+import '../../shared/services/route_builder_api_service.dart';
 import '../../shared/widgets/app_banner.dart';
 import '../../shared/widgets/detail_hero_header.dart';
 import '../../shared/widgets/detail_screen_style.dart';
@@ -13,6 +14,9 @@ import '../../shell/shell_overlay_panel.dart';
 import '../profiles/ride_stats.dart';
 import '../rides/ride_list_tile.dart';
 import '../rides/ride_stat_metric_card.dart';
+import '../routes/elevation_profile_chart.dart';
+import '../routes/surface_mix_chart.dart';
+import '../routes/track_combine.dart';
 import 'story_catalog_store.dart';
 import 'story_edit_form.dart';
 import 'story_hero_layout.dart';
@@ -65,7 +69,14 @@ class StoryDetailPage extends StatefulWidget {
     required this.storyId,
     this.initialStoryData,
     this.onDeleted,
+    this.trackLoader,
   });
+
+  final Future<TrackDetail> Function({
+    required String id,
+    required bool isRoute,
+  })?
+  trackLoader;
 
   @override
   State<StoryDetailPage> createState() => _StoryDetailPageState();
@@ -88,6 +99,11 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
   bool _mapInteracting = false;
   final GlobalKey _mapCardKey = GlobalKey();
   final GlobalKey<StoryRouteMapState> _mapKey = GlobalKey<StoryRouteMapState>();
+  List<ElevationSample> _elevation = const [];
+  List<SurfaceShare> _surfaceMix = const [];
+  bool _trackLoading = false;
+  String? _trackIdsKey;
+  int _trackRequest = 0;
 
   @override
   void initState() {
@@ -95,6 +111,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
     _catalog.addListener(_onCatalog);
     _seedFromCatalog();
     unawaited(_catalog.ensureStory(widget.storyId));
+    unawaited(_loadTrackOverview());
   }
 
   @override
@@ -126,6 +143,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
   void _onCatalog() {
     if (!mounted) return;
     setState(_seedFromCatalog);
+    unawaited(_loadTrackOverview());
   }
 
   Future<void> _loadStory() => _catalog.ensureStory(widget.storyId);
@@ -174,6 +192,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
         _ridesLoading = false;
       });
       if (_stats.trips == 0) _applyStatsFromRides();
+      unawaited(_loadTrackOverview());
     } catch (_) {
       if (mounted) setState(() => _ridesLoading = false);
     }
@@ -186,6 +205,52 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
       await _loadRides(reset: false);
       if (_ridesCursor == before) break;
     }
+  }
+
+  Future<void> _loadTrackOverview() async {
+    final ids = [for (final item in _rides) item.ride.id];
+    final key = ids.join(',');
+    if (key == _trackIdsKey) return;
+    final request = ++_trackRequest;
+    _trackIdsKey = key;
+    if (ids.isEmpty) {
+      if (!mounted) return;
+      setState(() {
+        _elevation = const [];
+        _surfaceMix = const [];
+        _trackLoading = false;
+      });
+      return;
+    }
+    setState(() => _trackLoading = true);
+    final load =
+        widget.trackLoader ??
+        ({required String id, required bool isRoute}) {
+          return RouteBuilderApiService().fetchDetail(id: id, isRoute: isRoute);
+        };
+    final details = await Future.wait(
+      ids.map((id) async {
+        try {
+          return await load(id: id, isRoute: false);
+        } catch (_) {
+          return null;
+        }
+      }),
+    );
+    if (!mounted || request != _trackRequest) return;
+    final loaded = [
+      for (final detail in details)
+        if (detail != null) detail,
+    ];
+    setState(() {
+      _elevation = combineElevationProfiles([
+        for (final detail in loaded) detail.elevationProfile,
+      ]);
+      _surfaceMix = combineSurfaceMixes([
+        for (final detail in loaded) detail.surfaceMix,
+      ]);
+      _trackLoading = false;
+    });
   }
 
   Future<void> _focusRideOnMap(ActivityListItem item) async {
@@ -500,6 +565,46 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                 ),
               ),
             ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              StoryHeroLayout.cardEdgeInset,
+              8,
+              StoryHeroLayout.cardEdgeInset,
+              12,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: DetailSectionCard(
+                child: ElevationProfileChart(
+                  samples: _elevation,
+                  loading: _trackLoading,
+                  style: DetailChartStyle.theme(context),
+                  framed: false,
+                  emptyLabel:
+                      'Elevation profile appears when rides have GPS data',
+                ),
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              StoryHeroLayout.cardEdgeInset,
+              0,
+              StoryHeroLayout.cardEdgeInset,
+              12,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: DetailSectionCard(
+                title: 'Surface',
+                child: SurfaceMixChart(
+                  shares: _surfaceMix,
+                  loading: _trackLoading,
+                  style: DetailChartStyle.theme(context),
+                  framed: false,
+                  emptyLabel: 'Surface mix appears when rides have GPS data',
+                ),
+              ),
+            ),
+          ),
           if (_hasStoryText)
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(22, 8, 22, 0),

@@ -15,6 +15,8 @@ class ElevationProfileChart extends StatefulWidget {
     this.waypoints = const [],
     this.loading = false,
     this.style = DetailChartStyle.parchment,
+    this.framed = true,
+    this.emptyLabel = 'Elevation profile appears after a route is drawn',
   });
 
   static const double height = 180;
@@ -26,6 +28,8 @@ class ElevationProfileChart extends StatefulWidget {
   final List<ElevationSample> waypoints;
   final bool loading;
   final DetailChartStyle style;
+  final bool framed;
+  final String emptyLabel;
 
   @override
   State<ElevationProfileChart> createState() => _ElevationProfileChartState();
@@ -54,20 +58,26 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
               borderRadius: BorderRadius.all(Radius.circular(8)),
             )
           : widget.samples.length < 2
-          ? DecoratedBox(
-              decoration: BoxDecoration(
-                color: style.emptyFill,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Center(
-                child: Text(
-                  'Elevation profile appears after a route is drawn',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: style.emptyText, fontSize: 12),
-                ),
-              ),
-            )
+          ? _empty(style)
           : _chart(style),
+    );
+  }
+
+  Widget _empty(DetailChartStyle style) {
+    final text = Center(
+      child: Text(
+        widget.emptyLabel,
+        textAlign: TextAlign.center,
+        style: TextStyle(color: style.emptyText, fontSize: 12),
+      ),
+    );
+    if (!widget.framed) return text;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: style.emptyFill,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: text,
     );
   }
 

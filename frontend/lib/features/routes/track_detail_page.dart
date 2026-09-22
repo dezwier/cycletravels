@@ -214,41 +214,43 @@ class TrackDetailPageState extends State<TrackDetailPage> {
           SliverPadding(
             padding: EdgeInsets.fromLTRB(insets, 0, insets, 12),
             sliver: SliverToBoxAdapter(
-              child: ElevationProfileChart(
-                samples: detail?.elevationProfile ?? const [],
-                loading: _loading,
-                style: chartStyle,
+              child: DetailSectionCard(
+                child: ElevationProfileChart(
+                  samples: detail?.elevationProfile ?? const [],
+                  loading: _loading,
+                  style: chartStyle,
+                  framed: false,
+                ),
               ),
             ),
           ),
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(insets, 0, insets, 16),
+            padding: EdgeInsets.fromLTRB(insets, 0, insets, 12),
             sliver: SliverToBoxAdapter(
-              child: SurfaceMixChart(
-                shares: detail?.surfaceMix ?? const [],
-                loading: _loading,
-                style: chartStyle,
+              child: DetailSectionCard(
+                title: 'Surface',
+                child: SurfaceMixChart(
+                  shares: detail?.surfaceMix ?? const [],
+                  loading: _loading,
+                  style: chartStyle,
+                  framed: false,
+                ),
               ),
             ),
           ),
           SliverPadding(
             padding: EdgeInsets.fromLTRB(insets, 0, insets, bottom),
             sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const DetailSectionTitle(text: 'Waypoints'),
-                  const SizedBox(height: 4),
-                  if (_loading)
-                    const SizedBox(
-                      height: 72,
-                      child: PulsePlaceholder.image(
-                        borderRadius: BorderRadius.all(Radius.circular(12)),
-                      ),
-                    )
-                  else
-                    WaypointList(waypoints: waypoints),
-                ],
+              child: DetailSectionCard(
+                title: 'Waypoints',
+                child: _loading
+                    ? const SizedBox(
+                        height: 72,
+                        child: PulsePlaceholder.image(
+                          borderRadius: BorderRadius.all(Radius.circular(12)),
+                        ),
+                      )
+                    : WaypointList(waypoints: waypoints),
               ),
             ),
           ),
