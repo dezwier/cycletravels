@@ -2,6 +2,7 @@
 # In Railway dashboard: add a worker service with config file path backend/railway.worker.toml
 #
 # Share DATABASE_URL, SECRET_KEY, S3_*, and STRAVA_* with the web service.
+# Schema migrations run on the web service pre-deploy, not here.
 
 [build]
 builder = "NIXPACKS"
