@@ -8,6 +8,7 @@ import 'package:cycle_travels/features/profiles/ride_import_section.dart';
 import 'package:cycle_travels/features/rides/ride_sync_watcher.dart';
 import 'package:cycle_travels/shared/services/activity_api_service.dart';
 import 'package:cycle_travels/shared/services/auth_service.dart';
+import 'package:cycle_travels/shared/widgets/app_card.dart';
 
 class _FakeApi extends ActivityApiService {
   @override
@@ -113,10 +114,17 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
+    expect(find.text('Apple Health'), findsOneWidget);
     expect(find.text('Strava'), findsOneWidget);
     expect(find.text('Komoot'), findsOneWidget);
-    expect(find.text('Apple Health'), findsOneWidget);
+    expect(find.text('Manual upload'), findsOneWidget);
+    expect(find.text('Other files'), findsNothing);
     expect(find.text('Available on iPhone'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Apple Health')).dy,
+      lessThan(tester.getTopLeft(find.text('Strava')).dy),
+    );
+    expect(find.byType(OutlinedButton), findsWidgets);
 
     await tester.pumpWidget(const SizedBox.shrink());
     watcher.dispose();
@@ -147,6 +155,15 @@ void main() {
     await tester.pump();
     expect(find.text('Checking Strava for new rides'), findsOneWidget);
     expect(find.text('Full resync'), findsWidgets);
+    expect(find.text('Manual upload'), findsOneWidget);
+    final stravaCard = find.ancestor(
+      of: find.text('Strava'),
+      matching: find.byType(AppCard),
+    );
+    expect(
+      find.descendant(of: stravaCard, matching: find.text('Upload')),
+      findsNothing,
+    );
 
     await tester.pumpWidget(const SizedBox.shrink());
     watcher.dispose();
