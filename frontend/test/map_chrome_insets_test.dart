@@ -6,6 +6,13 @@ import 'package:cycle_travels/features/routes/route_builder_sheet.dart';
 import 'package:cycle_travels/shell/map_chrome_insets.dart';
 
 void main() {
+  test('idle scale sits above the bottom bar', () {
+    expect(
+      MapChromeInsets.scaleBarBottom,
+      MapChromeInsets.bottomRowHeight + MapChromeInsets.scaleBarToHudGap,
+    );
+  });
+
   test('scale sits just above the home indicator when the drawer is gone', () {
     expect(
       MapChromeInsets.builderScaleMargin(sheetHeight: 0, paddingBottom: 34),
@@ -124,18 +131,15 @@ void main() {
         home: Scaffold(
           body: Stack(
             key: const ValueKey('map-chrome-stack'),
-            children: [
-              MapControlButtons(
-                onCenterLocation: () {},
-                bottom: 220,
-              ),
-            ],
+            children: [MapControlButtons(onCenterLocation: () {}, bottom: 220)],
           ),
         ),
       ),
     );
     final fab = tester.getRect(find.byTooltip('Center on my location'));
-    final stack = tester.getSize(find.byKey(const ValueKey('map-chrome-stack')));
+    final stack = tester.getSize(
+      find.byKey(const ValueKey('map-chrome-stack')),
+    );
     expect(fab.bottom, closeTo(stack.height - 220, 1));
   });
 }

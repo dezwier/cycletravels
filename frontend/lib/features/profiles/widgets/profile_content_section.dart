@@ -1,83 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/themes/app_theme.dart';
-import '../../../shared/widgets/media_card_shell.dart';
 import '../../../shared/widgets/app_card.dart';
-import '../../../shared/widgets/guide_card.dart';
 import '../../stories/story_overview_card.dart';
 import 'profile_section_wrapper.dart';
 
-/// A reusable widget for displaying stories or guides in a grid
-class ProfileContentSection extends StatelessWidget {
-  final String title;
-  final bool isLoading;
-  final List<Map<String, dynamic>> items;
-  final IconData emptyIcon;
-  final String emptyMessage;
-  final Widget Function(BuildContext, Map<String, dynamic>, int) itemBuilder;
-  final VoidCallback? onRefresh;
-
-  const ProfileContentSection({
-    super.key,
-    required this.title,
-    required this.isLoading,
-    required this.items,
-    required this.emptyIcon,
-    required this.emptyMessage,
-    required this.itemBuilder,
-    this.onRefresh,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = AppTheme.cardFill(context);
-    final textSecondaryColor = isDark ? Colors.white70 : Colors.black54;
-
-    Widget content;
-    if (items.isEmpty && isLoading) {
-      content = const SizedBox(height: 8);
-    } else if (items.isEmpty) {
-      content = AppCard(
-        color: cardColor,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Center(
-            child: Column(
-              children: [
-                Icon(emptyIcon, size: 28, color: textSecondaryColor),
-                const SizedBox(height: 4),
-                Text(
-                  emptyMessage,
-                  style: TextStyle(fontSize: 13, color: textSecondaryColor),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    } else {
-      content = GridView.builder(
-        shrinkWrap: true,
-        padding: EdgeInsets.zero,
-        physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 8,
-          mainAxisSpacing: 8,
-          childAspectRatio: MediaCardShell.profileAspectRatio,
-        ),
-        itemCount: items.length,
-        itemBuilder: (context, index) =>
-            itemBuilder(context, items[index], index),
-      );
-    }
-
-    return ProfileSectionWrapper(title: title, child: content);
-  }
-}
-
-/// Specific widget for Stories section
+/// Travels shown on a profile.
 class ProfileStoriesSection extends StatelessWidget {
   final bool isLoading;
   final List<Map<String, dynamic>> stories;
@@ -134,40 +61,5 @@ class ProfileStoriesSection extends StatelessWidget {
     }
 
     return ProfileSectionWrapper(title: 'Travels', child: content);
-  }
-}
-
-/// Specific widget for Guides section
-class ProfileGuidesSection extends StatelessWidget {
-  final bool isLoading;
-  final List<Map<String, dynamic>> guides;
-  final VoidCallback? onDeleted;
-  final Color cardColor;
-
-  const ProfileGuidesSection({
-    super.key,
-    required this.isLoading,
-    required this.guides,
-    this.onDeleted,
-    required this.cardColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ProfileContentSection(
-      title: 'Guides',
-      isLoading: isLoading,
-      items: guides,
-      emptyIcon: Icons.explore,
-      emptyMessage: 'No guides yet',
-      itemBuilder: (context, guide, index) {
-        return GuideCard(
-          guide: guide,
-          onDeleted: onDeleted,
-          showAuthor: false,
-          cardColor: cardColor,
-        );
-      },
-    );
   }
 }

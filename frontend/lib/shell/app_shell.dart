@@ -472,8 +472,6 @@ class _AppShellState extends State<AppShell> {
                 MapBottomChrome(
                   onOpenRides: () => _openOnly(rides: true),
                   onOpenRoutes: () => _openOnly(routes: true),
-                  onOpenStories: () => _openOnly(stories: true),
-                  onOpenGuides: () => _openOnly(guides: true),
                 ),
               ],
               MapTopChrome(

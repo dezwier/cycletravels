@@ -80,7 +80,7 @@ class MapChromeInsets {
     return (alpha << 24) | (opaqueArgb & 0x00ffffff);
   }
 
-  /// Gap between the scale bar and the top of the Travels/Routes/Guides HUD.
+  /// Gap between the scale bar and the top of the bottom bar.
   static const double scaleBarToHudGap = 16;
 
   /// Inset from the left screen edge.
