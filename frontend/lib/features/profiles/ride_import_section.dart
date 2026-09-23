@@ -25,7 +25,7 @@ class _RideImportSectionState extends State<RideImportSection> {
   final _api = ActivityApiService();
   final RideSyncWatcher _sync = RideSyncWatcher.instance;
   late final AppleHealthCollector _health =
-      widget.healthCollector ?? HealthKitAppleHealthCollector();
+      widget.healthCollector ?? createAppleHealthCollector();
   String? _busyProvider;
   Timer? _tick;
 

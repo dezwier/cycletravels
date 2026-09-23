@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:cycle_travels/features/health/apple_health_collector.dart';
+import 'package:cycle_travels/features/health/apple_health_payload.dart';
 import 'package:cycle_travels/features/profiles/ride_import_section.dart';
 import 'package:cycle_travels/features/rides/ride_sync_watcher.dart';
 import 'package:cycle_travels/shared/services/activity_api_service.dart';
@@ -66,15 +68,11 @@ void main() {
   testWidgets('ride import lists Apple Health beside Strava and Komoot', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({});
     await AuthService.login('user-1', accessToken: 'token');
-    addTearDown(AuthService.logout);
     final previous = RideSyncWatcher.instance;
     final watcher = RideSyncWatcher(api: _FakeApi());
     RideSyncWatcher.instance = watcher;
-    addTearDown(() {
-      watcher.dispose();
-      RideSyncWatcher.instance = previous;
-    });
 
     await tester.pumpWidget(
       MaterialApp(
@@ -89,5 +87,10 @@ void main() {
     expect(find.text('Komoot'), findsOneWidget);
     expect(find.text('Apple Health'), findsOneWidget);
     expect(find.text('Available on iPhone'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    watcher.dispose();
+    RideSyncWatcher.instance = previous;
+    await AuthService.logout();
   });
 }

@@ -253,7 +253,6 @@ class TrackDetailPageState extends State<TrackDetailPage> {
     return ColoredBox(
       color: Theme.of(context).scaffoldBackgroundColor,
       child: CustomScrollView(
-        cacheExtent: 2400,
         physics: _mapInteracting
             ? const NeverScrollableScrollPhysics()
             : const AlwaysScrollableScrollPhysics(),
