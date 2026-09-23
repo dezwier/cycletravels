@@ -125,4 +125,114 @@ void main() {
       lessThan(tester.getTopLeft(find.text('Day 1')).dy),
     );
   });
+
+  testWidgets('tapping a ride zooms the elevation profile to that ride', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final previous = StoryCatalogStore.instance;
+    final store = StoryCatalogStore.forTest(
+      cache: AppCache.memory(),
+      source: _TwoRideSource(),
+    );
+    StoryCatalogStore.instance = store;
+    addTearDown(() => StoryCatalogStore.instance = previous);
+    await store.ensureStory('s1');
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StoryDetailPage(
+            storyId: 's1',
+            initialStoryData: const {'id': 's1', 'title': 'Alps'},
+            trackLoader: ({required id, required isRoute}) async {
+              if (id == 'r2') {
+                return const TrackDetail(
+                  id: 'r2',
+                  kind: 'ride',
+                  name: 'Day 2',
+                  coordinates: [
+                    [5.0, 52.0],
+                    [5.1, 52.0],
+                  ],
+                  elevationProfile: [
+                    ElevationSample(distanceM: 0, elevationM: 80),
+                    ElevationSample(distanceM: 400, elevationM: 90),
+                  ],
+                );
+              }
+              return const TrackDetail(
+                id: 'r1',
+                kind: 'ride',
+                name: 'Day 1',
+                coordinates: [
+                  [4.0, 51.0],
+                  [4.1, 51.0],
+                ],
+                elevationProfile: [
+                  ElevationSample(distanceM: 0, elevationM: 10),
+                  ElevationSample(distanceM: 1000, elevationM: 40),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    final before = tester
+        .widget<ElevationProfileChart>(find.byType(ElevationProfileChart))
+        .samples;
+    expect(before.last.distanceM, greaterThan(1000));
+
+    await tester.tap(find.text('Day 2'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final after = tester
+        .widget<ElevationProfileChart>(find.byType(ElevationProfileChart))
+        .samples;
+    expect(after.first.distanceM, 1000);
+    expect(after.last.distanceM, 1400);
+    expect(after.every((sample) => sample.elevationM >= 80), isTrue);
+  });
+}
+
+class _TwoRideSource implements StoryCatalogSource {
+  @override
+  Future<List<Map<String, dynamic>>> getAllStories() async => const [];
+
+  @override
+  Future<Map<String, dynamic>> getStory(String storyId) async => {
+    'id': storyId,
+    'title': 'Alps',
+  };
+
+  @override
+  Future<Map<String, dynamic>> storyStats(String storyId) async => {'trips': 2};
+
+  @override
+  Future<Map<String, dynamic>> listStoryActivities({
+    required String storyId,
+    int limit = 30,
+    String? cursor,
+  }) async {
+    return {
+      'items': [
+        {'id': 'r1', 'name': 'Day 1'},
+        {'id': 'r2', 'name': 'Day 2'},
+      ],
+      'total': 2,
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> storyMapGeoJson(String storyId) async => {
+    'type': 'FeatureCollection',
+    'features': [],
+  };
 }

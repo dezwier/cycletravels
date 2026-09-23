@@ -4,11 +4,10 @@ import '../../../core/themes/app_theme.dart';
 import '../../../shared/widgets/media_card_shell.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/guide_card.dart';
-import '../../rides/ride_list_tile.dart';
 import '../../stories/story_overview_card.dart';
 import 'profile_section_wrapper.dart';
 
-/// A reusable widget for displaying routes, stories, or guides in a grid
+/// A reusable widget for displaying stories or guides in a grid
 class ProfileContentSection extends StatelessWidget {
   final String title;
   final bool isLoading;
@@ -75,64 +74,6 @@ class ProfileContentSection extends StatelessWidget {
     }
 
     return ProfileSectionWrapper(title: title, child: content);
-  }
-}
-
-/// Specific widget for Routes section
-class ProfileRoutesSection extends StatelessWidget {
-  final bool isLoading;
-  final List<Map<String, dynamic>> routes;
-  final VoidCallback? onDeleted;
-  final Color cardColor;
-
-  const ProfileRoutesSection({
-    super.key,
-    required this.isLoading,
-    required this.routes,
-    this.onDeleted,
-    required this.cardColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (isLoading && routes.isEmpty) {
-      return const ProfileSectionWrapper(
-        title: 'Routes',
-        child: SizedBox(height: 8),
-      );
-    }
-    if (routes.isEmpty) {
-      return ProfileSectionWrapper(
-        title: 'Routes',
-        child: Text(
-          'No routes yet',
-          style: TextStyle(
-            color: Theme.of(context).brightness == Brightness.dark
-                ? Colors.white70
-                : Colors.black54,
-          ),
-        ),
-      );
-    }
-    return ProfileSectionWrapper(
-      title: 'Routes',
-      child: Column(
-        children: [
-          for (final json in routes)
-            RideListTile(
-              item: ActivityListItem.fromJson(json),
-              showStory: false,
-              cardColor: cardColor,
-              onView: () {
-                TrackDetailRequest.show(
-                  ActivityListItem.fromJson(json),
-                  isRoute: true,
-                );
-              },
-            ),
-        ],
-      ),
-    );
   }
 }
 

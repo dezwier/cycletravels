@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/themes/app_theme.dart';
+import '../../../shared/widgets/app_card.dart';
 import '../../rides/ride_stat_metric_card.dart';
 import '../more_stats_sheet.dart';
 import '../ride_stats.dart';
@@ -38,83 +39,81 @@ class _ProfileStatsSectionState extends State<ProfileStatsSection> {
     final period = _period;
     return ProfileSectionWrapper(
       title: 'Stats',
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(child: _rangeSwitch()),
-              const SizedBox(width: 4),
-              TextButton.icon(
-                onPressed: () =>
-                    MoreStatsSheet.show(context, stats: widget.stats),
-                icon: const Icon(Icons.insights, size: 18),
-                label: const Text('More'),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppTheme.darkGreen,
-                  visualDensity: VisualDensity.compact,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  textStyle: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          RidePeriodStatsGrid(
-            period: period,
-            cardColor: widget.cardColor,
-            textColor: widget.textColor,
-            textSecondaryColor: widget.textSecondaryColor,
-            includeExtended: true,
-          ),
-        ],
+      child: RidePeriodStatsGrid(
+        period: period,
+        cardColor: widget.cardColor,
+        textColor: widget.textColor,
+        textSecondaryColor: widget.textSecondaryColor,
+        showDays: false,
+        trailing: _rangeCard(context),
       ),
     );
   }
 
-  Widget _rangeSwitch() {
+  Widget _rangeCard(BuildContext context) {
     final thisYear = _range == StatsRange.thisYear;
-    TextStyle style(bool selected) => TextStyle(
-      fontSize: 12,
-      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-      color: selected ? AppTheme.darkGreen : widget.textSecondaryColor,
-    );
-
-    return Row(
-      children: [
-        GestureDetector(
-          onTap: () => setState(() => _range = StatsRange.thisYear),
-          behavior: HitTestBehavior.opaque,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Text('This year', style: style(thisYear)),
-          ),
+    return AppCard(
+      color: widget.cardColor,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            InkWell(
+              onTap: () {
+                setState(() {
+                  _range = thisYear ? StatsRange.allTime : StatsRange.thisYear;
+                });
+              },
+              borderRadius: BorderRadius.circular(6),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.swap_horiz,
+                      size: 18,
+                      color: AppTheme.darkGreen,
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        thisYear ? 'This year' : 'All time',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: widget.textColor,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () =>
+                  MoreStatsSheet.show(context, stats: widget.stats),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppTheme.darkGreen,
+                side: const BorderSide(color: AppTheme.darkGreen),
+                visualDensity: VisualDensity.compact,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                minimumSize: const Size(64, 30),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                textStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              child: const Text('More'),
+            ),
+          ],
         ),
-        Transform.scale(
-          scale: 0.82,
-          child: Switch.adaptive(
-            value: !thisYear,
-            onChanged: (allTime) {
-              setState(() {
-                _range = allTime ? StatsRange.allTime : StatsRange.thisYear;
-              });
-            },
-            activeTrackColor: AppTheme.darkGreen,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-        ),
-        GestureDetector(
-          onTap: () => setState(() => _range = StatsRange.allTime),
-          behavior: HitTestBehavior.opaque,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Text('All time', style: style(!thisYear)),
-          ),
-        ),
-      ],
+      ),
     );
   }
-
 }

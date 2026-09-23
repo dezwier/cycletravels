@@ -29,6 +29,7 @@ class StoryRouteMap extends StatefulWidget {
     this.routeColor,
     this.cursor,
     this.onRouteTap,
+    this.onSelectionCleared,
     this.onInteracting,
     this.borderRadius = 8,
   });
@@ -42,6 +43,7 @@ class StoryRouteMap extends StatefulWidget {
     required double lat,
   })?
   onRouteTap;
+  final VoidCallback? onSelectionCleared;
   final ValueChanged<bool>? onInteracting;
   final double borderRadius;
 
@@ -607,6 +609,7 @@ class StoryRouteMapState extends State<StoryRouteMap> {
     if (_selectedId == null && _pendingFocus == null) return;
     _selectedId = null;
     _pendingFocus = null;
+    widget.onSelectionCleared?.call();
     await _applySelectionStyle();
     await _fit(animate: true);
   }

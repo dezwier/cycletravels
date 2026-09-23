@@ -42,8 +42,6 @@ class _ProfilePageState extends State<ProfilePage> {
   RideStatsPayload _rideStats = RideStatsPayload.empty;
   late bool _isLoading;
   String? _error;
-  List<Map<String, dynamic>> _userRoutes = [];
-  bool _isLoadingRoutes = false;
   List<Map<String, dynamic>> _userStories = [];
   bool _isLoadingStories = false;
   List<Map<String, dynamic>> _userGuides = [];
@@ -107,8 +105,6 @@ class _ProfilePageState extends State<ProfilePage> {
       });
       widget.onProfileUpdated?.call();
       _loadRideStats();
-      // Load routes, stories and guides after profile is loaded
-      _loadUserRoutes();
       _loadUserStories();
       _loadUserGuides();
     } catch (e) {
@@ -129,30 +125,6 @@ class _ProfilePageState extends State<ProfilePage> {
       });
     } catch (e) {
       debugPrint('Error loading ride stats: $e');
-    }
-  }
-
-  Future<void> _loadUserRoutes() async {
-    if (!AuthService.isLoggedIn || AuthService.userId == null) {
-      return;
-    }
-
-    setState(() {
-      _isLoadingRoutes = true;
-    });
-
-    try {
-      final userRoutes = await _apiService.getAllRoutes();
-      setState(() {
-        _userRoutes = userRoutes;
-        _isLoadingRoutes = false;
-      });
-    } catch (e) {
-      setState(() {
-        _isLoadingRoutes = false;
-      });
-      // Log error for debugging
-      debugPrint('Error loading routes: $e');
     }
   }
 
@@ -232,7 +204,6 @@ class _ProfilePageState extends State<ProfilePage> {
     setState(() {
       _profileData = null;
       _rideStats = RideStatsPayload.empty;
-      _userRoutes = [];
       _userStories = [];
       _userGuides = [];
       _isLoading = false;
@@ -382,13 +353,6 @@ class _ProfilePageState extends State<ProfilePage> {
         cardColor: cardColor,
       ),
       const SizedBox(height: 16),
-      ProfileRoutesSection(
-        isLoading: _isLoadingRoutes,
-        routes: _userRoutes,
-        onDeleted: _loadUserRoutes,
-        cardColor: cardColor,
-      ),
-      const SizedBox(height: 16),
       ProfileGuidesSection(
         isLoading: _isLoadingGuides,
         guides: _userGuides,
@@ -402,7 +366,6 @@ class _ProfilePageState extends State<ProfilePage> {
     return RefreshIndicator(
       onRefresh: () async {
         await _loadProfile(showSpinner: false);
-        await _loadUserRoutes();
         await _loadUserStories();
         await _loadUserGuides();
       },

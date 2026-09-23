@@ -27,6 +27,29 @@ List<ElevationSample> combineElevationProfiles(
   return downsampleElevation(out, maxSamples);
 }
 
+/// Each ride's own profile, shifted onto the combined distance axis.
+Map<String, List<ElevationSample>> rideElevationWindows(
+  Iterable<({String id, List<ElevationSample> samples})> profiles,
+) {
+  final windows = <String, List<ElevationSample>>{};
+  var offset = 0.0;
+  for (final profile in profiles) {
+    final samples = profile.samples;
+    if (samples.length < 2) continue;
+    final origin = samples.first.distanceM;
+    windows[profile.id] = [
+      for (final sample in samples)
+        ElevationSample(
+          distanceM: offset + (sample.distanceM - origin),
+          elevationM: sample.elevationM,
+          surface: sample.surface,
+        ),
+    ];
+    offset += samples.last.distanceM - origin;
+  }
+  return windows;
+}
+
 /// Keeps first/last plus min and max in each bucket so peaks stay visible.
 List<ElevationSample> downsampleElevation(
   List<ElevationSample> samples,
