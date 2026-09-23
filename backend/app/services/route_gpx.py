@@ -9,7 +9,13 @@ from app.models.profile import Profile
 from app.models.route import Route
 from app.models.route_profile import RouteProfile
 from app.services.activity_list import isoformat_utc, preview_coordinates
-from app.services.gpx_parse import TrackPoint, geometry_geojson, gpx_from_streams
+from app.services.gpx_parse import (
+    TrackPoint,
+    geometry_geojson,
+    gpx_from_streams,
+    parse_gpx_bytes,
+)
+from app.services.route_builder import _elevation_profile, elevation_gain_loss
 from app.services.gpx_storage import get_gpx_storage
 from app.services.surface import surface_profile_from_samples
 
@@ -158,6 +164,44 @@ def update_planned_route(
     db.commit()
     db.refresh(route)
     return route
+
+
+def import_uploaded_route(
+    db: Session,
+    profile: Profile,
+    *,
+    gpx_bytes: bytes,
+    filename: str,
+) -> Route:
+    parsed = parse_gpx_bytes(gpx_bytes)
+    gps = [point for point in parsed.points if point.has_gps]
+    if len(gps) < 2:
+        raise ValueError("GPX file contains no track points")
+    coordinates = [[float(point.lng), float(point.lat)] for point in gps]
+    elevations = None
+    gain = parsed.elevation_m
+    loss = 0.0
+    profile_samples = None
+    if any(point.ele is not None for point in gps):
+        elevations = [0.0 if point.ele is None else float(point.ele) for point in gps]
+        gain, loss = elevation_gain_loss(elevations)
+        profile_samples = _elevation_profile(coordinates, elevations)
+    title = (parsed.name or "").strip()
+    if not title:
+        stem = filename.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+        title = stem.rsplit(".", 1)[0].strip() or "Route"
+    return save_planned_route(
+        db,
+        profile,
+        title=title,
+        coordinates=coordinates,
+        elevations=elevations,
+        distance_m=parsed.distance_m,
+        duration_s=parsed.duration_s,
+        elevation_m=gain,
+        elevation_loss_m=loss,
+        elevation_profile=profile_samples,
+    )
 
 
 def owned_gpx_route(db: Session, profile_id: UUID, route_id: UUID) -> Optional[Route]:

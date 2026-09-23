@@ -56,9 +56,13 @@ class _StoryPickerSheetState extends State<StoryPickerSheet> {
 
   List<Map<String, dynamic>> get _stories {
     final userId = AuthService.userId;
-    if (userId == null || userId.isEmpty) return _catalog.stories;
-    return [
+    final matched = [
       for (final story in _catalog.stories)
+        if ('${story['kind'] ?? StoryKind.travel}' == widget.kind) story,
+    ];
+    if (userId == null || userId.isEmpty) return matched;
+    return [
+      for (final story in matched)
         if (_authorId(story) == userId) story,
     ];
   }

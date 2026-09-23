@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../shared/services/api_service.dart';
@@ -144,6 +146,33 @@ class RoutesPageState extends State<RoutesPage> {
         _errorMessage = e.toString().replaceFirst('Exception: ', '');
         _isLoadingRoutes = false;
       });
+    }
+  }
+
+  Future<void> upload() async {
+    if (!AuthService.isLoggedIn) {
+      _toast('Sign in to upload a GPX file');
+      return;
+    }
+    try {
+      final picked = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['gpx', 'zip'],
+        allowMultiple: false,
+      );
+      final path = picked?.files.single.path;
+      if (path == null) return;
+      final result = await _apiService.uploadRouteGpx(File(path));
+      final imported = result['imported'] ?? 0;
+      final failed = result['failed'] ?? 0;
+      _toast(
+        failed == 0
+            ? 'Imported $imported ${imported == 1 ? 'route' : 'routes'}'
+            : 'Imported $imported · $failed failed',
+      );
+      await _loadRoutes();
+    } catch (e) {
+      _toast(e.toString());
     }
   }
 

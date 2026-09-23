@@ -2,7 +2,12 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 from uuid import uuid4
 
-from app.services.route_gpx import route_gpx_key, route_to_list_item, save_planned_route
+from app.services.route_gpx import (
+    import_uploaded_route,
+    route_gpx_key,
+    route_to_list_item,
+    save_planned_route,
+)
 
 
 def test_save_planned_route_stores_gpx(monkeypatch):
@@ -93,3 +98,26 @@ def test_route_to_list_item_exposes_preview():
     assert item["preview"][0] == [4.0, 51.0]
     assert item["elevation_m"] == 80
     assert item["provider"] == "route"
+
+
+def test_import_uploaded_route_uses_gpx_name(monkeypatch):
+    monkeypatch.setattr("app.services.route_gpx.get_gpx_storage", lambda: MagicMock())
+    db = MagicMock()
+    profile = SimpleNamespace(id=uuid4())
+    gpx = b"""<?xml version="1.0"?>
+    <gpx version="1.1">
+      <trk><name>Canal loop</name><trkseg>
+        <trkpt lat="51.0" lon="4.0"><ele>10</ele></trkpt>
+        <trkpt lat="51.01" lon="4.01"><ele>14</ele></trkpt>
+      </trkseg></trk>
+    </gpx>"""
+    route = import_uploaded_route(
+        db,
+        profile,
+        gpx_bytes=gpx,
+        filename="ignored.gpx",
+    )
+    assert route.title == "Canal loop"
+    assert route.distance_m > 0
+    assert route.gpx_storage_key
+    assert db.commit.called

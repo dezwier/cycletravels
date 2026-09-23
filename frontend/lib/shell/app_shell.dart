@@ -74,6 +74,8 @@ class _AppShellState extends State<AppShell> {
   final GlobalKey<ConnectPageState> _connectKey = GlobalKey<ConnectPageState>();
   final GlobalKey<RoutesPageState> _routesKey = GlobalKey<RoutesPageState>();
   final GlobalKey<StoriesPageState> _storiesKey = GlobalKey<StoriesPageState>();
+  final GlobalKey<StoriesPageState> _plannedStoriesKey =
+      GlobalKey<StoriesPageState>();
   final GlobalKey<GuidesPageState> _guidesKey = GlobalKey<GuidesPageState>();
   final GlobalKey<RidesPageState> _ridesKey = GlobalKey<RidesPageState>();
   final GlobalKey<MapScreenState> _mapKey = GlobalKey<MapScreenState>();
@@ -351,6 +353,11 @@ class _AppShellState extends State<AppShell> {
                       opaque: false,
                       onClose: _closeOverlays,
                       actions: [
+                        OverlayChromeButton(
+                          onPressed: () => _routesKey.currentState?.upload(),
+                          icon: Icons.upload_rounded,
+                          label: 'Upload',
+                        ),
                         if (_routesSelectedCount > 0)
                           OverlayChromeButton(
                             onPressed: () =>
@@ -395,8 +402,21 @@ class _AppShellState extends State<AppShell> {
                     child: ShellOverlayPanel(
                       opaque: false,
                       onClose: _closeOverlays,
-                      onCreate: () => _storiesKey.currentState?.create(),
-                      child: StoriesPage(key: _storiesKey, kind: _storiesKind),
+                      onCreate: () =>
+                          (_storiesKind == StoryKind.planned
+                                  ? _plannedStoriesKey
+                                  : _storiesKey)
+                              .currentState
+                              ?.create(),
+                      child: _storiesKind == StoryKind.planned
+                          ? StoriesPage(
+                              key: _plannedStoriesKey,
+                              kind: StoryKind.planned,
+                            )
+                          : StoriesPage(
+                              key: _storiesKey,
+                              kind: StoryKind.travel,
+                            ),
                     ),
                   ),
                 ),
