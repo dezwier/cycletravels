@@ -611,9 +611,6 @@ class RouteCursorReadout extends StatelessWidget {
     final label = RouteCursorReadout.text(
       distanceM: cursor.distanceM,
       elevationM: cursor.elevationM,
-      heartRateBpm: cursor.heartRateBpm,
-      powerW: cursor.powerW,
-      speedKmh: cursor.speedKmh,
     );
     final labelWidth = RouteCursorReadout.layoutWidth(label);
     final maxLeft = (width - labelWidth - 8).clamp(8.0, double.infinity);
@@ -630,9 +627,6 @@ class RouteCursorReadout extends StatelessWidget {
         child: RouteCursorReadout(
           distanceM: cursor.distanceM,
           elevationM: cursor.elevationM,
-          heartRateBpm: cursor.heartRateBpm,
-          powerW: cursor.powerW,
-          speedKmh: cursor.speedKmh,
         ),
       ),
     ];

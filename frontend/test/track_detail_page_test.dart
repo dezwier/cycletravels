@@ -9,6 +9,7 @@ import 'package:cycle_travels/features/rides/ride_list_tile.dart';
 import 'package:cycle_travels/features/routes/route_builder_controller.dart';
 import 'package:cycle_travels/features/routes/surface_mix_chart.dart';
 import 'package:cycle_travels/features/routes/distance_series_chart.dart';
+import 'package:cycle_travels/features/routes/elevation_profile_chart.dart';
 import 'package:cycle_travels/features/routes/track_detail_page.dart';
 import 'package:cycle_travels/features/routes/track_detail_store.dart';
 import 'package:cycle_travels/shared/cache/app_cache.dart';
@@ -149,7 +150,7 @@ void main() {
     expect(find.text('Start'), findsOneWidget);
     expect(find.text('End'), findsOneWidget);
     expect(find.byType(SurfaceMixChart), findsOneWidget);
-    expect(find.text('Elevation profile'), findsOneWidget);
+    expect(find.text('Elevation · 80 m gained · 70 m lost'), findsOneWidget);
     expect(find.text('Heart rate'), findsNothing);
     expect(find.text('Power'), findsNothing);
     expect(find.text('Surface'), findsOneWidget);
@@ -210,6 +211,7 @@ void main() {
                   distanceM: 12000,
                   durationS: 2400,
                   elevationM: 80,
+                  elevationLossM: 40,
                   coordinates: [
                     [4.0, 51.0],
                     [4.2, 51.1],
@@ -239,9 +241,9 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
-    expect(find.text('Elevation profile'), findsOneWidget);
-    expect(find.text('Speed'), findsOneWidget);
-    expect(find.text('Heart rate'), findsOneWidget);
+    expect(find.text('Elevation · 80 m gained · 40 m lost'), findsOneWidget);
+    expect(find.text('Speed · avg 25 km/h · max 28 km/h'), findsOneWidget);
+    expect(find.text('Heart rate · avg 148 bpm · max 155 bpm'), findsOneWidget);
     expect(find.text('Power'), findsOneWidget);
     expect(find.byKey(const ValueKey('speed-chart')), findsOneWidget);
     expect(find.byKey(const ValueKey('heart-rate-chart')), findsOneWidget);
@@ -257,9 +259,14 @@ void main() {
     expect(state.debugCursor!.heartRateBpm, isNotNull);
     expect(state.debugCursor!.powerW, isNotNull);
     expect(state.debugCursor!.speedKmh, isNotNull);
-    expect(find.textContaining('km/h'), findsWidgets);
     expect(find.textContaining('bpm'), findsWidgets);
-    expect(find.textContaining(' W'), findsWidgets);
+    final heartOverlay = find.descendant(
+      of: find.byKey(const ValueKey('heart-rate-chart')),
+      matching: find.byType(RouteCursorReadout),
+    );
+    expect(heartOverlay, findsOneWidget);
+    expect(find.descendant(of: heartOverlay, matching: find.textContaining('km/h')), findsNothing);
+    expect(find.descendant(of: heartOverlay, matching: find.textContaining('W')), findsNothing);
   });
 
   testWidgets('detail screen shows disk cache then network mix', (
