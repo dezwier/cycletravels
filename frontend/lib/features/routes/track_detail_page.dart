@@ -193,6 +193,36 @@ class TrackDetailPageState extends State<TrackDetailPage> {
   RouteAlong? get _along =>
       RouteAlong.fromLngLats(_detail?.coordinates ?? widget.item.preview);
 
+  String _elevationTitle(TrackDetail? detail) {
+    final parts = <String>['Elevation'];
+    final gain = detail?.elevationM;
+    final loss = detail?.elevationLossM;
+    if (gain != null) parts.add('${gain.round()} m gained');
+    if (loss != null) parts.add('${loss.round()} m lost');
+    return parts.join(' · ');
+  }
+
+  String _sensorTitle(String name, List<SensorSample> samples, String unit) {
+    if (samples.length < 2) return name;
+    var peak = samples.first.value;
+    var weighted = 0.0;
+    var span = 0.0;
+    for (var i = 0; i < samples.length; i++) {
+      final value = samples[i].value;
+      if (value > peak) peak = value;
+      if (i == 0) continue;
+      final distance = (samples[i].distanceM - samples[i - 1].distanceM).abs();
+      if (distance <= 0) continue;
+      weighted += (samples[i - 1].value + value) / 2 * distance;
+      span += distance;
+    }
+    final avg = span > 0
+        ? weighted / span
+        : samples.map((sample) => sample.value).reduce((a, b) => a + b) /
+              samples.length;
+    return '$name · avg ${avg.round()} $unit · max ${peak.round()} $unit';
+  }
+
   RouteCursor? _decorate(RouteCursor? cursor) {
     if (cursor == null) return null;
     final detail = _detail;
@@ -342,7 +372,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
             ),
             sliver: SliverToBoxAdapter(
               child: DetailSectionCard(
-                title: 'Elevation profile',
+                title: _elevationTitle(detail),
                 child: ValueListenableBuilder<RouteCursor?>(
                   valueListenable: _cursor,
                   builder: (context, cursor, _) {
@@ -359,9 +389,6 @@ class TrackDetailPageState extends State<TrackDetailPage> {
                       showTitle: false,
                       lineColor: RideLineStyle.parse(widget.item.routeColor),
                       cursorDistanceM: cursor?.distanceM,
-                      heartRateBpm: cursor?.heartRateBpm,
-                      powerW: cursor?.powerW,
-                      speedKmh: cursor?.speedKmh,
                       onCursor: _setCursorFromElevation,
                       onInteracting: (active) {
                         if (_mapInteracting == active) return;
@@ -384,7 +411,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
               ),
               sliver: SliverToBoxAdapter(
                 child: DetailSectionCard(
-                  title: 'Speed',
+                  title: _sensorTitle('Speed', detail?.speedProfile ?? const [], 'km/h'),
                   child: ValueListenableBuilder<RouteCursor?>(
                     valueListenable: _cursor,
                     builder: (context, cursor, _) {
@@ -398,8 +425,6 @@ class TrackDetailPageState extends State<TrackDetailPage> {
                         style: chartStyle,
                         lineColor: const Color(0xFF3E6B8A),
                         cursorDistanceM: cursor?.distanceM,
-                        heartRateBpm: cursor?.heartRateBpm,
-                        powerW: cursor?.powerW,
                         onCursor: _setCursorFromElevation,
                         onInteracting: (active) {
                           if (_mapInteracting == active) return;
@@ -422,7 +447,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
               ),
               sliver: SliverToBoxAdapter(
                 child: DetailSectionCard(
-                  title: 'Heart rate',
+                  title: _sensorTitle('Heart rate', detail?.hrProfile ?? const [], 'bpm'),
                   child: ValueListenableBuilder<RouteCursor?>(
                     valueListenable: _cursor,
                     builder: (context, cursor, _) {
@@ -436,8 +461,6 @@ class TrackDetailPageState extends State<TrackDetailPage> {
                         style: chartStyle,
                         lineColor: const Color(0xFFB94A48),
                         cursorDistanceM: cursor?.distanceM,
-                        powerW: cursor?.powerW,
-                        speedKmh: cursor?.speedKmh,
                         onCursor: _setCursorFromElevation,
                         onInteracting: (active) {
                           if (_mapInteracting == active) return;
@@ -474,8 +497,6 @@ class TrackDetailPageState extends State<TrackDetailPage> {
                         style: chartStyle,
                         lineColor: const Color(0xFFC47B2B),
                         cursorDistanceM: cursor?.distanceM,
-                        heartRateBpm: cursor?.heartRateBpm,
-                        speedKmh: cursor?.speedKmh,
                         onCursor: _setCursorFromElevation,
                         onInteracting: (active) {
                           if (_mapInteracting == active) return;
