@@ -150,7 +150,12 @@ void main() {
     expect(find.text('Start'), findsOneWidget);
     expect(find.text('End'), findsOneWidget);
     expect(find.byType(SurfaceMixChart), findsOneWidget);
-    expect(find.text('Elevation · 80 m gained · 70 m lost'), findsOneWidget);
+    expect(find.textContaining('80 m'), findsWidgets);
+    expect(find.textContaining(' 70 m'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_upward), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_downward), findsOneWidget);
+    expect(find.textContaining('gained'), findsNothing);
+    expect(find.textContaining('lost'), findsNothing);
     expect(find.text('Heart rate'), findsNothing);
     expect(find.text('Power'), findsNothing);
     expect(find.text('Surface'), findsOneWidget);
@@ -241,9 +246,16 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
-    expect(find.text('Elevation · 80 m gained · 40 m lost'), findsOneWidget);
-    expect(find.text('Speed · avg 25 km/h · max 28 km/h'), findsOneWidget);
-    expect(find.text('Heart rate · avg 148 bpm · max 155 bpm'), findsOneWidget);
+    expect(find.textContaining('40 m'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_upward), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_downward), findsOneWidget);
+    expect(find.textContaining('avg 25 km/h · max 28 km/h'), findsOneWidget);
+    expect(find.textContaining('avg 148 bpm · max 155 bpm'), findsOneWidget);
+    final speedTitle = tester.widget<Text>(find.textContaining('avg 25 km/h'));
+    final speedInfo =
+        (speedTitle.textSpan! as TextSpan).children!.last as TextSpan;
+    expect(speedInfo.style!.color, Colors.black54);
+    expect(speedInfo.style!.fontWeight, FontWeight.w500);
     expect(find.text('Power'), findsOneWidget);
     expect(find.byKey(const ValueKey('speed-chart')), findsOneWidget);
     expect(find.byKey(const ValueKey('heart-rate-chart')), findsOneWidget);
@@ -265,8 +277,14 @@ void main() {
       matching: find.byType(RouteCursorReadout),
     );
     expect(heartOverlay, findsOneWidget);
-    expect(find.descendant(of: heartOverlay, matching: find.textContaining('km/h')), findsNothing);
-    expect(find.descendant(of: heartOverlay, matching: find.textContaining('W')), findsNothing);
+    expect(
+      find.descendant(of: heartOverlay, matching: find.textContaining('km/h')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: heartOverlay, matching: find.textContaining('W')),
+      findsNothing,
+    );
   });
 
   testWidgets('detail screen shows disk cache then network mix', (

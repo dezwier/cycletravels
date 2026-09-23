@@ -116,10 +116,18 @@ class DetailMapCard extends StatelessWidget {
 
 /// Map-style card with optional section title, used for elevation / surface / waypoints.
 class DetailSectionCard extends StatelessWidget {
-  const DetailSectionCard({super.key, required this.child, this.title});
+  const DetailSectionCard({
+    super.key,
+    required this.child,
+    this.title,
+    this.titleInfo = const [],
+  });
 
   final Widget child;
   final String? title;
+
+  /// Extra spans after [title], shown in a quieter color.
+  final List<InlineSpan> titleInfo;
 
   static const padding = EdgeInsets.fromLTRB(12, 10, 12, 12);
   static const titleGap = 8.0;
@@ -144,7 +152,7 @@ class DetailSectionCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                DetailSectionTitle(text: title!),
+                DetailSectionTitle(text: title!, info: titleInfo),
                 const SizedBox(height: titleGap),
                 child,
               ],
@@ -154,19 +162,49 @@ class DetailSectionCard extends StatelessWidget {
 }
 
 class DetailSectionTitle extends StatelessWidget {
-  const DetailSectionTitle({super.key, required this.text});
+  const DetailSectionTitle({
+    super.key,
+    required this.text,
+    this.info = const [],
+  });
 
   final String text;
+  final List<InlineSpan> info;
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: TextStyle(
-        color: DetailScreenPalette.textColor(context),
-        fontSize: 15,
-        fontWeight: FontWeight.w700,
+    final primary = TextStyle(
+      color: DetailScreenPalette.textColor(context),
+      fontSize: 15,
+      fontWeight: FontWeight.w700,
+    );
+    if (info.isEmpty) return Text(text, style: primary);
+    final mutedColor = DetailScreenPalette.textSecondaryColor(context);
+    final muted = primary.copyWith(
+      color: mutedColor,
+      fontWeight: FontWeight.w500,
+    );
+    return IconTheme(
+      data: IconThemeData(color: mutedColor, size: 14),
+      child: Text.rich(
+        TextSpan(
+          style: primary,
+          children: [
+            TextSpan(text: text),
+            TextSpan(text: ' · ', style: muted),
+            for (final span in info) _muted(span, muted),
+          ],
+        ),
       ),
+    );
+  }
+
+  InlineSpan _muted(InlineSpan span, TextStyle muted) {
+    if (span is! TextSpan) return span;
+    return TextSpan(
+      text: span.text,
+      style: span.style ?? muted,
+      children: span.children?.map((child) => _muted(child, muted)).toList(),
     );
   }
 }
