@@ -42,6 +42,35 @@ void main() {
     );
   });
 
+  test('a loop stored as start and end is sampled from the line', () {
+    final line = [
+      [4.0, 51.0],
+      [4.3, 51.0],
+      [4.3, 51.2],
+      [4.0, 51.2],
+      [4.00001, 51.00001],
+    ];
+    final stored = [line.first, line.last];
+    final points = editWaypoints(stored: stored, line: line, distanceM: 50000);
+    expect(points.length, greaterThan(2));
+    expect(points.first[0], line.first[0]);
+    expect(points.last[1], closeTo(line.last[1], 0.0001));
+  });
+
+  test('two distant waypoints stay as the user placed them', () {
+    const stored = [
+      [4.0, 51.0],
+      [4.4, 51.2],
+    ];
+    final line = [
+      [4.0, 51.0],
+      [4.2, 51.1],
+      [4.4, 51.2],
+    ];
+    final points = editWaypoints(stored: stored, line: line, distanceM: 40000);
+    expect(points, stored);
+  });
+
   test('sample keeps the ends and caps the count', () {
     final line = [
       for (var i = 0; i < 10; i++) [i.toDouble(), 50.0],

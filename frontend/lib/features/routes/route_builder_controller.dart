@@ -9,19 +9,36 @@ import 'waypoint_insert.dart';
 class TrackBuilderSeed {
   const TrackBuilderSeed({
     required this.waypoints,
+    this.coordinates = const [],
+    this.elevationProfile = const [],
+    this.surfaceMix = const [],
     this.routeId,
     this.title,
     this.surface,
     this.directness,
     this.elevation,
+    this.distanceM,
+    this.elevationM,
+    this.elevationLossM,
+    this.durationS,
   });
 
   final List<RouteWaypoint> waypoints;
+
+  /// Saved track. When present, edit shows this line until the user changes
+  /// a waypoint or a routing preference.
+  final List<List<double>> coordinates;
+  final List<ElevationSample> elevationProfile;
+  final List<SurfaceShare> surfaceMix;
   final String? routeId;
   final String? title;
   final double? surface;
   final double? directness;
   final double? elevation;
+  final double? distanceM;
+  final double? elevationM;
+  final double? elevationLossM;
+  final int? durationS;
 }
 
 typedef RoutePreviewFn = Future<RoutePreview> Function({
@@ -211,6 +228,23 @@ class RouteBuilderController extends ChangeNotifier {
     elevation = seed.elevation;
     editingRouteId = seed.routeId;
     error = null;
+    final savedLine = [
+      for (final point in seed.coordinates)
+        if (point.length >= 2) List<double>.from(point),
+    ];
+    if (savedLine.length >= 2) {
+      coordinates = savedLine;
+      elevations = null;
+      elevationProfile = List<ElevationSample>.from(seed.elevationProfile);
+      surfaceMix = List<SurfaceShare>.from(seed.surfaceMix);
+      distanceM = seed.distanceM;
+      elevationM = seed.elevationM;
+      elevationLossM = seed.elevationLossM;
+      durationS = seed.durationS;
+      loading = false;
+      notifyListeners();
+      return;
+    }
     if (!canPreview) {
       _resetPreviewStats();
       notifyListeners();

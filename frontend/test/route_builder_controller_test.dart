@@ -218,4 +218,50 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(controller.waypoints.first.address, 'Canal street');
   });
+
+  test('edit seed keeps the saved line until a waypoint changes', () async {
+    var previews = 0;
+    final controller = RouteBuilderController(
+      debounce: Duration.zero,
+      preview: ({required points, surface, directness, elevation}) async {
+        previews++;
+        return RoutePreview(
+          coordinates: const [
+            [0.0, 0.0],
+            [0.0001, 0.0],
+          ],
+          distanceM: 10,
+          elevationM: 0,
+        );
+      },
+    );
+    addTearDown(controller.dispose);
+
+    controller.loadSeed(
+      TrackBuilderSeed(
+        waypoints: const [
+          RouteWaypoint(lat: 51.0, lng: 4.0),
+          RouteWaypoint(lat: 51.0001, lng: 4.0001),
+        ],
+        coordinates: const [
+          [4.0, 51.0],
+          [4.3, 51.0],
+          [4.3, 51.2],
+          [4.0, 51.0],
+        ],
+        distanceM: 50000,
+        elevationM: 120,
+        durationS: 9000,
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(previews, 0);
+    expect(controller.distanceM, 50000);
+    expect(controller.coordinates.length, 4);
+
+    controller.addTap(lat: 51.1, lng: 4.1);
+    await Future<void>.delayed(Duration.zero);
+    expect(previews, 1);
+    expect(controller.distanceM, 10);
+  });
 }

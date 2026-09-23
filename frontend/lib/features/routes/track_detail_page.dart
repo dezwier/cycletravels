@@ -158,8 +158,12 @@ class TrackDetailPageState extends State<TrackDetailPage> {
     final detail = _detail;
     final line = detail?.coordinates ?? widget.item.preview;
     final stored = detail?.waypoints ?? const <List<double>>[];
-    final source = widget.isRoute && stored.length >= 2
-        ? stored
+    final source = widget.isRoute
+        ? editWaypoints(
+            stored: stored,
+            line: line,
+            distanceM: detail?.distanceM,
+          )
         : sampleLngLats(line.length >= 2 ? line : stored, maxRouteWaypoints);
     widget.onEdit(
       TrackBuilderSeed(
@@ -167,11 +171,21 @@ class TrackDetailPageState extends State<TrackDetailPage> {
           for (final point in source)
             if (point.length >= 2) RouteWaypoint(lng: point[0], lat: point[1]),
         ],
+        coordinates: [
+          for (final point in line)
+            if (point.length >= 2) point,
+        ],
+        elevationProfile: detail?.elevationProfile ?? const [],
+        surfaceMix: detail?.surfaceMix ?? const [],
         routeId: widget.isRoute ? widget.item.ride.id : null,
         title: widget.item.ride.title,
         surface: detail?.surfacePref,
         directness: detail?.directnessPref,
         elevation: detail?.elevationPref,
+        distanceM: detail?.distanceM,
+        elevationM: detail?.elevationM,
+        elevationLossM: detail?.elevationLossM,
+        durationS: detail?.durationS,
       ),
     );
   }

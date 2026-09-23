@@ -66,6 +66,64 @@ int cheapestInsertIndex(List<RouteWaypoint> waypoints, RouteWaypoint point) {
   return bestIndex;
 }
 
+/// Waypoints to reopen a saved line in the builder.
+///
+/// A stored start and finish that sit on top of each other (a loop) are not
+/// enough to rebuild the track. Sample the saved line instead.
+List<List<double>> editWaypoints({
+  required List<List<double>> stored,
+  required List<List<double>> line,
+  double? distanceM,
+}) {
+  final usable = [
+    for (final point in stored)
+      if (point.length >= 2) point,
+  ];
+  final track = [
+    for (final point in line)
+      if (point.length >= 2) point,
+  ];
+  if (track.length >= 2 &&
+      storedWaypointsCollapse(usable, track, distanceM: distanceM)) {
+    return sampleLngLats(track, maxRouteWaypoints);
+  }
+  if (usable.length >= 2) return usable;
+  if (track.length >= 2) return sampleLngLats(track, maxRouteWaypoints);
+  return usable;
+}
+
+/// True when two stored points are a short chord of a much longer line.
+bool storedWaypointsCollapse(
+  List<List<double>> stored,
+  List<List<double>> line, {
+  double? distanceM,
+}) {
+  if (stored.length != 2 || line.length < 3) return false;
+  final start = _lngLat(stored.first);
+  final finish = _lngLat(stored.last);
+  if (start == null || finish == null) return false;
+  final chord = haversineMeters(start, finish);
+  final length = distanceM ?? polylineMeters(line);
+  return length >= 1000 && chord < length * 0.25;
+}
+
+double polylineMeters(List<List<double>> points) {
+  var total = 0.0;
+  RouteWaypoint? previous;
+  for (final point in points) {
+    final current = _lngLat(point);
+    if (current == null) continue;
+    if (previous != null) total += haversineMeters(previous, current);
+    previous = current;
+  }
+  return total;
+}
+
+RouteWaypoint? _lngLat(List<double> point) {
+  if (point.length < 2) return null;
+  return RouteWaypoint(lng: point[0], lat: point[1]);
+}
+
 /// Evenly sample a line down to [maxPoints], keeping the first and last points.
 List<List<double>> sampleLngLats(List<List<double>> points, int maxPoints) {
   if (points.length <= maxPoints) return points;
