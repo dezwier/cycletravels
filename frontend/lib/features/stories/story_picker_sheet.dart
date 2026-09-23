@@ -8,14 +8,19 @@ import 'story_catalog_store.dart';
 import 'story_overview_card.dart';
 
 class StoryPickerSheet extends StatefulWidget {
-  const StoryPickerSheet({super.key});
+  const StoryPickerSheet({super.key, this.kind = StoryKind.travel});
 
-  static Future<String?> show(BuildContext context) {
+  final String kind;
+
+  static Future<String?> show(
+    BuildContext context, {
+    String kind = StoryKind.travel,
+  }) {
     return showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => const StoryPickerSheet(),
+      builder: (context) => StoryPickerSheet(kind: kind),
     );
   }
 
@@ -24,7 +29,11 @@ class StoryPickerSheet extends StatefulWidget {
 }
 
 class _StoryPickerSheetState extends State<StoryPickerSheet> {
-  final StoryCatalogStore _catalog = StoryCatalogStore.instance;
+  late final StoryCatalogStore _catalog = StoryCatalogStore.forKind(
+    widget.kind,
+  );
+
+  bool get _planned => widget.kind == StoryKind.planned;
   final ScrollController _scroll = ScrollController();
 
   @override
@@ -83,10 +92,13 @@ class _StoryPickerSheetState extends State<StoryPickerSheet> {
             padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Add to travel',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                    _planned ? 'Add to planned travel' : 'Add to travel',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 IconButton(
@@ -113,11 +125,13 @@ class _StoryPickerSheetState extends State<StoryPickerSheet> {
       );
     }
     if (_stories.isEmpty && _catalog.listFetched) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
           child: Text(
-            'No travels yet. Create one from the Travels tab first.',
+            _planned
+                ? 'No planned travels yet. Create one from Travels first.'
+                : 'No travels yet. Create one from Travels first.',
             textAlign: TextAlign.center,
           ),
         ),

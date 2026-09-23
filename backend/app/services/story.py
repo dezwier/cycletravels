@@ -1,5 +1,7 @@
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload, subqueryload
+from app.models.route import Route
+from app.models.route_profile import RouteProfile
 from app.models.story import Story
 from app.models.story_profile import StoryProfile
 from app.models.user_activity import UserActivity
@@ -10,6 +12,7 @@ from app.schemas.story import (
     StoryUpdate,
     StoryWithAuthor,
     StoryActivitiesAssign,
+    StoryRoutesAssign,
 )
 from app.schemas.story_profile import StoryProfileCreate
 from app.services.activity_list import (
@@ -87,6 +90,20 @@ def _story_activity_stats_subquery(db: Session) -> Any:
     )
 
 
+def _story_route_stats_subquery(db: Session) -> Any:
+    return (
+        db.query(
+            Route.story_id.label("story_id"),
+            func.max(Route.created_at).label("last_activity_at"),
+            func.min(Route.created_at).label("first_activity_at"),
+            func.coalesce(func.sum(Route.distance_m), 0).label("distance_m"),
+        )
+        .filter(Route.story_id.isnot(None))
+        .group_by(Route.story_id)
+        .subquery()
+    )
+
+
 def story_activity_aggregates(db: Session, story_id: UUID) -> tuple[Any, Any, Any]:
     stats = _story_activity_stats_subquery(db)
     row = (
@@ -96,6 +113,26 @@ def story_activity_aggregates(db: Session, story_id: UUID) -> tuple[Any, Any, An
             stats.c.distance_m,
         )
         .filter(stats.c.story_id == story_id)
+        .first()
+    )
+    if row is None:
+        return None, None, None
+    return row[0], row[1], row[2]
+
+
+def story_member_aggregates(db: Session, story: Story) -> tuple[Any, Any, Any]:
+    stats = (
+        _story_route_stats_subquery(db)
+        if getattr(story, "kind", "travel") == "planned"
+        else _story_activity_stats_subquery(db)
+    )
+    row = (
+        db.query(
+            stats.c.last_activity_at,
+            stats.c.first_activity_at,
+            stats.c.distance_m,
+        )
+        .filter(stats.c.story_id == story.id)
         .first()
     )
     if row is None:
@@ -133,21 +170,53 @@ def story_previews_for_ids(
     }
 
 
+def story_route_previews_for_ids(
+    db: Session, story_ids: list[UUID]
+) -> dict[UUID, list[list[list[float]]]]:
+    if not story_ids:
+        return {}
+    rows = (
+        db.query(Route.story_id, Route.geometry_simplified, Route.created_at)
+        .filter(
+            Route.story_id.in_(story_ids),
+            Route.geometry_simplified.isnot(None),
+        )
+        .order_by(Route.created_at.asc())
+        .all()
+    )
+    grouped: dict[UUID, list[Any]] = {}
+    for story_id, geometry, _created_at in rows:
+        grouped.setdefault(story_id, []).append(geometry)
+    return {
+        story_id: story_preview_from_geometries(
+            geometries, preview_polylines=preview_polylines
+        )
+        for story_id, geometries in grouped.items()
+    }
+
+
 def list_stories_with_authors(
     db: Session,
     *,
     limit: Optional[int] = None,
     cursor: Optional[str] = None,
     profile_id: Optional[UUID] = None,
+    kind: str = "travel",
 ) -> dict:
+    if kind not in ("travel", "planned"):
+        raise ValueError("kind must be travel or planned")
     limit = clamp_story_limit(limit)
-    count_query = db.query(func.count(Story.id))
+    count_query = db.query(func.count(Story.id)).filter(Story.kind == kind)
     if profile_id is not None:
         count_query = count_query.filter(
             Story.profiles.any(StoryProfile.profile_id == profile_id)
         )
     total = count_query.scalar() or 0
-    last_activity = _story_activity_stats_subquery(db)
+    last_activity = (
+        _story_route_stats_subquery(db)
+        if kind == "planned"
+        else _story_activity_stats_subquery(db)
+    )
     query = (
         db.query(
             Story,
@@ -158,6 +227,7 @@ def list_stories_with_authors(
         .options(subqueryload(Story.profiles).joinedload(StoryProfile.profile))
         .outerjoin(last_activity, last_activity.c.story_id == Story.id)
     )
+    query = query.filter(Story.kind == kind)
     if profile_id is not None:
         query = query.filter(
             Story.profiles.any(StoryProfile.profile_id == profile_id)
@@ -181,7 +251,12 @@ def list_stories_with_authors(
         last = pairs[limit - 1]
         next_cursor = encode_story_cursor(last[0].sort_order, last[1], last[0].id)
         pairs = pairs[:limit]
-    previews = story_previews_for_ids(db, [story.id for story, *_ in pairs])
+    ids = [story.id for story, *_ in pairs]
+    previews = (
+        story_route_previews_for_ids(db, ids)
+        if kind == "planned"
+        else story_previews_for_ids(db, ids)
+    )
     return {
         "items": [
             story_to_with_author(
@@ -225,6 +300,7 @@ def story_to_with_author(
         time_updated=story.time_updated,
         image_url=story.image_url,
         route_color=story.route_color,
+        kind=getattr(story, "kind", None) or "travel",
         author=author,
         sort_order=getattr(story, "sort_order", None),
         last_activity_at=last_activity_at,
@@ -310,6 +386,8 @@ def assign_activities_to_story(
         raise LookupError("Story not found")
     if not profile_owns_story(db, story_id, profile_id):
         raise PermissionError("Not your story")
+    if getattr(story, "kind", "travel") == "planned":
+        raise ValueError("Rides belong on a travel")
 
     if payload.select_all:
         filters = assign_filters_from_payload(payload.filters)
@@ -332,6 +410,49 @@ def assign_activities_to_story(
         )
         if len(rows) != len(ids):
             raise ValueError("Some activities were not found")
+
+    for row in rows:
+        row.story_id = story_id
+    db.commit()
+    return len(rows)
+
+
+def assign_routes_to_story(
+    db: Session,
+    *,
+    story_id: UUID,
+    profile_id: UUID,
+    payload: StoryRoutesAssign,
+) -> int:
+    from app.services.route_gpx import list_profile_gpx_routes
+
+    story = get_story(db, story_id)
+    if not story:
+        raise LookupError("Story not found")
+    if not profile_owns_story(db, story_id, profile_id):
+        raise PermissionError("Not your story")
+    if getattr(story, "kind", "travel") != "planned":
+        raise ValueError("Routes belong on a planned travel")
+
+    if payload.select_all:
+        rows = list_profile_gpx_routes(db, profile_id)
+        excluded = set(payload.exclude_ids)
+        rows = [row for row in rows if row.id not in excluded]
+    else:
+        ids = list(dict.fromkeys(payload.route_ids))
+        if not ids:
+            raise ValueError("route_ids required when select_all is false")
+        owned = db.query(RouteProfile.route_id).filter(
+            RouteProfile.profile_id == profile_id,
+            RouteProfile.route_id.in_(ids),
+        )
+        rows = (
+            db.query(Route)
+            .filter(Route.id.in_(owned), Route.gpx_storage_key.isnot(None))
+            .all()
+        )
+        if len(rows) != len(ids):
+            raise ValueError("Some routes were not found")
 
     for row in rows:
         row.story_id = story_id

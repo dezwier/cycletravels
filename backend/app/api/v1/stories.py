@@ -12,20 +12,23 @@ from app.schemas.story import (
     StoryActivitiesAssign,
     StoryActivitiesAssignResult,
     StoryOrderUpdate,
+    StoryRoutesAssign,
 )
 from app.schemas.story_profile import StoryProfileCreate
 from app.services.activity_list import DEFAULT_LIMIT, MAX_LIMIT, list_story_activities
+from app.services.route_gpx import list_story_routes, story_route_features
 from app.services.activity_map import feature_collection
-from app.services.activity_stats import get_story_stats
+from app.services.activity_stats import get_planned_story_stats, get_story_stats
 from app.services.story import (
     assign_activities_to_story,
+    assign_routes_to_story,
     create_story,
     create_story_profile,
     get_story_with_author,
     list_stories_with_authors,
     reorder_stories,
-    story_activity_aggregates,
     story_map_rows,
+    story_member_aggregates,
     story_to_with_author,
     update_story,
     delete_story,
@@ -60,6 +63,7 @@ def get_all_stories_endpoint(
     limit: int = Query(DEFAULT_STORY_LIMIT, ge=1, le=MAX_STORY_LIMIT),
     cursor: str | None = Query(None),
     profile_id: UUID | None = Query(None),
+    kind: str = Query("travel"),
     db: Session = Depends(get_db),
 ):
     """Get stories with their authors (no authentication required)"""
@@ -69,6 +73,7 @@ def get_all_stories_endpoint(
             limit=limit,
             cursor=cursor,
             profile_id=profile_id,
+            kind=kind,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -96,7 +101,7 @@ def get_story_endpoint(
     story = get_story_with_author(db=db, story_id=story_id)
     if not story:
         raise HTTPException(status_code=404, detail="Story not found")
-    last_at, first_at, distance_m = story_activity_aggregates(db, story_id)
+    last_at, first_at, distance_m = story_member_aggregates(db, story)
     return story_to_with_author(
         story,
         last_activity_at=last_at,
@@ -113,6 +118,8 @@ def get_story_map_endpoint(
     story = get_story_with_author(db=db, story_id=story_id)
     if not story:
         raise HTTPException(status_code=404, detail="Story not found")
+    if getattr(story, "kind", "travel") == "planned":
+        return story_route_features(db, story_id)
     return feature_collection(story_map_rows(db, story_id))
 
 
@@ -124,6 +131,8 @@ def get_story_stats_endpoint(
     story = get_story_with_author(db=db, story_id=story_id)
     if not story:
         raise HTTPException(status_code=404, detail="Story not found")
+    if getattr(story, "kind", "travel") == "planned":
+        return get_planned_story_stats(db, story_id)
     return get_story_stats(db, story_id)
 
 
@@ -137,6 +146,8 @@ def get_story_activities_endpoint(
     story = get_story_with_author(db=db, story_id=story_id)
     if not story:
         raise HTTPException(status_code=404, detail="Story not found")
+    if getattr(story, "kind", "travel") == "planned":
+        return list_story_routes(db, story_id)
     try:
         return list_story_activities(db, story_id, limit=limit, cursor=cursor)
     except ValueError as exc:
@@ -155,6 +166,32 @@ def assign_story_activities_endpoint(
 ):
     try:
         assigned = assign_activities_to_story(
+            db,
+            story_id=story_id,
+            profile_id=profile.id,
+            payload=payload,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return StoryActivitiesAssignResult(assigned=assigned)
+
+
+@router.post(
+    "/stories/{story_id}/routes",
+    response_model=StoryActivitiesAssignResult,
+)
+def assign_story_routes_endpoint(
+    story_id: UUID,
+    payload: StoryRoutesAssign,
+    profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
+):
+    try:
+        assigned = assign_routes_to_story(
             db,
             story_id=story_id,
             profile_id=profile.id,

@@ -1,5 +1,5 @@
 from sqlalchemy import Column, String, Text, Float, DateTime, ForeignKey, Integer
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import backref, relationship
 from sqlalchemy.dialects.postgresql import UUID
 from app.db.session import Base
 from datetime import datetime, timezone
@@ -25,12 +25,17 @@ class Story(Base):
     image_url = Column(String(500), nullable=True)
     route_color = Column(String(7), nullable=True)
     sort_order = Column(Integer, nullable=True, index=True)
+    kind = Column(String(16), nullable=False, default="travel", server_default="travel")
 
     # Many-to-many relationship with Profile
     profiles = relationship("StoryProfile", back_populates="story", cascade="all, delete-orphan")
     
     # Optional relationship with Route
-    route = relationship("Route", backref="stories")
+    route = relationship(
+        "Route",
+        foreign_keys=[route_id],
+        backref=backref("featured_stories", foreign_keys=[route_id]),
+    )
     activities = relationship(
         "UserActivity",
         back_populates="story",

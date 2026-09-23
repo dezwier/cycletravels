@@ -181,19 +181,27 @@ def list_profile_gpx_routes(db: Session, profile_id: UUID) -> list[Route]:
             Route.id.in_(owned),
             Route.gpx_storage_key.isnot(None),
         )
-        .order_by(Route.time_updated.desc().nullslast(), Route.id.desc())
+        .options(joinedload(Route.planned_story))
+        .order_by(Route.created_at.desc().nullslast(), Route.id.desc())
         .all()
     )
 
 
 def route_to_list_item(row: Route) -> dict:
     gain = row.elevation_gain_m if row.elevation_gain_m is not None else row.elevation
+    story = getattr(row, "planned_story", None)
+    story_id = getattr(row, "story_id", None)
+    created_at = getattr(row, "created_at", None) or getattr(row, "time_updated", None)
     return {
         "id": str(row.id),
         "name": row.title,
         "provider": "route",
         "sport_type": "Route",
-        "started_at": isoformat_utc(getattr(row, "time_updated", None)),
+        "started_at": isoformat_utc(created_at),
+        "created_at": isoformat_utc(created_at),
+        "story_id": str(story_id) if story_id else None,
+        "story_title": getattr(story, "title", None) if story is not None else None,
+        "route_color": getattr(story, "route_color", None) if story is not None else None,
         "distance_m": row.distance_m if row.distance_m is not None else (
             (row.length or 0) * 1000 if row.length else None
         ),
@@ -205,3 +213,56 @@ def route_to_list_item(row: Route) -> dict:
         "max_lng": row.max_lng,
         "preview": preview_coordinates(row.geometry_simplified),
     }
+
+
+def list_story_routes(db: Session, story_id: UUID) -> dict:
+    rows = (
+        db.query(Route)
+        .options(joinedload(Route.planned_story))
+        .filter(Route.story_id == story_id)
+        .order_by(Route.created_at.asc())
+        .all()
+    )
+    return {
+        "items": [route_to_list_item(row) for row in rows],
+        "next_cursor": None,
+        "total": len(rows),
+    }
+
+
+def story_route_features(db: Session, story_id: UUID) -> dict:
+    rows = (
+        db.query(Route)
+        .options(joinedload(Route.planned_story))
+        .filter(
+            Route.story_id == story_id,
+            Route.geometry_simplified.isnot(None),
+        )
+        .order_by(Route.created_at.asc())
+        .all()
+    )
+    features = []
+    for row in rows:
+        item = route_to_list_item(row)
+        features.append(
+            {
+                "type": "Feature",
+                "id": item["id"],
+                "properties": {
+                    "id": item["id"],
+                    "name": item["name"],
+                    "provider": item["provider"],
+                    "sport_type": item["sport_type"],
+                    "started_at": item["started_at"],
+                    "created_at": item["created_at"],
+                    "distance_m": item["distance_m"],
+                    "duration_s": item["duration_s"],
+                    "elevation_m": item["elevation_m"],
+                    "story_id": item["story_id"],
+                    "story_title": item["story_title"],
+                    "route_color": item["route_color"],
+                },
+                "geometry": row.geometry_simplified,
+            }
+        )
+    return {"type": "FeatureCollection", "features": features}

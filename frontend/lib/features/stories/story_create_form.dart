@@ -17,7 +17,10 @@ class StoryCreateForm extends StatefulWidget {
     super.key,
     required this.onSaved,
     required this.onError,
+    this.planned = false,
   });
+
+  final bool planned;
 
   @override
   State<StoryCreateForm> createState() => _StoryCreateFormState();
@@ -100,6 +103,7 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
         imageUrl: imageUrl,
         profileId: AuthService.userId!,
         routeColor: _routeColor,
+        kind: widget.planned ? 'planned' : 'travel',
       );
       StoryCatalogRefresh.notify();
 
@@ -227,7 +231,9 @@ class _StoryCreateFormState extends State<StoryCreateForm> {
               children: [
                 Expanded(
                   child: Text(
-                    'Add New Travel',
+                    widget.planned
+                        ? 'Add New Planned Travel'
+                        : 'Add New Travel',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,

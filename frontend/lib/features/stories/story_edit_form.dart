@@ -244,7 +244,9 @@ class _StoryEditFormState extends State<StoryEditForm> {
               children: [
                 Expanded(
                   child: Text(
-                    'Edit Travel',
+                    widget.story['kind'] == 'planned'
+                        ? 'Edit Planned Travel'
+                        : 'Edit Travel',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,

@@ -8,6 +8,11 @@ import '../../shared/services/story_api_service.dart';
 import '../rides/ride_catalog_store.dart';
 import '../rides/ride_list_tile.dart';
 
+class StoryKind {
+  static const travel = 'travel';
+  static const planned = 'planned';
+}
+
 abstract class StoryCatalogSource {
   Future<List<Map<String, dynamic>>> getAllStories();
   Future<Map<String, dynamic>> getStory(String storyId);
@@ -21,13 +26,15 @@ abstract class StoryCatalogSource {
 }
 
 class ApiStoryCatalogSource implements StoryCatalogSource {
-  ApiStoryCatalogSource([StoryApiService? api])
+  ApiStoryCatalogSource({this.kind = StoryKind.travel, StoryApiService? api})
     : _api = api ?? StoryApiService();
 
+  final String kind;
   final StoryApiService _api;
 
   @override
-  Future<List<Map<String, dynamic>>> getAllStories() => _api.getAllStories();
+  Future<List<Map<String, dynamic>>> getAllStories() =>
+      _api.getAllStories(kind: kind);
 
   @override
   Future<Map<String, dynamic>> getStory(String storyId) =>
@@ -85,11 +92,12 @@ class StoryRidesSnapshot {
 /// Disk+memory catalog of story list, detail, stats, rides, and map GeoJSON.
 class StoryCatalogStore extends ChangeNotifier {
   StoryCatalogStore({
+    this.kind = StoryKind.travel,
     AppCache? cache,
     StoryCatalogSource? source,
     bool listen = true,
   }) : _cache = cache ?? AppCache.instance,
-       _source = source ?? ApiStoryCatalogSource(),
+       _source = source ?? ApiStoryCatalogSource(kind: kind),
        _listen = listen {
     if (_listen) {
       StoryCatalogRefresh.tick.addListener(_onStoriesChanged);
@@ -97,9 +105,16 @@ class StoryCatalogStore extends ChangeNotifier {
   }
 
   static StoryCatalogStore? _instance;
+  static StoryCatalogStore? _planned;
   static StoryCatalogStore get instance => _instance ??= StoryCatalogStore();
   static set instance(StoryCatalogStore value) => _instance = value;
+  static StoryCatalogStore get planned =>
+      _planned ??= StoryCatalogStore(kind: StoryKind.planned);
 
+  static StoryCatalogStore forKind(String kind) =>
+      kind == StoryKind.planned ? planned : instance;
+
+  final String kind;
   final AppCache _cache;
   final StoryCatalogSource _source;
   final bool _listen;
@@ -352,7 +367,8 @@ class StoryCatalogStore extends ChangeNotifier {
     };
   }
 
-  static const _listKey = 'stories/list';
+  String get _listKey =>
+      kind == StoryKind.planned ? 'stories/planned/list' : 'stories/list';
   static String _detailKey(String id) => 'stories/$id/detail';
   static String _statsKey(String id) => 'stories/$id/stats';
   static String _ridesKey(String id) => 'stories/$id/rides';

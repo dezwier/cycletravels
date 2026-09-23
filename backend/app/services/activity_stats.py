@@ -7,6 +7,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from app.models.route import Route
 from app.models.user_activity import UserActivity
 from app.services.country_lookup import country_code_for
 
@@ -225,3 +226,21 @@ def fetch_story_rides(db: Session, story_id: UUID) -> list[RideRow]:
 
 def get_story_stats(db: Session, story_id: UUID) -> dict:
     return _period_stats(fetch_story_rides(db, story_id))
+
+
+def get_planned_story_stats(db: Session, story_id: UUID) -> dict:
+    rows = db.query(Route).filter(Route.story_id == story_id).all()
+    return _period_stats(
+        [
+            RideRow(
+                started_at=row.created_at,
+                duration_s=row.duration_s,
+                distance_m=row.distance_m,
+                elevation_m=row.elevation_gain_m
+                if row.elevation_gain_m is not None
+                else row.elevation,
+                country_code=None,
+            )
+            for row in rows
+        ]
+    )

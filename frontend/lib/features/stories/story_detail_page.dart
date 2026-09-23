@@ -47,15 +47,18 @@ Map<String, dynamic> mergeStoryPayload(
 class StoryDetailRequest {
   static final ValueNotifier<int> tick = ValueNotifier(0);
   static String? storyId;
+  static String kind = StoryKind.travel;
   static Map<String, dynamic>? initialStoryData;
   static VoidCallback? onDeleted;
 
   static void show(
     String storyId, {
+    String kind = StoryKind.travel,
     Map<String, dynamic>? initialStoryData,
     VoidCallback? onDeleted,
   }) {
     StoryDetailRequest.storyId = storyId;
+    StoryDetailRequest.kind = kind;
     StoryDetailRequest.initialStoryData = initialStoryData;
     StoryDetailRequest.onDeleted = onDeleted;
     tick.value++;
@@ -70,10 +73,13 @@ class StoryDetailPage extends StatefulWidget {
   const StoryDetailPage({
     super.key,
     required this.storyId,
+    this.kind = StoryKind.travel,
     this.initialStoryData,
     this.onDeleted,
     this.trackLoader,
   });
+
+  final String kind;
 
   final Future<TrackDetail> Function({
     required String id,
@@ -89,7 +95,11 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
   static const _previewRideCount = 5;
 
   final ApiService _apiService = ApiService();
-  final StoryCatalogStore _catalog = StoryCatalogStore.instance;
+  late final StoryCatalogStore _catalog = StoryCatalogStore.forKind(
+    widget.kind,
+  );
+
+  bool get _membersAreRoutes => widget.kind == StoryKind.planned;
   bool _isDeleting = false;
   Map<String, dynamic>? _story;
   String? _errorMessage;
@@ -239,7 +249,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
       final details = await Future.wait(
         ids.map((id) async {
           try {
-            return await custom(id: id, isRoute: false);
+            return await custom(id: id, isRoute: _membersAreRoutes);
           } catch (_) {
             return null;
           }
@@ -251,20 +261,24 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
     }
     final store = TrackDetailStore.instance;
     await Future.wait([
-      for (final id in ids) store.hydrate(id, isRoute: false),
+      for (final id in ids) store.hydrate(id, isRoute: _membersAreRoutes),
     ]);
     if (!mounted || request != _trackRequest) return;
-    _applyTrackOverview([for (final id in ids) store.get(id, isRoute: false)]);
+    _applyTrackOverview([
+      for (final id in ids) store.get(id, isRoute: _membersAreRoutes),
+    ]);
     await Future.wait([
       for (final id in ids)
         () async {
           try {
-            await store.refresh(id, isRoute: false);
+            await store.refresh(id, isRoute: _membersAreRoutes);
           } catch (_) {}
         }(),
     ]);
     if (!mounted || request != _trackRequest) return;
-    _applyTrackOverview([for (final id in ids) store.get(id, isRoute: false)]);
+    _applyTrackOverview([
+      for (final id in ids) store.get(id, isRoute: _membersAreRoutes),
+    ]);
   }
 
   void _applyTrackOverview(List<TrackDetail?> details) {
@@ -638,8 +652,9 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                         if (_mapInteracting == active) return;
                         setState(() => _mapInteracting = active);
                       },
-                      emptyLabel:
-                          'Elevation profile appears when rides have GPS data',
+                      emptyLabel: _membersAreRoutes
+                          ? 'Elevation profile appears when routes have GPS data'
+                          : 'Elevation profile appears when rides have GPS data',
                     );
                   },
                 ),
@@ -661,7 +676,9 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                   loading: _trackLoading,
                   style: DetailChartStyle.theme(context),
                   framed: false,
-                  emptyLabel: 'Surface mix appears when rides have GPS data',
+                  emptyLabel: _membersAreRoutes
+                      ? 'Surface mix appears when routes have GPS data'
+                      : 'Surface mix appears when rides have GPS data',
                 ),
               ),
             ),

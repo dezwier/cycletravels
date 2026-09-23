@@ -27,10 +27,12 @@ class RidesPage extends StatefulWidget {
     super.key,
     required this.onViewRide,
     this.onSelectionCountChanged,
+    this.onOpenTravels,
   });
 
   final void Function(ActivityListItem item) onViewRide;
   final ValueChanged<int>? onSelectionCountChanged;
+  final VoidCallback? onOpenTravels;
 
   @override
   State<RidesPage> createState() => RidesPageState();
@@ -292,6 +294,69 @@ class RidesPageState extends State<RidesPage> {
     await _reload(reset: false, silent: true);
   }
 
+  Widget _countHeader({required String title, required bool canSelect}) {
+    final syncLine = RideSyncWatcher.instance.chromeMessage;
+    final actionStyle = TextStyle(
+      color: Colors.white.withValues(alpha: 0.62),
+      fontSize: 13,
+      fontWeight: FontWeight.w500,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.86),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (syncLine != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    syncLine,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.62),
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (widget.onOpenTravels != null)
+            GestureDetector(
+              onTap: widget.onOpenTravels,
+              child: Text('Travels', style: actionStyle),
+            ),
+          if (canSelect && _items.isNotEmpty) ...[
+            const SizedBox(width: 16),
+            GestureDetector(
+              onTap: _selection.hasSelection
+                  ? _clearSelection
+                  : _selecting
+                  ? _selectAllMatching
+                  : _startSelecting,
+              child: Text(
+                _selection.hasSelection
+                    ? 'Clear'
+                    : _selecting
+                    ? 'Select all'
+                    : 'Select',
+                style: actionStyle,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   void _toast(String message) {
     if (!mounted) return;
     AppBanner.show(context, message);
@@ -307,11 +372,18 @@ class RidesPageState extends State<RidesPage> {
           : _error != null && _items.isEmpty
           ? _Message(bottom: bottom, text: _error!)
           : _items.isEmpty && _catalog.listFetched
-          ? _Message(
-              bottom: bottom,
-              text: _filter.hasActiveFilters
-                  ? 'No rides match these filters'
-                  : 'No rides yet. Upload a GPX or sync from Settings.',
+          ? Column(
+              children: [
+                _countHeader(title: '0 rides', canSelect: false),
+                Expanded(
+                  child: _Message(
+                    bottom: bottom,
+                    text: _filter.hasActiveFilters
+                        ? 'No rides match these filters'
+                        : 'No rides yet. Upload a GPX or sync from Settings.',
+                  ),
+                ),
+              ],
             )
           : NotificationListener<ScrollNotification>(
               onNotification: (_) => false,
@@ -325,58 +397,7 @@ class RidesPageState extends State<RidesPage> {
                     final title = count > 0
                         ? (count == 1 ? '1 selected' : '$count selected')
                         : (_total == 1 ? '1 ride' : '$_total rides');
-                    final syncLine = RideSyncWatcher.instance.chromeMessage;
-                    return Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  title,
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.86),
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                if (syncLine != null) ...[
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    syncLine,
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(alpha: 0.62),
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          if (_items.isNotEmpty)
-                            GestureDetector(
-                              onTap: _selection.hasSelection
-                                  ? _clearSelection
-                                  : _selecting
-                                  ? _selectAllMatching
-                                  : _startSelecting,
-                              child: Text(
-                                _selection.hasSelection
-                                    ? 'Clear'
-                                    : _selecting
-                                    ? 'Select all'
-                                    : 'Select',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.62),
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    );
+                    return _countHeader(title: title, canSelect: true);
                   }
                   final rideIndex = index - 1;
                   if (rideIndex >= _items.length) {
@@ -418,8 +439,7 @@ class RidesPageState extends State<RidesPage> {
   }
 }
 
-/// Groups rides by local calendar month for list headers.
-@visibleForTesting
+/// Groups list rows by local calendar month.
 class RideMonthSection {
   RideMonthSection._();
 
@@ -440,7 +460,6 @@ class RideMonthSection {
   }
 }
 
-@visibleForTesting
 class RideMonthDivider extends StatelessWidget {
   const RideMonthDivider({
     super.key,
