@@ -13,6 +13,8 @@ from app.services.gpx_parse import haversine_m
 FUZZY_TIME_WINDOW = timedelta(minutes=2)
 FUZZY_DISTANCE_RATIO = 0.02
 FUZZY_START_M = 50.0
+OVERLAP_START_WINDOW = timedelta(minutes=5)
+OVERLAP_MIN = 0.70
 
 
 @dataclass
@@ -84,6 +86,44 @@ def find_fuzzy_duplicate(
     return None
 
 
+def find_time_overlap_duplicate(
+    db: Session,
+    profile_id: UUID,
+    *,
+    started_at: Optional[datetime],
+    duration_s: Optional[int],
+    exclude_provider: Optional[str] = None,
+) -> Optional[UserActivity]:
+    if started_at is None or duration_s is None or duration_s <= 0:
+        return None
+    window = max(duration_s, int(OVERLAP_START_WINDOW.total_seconds()))
+    incoming_end = started_at + timedelta(seconds=duration_s)
+    q = db.query(UserActivity).filter(
+        UserActivity.profile_id == profile_id,
+        UserActivity.duplicate_of_id.is_(None),
+        UserActivity.started_at.isnot(None),
+        UserActivity.started_at >= started_at - timedelta(seconds=window),
+        UserActivity.started_at <= started_at + timedelta(seconds=window),
+    )
+    if exclude_provider:
+        q = q.filter(UserActivity.provider != exclude_provider)
+    best = None
+    best_ratio = 0.0
+    for other in q.all():
+        other_dur = other.duration_s
+        if other_dur is None or other_dur <= 0:
+            continue
+        other_end = other.started_at + timedelta(seconds=other_dur)
+        overlap = (min(incoming_end, other_end) - max(started_at, other.started_at)).total_seconds()
+        if overlap <= 0:
+            continue
+        ratio = overlap / min(duration_s, other_dur)
+        if ratio >= OVERLAP_MIN and ratio > best_ratio:
+            best = other
+            best_ratio = ratio
+    return best
+
+
 def detect_duplicate(
     db: Session,
     profile_id: UUID,
@@ -95,13 +135,15 @@ def detect_duplicate(
     distance_m: Optional[float],
     start_lat: Optional[float],
     start_lng: Optional[float],
+    duration_s: Optional[int] = None,
 ) -> Optional[DuplicateMatch]:
     existing = find_by_external_id(db, profile_id, provider, external_id)
     if existing:
         return DuplicateMatch(existing, "external_id")
-    hashed = find_by_content_hash(db, profile_id, digest)
-    if hashed:
-        return DuplicateMatch(hashed, "content_hash")
+    if digest:
+        hashed = find_by_content_hash(db, profile_id, digest)
+        if hashed:
+            return DuplicateMatch(hashed, "content_hash")
     fuzzy = find_fuzzy_duplicate(
         db,
         profile_id,
@@ -113,4 +155,13 @@ def detect_duplicate(
     )
     if fuzzy:
         return DuplicateMatch(fuzzy, "fuzzy")
+    overlap = find_time_overlap_duplicate(
+        db,
+        profile_id,
+        started_at=started_at,
+        duration_s=duration_s,
+        exclude_provider=provider,
+    )
+    if overlap:
+        return DuplicateMatch(overlap, "time_overlap")
     return None

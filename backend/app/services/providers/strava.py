@@ -128,12 +128,14 @@ class StravaProvider:
         response = self._get(
             access_token,
             f"{STRAVA_API}/activities/{listed.external_id}/streams",
-            params={"keys": "latlng,altitude,time", "key_by_type": "true"},
+            params={"keys": "latlng,altitude,time,heartrate,watts", "key_by_type": "true"},
         )
         payload = response.json()
         latlng = _stream_data(payload, "latlng") or []
         altitude = _stream_data(payload, "altitude")
         times = _stream_data(payload, "time")
+        heartrate = _stream_data(payload, "heartrate")
+        watts = _stream_data(payload, "watts")
         if not latlng:
             raise ValueError("Activity has no GPS stream")
         gpx_bytes = gpx_from_streams(
@@ -142,6 +144,8 @@ class StravaProvider:
             altitude=altitude,
             times=times,
             started_at=listed.started_at,
+            heartrate=heartrate,
+            watts=watts,
         )
         return TrackPayload(
             gpx_bytes=gpx_bytes,

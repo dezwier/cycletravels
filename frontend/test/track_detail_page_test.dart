@@ -8,6 +8,7 @@ import 'package:cycle_travels/features/map/map_ride_info.dart';
 import 'package:cycle_travels/features/rides/ride_list_tile.dart';
 import 'package:cycle_travels/features/routes/route_builder_controller.dart';
 import 'package:cycle_travels/features/routes/surface_mix_chart.dart';
+import 'package:cycle_travels/features/routes/distance_series_chart.dart';
 import 'package:cycle_travels/features/routes/track_detail_page.dart';
 import 'package:cycle_travels/features/routes/track_detail_store.dart';
 import 'package:cycle_travels/shared/cache/app_cache.dart';
@@ -149,6 +150,8 @@ void main() {
     expect(find.text('End'), findsOneWidget);
     expect(find.byType(SurfaceMixChart), findsOneWidget);
     expect(find.text('Elevation profile'), findsOneWidget);
+    expect(find.text('Heart rate'), findsNothing);
+    expect(find.text('Power'), findsNothing);
     expect(find.text('Surface'), findsOneWidget);
     expect(find.text('Waypoints'), findsOneWidget);
     expect(find.byType(DetailSectionCard), findsNWidgets(3));
@@ -163,6 +166,92 @@ void main() {
     expect(seed!.waypoints.length, greaterThanOrEqualTo(2));
     expect(seed!.waypoints.first.lat, 51.0);
     expect(seed!.waypoints.last.lng, 4.2);
+  });
+
+  testWidgets('detail screen shows heart rate and power under elevation', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final item = ActivityListItem(
+      ride: const MapRideInfo(
+        id: 'ride-1',
+        name: 'Morning loop',
+        distanceM: 12000,
+        durationS: 2400,
+        elevationM: 80,
+      ),
+      preview: const [
+        [4.0, 51.0],
+        [4.2, 51.1],
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ShellOverlayPanel(
+            onClose: () {},
+            actions: [
+              TextButton(onPressed: () {}, child: const Text('Dismiss')),
+            ],
+            child: TrackDetailPage(
+              item: item,
+              isRoute: false,
+              onEdit: (_) {},
+              loader: ({required id, required isRoute}) async {
+                return const TrackDetail(
+                  id: 'ride-1',
+                  kind: 'ride',
+                  name: 'Morning loop',
+                  distanceM: 12000,
+                  durationS: 2400,
+                  elevationM: 80,
+                  coordinates: [
+                    [4.0, 51.0],
+                    [4.2, 51.1],
+                  ],
+                  elevationProfile: [
+                    ElevationSample(distanceM: 0, elevationM: 10),
+                    ElevationSample(distanceM: 1000, elevationM: 20),
+                  ],
+                  hrProfile: [
+                    SensorSample(distanceM: 0, value: 140),
+                    SensorSample(distanceM: 1000, value: 155),
+                  ],
+                  powerProfile: [
+                    SensorSample(distanceM: 0, value: 180),
+                    SensorSample(distanceM: 1000, value: 220),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Elevation profile'), findsOneWidget);
+    expect(find.text('Heart rate'), findsOneWidget);
+    expect(find.text('Power'), findsOneWidget);
+    expect(find.byKey(const ValueKey('heart-rate-chart')), findsOneWidget);
+    expect(find.byKey(const ValueKey('power-chart')), findsOneWidget);
+    expect(find.byType(DistanceSeriesChart), findsNWidgets(2));
+
+    await tester.tap(find.byKey(const ValueKey('Heart rate-plot')));
+    await tester.pump();
+    final state = tester.state<TrackDetailPageState>(
+      find.byType(TrackDetailPage),
+    );
+    expect(state.debugCursor, isNotNull);
+    expect(state.debugCursor!.heartRateBpm, isNotNull);
+    expect(state.debugCursor!.powerW, isNotNull);
+    expect(find.textContaining('bpm'), findsWidgets);
+    expect(find.textContaining(' W'), findsWidgets);
   });
 
   testWidgets('detail screen shows disk cache then network mix', (
