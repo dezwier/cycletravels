@@ -41,8 +41,8 @@ class StoriesPageState extends State<StoriesPage> {
     _catalog.removeListener(_onCatalog);
     _catalog = StoryCatalogStore.forKind(widget.kind);
     _catalog.addListener(_onCatalog);
-    _errorMessage = _catalog.listError;
-    unawaited(_catalog.hydrate());
+    setState(() => _errorMessage = _catalog.listError);
+    unawaited(_catalog.refreshList());
   }
 
   @override
@@ -51,7 +51,10 @@ class StoriesPageState extends State<StoriesPage> {
     super.dispose();
   }
 
-  List<Map<String, dynamic>> get _stories => _catalog.stories;
+  List<Map<String, dynamic>> get _stories => [
+    for (final story in _catalog.stories)
+      if ('${story['kind'] ?? StoryKind.travel}' == widget.kind) story,
+  ];
 
   void _onCatalog() {
     if (!mounted) return;

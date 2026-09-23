@@ -141,6 +141,10 @@ class ApiService {
     return _routeService.getAllRoutes();
   }
 
+  Future<Map<String, dynamic>> uploadRouteGpx(File file) {
+    return _routeService.uploadGpx(file);
+  }
+
   Future<Map<String, dynamic>> getRoute(String routeId) {
     return _routeService.getRoute(routeId);
   }

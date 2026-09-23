@@ -1,7 +1,13 @@
-from fastapi import APIRouter, Depends, HTTPException
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 from uuid import UUID
 from typing import List
+
+from app.core.config import settings
+from app.schemas.activity import UploadResult
+from app.services.gpx_parse import extract_gpx_files_from_zip
 
 from app.core.dependencies import get_current_profile, get_db
 from app.models.profile import Profile
@@ -24,6 +30,7 @@ from app.services.route import (
 )
 from app.schemas.track_detail import TrackDetail
 from app.services.route_gpx import (
+    import_uploaded_route,
     list_profile_gpx_routes,
     route_to_list_item,
     save_planned_route,
@@ -59,6 +66,45 @@ def save_planned_route_endpoint(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return RouteListItem(**route_to_list_item(route))
+
+
+@router.post("/routes/upload", response_model=UploadResult)
+async def upload_route_gpx(
+    file: UploadFile = File(...),
+    profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
+):
+    filename = (file.filename or "upload.gpx").lower()
+    content = await file.read()
+    max_bytes = settings.MAX_GPX_UPLOAD_MB * 1024 * 1024
+    if len(content) > max_bytes:
+        raise HTTPException(
+            status_code=400,
+            detail=f"File too large. Maximum {settings.MAX_GPX_UPLOAD_MB}MB",
+        )
+    if filename.endswith(".zip"):
+        try:
+            files = extract_gpx_files_from_zip(content)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    elif filename.endswith(".gpx"):
+        files = [(file.filename or "upload.gpx", content)]
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail="Upload a .gpx file or a .zip of GPX files",
+        )
+
+    imported = failed = 0
+    errors: list[str] = []
+    for name, data in files:
+        try:
+            import_uploaded_route(db, profile, gpx_bytes=data, filename=name)
+            imported += 1
+        except Exception as exc:
+            failed += 1
+            errors.append(f"{Path(name).name}: {exc}")
+    return UploadResult(imported=imported, duplicates=0, failed=failed, errors=errors[:8])
 
 
 @router.post("/routes", response_model=Route, status_code=201)
