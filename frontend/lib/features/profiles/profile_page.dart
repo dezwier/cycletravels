@@ -45,8 +45,6 @@ class _ProfilePageState extends State<ProfilePage> {
   String? _error;
   List<Map<String, dynamic>> _userStories = [];
   bool _isLoadingStories = false;
-  List<Map<String, dynamic>> _userGuides = [];
-  bool _isLoadingGuides = false;
 
   @override
   void initState() {
@@ -107,7 +105,6 @@ class _ProfilePageState extends State<ProfilePage> {
       widget.onProfileUpdated?.call();
       _loadRideStats();
       _loadUserStories();
-      _loadUserGuides();
     } catch (e) {
       setState(() {
         _error = e.toString();
@@ -156,38 +153,6 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  Future<void> _loadUserGuides() async {
-    if (!AuthService.isLoggedIn || AuthService.userId == null) {
-      return;
-    }
-
-    setState(() {
-      _isLoadingGuides = true;
-    });
-
-    try {
-      final allGuides = await _apiService.getAllGuides();
-      final userId = AuthService.userId!;
-
-      // Filter guides by the current user's profile ID
-      final userGuides = allGuides.where((guide) {
-        final author = guide['author'] as Map<String, dynamic>?;
-        final authorId = author?['id'] as String?;
-        return authorId != null && authorId.toString() == userId;
-      }).toList();
-
-      setState(() {
-        _userGuides = userGuides;
-        _isLoadingGuides = false;
-      });
-    } catch (e) {
-      setState(() {
-        _isLoadingGuides = false;
-      });
-      // Silently fail - don't show error for guides
-    }
-  }
-
   void _onAuthSuccess() {
     setState(() {});
     if (AuthService.isLoggedIn) {
@@ -208,7 +173,6 @@ class _ProfilePageState extends State<ProfilePage> {
       _rideStats = RideStatsPayload.empty;
       _rideStatsReady = false;
       _userStories = [];
-      _userGuides = [];
       _isLoading = false;
       _error = null;
     });
@@ -356,13 +320,6 @@ class _ProfilePageState extends State<ProfilePage> {
         onDeleted: _loadUserStories,
         cardColor: cardColor,
       ),
-      const SizedBox(height: 16),
-      ProfileGuidesSection(
-        isLoading: _isLoadingGuides,
-        guides: _userGuides,
-        onDeleted: _loadUserGuides,
-        cardColor: cardColor,
-      ),
     ];
   }
 
@@ -371,7 +328,6 @@ class _ProfilePageState extends State<ProfilePage> {
       onRefresh: () async {
         await _loadProfile(showSpinner: false);
         await _loadUserStories();
-        await _loadUserGuides();
       },
       color: AppTheme.darkGreen,
       child: SingleChildScrollView(

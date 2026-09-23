@@ -4,20 +4,16 @@ import '../theme/map_chrome_decorations.dart';
 import '../theme/map_chrome_theme.dart';
 import 'map_chrome_insets.dart';
 
-/// Dark pastel-green bottom entry points: Rides, Travels, Routes, Guides.
+/// Full-width bottom entry points: Rides and Routes.
 class MapBottomChrome extends StatelessWidget {
   const MapBottomChrome({
     super.key,
     required this.onOpenRides,
     required this.onOpenRoutes,
-    required this.onOpenStories,
-    required this.onOpenGuides,
   });
 
   final VoidCallback onOpenRides;
   final VoidCallback onOpenRoutes;
-  final VoidCallback onOpenStories;
-  final VoidCallback onOpenGuides;
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +51,7 @@ class MapBottomChrome extends StatelessWidget {
               child: SizedBox(
                 height: MapChromeInsets.bottomRowHeight - 2,
                 child: DecoratedBox(
+                  key: const ValueKey('map-bottom-bar'),
                   decoration: MapChromeDecorations.leatherPanel(
                     borderRadius: BorderRadius.circular(16),
                   ),
@@ -72,25 +69,9 @@ class MapBottomChrome extends StatelessWidget {
                         const _NavSeparator(),
                         Expanded(
                           child: _NavItem(
-                            label: 'TRAVELS',
-                            icon: Icons.auto_stories,
-                            onTap: onOpenStories,
-                          ),
-                        ),
-                        const _NavSeparator(),
-                        Expanded(
-                          child: _NavItem(
                             label: 'ROUTES',
                             icon: Icons.route,
                             onTap: onOpenRoutes,
-                          ),
-                        ),
-                        const _NavSeparator(),
-                        Expanded(
-                          child: _NavItem(
-                            label: 'GUIDES',
-                            icon: Icons.explore,
-                            onTap: onOpenGuides,
                           ),
                         ),
                       ],
