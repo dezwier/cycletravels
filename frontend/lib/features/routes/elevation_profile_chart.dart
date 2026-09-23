@@ -146,7 +146,12 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
                   for (var i = 0; i < widget.waypoints.length; i++)
                     _WaypointIndexMark(
                       index: i + 1,
-                      offset: _plotOffset(widget.waypoints[i], extents, plotSize),
+                      role: waypointRole(i, widget.waypoints.length),
+                      offset: _plotOffset(
+                        widget.waypoints[i],
+                        extents,
+                        plotSize,
+                      ),
                       fill: lineColor,
                       ring: style.markerFill,
                     ),
@@ -529,7 +534,12 @@ class RouteCursorReadout extends StatelessWidget {
       padRight: padRight,
       padBottom: padBottom,
     );
-    return atScreen(cursor: cursor, screen: screen, width: width, height: height);
+    return atScreen(
+      cursor: cursor,
+      screen: screen,
+      width: width,
+      height: height,
+    );
   }
 
   static List<Widget> atScreen({
@@ -601,6 +611,7 @@ class RouteCursorReadout extends StatelessWidget {
 class _WaypointIndexMark extends StatelessWidget {
   const _WaypointIndexMark({
     required this.index,
+    required this.role,
     required this.offset,
     required this.fill,
     required this.ring,
@@ -609,12 +620,18 @@ class _WaypointIndexMark extends StatelessWidget {
   static const double size = 18;
 
   final int index;
+  final String role;
   final Offset offset;
   final Color fill;
   final Color ring;
 
   @override
   Widget build(BuildContext context) {
+    final icon = switch (role) {
+      'start' => Icons.flag_rounded,
+      'finish' => Icons.sports_score_rounded,
+      _ => null,
+    };
     return Positioned(
       left: offset.dx - size / 2,
       top: offset.dy - size / 2,
@@ -628,15 +645,17 @@ class _WaypointIndexMark extends StatelessWidget {
             border: Border.all(color: ring, width: 1.5),
           ),
           child: Center(
-            child: Text(
-              '$index',
-              style: TextStyle(
-                color: RideLineStyle.borderColor,
-                fontSize: index >= 10 ? 8 : 10,
-                fontWeight: FontWeight.w800,
-                height: 1,
-              ),
-            ),
+            child: icon != null
+                ? Icon(icon, size: 12, color: RideLineStyle.borderColor)
+                : Text(
+                    '$index',
+                    style: TextStyle(
+                      color: RideLineStyle.borderColor,
+                      fontSize: index >= 10 ? 8 : 10,
+                      fontWeight: FontWeight.w800,
+                      height: 1,
+                    ),
+                  ),
           ),
         ),
       ),

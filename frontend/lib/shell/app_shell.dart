@@ -437,13 +437,13 @@ class _AppShellState extends State<AppShell> {
                       icon: _trackIsRoute
                           ? Icons.edit_rounded
                           : Icons.alt_route_rounded,
-                      label: _trackIsRoute ? 'Edit' : 'Make route',
-                      labelMaxLines: 2,
+                      label: _trackIsRoute ? 'Edit' : 'Route',
+                      tooltip: _trackIsRoute ? 'Edit' : 'Make route',
                     ),
                     OverlayChromeButton(
                       onPressed: _closeTrack,
                       icon: Icons.close_rounded,
-                      label: 'Dismiss',
+                      label: 'Close',
                     ),
                   ],
                   child: TrackDetailPage(

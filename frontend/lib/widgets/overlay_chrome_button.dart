@@ -33,10 +33,7 @@ class OverlayChromeButton extends StatelessWidget {
       elevation: 4,
       shadowColor: Colors.black.withValues(alpha: 0.45),
       shape: CircleBorder(
-        side: BorderSide(
-          color: MapChromeTheme.chromeBorder,
-          width: 1.5,
-        ),
+        side: BorderSide(color: MapChromeTheme.chromeBorder, width: 1.5),
       ),
       color: MapChromeTheme.accent.withValues(alpha: 0.96),
       clipBehavior: Clip.antiAlias,
@@ -61,7 +58,7 @@ class OverlayChromeButton extends StatelessWidget {
     }
 
     return SizedBox(
-      width: labelMaxLines > 1 ? buttonSize + 28 : totalWidth,
+      width: totalWidth,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -69,7 +66,7 @@ class OverlayChromeButton extends StatelessWidget {
           dial,
           const SizedBox(height: _labelGap),
           SizedBox(
-            width: labelMaxLines > 1 ? buttonSize + 28 : totalWidth,
+            width: totalWidth,
             height: labelMaxLines > 1 ? 24 : _labelHeight,
             child: Text(
               label.toUpperCase(),

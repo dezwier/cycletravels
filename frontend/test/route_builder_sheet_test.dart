@@ -26,10 +26,7 @@ void main() {
           elevationLossM: 12,
           elevationProfile: [
             for (var i = 0; i < points.length; i++)
-              ElevationSample(
-                distanceM: i * 1000,
-                elevationM: 10 + i * 15,
-              ),
+              ElevationSample(distanceM: i * 1000, elevationM: 10 + i * 15),
           ],
         );
       },
@@ -104,11 +101,14 @@ void main() {
     expect(find.text('Place 51.05'), findsOneWidget);
     expect(find.text('Place 51.10'), findsOneWidget);
     expect(find.text('Place 51.20'), findsOneWidget);
-    expect(find.byIcon(Icons.flag_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.sports_score_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.flag_rounded), findsNWidgets(2));
+    expect(find.byIcon(Icons.sports_score_rounded), findsNWidgets(2));
     expect(find.byTooltip('Remove waypoint'), findsNWidgets(4));
     expect(find.byTooltip('Reorder waypoint'), findsNWidgets(4));
-    expect(tester.getSize(find.byType(ReorderableDragStartListener).first).height, 30);
+    expect(
+      tester.getSize(find.byType(ReorderableDragStartListener).first).height,
+      30,
+    );
 
     await tester.tap(find.byTooltip('Remove waypoint').at(1));
     await tester.pump(const Duration(milliseconds: 1));
@@ -116,7 +116,9 @@ void main() {
     expect(find.text('Place 51.05'), findsNothing);
   });
 
-  testWidgets('reorder callback swaps first and last waypoints', (tester) async {
+  testWidgets('reorder callback swaps first and last waypoints', (
+    tester,
+  ) async {
     final controller = controllerWithPoints();
     addTearDown(controller.dispose);
 
@@ -174,60 +176,65 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('overview uses three ride-style stat cards and an elevation card', (
-    tester,
-  ) async {
-    final controller = controllerWithPoints();
-    addTearDown(controller.dispose);
-    await tester.pump(const Duration(milliseconds: 1));
+  testWidgets(
+    'overview uses three ride-style stat cards and an elevation card',
+    (tester) async {
+      final controller = controllerWithPoints();
+      addTearDown(controller.dispose);
+      await tester.pump(const Duration(milliseconds: 1));
 
-    await pumpSheet(tester, controller);
-    await tester.pumpAndSettle();
+      await pumpSheet(tester, controller);
+      await tester.pumpAndSettle();
 
-    expect(find.byType(TrackStatsGrid), findsOneWidget);
-    expect(find.byType(RideStatMetricCard), findsNWidgets(3));
-    expect(find.text('3.2 km'), findsOneWidget);
-    expect(find.text('15m'), findsOneWidget);
-    expect(find.text('40 m'), findsOneWidget);
-    expect(find.text('Est. time'), findsOneWidget);
-    expect(find.text('Elevation'), findsOneWidget);
-    expect(find.text('Distance'), findsOneWidget);
-    expect(find.text('Gain'), findsNothing);
-    expect(find.text('Loss'), findsNothing);
+      expect(find.byType(TrackStatsGrid), findsOneWidget);
+      expect(find.byType(RideStatMetricCard), findsNWidgets(3));
+      expect(find.text('3.2 km'), findsOneWidget);
+      expect(find.text('15m'), findsOneWidget);
+      expect(find.text('40 m'), findsOneWidget);
+      expect(find.text('Est. time'), findsOneWidget);
+      expect(find.text('Elevation'), findsOneWidget);
+      expect(find.text('Distance'), findsOneWidget);
+      expect(find.text('Gain'), findsNothing);
+      expect(find.text('Loss'), findsNothing);
 
-    final distance = tester.getCenter(find.text('3.2 km'));
-    final elevation = tester.getCenter(find.text('40 m'));
-    final time = tester.getCenter(find.text('15m'));
-    expect(elevation.dy, closeTo(distance.dy, 2));
-    expect(time.dy, closeTo(distance.dy, 2));
-    expect(elevation.dx, greaterThan(distance.dx));
-    expect(time.dx, greaterThan(elevation.dx));
+      final distance = tester.getCenter(find.text('3.2 km'));
+      final elevation = tester.getCenter(find.text('40 m'));
+      final time = tester.getCenter(find.text('15m'));
+      expect(elevation.dy, closeTo(distance.dy, 2));
+      expect(time.dy, closeTo(distance.dy, 2));
+      expect(elevation.dx, greaterThan(distance.dx));
+      expect(time.dx, greaterThan(elevation.dx));
 
-    final distanceIcon = tester.getCenter(find.byIcon(Icons.straighten));
-    final distanceLabel = tester.getCenter(find.text('Distance'));
-    expect(distanceIcon.dy, lessThan(distanceLabel.dy));
-    expect(distanceIcon.dx, closeTo(distanceLabel.dx, 12));
+      final distanceIcon = tester.getCenter(find.byIcon(Icons.straighten));
+      final distanceLabel = tester.getCenter(find.text('Distance'));
+      expect(distanceIcon.dy, lessThan(distanceLabel.dy));
+      expect(distanceIcon.dx, closeTo(distanceLabel.dx, 12));
 
-    expect(find.text('Elevation profile'), findsOneWidget);
-    expect(find.byType(DetailSectionCard), findsWidgets);
-    expect(find.text('1'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
-    final chart = tester.getRect(find.byType(ElevationProfileChart));
-    expect(chart.bottom, lessThanOrEqualTo(900));
-    expect(chart.height, greaterThan(100));
-    expect(find.byType(TabBarView), findsNothing);
-    expect(find.byType(TabBar), findsNothing);
+      expect(find.text('Elevation profile'), findsOneWidget);
+      expect(find.byType(DetailSectionCard), findsWidgets);
+      expect(find.byIcon(Icons.flag_rounded), findsWidgets);
+      expect(find.byIcon(Icons.sports_score_rounded), findsWidgets);
+      expect(find.text('1'), findsNothing);
+      expect(find.text('2'), findsNothing);
+      final chart = tester.getRect(find.byType(ElevationProfileChart));
+      expect(chart.bottom, lessThanOrEqualTo(900));
+      expect(chart.height, greaterThan(100));
+      expect(find.byType(TabBarView), findsNothing);
+      expect(find.byType(TabBar), findsNothing);
 
-    final panel = tester.widget<Material>(
-      find.byKey(const ValueKey('route-builder-sheet-panel')),
-    );
-    expect(
-      panel.color,
-      Theme.of(
-        tester.element(find.byKey(const ValueKey('route-builder-sheet-panel'))),
-      ).scaffoldBackgroundColor,
-    );
-  });
+      final panel = tester.widget<Material>(
+        find.byKey(const ValueKey('route-builder-sheet-panel')),
+      );
+      expect(
+        panel.color,
+        Theme.of(
+          tester.element(
+            find.byKey(const ValueKey('route-builder-sheet-panel')),
+          ),
+        ).scaffoldBackgroundColor,
+      );
+    },
+  );
 
   testWidgets('starts hidden and opens to stats plus elevation after a route', (
     tester,
@@ -379,7 +386,7 @@ void main() {
     expect(sheetSize(tester).height, greaterThan(before + 40));
   });
 
-  test('sheet min shows full stats, peek adds profile, max is 90%', () {
+  test('sheet min shows full stats, peek adds profile, max is 95%', () {
     const media = MediaQueryData(size: Size(400, 900));
     const inset = MediaQueryData(
       size: Size(400, 900),
@@ -391,44 +398,41 @@ void main() {
     final insetMin = RouteBuilderSheet.minFractionFor(inset);
     expect(min, lessThan(peek));
     expect(insetMin, greaterThan(min));
-    expect(RouteBuilderSheet.maxFraction, 0.90);
-    expect(peek, lessThan(0.90));
+    expect(RouteBuilderSheet.maxFraction, 0.95);
+    expect(peek, lessThan(0.95));
     expect(min * 900, greaterThan(120));
     expect(peek * 900, greaterThan(300));
-    expect(
-      RouteBuilderSheet.fitBottomInsetFor(media),
-      greaterThan(peek * 900),
-    );
+    expect(RouteBuilderSheet.fitBottomInsetFor(media), greaterThan(peek * 900));
   });
 
   testWidgets('settings sheet exposes routing preferences', (tester) async {
     final controller = RouteBuilderController(
       debounce: Duration.zero,
       preview: ({required points, surface, directness, elevation}) async {
-        return const RoutePreview(
-          coordinates: [],
-          distanceM: 0,
-          elevationM: 0,
-        );
+        return const RoutePreview(coordinates: [], distanceM: 0, elevationM: 0);
       },
     );
     addTearDown(controller.dispose);
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: RouteBuilderSettingsSheet(controller: controller),
-        ),
+        home: Scaffold(body: RouteBuilderSettingsSheet(controller: controller)),
       ),
     );
 
     expect(find.text('Route settings'), findsOneWidget);
     expect(find.text('Any'), findsNWidgets(3));
     expect(find.text('Clear'), findsNothing);
-    expect(find.byKey(const ValueKey('route-builder-surface-slider')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('route-builder-surface-slider')),
+      findsNothing,
+    );
 
     await tester.tap(find.byKey(const ValueKey('route-builder-surface-any')));
     await tester.pump();
     expect(controller.surface, 0.5);
-    expect(find.byKey(const ValueKey('route-builder-surface-slider')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('route-builder-surface-slider')),
+      findsOneWidget,
+    );
   });
 }

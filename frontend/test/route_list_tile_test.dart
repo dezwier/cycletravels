@@ -82,7 +82,7 @@ void main() {
     expect(marks[1].distanceM, lessThan(marks.last.distanceM));
   });
 
-  testWidgets('elevation chart numbers waypoints', (tester) async {
+  testWidgets('elevation chart uses map start/finish icons', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -102,9 +102,11 @@ void main() {
         ),
       ),
     );
-    expect(find.text('1'), findsOneWidget);
+    expect(find.byIcon(Icons.flag_rounded), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
+    expect(find.byIcon(Icons.sports_score_rounded), findsOneWidget);
+    expect(find.text('1'), findsNothing);
+    expect(find.text('3'), findsNothing);
   });
 
   testWidgets('tapping the elevation chart shows height and distance', (
