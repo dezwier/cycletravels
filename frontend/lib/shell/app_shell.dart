@@ -52,6 +52,7 @@ class _AppShellState extends State<AppShell> {
   bool _storiesOpen = false;
   bool _storiesMounted = false;
   String _storiesKind = StoryKind.travel;
+  String? _storiesReturn;
   bool _guidesOpen = false;
   bool _guidesMounted = false;
   bool _ridesOpen = false;
@@ -216,7 +217,28 @@ class _AppShellState extends State<AppShell> {
       _storiesOpen = false;
       _guidesOpen = false;
       _ridesOpen = false;
+      _storiesReturn = null;
     });
+  }
+
+  void _openTravelsFrom(String origin, {required String kind}) {
+    setState(() => _storiesReturn = origin);
+    _openOnly(stories: true, storiesKind: kind);
+  }
+
+  void _closeStories() {
+    final back = _storiesReturn;
+    if (back == 'routes') {
+      _storiesReturn = null;
+      _openOnly(routes: true);
+      return;
+    }
+    if (back == 'rides') {
+      _storiesReturn = null;
+      _openOnly(rides: true);
+      return;
+    }
+    _closeOverlays();
   }
 
   void _openOnly({
@@ -286,6 +308,10 @@ class _AppShellState extends State<AppShell> {
         }
         if (_trackOpen) {
           _closeTrack();
+          return;
+        }
+        if (_storiesOpen) {
+          _closeStories();
           return;
         }
         if (_anyOverlayOpen) {
@@ -382,9 +408,9 @@ class _AppShellState extends State<AppShell> {
                       child: RoutesPage(
                         key: _routesKey,
                         onStartBuilder: _startRouteBuilder,
-                        onOpenTravels: () => _openOnly(
-                          stories: true,
-                          storiesKind: StoryKind.planned,
+                        onOpenTravels: () => _openTravelsFrom(
+                          'routes',
+                          kind: StoryKind.planned,
                         ),
                         onSelectionCountChanged: (count) {
                           if (_routesSelectedCount == count) return;
@@ -401,7 +427,7 @@ class _AppShellState extends State<AppShell> {
                     enabled: _storiesOpen,
                     child: ShellOverlayPanel(
                       opaque: false,
-                      onClose: _closeOverlays,
+                      onClose: _closeStories,
                       onCreate: () =>
                           (_storiesKind == StoryKind.planned
                                   ? _plannedStoriesKey
@@ -478,9 +504,9 @@ class _AppShellState extends State<AppShell> {
                         key: _ridesKey,
                         onViewRide: _viewRide,
                         onSelectionCountChanged: _onRideSelectionCountChanged,
-                        onOpenTravels: () => _openOnly(
-                          stories: true,
-                          storiesKind: StoryKind.travel,
+                        onOpenTravels: () => _openTravelsFrom(
+                          'rides',
+                          kind: StoryKind.travel,
                         ),
                       ),
                     ),
