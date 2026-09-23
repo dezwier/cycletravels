@@ -11,12 +11,21 @@ import gpxpy
 import gpxpy.gpx
 
 
+GPXTPX_NS = "http://www.garmin.com/xmlschemas/TrackPointExtension/v1"
+
+
 @dataclass
 class TrackPoint:
-    lat: float
-    lng: float
+    lat: Optional[float] = None
+    lng: Optional[float] = None
     ele: Optional[float] = None
     time: Optional[datetime] = None
+    hr: Optional[float] = None
+    power: Optional[float] = None
+
+    @property
+    def has_gps(self) -> bool:
+        return self.lat is not None and self.lng is not None
 
 
 @dataclass
@@ -52,24 +61,30 @@ def parse_gpx_bytes(data: bytes) -> ParsedTrack:
         name = name or track.name
         for segment in track.segments:
             for p in segment.points:
+                hr, power = extension_sensors(p)
                 points.append(
                     TrackPoint(
                         lat=p.latitude,
                         lng=p.longitude,
                         ele=p.elevation,
                         time=p.time,
+                        hr=hr,
+                        power=power,
                     )
                 )
     if not points:
         for route in gpx.routes:
             name = name or route.name
             for p in route.points:
+                hr, power = extension_sensors(p)
                 points.append(
                     TrackPoint(
                         lat=p.latitude,
                         lng=p.longitude,
                         ele=p.elevation,
                         time=p.time,
+                        hr=hr,
+                        power=power,
                     )
                 )
     if not points:
@@ -82,7 +97,8 @@ def build_parsed_track(points: list[TrackPoint], name: Optional[str] = None) -> 
         raise ValueError("Track has no points")
     distance = 0.0
     elevation = 0.0
-    for prev, curr in zip(points, points[1:]):
+    gps = [p for p in points if p.has_gps]
+    for prev, curr in zip(gps, gps[1:]):
         distance += haversine_m(prev.lat, prev.lng, curr.lat, curr.lng)
         if prev.ele is not None and curr.ele is not None and curr.ele > prev.ele:
             elevation += curr.ele - prev.ele
@@ -91,8 +107,9 @@ def build_parsed_track(points: list[TrackPoint], name: Optional[str] = None) -> 
     duration_s = None
     if len(times) >= 2:
         duration_s = max(0, int((times[-1] - times[0]).total_seconds()))
-    lats = [p.lat for p in points]
-    lngs = [p.lng for p in points]
+    lats = [p.lat for p in gps if p.lat is not None]
+    lngs = [p.lng for p in gps if p.lng is not None]
+    start = gps[0] if gps else None
     return ParsedTrack(
         name=name,
         points=points,
@@ -100,12 +117,12 @@ def build_parsed_track(points: list[TrackPoint], name: Optional[str] = None) -> 
         duration_s=duration_s,
         distance_m=distance,
         elevation_m=elevation,
-        start_lat=points[0].lat,
-        start_lng=points[0].lng,
-        min_lat=min(lats),
-        max_lat=max(lats),
-        min_lng=min(lngs),
-        max_lng=max(lngs),
+        start_lat=start.lat if start else None,
+        start_lng=start.lng if start else None,
+        min_lat=min(lats) if lats else None,
+        max_lat=max(lats) if lats else None,
+        min_lng=min(lngs) if lngs else None,
+        max_lng=max(lngs) if lngs else None,
     )
 
 
@@ -118,7 +135,13 @@ def _as_naive_utc(value: Optional[datetime]) -> Optional[datetime]:
 
 
 def content_hash(points: list[TrackPoint]) -> str:
-    parts = [f"{round(p.lat, 5):.5f},{round(p.lng, 5):.5f}" for p in points[:: max(1, len(points) // 500)]]
+    gps = [p for p in points if p.has_gps]
+    if len(gps) < 2:
+        return ""
+    parts = [
+        f"{round(p.lat, 5):.5f},{round(p.lng, 5):.5f}"
+        for p in gps[:: max(1, len(gps) // 500)]
+    ]
     payload = "|".join(parts).encode("utf-8")
     return hashlib.sha256(payload).hexdigest()
 
@@ -132,6 +155,7 @@ def simplify_points(
     max_points: int = MAP_POINT_CAP,
     tolerance_m: float = RDP_TOLERANCE_M,
 ) -> list[TrackPoint]:
+    points = [p for p in points if p.has_gps]
     if len(points) <= 2:
         return points
     coords = [(p.lng, p.lat) for p in points]
@@ -154,12 +178,70 @@ def simplify_points(
     return out
 
 
-def geometry_geojson(points: list[TrackPoint]) -> dict:
+def geometry_geojson(points: list[TrackPoint]) -> Optional[dict]:
     simplified = simplify_points(points)
+    if len(simplified) < 2:
+        return None
     return {
         "type": "LineString",
         "coordinates": [[round(p.lng, 6), round(p.lat, 6)] for p in simplified],
     }
+
+
+def extension_sensors(point) -> tuple[Optional[float], Optional[float]]:
+    hr = power = None
+    for ext in getattr(point, "extensions", None) or []:
+        hr, power = _scan_extension(ext, hr, power)
+    return hr, power
+
+
+def _scan_extension(el, hr: Optional[float], power: Optional[float]):
+    tag = _local_name(getattr(el, "tag", ""))
+    text = (getattr(el, "text", None) or "").strip()
+    if text:
+        if tag in {"hr", "heartrate", "heartratebpm"}:
+            parsed = _as_float(text)
+            if parsed is not None:
+                hr = parsed
+        elif tag in {"power", "watts"}:
+            parsed = _as_float(text)
+            if parsed is not None:
+                power = parsed
+    for child in list(el):
+        hr, power = _scan_extension(child, hr, power)
+    return hr, power
+
+
+def _local_name(tag: str) -> str:
+    if not tag:
+        return ""
+    if "}" in tag:
+        return tag.rsplit("}", 1)[-1].lower()
+    if ":" in tag:
+        return tag.rsplit(":", 1)[-1].lower()
+    return tag.lower()
+
+
+def _as_float(text: str) -> Optional[float]:
+    try:
+        return float(text)
+    except (TypeError, ValueError):
+        return None
+
+
+def _sensor_extensions(hr: Optional[float], power: Optional[float]) -> list:
+    from xml.etree.ElementTree import Element
+
+    nodes = []
+    if hr is not None:
+        hr_el = Element("hr")
+        hr_el.text = str(int(round(float(hr))))
+        nodes.append(hr_el)
+    if power is not None:
+        power_el = Element("power")
+        power_el.text = str(int(round(float(power))))
+        nodes.append(power_el)
+    return nodes
 
 
 def gpx_from_streams(
@@ -169,6 +251,8 @@ def gpx_from_streams(
     altitude: Optional[list[float]] = None,
     times: Optional[list[int]] = None,
     started_at: Optional[datetime] = None,
+    heartrate: Optional[list] = None,
+    watts: Optional[list] = None,
 ) -> bytes:
     gpx = gpxpy.gpx.GPX()
     gpx.creator = "CycleTravels"
@@ -189,9 +273,16 @@ def gpx_from_streams(
         t = None
         if times and i < len(times) and times[i] is not None:
             t = start + timedelta(seconds=int(times[i]))
-        segment.points.append(
-            gpxpy.gpx.GPXTrackPoint(latitude=lat, longitude=lng, elevation=ele, time=t)
-        )
+        point = gpxpy.gpx.GPXTrackPoint(latitude=lat, longitude=lng, elevation=ele, time=t)
+        hr = None
+        if heartrate and i < len(heartrate) and heartrate[i] is not None:
+            hr = float(heartrate[i])
+        watts_value = None
+        if watts and i < len(watts) and watts[i] is not None:
+            watts_value = float(watts[i])
+        for ext in _sensor_extensions(hr, watts_value):
+            point.extensions.append(ext)
+        segment.points.append(point)
     xml = gpx.to_xml()
     return xml.encode("utf-8")
 

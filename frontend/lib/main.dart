@@ -5,12 +5,15 @@ import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
 import 'core/config/map_config.dart';
 import 'core/themes/app_theme.dart';
+import 'features/health/apple_health_collector.dart';
+import 'features/health/apple_health_kit.dart';
 import 'shared/services/auth_service.dart';
 import 'shared/services/theme_service.dart';
 import 'shell/app_shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  appleHealthCollectorFactory = () => HealthKitAppleHealthCollector();
   await AuthService.init();
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await _configureMapboxAccessToken();

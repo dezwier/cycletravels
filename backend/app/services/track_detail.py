@@ -17,6 +17,11 @@ from app.services.route_builder import (
     match_surface,
     paint_profile,
 )
+from app.services.sensor_profile import (
+    has_series,
+    hr_profile_from_points,
+    power_profile_from_points,
+)
 from app.services.route_gpx import owned_gpx_route
 from app.services.surface import surface_mix_from_samples
 
@@ -34,7 +39,9 @@ def activity_detail(db: Session, profile: Profile, activity_id: UUID) -> Optiona
         stored_gain=row.elevation_m,
         stored_loss=row.elevation_loss_m,
     )
+    hr_profile, power_profile = _resolve_sensors(row, points_hint=None)
     if not samples:
+        _commit_sensor_cache(db, row, hr_profile, power_profile)
         return _payload(
             kind="ride",
             id=row.id,
@@ -46,6 +53,8 @@ def activity_detail(db: Session, profile: Profile, activity_id: UUID) -> Optiona
             coordinates=coordinates,
             waypoints=_endpoints(coordinates),
             elevation_profile=[],
+            hr_profile=hr_profile,
+            power_profile=power_profile,
             surface_mix=[],
             builder_prefs=None,
             min_lat=row.min_lat,
@@ -68,6 +77,7 @@ def activity_detail(db: Session, profile: Profile, activity_id: UUID) -> Optiona
         fresh_cache=fresh_cache,
         profile_missing=profile_missing,
     )
+    _commit_sensor_cache(db, row, hr_profile, power_profile)
     return _payload(
         kind="ride",
         id=row.id,
@@ -79,6 +89,8 @@ def activity_detail(db: Session, profile: Profile, activity_id: UUID) -> Optiona
         coordinates=coordinates,
         waypoints=_endpoints(coordinates),
         elevation_profile=painted,
+        hr_profile=hr_profile,
+        power_profile=power_profile,
         surface_mix=mix,
         builder_prefs=None,
         min_lat=row.min_lat,
@@ -135,6 +147,8 @@ def route_detail(db: Session, profile: Profile, route_id: UUID) -> Optional[dict
         coordinates=coordinates,
         waypoints=waypoints,
         elevation_profile=painted,
+        hr_profile=[],
+        power_profile=[],
         surface_mix=mix,
         builder_prefs=row.builder_prefs if isinstance(row.builder_prefs, dict) else None,
         min_lat=row.min_lat,
@@ -239,6 +253,35 @@ def _line_coordinates(geometry, points) -> list[list[float]]:
     return []
 
 
+def _resolve_sensors(row, points_hint) -> tuple[list, list]:
+    stored_hr = getattr(row, "hr_profile", None)
+    stored_power = getattr(row, "power_profile", None)
+    hr_ready = isinstance(stored_hr, list)
+    power_ready = isinstance(stored_power, list)
+    if hr_ready and power_ready:
+        return stored_hr, stored_power
+    points = points_hint if points_hint is not None else _gpx_points(getattr(row, "gpx_storage_key", None))
+    hr = stored_hr if hr_ready else hr_profile_from_points(
+        points, distance_m=getattr(row, "distance_m", None)
+    )
+    power = stored_power if power_ready else power_profile_from_points(
+        points, distance_m=getattr(row, "distance_m", None)
+    )
+    return hr, power
+
+
+def _commit_sensor_cache(db: Session, row, hr_profile, power_profile) -> None:
+    dirty = False
+    if has_series(hr_profile) and not has_series(getattr(row, "hr_profile", None)):
+        row.hr_profile = hr_profile
+        dirty = True
+    if has_series(power_profile) and not has_series(getattr(row, "power_profile", None)):
+        row.power_profile = power_profile
+        dirty = True
+    if dirty:
+        db.commit()
+
+
 def _profile_from_points(points) -> tuple[list[dict], Optional[float], Optional[float]]:
     elevated = [point for point in points if point.ele is not None]
     if len(elevated) < 2:
@@ -247,7 +290,7 @@ def _profile_from_points(points) -> tuple[list[dict], Optional[float], Optional[
     distance = 0.0
     previous = None
     for point in points:
-        if previous is not None:
+        if previous is not None and previous.has_gps and point.has_gps:
             distance += haversine_m(previous.lat, previous.lng, point.lat, point.lng)
         if point.ele is None:
             previous = point

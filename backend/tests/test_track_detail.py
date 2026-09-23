@@ -20,6 +20,8 @@ def test_payload_exposes_id_for_track_detail():
         coordinates=[[4.0, 51.0], [4.1, 51.1]],
         waypoints=[[4.0, 51.0], [4.1, 51.1]],
         elevation_profile=[],
+        hr_profile=[],
+        power_profile=[],
         surface_mix=[],
         builder_prefs=None,
         min_lat=51.0,
@@ -50,6 +52,8 @@ def _ride_row(**overrides):
             {"d_m": 0, "ele_m": 10, "surface": "paved"},
             {"d_m": 100, "ele_m": 12, "surface": "gravel"},
         ],
+        "hr_profile": [],
+        "power_profile": [],
         "surface_profile": {
             "spans": [
                 {"d_m": 0, "surface": "paved"},
@@ -91,6 +95,22 @@ def test_activity_detail_skips_gpx_and_match_when_cached(monkeypatch):
     result = activity_detail(db, SimpleNamespace(id=uuid4()), row.id)
     assert result["elevation_profile"][0]["surface"] == "paved"
     assert result["surface_mix"][1]["surface"] == "gravel"
+    assert result["hr_profile"] == []
+    assert result["power_profile"] == []
+    assert db.commit.called is False
+
+
+def test_activity_detail_returns_cached_sensor_profiles(monkeypatch):
+    monkeypatch.setattr("app.services.track_detail._gpx_points", _fail)
+    monkeypatch.setattr("app.services.track_detail.match_surface", _fail)
+    row = _ride_row(
+        hr_profile=[{"d_m": 0, "bpm": 140}, {"d_m": 100, "bpm": 152}],
+        power_profile=[{"d_m": 0, "w": 180}, {"d_m": 100, "w": 210}],
+    )
+    db = _db(row)
+    result = activity_detail(db, SimpleNamespace(id=uuid4()), row.id)
+    assert result["hr_profile"][1]["bpm"] == 152
+    assert result["power_profile"][1]["w"] == 210
     assert db.commit.called is False
 
 

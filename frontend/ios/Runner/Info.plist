@@ -45,6 +45,10 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Cycle Travels reads cycling workouts, heart rate, and power from Apple Health to build a complete view of each ride.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Cycle Travels does not write to Apple Health.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Cycle Travels uses your location to center the map on you.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

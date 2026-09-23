@@ -16,6 +16,13 @@ class ElevationSample {
   final String? surface;
 }
 
+class SensorSample {
+  const SensorSample({required this.distanceM, required this.value});
+
+  final double distanceM;
+  final double value;
+}
+
 class SurfaceShare {
   const SurfaceShare({
     required this.surface,
@@ -40,6 +47,8 @@ class TrackDetail {
     this.coordinates = const [],
     this.waypoints = const [],
     this.elevationProfile = const [],
+    this.hrProfile = const [],
+    this.powerProfile = const [],
     this.surfaceMix = const [],
     this.surfacePref,
     this.directnessPref,
@@ -60,6 +69,8 @@ class TrackDetail {
   final List<List<double>> coordinates;
   final List<List<double>> waypoints;
   final List<ElevationSample> elevationProfile;
+  final List<SensorSample> hrProfile;
+  final List<SensorSample> powerProfile;
   final List<SurfaceShare> surfaceMix;
   final double? surfacePref;
   final double? directnessPref;
@@ -87,6 +98,8 @@ class TrackDetail {
       coordinates: _asLngLats(json['coordinates']),
       waypoints: _asLngLats(json['waypoints']),
       elevationProfile: _asProfile(json['elevation_profile']),
+      hrProfile: _asSensorProfile(json['hr_profile'], 'bpm'),
+      powerProfile: _asSensorProfile(json['power_profile'], 'w'),
       surfaceMix: _asMix(json['surface_mix']),
       surfacePref: prefs is Map ? _asOptionalDouble(prefs['surface']) : null,
       directnessPref: prefs is Map
@@ -120,6 +133,14 @@ class TrackDetail {
             'ele_m': sample.elevationM,
             if (sample.surface != null) 'surface': sample.surface,
           },
+      ],
+      'hr_profile': [
+        for (final sample in hrProfile)
+          {'d_m': sample.distanceM, 'bpm': sample.value},
+      ],
+      'power_profile': [
+        for (final sample in powerProfile)
+          {'d_m': sample.distanceM, 'w': sample.value},
       ],
       'surface_mix': [
         for (final share in surfaceMix)
@@ -316,6 +337,22 @@ List<double>? _asDoubles(dynamic raw) {
       out.add(item.toDouble());
     } else {
       return null;
+    }
+  }
+  return out;
+}
+
+List<SensorSample> _asSensorProfile(dynamic raw, String valueKey) {
+  if (raw is! List) return const [];
+  final out = <SensorSample>[];
+  for (final item in raw) {
+    if (item is! Map) continue;
+    final distance = item['d_m'];
+    final value = item[valueKey];
+    if (distance is num && value is num) {
+      out.add(
+        SensorSample(distanceM: distance.toDouble(), value: value.toDouble()),
+      );
     }
   }
   return out;

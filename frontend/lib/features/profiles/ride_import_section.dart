@@ -9,10 +9,13 @@ import '../../core/themes/app_theme.dart';
 import '../../shared/services/activity_api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/widgets/app_banner.dart';
+import '../health/apple_health_collector.dart';
 import '../rides/ride_sync_watcher.dart';
 
 class RideImportSection extends StatefulWidget {
-  const RideImportSection({super.key});
+  const RideImportSection({super.key, this.healthCollector});
+
+  final AppleHealthCollector? healthCollector;
 
   @override
   State<RideImportSection> createState() => _RideImportSectionState();
@@ -21,6 +24,8 @@ class RideImportSection extends StatefulWidget {
 class _RideImportSectionState extends State<RideImportSection> {
   final _api = ActivityApiService();
   final RideSyncWatcher _sync = RideSyncWatcher.instance;
+  late final AppleHealthCollector _health =
+      widget.healthCollector ?? createAppleHealthCollector();
   String? _busyProvider;
   Timer? _tick;
 
@@ -96,6 +101,60 @@ class _RideImportSectionState extends State<RideImportSection> {
           e.toString().contains('cancel')) {
         return;
       }
+      _toast(e.toString());
+    } finally {
+      if (mounted) setState(() => _busyProvider = null);
+    }
+  }
+
+  Future<void> _connectAppleHealth() async {
+    setState(() => _busyProvider = 'apple_health');
+    try {
+      final available = await _health.isAvailable();
+      if (!available) {
+        _toast('Apple Health is available on iPhone.');
+        return;
+      }
+      final granted = await _health.requestAccess();
+      if (!granted) {
+        _toast('Apple Health access was not granted.');
+        return;
+      }
+      await _api.connectAppleHealth();
+      _toast('Apple Health connected');
+      await _reload();
+    } catch (e) {
+      _toast(e.toString());
+    } finally {
+      if (mounted) setState(() => _busyProvider = null);
+    }
+  }
+
+  Future<void> _syncAppleHealth() async {
+    setState(() => _busyProvider = 'apple_health');
+    try {
+      final workouts = await _health.collectWorkouts();
+      if (workouts.isEmpty) {
+        _toast('No cycling workouts found in Apple Health.');
+        await _reload();
+        return;
+      }
+      var imported = 0;
+      var duplicates = 0;
+      const batchSize = 20;
+      for (var i = 0; i < workouts.length; i += batchSize) {
+        final end = (i + batchSize).clamp(0, workouts.length);
+        final batch = workouts.sublist(i, end);
+        final result = await _api.ingestActivities([
+          for (final workout in batch) workout.toJson(),
+        ]);
+        imported += (result['imported'] as num?)?.toInt() ?? 0;
+        duplicates += (result['duplicates'] as num?)?.toInt() ?? 0;
+      }
+      _toast('Imported $imported · $duplicates duplicates merged');
+      RideMapRefresh.notify();
+      await _reload();
+    } catch (e) {
       _toast(e.toString());
     } finally {
       if (mounted) setState(() => _busyProvider = null);
@@ -206,6 +265,8 @@ class _RideImportSectionState extends State<RideImportSection> {
         return 'Komoot';
       case 'upload':
         return 'uploaded';
+      case 'apple_health':
+        return 'Apple Health';
       default:
         return provider;
     }
@@ -222,7 +283,7 @@ class _RideImportSectionState extends State<RideImportSection> {
       return const Padding(
         padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Text(
-          'Sign in to import rides from Strava, Komoot, or GPX files.',
+          'Sign in to import rides from Strava, Komoot, Apple Health, or GPX files.',
         ),
       );
     }
@@ -277,6 +338,19 @@ class _RideImportSectionState extends State<RideImportSection> {
           onUpload: () => _upload(provider: 'komoot'),
           onDelete: () => _deleteImported('komoot'),
           connectHint: 'Upload for now',
+        ),
+        _PlatformCard(
+          title: 'Apple Health',
+          icon: Icons.favorite_outline,
+          item: _item('apple_health'),
+          busy: _busyProvider == 'apple_health',
+          connectHint: appleHealthSupported ? null : 'Available on iPhone',
+          onConnect: () => _connectAppleHealth(),
+          onSync: () => _syncAppleHealth(),
+          onPause: null,
+          onDisconnect: () => _disconnect('apple_health'),
+          onUpload: null,
+          onDelete: () => _deleteImported('apple_health'),
         ),
         _PlatformCard(
           title: 'Other files',
@@ -372,7 +446,7 @@ class _PlatformCard extends StatelessWidget {
                 ),
               ],
             ),
-            if (!uploadOnly && !connected && !configured && connectHint != null)
+            if (!connected && connectHint != null)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(connectHint!, style: theme.textTheme.bodySmall),

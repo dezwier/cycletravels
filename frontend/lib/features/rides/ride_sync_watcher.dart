@@ -102,6 +102,16 @@ class RideSyncWatcher extends ChangeNotifier {
     _poll = null;
   }
 
+  @override
+  void dispose() {
+    _stopPolling();
+    if (_started) {
+      AuthService.loginListenable.removeListener(_onAuthChanged);
+      _started = false;
+    }
+    super.dispose();
+  }
+
   void _notifyMapIfRidesChanged(List<Map<String, dynamic>> list) {
     var merge = false;
     var full = false;

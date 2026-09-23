@@ -7,8 +7,10 @@ _PROVIDERS: dict[str, ActivityProvider] = {
     "komoot": KomootProvider(),
 }
 
-SUPPORTED_PROVIDERS = ("strava", "komoot", "upload")
+SUPPORTED_PROVIDERS = ("strava", "komoot", "upload", "apple_health")
 OAUTH_PROVIDERS = ("strava", "komoot")
+CLIENT_PROVIDERS = ("apple_health",)
+ALL_IMPORT_PROVIDERS = SUPPORTED_PROVIDERS
 
 
 def get_provider(slug: str) -> ActivityProvider:

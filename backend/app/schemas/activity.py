@@ -58,6 +58,44 @@ class UploadResult(BaseModel):
     errors: list[str] = []
 
 
+class IngestPoint(BaseModel):
+    lat: Optional[float] = None
+    lng: Optional[float] = None
+    ele: Optional[float] = None
+    time: Optional[datetime] = None
+    hr: Optional[float] = None
+    power: Optional[float] = None
+
+
+class IngestSample(BaseModel):
+    t: datetime
+    value: float
+
+
+class IngestActivity(BaseModel):
+    external_id: str
+    name: Optional[str] = None
+    sport_type: Optional[str] = None
+    started_at: Optional[datetime] = None
+    duration_s: Optional[int] = None
+    distance_m: Optional[float] = None
+    elevation_m: Optional[float] = None
+    points: list[IngestPoint] = []
+    hr_samples: list[IngestSample] = []
+    power_samples: list[IngestSample] = []
+
+
+class IngestRequest(BaseModel):
+    activities: list[IngestActivity]
+
+
+class IngestResult(BaseModel):
+    imported: int
+    duplicates: int
+    failed: int
+    errors: list[str] = []
+
+
 class RidePeriodStats(BaseModel):
     trips: int = 0
     km: float = 0.0

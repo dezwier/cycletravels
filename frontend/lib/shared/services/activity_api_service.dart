@@ -104,6 +104,44 @@ class ActivityApiService extends BaseApiService {
     }
   }
 
+  Future<Map<String, dynamic>> connectAppleHealth() async {
+    try {
+      final response = await http.post(
+        Uri.parse('${BaseApiService.baseUrl}/integrations/apple_health'),
+        headers: BaseApiService.jsonHeaders(),
+      );
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      throw handleError(response, 'connect Apple Health');
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw handleNetworkError(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> ingestActivities(
+    List<Map<String, dynamic>> activities, {
+    String provider = 'apple_health',
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse(
+          '${BaseApiService.baseUrl}/activities/ingest?provider=$provider',
+        ),
+        headers: BaseApiService.jsonHeaders(),
+        body: jsonEncode({'activities': activities}),
+      );
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      throw handleError(response, 'import Apple Health rides');
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw handleNetworkError(e);
+    }
+  }
+
   Future<void> disconnect(String provider) async {
     try {
       final response = await http.delete(

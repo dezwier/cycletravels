@@ -22,7 +22,7 @@ from app.schemas.activity import (
     IntegrationsResponse,
     SyncJobOut,
 )
-from app.services.providers import OAUTH_PROVIDERS, get_provider
+from app.services.providers import CLIENT_PROVIDERS, OAUTH_PROVIDERS, get_provider
 from app.services.providers.base import ProviderNotConfigured
 from app.services.sync_queue import (
     enqueue_sync,
@@ -60,7 +60,7 @@ def _account_out(
     db: Session, profile_id: UUID, provider: str, account: Optional[ConnectedAccount]
 ) -> ConnectedAccountOut:
     configured = True
-    if provider != "upload":
+    if provider not in ("upload", *CLIENT_PROVIDERS):
         try:
             configured = get_provider(provider).is_configured
         except ProviderNotConfigured:
@@ -70,17 +70,6 @@ def _account_out(
         .filter(
             UserActivity.profile_id == profile_id,
             UserActivity.provider == provider,
-            UserActivity.duplicate_of_id.is_(None),
-            UserActivity.gpx_storage_key.isnot(None),
-        )
-        .count()
-        if account or provider == "upload"
-        else db.query(UserActivity)
-        .filter(
-            UserActivity.profile_id == profile_id,
-            UserActivity.provider == provider,
-            UserActivity.duplicate_of_id.is_(None),
-            UserActivity.gpx_storage_key.isnot(None),
         )
         .count()
     )
@@ -111,7 +100,7 @@ def list_integrations(
         for row in db.query(ConnectedAccount).filter(ConnectedAccount.profile_id == profile.id)
     }
     jobs = latest_jobs_by_provider(db, profile.id)
-    providers = list(OAUTH_PROVIDERS) + ["upload"]
+    providers = list(OAUTH_PROVIDERS) + ["upload"] + list(CLIENT_PROVIDERS)
     integrations = []
     for provider in providers:
         integrations.append(
@@ -234,7 +223,7 @@ def disconnect_provider(
     profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db),
 ):
-    if provider not in OAUTH_PROVIDERS:
+    if provider not in OAUTH_PROVIDERS and provider not in CLIENT_PROVIDERS:
         raise HTTPException(status_code=404, detail="Unknown provider")
     account = (
         db.query(ConnectedAccount)
@@ -246,3 +235,32 @@ def disconnect_provider(
     db.delete(account)
     db.commit()
     return {"disconnected": True, "provider": provider}
+
+
+@router.post("/integrations/apple_health")
+def connect_apple_health(
+    profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
+):
+    account = (
+        db.query(ConnectedAccount)
+        .filter(
+            ConnectedAccount.profile_id == profile.id,
+            ConnectedAccount.provider == "apple_health",
+        )
+        .first()
+    )
+    if account is None:
+        account = ConnectedAccount(
+            id=uuid4(),
+            profile_id=profile.id,
+            provider="apple_health",
+        )
+        db.add(account)
+    account.external_user_id = "healthkit"
+    account.display_name = "Apple Health"
+    account.scopes = "workout,heartrate,cycling_power,workout_route"
+    account.updated_at = _utcnow()
+    db.commit()
+    db.refresh(account)
+    return _account_out(db, profile.id, "apple_health", account)
