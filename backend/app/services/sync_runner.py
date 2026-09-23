@@ -20,6 +20,7 @@ from app.models.connected_account import ConnectedAccount
 from app.models.user_activity import UserActivity
 from app.services.activity_import import import_gpx
 from app.services.providers import get_provider
+from app.services.sensor_profile import sensors_fetched
 from app.services.providers.base import (
     ListedActivity,
     ProviderAuthError,
@@ -99,7 +100,7 @@ def _process_job_inner(db: Session, job: ActivitySyncJob) -> None:
     # New jobs must rediscover. Reusing a completed import cursor skipped the rest
     # of Strava history after the first batch of already-imported rides.
     cursor = dict(job.cursor or {})
-    known_ids = _known_external_ids(db, job.profile_id, job.provider)
+    known_ids = _skip_external_ids(db, job.profile_id, job.provider)
 
     if cursor.get("phase") != "import":
         _discover(db, job, account, provider, cursor, known_ids)
@@ -146,6 +147,9 @@ def _process_job_inner(db: Session, job: ActivitySyncJob) -> None:
                     elevation_m=track.elevation_m if track.elevation_m is not None else listed.elevation_m,
                 )
                 if result.status == "imported":
+                    job.imported_count += 1
+                    known_ids.add(listed.external_id)
+                elif result.status == "enriched":
                     job.imported_count += 1
                     known_ids.add(listed.external_id)
                 else:
@@ -237,13 +241,21 @@ def _discover(
     db.refresh(job)
 
 
-def _known_external_ids(db: Session, profile_id: UUID, provider: str) -> set[str]:
+def _skip_external_ids(db: Session, profile_id: UUID, provider: str) -> set[str]:
     rows = (
-        db.query(UserActivity.external_id)
+        db.query(UserActivity)
         .filter(UserActivity.profile_id == profile_id, UserActivity.provider == provider)
         .all()
     )
-    return {row[0] for row in rows}
+    skip = set()
+    for row in rows:
+        if sensors_fetched(row, provider):
+            skip.add(row.external_id)
+    return skip
+
+
+def _known_external_ids(db: Session, profile_id: UUID, provider: str) -> set[str]:
+    return _skip_external_ids(db, profile_id, provider)
 
 
 def _fresh_access_token(db: Session, account: ConnectedAccount, provider) -> str:

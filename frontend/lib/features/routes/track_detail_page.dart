@@ -11,6 +11,7 @@ import '../map/ride_line_style.dart';
 import '../rides/ride_list_tile.dart';
 import '../rides/ride_stat_metric_card.dart';
 import '../stories/story_hero_layout.dart';
+import 'distance_series_chart.dart';
 import 'elevation_profile_chart.dart';
 import 'route_along.dart';
 import 'route_builder_controller.dart';
@@ -50,6 +51,9 @@ class TrackDetailPageState extends State<TrackDetailPage> {
   bool _mapInteracting = false;
   int _request = 0;
   final ValueNotifier<RouteCursor?> _cursor = ValueNotifier(null);
+
+  @visibleForTesting
+  RouteCursor? get debugCursor => _cursor.value;
 
   @override
   void dispose() {
@@ -189,23 +193,49 @@ class TrackDetailPageState extends State<TrackDetailPage> {
   RouteAlong? get _along =>
       RouteAlong.fromLngLats(_detail?.coordinates ?? widget.item.preview);
 
+  RouteCursor? _decorate(RouteCursor? cursor) {
+    if (cursor == null) return null;
+    final detail = _detail;
+    return cursor.withSensors(
+      heartRateBpm: sensorValueAt(detail?.hrProfile ?? const [], cursor.distanceM),
+      powerW: sensorValueAt(detail?.powerProfile ?? const [], cursor.distanceM),
+    );
+  }
+
   void _setCursorFromElevation(double distanceM) {
     final along = _along;
-    if (along == null) return;
+    if (along == null) {
+      final coords = _detail?.coordinates ?? widget.item.preview;
+      final point = coords.isNotEmpty ? coords.first : const [0.0, 0.0];
+      _cursor.value = _decorate(
+        RouteCursor(
+          distanceM: distanceM,
+          lng: point[0],
+          lat: point[1],
+          elevationM: elevationAt(
+            _detail?.elevationProfile ?? const [],
+            distanceM,
+          ),
+        ),
+      );
+      return;
+    }
     final next = along.cursorForProfileDistance(
       distanceM,
       _detail?.elevationProfile ?? const [],
     );
-    if (next != null) _cursor.value = next;
+    if (next != null) _cursor.value = _decorate(next);
   }
 
   void _setCursorFromMap({required double lng, required double lat}) {
     final along = _along;
     if (along == null) return;
-    _cursor.value = along.cursorForLngLat(
-      lng,
-      lat,
-      _detail?.elevationProfile ?? const [],
+    _cursor.value = _decorate(
+      along.cursorForLngLat(
+        lng,
+        lat,
+        _detail?.elevationProfile ?? const [],
+      ),
     );
   }
 
@@ -314,6 +344,8 @@ class TrackDetailPageState extends State<TrackDetailPage> {
                       showTitle: false,
                       lineColor: RideLineStyle.parse(widget.item.routeColor),
                       cursorDistanceM: cursor?.distanceM,
+                      heartRateBpm: cursor?.heartRateBpm,
+                      powerW: cursor?.powerW,
                       onCursor: _setCursorFromElevation,
                       onInteracting: (active) {
                         if (_mapInteracting == active) return;
@@ -325,6 +357,70 @@ class TrackDetailPageState extends State<TrackDetailPage> {
               ),
             ),
           ),
+          if ((detail?.hrProfile.length ?? 0) >= 2 ||
+              (_loading && detail == null))
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(insets, 0, insets, 12),
+              sliver: SliverToBoxAdapter(
+                child: DetailSectionCard(
+                  title: 'Heart rate',
+                  child: ValueListenableBuilder<RouteCursor?>(
+                    valueListenable: _cursor,
+                    builder: (context, cursor, _) {
+                      return DistanceSeriesChart(
+                        key: const ValueKey('heart-rate-chart'),
+                        samples: detail?.hrProfile ?? const [],
+                        formatValue: formatHeartRate,
+                        formatTick: (value) => '${value.round()}',
+                        seriesTitle: 'Heart rate',
+                        loading: _loading,
+                        style: chartStyle,
+                        lineColor: const Color(0xFFB94A48),
+                        cursorDistanceM: cursor?.distanceM,
+                        powerW: cursor?.powerW,
+                        onCursor: _setCursorFromElevation,
+                        onInteracting: (active) {
+                          if (_mapInteracting == active) return;
+                          setState(() => _mapInteracting = active);
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          if ((detail?.powerProfile.length ?? 0) >= 2 ||
+              (_loading && detail == null))
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(insets, 0, insets, 12),
+              sliver: SliverToBoxAdapter(
+                child: DetailSectionCard(
+                  title: 'Power',
+                  child: ValueListenableBuilder<RouteCursor?>(
+                    valueListenable: _cursor,
+                    builder: (context, cursor, _) {
+                      return DistanceSeriesChart(
+                        key: const ValueKey('power-chart'),
+                        samples: detail?.powerProfile ?? const [],
+                        formatValue: formatPowerW,
+                        formatTick: (value) => '${value.round()}',
+                        seriesTitle: 'Power',
+                        loading: _loading,
+                        style: chartStyle,
+                        lineColor: const Color(0xFFC47B2B),
+                        cursorDistanceM: cursor?.distanceM,
+                        heartRateBpm: cursor?.heartRateBpm,
+                        onCursor: _setCursorFromElevation,
+                        onInteracting: (active) {
+                          if (_mapInteracting == active) return;
+                          setState(() => _mapInteracting = active);
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
           SliverPadding(
             padding: EdgeInsets.fromLTRB(insets, 0, insets, 12),
             sliver: SliverToBoxAdapter(

@@ -6,6 +6,18 @@ from pydantic import BaseModel, Field
 from app.schemas.route_preview import ElevationSample, SurfaceShare
 
 
+class HeartRateSample(BaseModel):
+    d_m: float
+    bpm: float
+    t_s: Optional[float] = None
+
+
+class PowerSample(BaseModel):
+    d_m: float
+    w: float
+    t_s: Optional[float] = None
+
+
 class TrackDetail(BaseModel):
     id: UUID
     kind: str
@@ -17,6 +29,8 @@ class TrackDetail(BaseModel):
     coordinates: list[list[float]] = Field(default_factory=list)
     waypoints: list[list[float]] = Field(default_factory=list)
     elevation_profile: list[ElevationSample] = Field(default_factory=list)
+    hr_profile: list[HeartRateSample] = Field(default_factory=list)
+    power_profile: list[PowerSample] = Field(default_factory=list)
     surface_mix: list[SurfaceShare] = Field(default_factory=list)
     builder_prefs: Optional[dict] = None
     min_lat: Optional[float] = None
