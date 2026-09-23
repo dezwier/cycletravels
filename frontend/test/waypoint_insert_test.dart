@@ -92,6 +92,10 @@ void main() {
     expect(waypointRole(1, 2), 'finish');
     expect(waypointRole(1, 3), 'via');
     expect(waypointRole(2, 3), 'finish');
+    expect(waypointBadgeLabel(0, 4), isNull);
+    expect(waypointBadgeLabel(1, 4), '2');
+    expect(waypointBadgeLabel(2, 4), '3');
+    expect(waypointBadgeLabel(3, 4), isNull);
   });
 
   test('geojson marks the first and last waypoints', () {
@@ -104,7 +108,14 @@ void main() {
     final features = geo['features'] as List;
     expect((features[0] as Map)['properties']['role'], 'start');
     expect((features[1] as Map)['properties']['role'], 'via');
+    expect((features[1] as Map)['properties']['sel'], 0);
     expect((features[2] as Map)['properties']['role'], 'finish');
+    final selected = jsonDecode(
+      WaypointMapStyle.pointsGeoJson(points, selectedIndex: 1),
+    ) as Map;
+    final selectedFeatures = selected['features'] as List;
+    expect((selectedFeatures[1] as Map)['properties']['sel'], 1);
+    expect((selectedFeatures[0] as Map)['properties']['sel'], 0);
   });
 
   test('waypoint index from GeoJSON properties', () {

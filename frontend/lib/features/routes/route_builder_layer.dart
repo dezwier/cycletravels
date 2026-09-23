@@ -43,12 +43,18 @@ class RouteBuilderLayer {
     }
   }
 
-  Future<void> paint(RouteBuilderController controller) async {
+  Future<void> paint(
+    RouteBuilderController controller, {
+    int? selectedIndex,
+  }) async {
     if (!_ready) return;
     await _setGeoJson(_lineSourceId, _lineGeoJson(controller.coordinates));
     await _setGeoJson(
       _pointSourceId,
-      WaypointMapStyle.pointsGeoJson(controller.waypoints),
+      WaypointMapStyle.pointsGeoJson(
+        controller.waypoints,
+        selectedIndex: selectedIndex,
+      ),
     );
   }
 
@@ -100,15 +106,10 @@ class RouteBuilderLayer {
   }
 
   Future<void> _upsertCircles(MapboxMap map) async {
-    final layer = CircleLayer(
+    final layer = WaypointMapStyle.circles(
       id: circleLayerId,
       sourceId: _pointSourceId,
-      slot: LayerSlot.TOP,
-      circleRadius: 11,
-      circleColor: RideLineStyle.defaultColor.toARGB32(),
-      circleStrokeWidth: 2,
-      circleStrokeColor: RideLineStyle.borderColor.toARGB32(),
-      circleEmissiveStrength: 1,
+      selectedColorHex: RideLineStyle.defaultColorHex,
     );
     if (await map.style.styleLayerExists(circleLayerId)) {
       await map.style.updateLayer(layer);

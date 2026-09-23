@@ -15,7 +15,7 @@ import 'route_along.dart';
 import 'waypoint_insert.dart';
 import 'waypoint_map_style.dart';
 
-/// One ride or route, with numbered waypoint labels, inside a scrollable screen.
+/// One ride or route, with waypoint dots, inside a scrollable screen.
 /// Two fingers pan and zoom; one finger scrolls the screen.
 class TrackDetailMap extends StatefulWidget {
   const TrackDetailMap({
@@ -28,6 +28,8 @@ class TrackDetailMap extends StatefulWidget {
     this.minLng,
     this.maxLng,
     this.cursor,
+    this.selectedWaypoint,
+    this.onWaypointTap,
     this.onRouteTap,
     this.onInteracting,
     this.loading = false,
@@ -41,6 +43,8 @@ class TrackDetailMap extends StatefulWidget {
   final double? minLng;
   final double? maxLng;
   final RouteCursor? cursor;
+  final int? selectedWaypoint;
+  final ValueChanged<int>? onWaypointTap;
   final void Function({required double lng, required double lat})? onRouteTap;
   final ValueChanged<bool>? onInteracting;
   final bool loading;
@@ -93,8 +97,13 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.coordinates != widget.coordinates ||
         oldWidget.waypoints != widget.waypoints ||
-        oldWidget.routeColor != widget.routeColor) {
+        oldWidget.routeColor != widget.routeColor ||
+        oldWidget.selectedWaypoint != widget.selectedWaypoint) {
       unawaited(_paint());
+      if (oldWidget.routeColor != widget.routeColor) {
+        final map = _map;
+        if (map != null) unawaited(_ensureSources(map));
+      }
       if (oldWidget.coordinates != widget.coordinates) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) unawaited(_fit());
@@ -339,8 +348,8 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
       unawaited(_fit(animate: true));
       return;
     }
-    if (wasTap && widget.onRouteTap != null) {
-      unawaited(_handleRouteTap(position));
+    if (wasTap) {
+      unawaited(_handleTap(position));
     }
   }
 
@@ -525,15 +534,10 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
     } else {
       await map.style.addLayer(line);
     }
-    final circles = CircleLayer(
+    final circles = WaypointMapStyle.circles(
       id: _circleLayer,
       sourceId: _pointSource,
-      slot: LayerSlot.TOP,
-      circleRadius: 11,
-      circleColor: color.toARGB32(),
-      circleStrokeWidth: 2,
-      circleStrokeColor: RideLineStyle.borderColor.toARGB32(),
-      circleEmissiveStrength: 1,
+      selectedColorHex: WaypointMapStyle.colorHex(color),
     );
     if (await map.style.styleLayerExists(_circleLayer)) {
       await map.style.updateLayer(circles);
@@ -587,7 +591,10 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
     await _setGeoJson(_lineSource, _lineGeoJson(widget.coordinates));
     await _setGeoJson(
       _pointSource,
-      WaypointMapStyle.pointsGeoJson(widget.waypoints),
+      WaypointMapStyle.pointsGeoJson(
+        widget.waypoints,
+        selectedIndex: widget.selectedWaypoint,
+      ),
     );
     await _paintCursor();
   }
@@ -598,6 +605,43 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
       _cursorSource,
       RouteAlong.pointGeoJson(widget.cursor?.lngLat),
     );
+  }
+
+  Future<void> _handleTap(Offset local) async {
+    final index = await _waypointHit(local);
+    if (!mounted) return;
+    if (index != null) {
+      widget.onWaypointTap?.call(index);
+      return;
+    }
+    await _handleRouteTap(local);
+  }
+
+  Future<int?> _waypointHit(Offset local) async {
+    final map = _map;
+    if (map == null || widget.waypoints.isEmpty) return null;
+    try {
+      const radius = MapDoubleTap.slop;
+      final hits = await map.queryRenderedFeatures(
+        RenderedQueryGeometry.fromScreenBox(
+          ScreenBox(
+            min: ScreenCoordinate(x: local.dx - radius, y: local.dy - radius),
+            max: ScreenCoordinate(x: local.dx + radius, y: local.dy + radius),
+          ),
+        ),
+        RenderedQueryOptions(layerIds: [_circleLayer], filter: null),
+      );
+      for (final hit in hits) {
+        final feature = hit?.queriedFeature.feature;
+        final props = feature?['properties'];
+        if (props is! Map) continue;
+        final index = waypointIndexFromProperties(props);
+        if (index != null && index >= 0 && index < widget.waypoints.length) {
+          return index;
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 
   Future<void> _handleRouteTap(Offset local) async {

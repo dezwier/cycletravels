@@ -10,6 +10,7 @@ import '../map/ride_line_style.dart';
 import '../map/two_finger_map.dart';
 import 'route_along.dart';
 import 'waypoint_insert.dart';
+import 'waypoint_map_style.dart';
 
 class ElevationProfileChart extends StatefulWidget {
   const ElevationProfileChart({
@@ -23,6 +24,8 @@ class ElevationProfileChart extends StatefulWidget {
     this.lineColor,
     this.cursorDistanceM,
     this.onCursor,
+    this.onWaypointTap,
+    this.selectedWaypoint,
     this.onInteracting,
     this.heartRateBpm,
     this.powerW,
@@ -44,6 +47,8 @@ class ElevationProfileChart extends StatefulWidget {
   final Color? lineColor;
   final double? cursorDistanceM;
   final ValueChanged<double>? onCursor;
+  final ValueChanged<int>? onWaypointTap;
+  final int? selectedWaypoint;
   final ValueChanged<bool>? onInteracting;
   final double? heartRateBpm;
   final double? powerW;
@@ -150,16 +155,35 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
                     child: const SizedBox.expand(),
                   ),
                   for (var i = 0; i < widget.waypoints.length; i++)
+                    if (i != widget.selectedWaypoint)
+                      _WaypointIndexMark(
+                        index: i + 1,
+                        role: waypointRole(i, widget.waypoints.length),
+                        offset: _plotOffset(
+                          widget.waypoints[i],
+                          extents,
+                          plotSize,
+                        ),
+                        fill: lineColor,
+                        ring: style.markerFill,
+                      ),
+                  if (widget.selectedWaypoint != null &&
+                      widget.selectedWaypoint! >= 0 &&
+                      widget.selectedWaypoint! < widget.waypoints.length)
                     _WaypointIndexMark(
-                      index: i + 1,
-                      role: waypointRole(i, widget.waypoints.length),
+                      index: widget.selectedWaypoint! + 1,
+                      role: waypointRole(
+                        widget.selectedWaypoint!,
+                        widget.waypoints.length,
+                      ),
                       offset: _plotOffset(
-                        widget.waypoints[i],
+                        widget.waypoints[widget.selectedWaypoint!],
                         extents,
                         plotSize,
                       ),
                       fill: lineColor,
                       ring: style.markerFill,
+                      selected: true,
                     ),
                   if (selected != null && !widget.showTitle)
                     _cursorReadout(selected, extents, plotSize, style),
@@ -174,6 +198,10 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
                         HorizontalDragGestureRecognizer
                       >(() => HorizontalDragGestureRecognizer(), (instance) {
                         instance.onDown = (details) {
+                          if (_waypointAt(details.globalPosition, extents) !=
+                              null) {
+                            return;
+                          }
                           _setFromGlobal(details.globalPosition, extents);
                         };
                         instance.onStart = (details) {
@@ -196,8 +224,17 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
                       GestureRecognizerFactoryWithHandlers<
                         TapGestureRecognizer
                       >(() => TapGestureRecognizer(), (instance) {
-                        instance.onTapDown = (details) =>
-                            _setFromGlobal(details.globalPosition, extents);
+                        instance.onTapDown = (details) {
+                          final index = _waypointAt(
+                            details.globalPosition,
+                            extents,
+                          );
+                          if (index != null) {
+                            widget.onWaypointTap?.call(index);
+                            return;
+                          }
+                          _setFromGlobal(details.globalPosition, extents);
+                        };
                       }),
                 },
                 child: plot,
@@ -282,6 +319,24 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
         background: style.markerFill.withValues(alpha: 0.94),
       ),
     );
+  }
+
+  int? _waypointAt(Offset global, _Extents extents) {
+    if (widget.onWaypointTap == null || widget.waypoints.isEmpty) return null;
+    final box = _plotKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return null;
+    final local = box.globalToLocal(global);
+    int? best;
+    var bestDistance = 16.0;
+    for (var i = 0; i < widget.waypoints.length; i++) {
+      final offset = _plotOffset(widget.waypoints[i], extents, box.size);
+      final distance = (offset - local).distance;
+      if (distance <= bestDistance) {
+        bestDistance = distance;
+        best = i;
+      }
+    }
+    return best;
   }
 
   void _setFromGlobal(Offset global, _Extents extents) {
@@ -677,15 +732,18 @@ class _WaypointIndexMark extends StatelessWidget {
     required this.offset,
     required this.fill,
     required this.ring,
+    this.selected = false,
   });
 
   static const double size = 18;
+  static const double quietSize = 8;
 
   final int index;
   final String role;
   final Offset offset;
   final Color fill;
   final Color ring;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -694,30 +752,46 @@ class _WaypointIndexMark extends StatelessWidget {
       'finish' => Icons.sports_score_rounded,
       _ => null,
     };
+    final mark = selected ? size : quietSize;
     return Positioned(
       left: offset.dx - size / 2,
       top: offset.dy - size / 2,
       width: size,
       height: size,
       child: IgnorePointer(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: fill,
-            shape: BoxShape.circle,
-            border: Border.all(color: ring, width: 1.5),
-          ),
-          child: Center(
-            child: icon != null
-                ? Icon(icon, size: 12, color: RideLineStyle.borderColor)
-                : Text(
-                    '$index',
-                    style: TextStyle(
-                      color: RideLineStyle.borderColor,
-                      fontSize: index >= 10 ? 8 : 10,
-                      fontWeight: FontWeight.w800,
-                      height: 1,
-                    ),
-                  ),
+        child: Center(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: selected ? fill : WaypointMapStyle.quietFill,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: selected ? ring : const Color(0xFFF7F7F7),
+                width: selected ? 1.5 : 1,
+              ),
+            ),
+            child: SizedBox(
+              width: mark,
+              height: mark,
+              child: selected
+                  ? Center(
+                      child: icon != null
+                          ? Icon(
+                              icon,
+                              size: 12,
+                              color: RideLineStyle.borderColor,
+                            )
+                          : Text(
+                              '$index',
+                              style: TextStyle(
+                                color: RideLineStyle.borderColor,
+                                fontSize: index >= 10 ? 8 : 10,
+                                fontWeight: FontWeight.w800,
+                                height: 1,
+                              ),
+                            ),
+                    )
+                  : null,
+            ),
           ),
         ),
       ),
