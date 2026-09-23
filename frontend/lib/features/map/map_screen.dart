@@ -488,8 +488,8 @@ class MapScreenState extends State<MapScreen> {
     if (bounds == null) return;
     final media = MediaQuery.of(context);
     final sheet = _builderSheetExtent(context);
-    final bottom = (sheet > 0 ? sheet : media.padding.bottom) +
-        RouteBuilderSheet.fitGap;
+    final bottom =
+        (sheet > 0 ? sheet : media.padding.bottom) + RouteBuilderSheet.fitGap;
     await _fitRide(
       'builder',
       minLat: bounds.minLat,
@@ -994,8 +994,6 @@ class MapScreenState extends State<MapScreen> {
         if (_selectedRide != null && widget.showControls && !_builderActive)
           ActivityInfoOverlay(
             ride: _selectedRide!,
-            preview: _overlayPreview,
-            routeColor: _overlayRouteColor,
             onOpen: () {
               final ride = _selectedRide;
               if (ride == null) return;
