@@ -32,6 +32,12 @@ class HealthKitAppleHealthCollector implements AppleHealthCollector {
     return _collect(after: after);
   }
 
+  @override
+  Future<void> startWatching(void Function() onChange) async {}
+
+  @override
+  void stopWatching() {}
+
   Future<List<AppleHealthWorkoutDraft>> _collect({DateTime? after}) async {
     final health = Health();
     await health.configure();

@@ -63,6 +63,7 @@ class RidesPageState extends State<RidesPage> {
     RideMapRefresh.tick.addListener(_onRidesChanged);
     _filters.addListener(_onFilterChanged);
     _catalog.addListener(_onCatalog);
+    RideSyncWatcher.instance.addListener(_onSyncProgress);
     _syncFromCatalog();
     unawaited(_catalog.hydrate());
   }
@@ -74,7 +75,12 @@ class RidesPageState extends State<RidesPage> {
     RideMapRefresh.tick.removeListener(_onRidesChanged);
     _filters.removeListener(_onFilterChanged);
     _catalog.removeListener(_onCatalog);
+    RideSyncWatcher.instance.removeListener(_onSyncProgress);
     super.dispose();
+  }
+
+  void _onSyncProgress() {
+    if (mounted) setState(() {});
   }
 
   void openFilter() {
@@ -164,13 +170,10 @@ class RidesPageState extends State<RidesPage> {
       return;
     }
     try {
-      final data = await _api.getIntegrations();
-      final list = (data['integrations'] as List? ?? [])
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
+      await RideSyncWatcher.instance.reload(silent: true);
+      final watcher = RideSyncWatcher.instance;
       final started = <String>[];
-      for (final item in list) {
+      for (final item in watcher.integrations) {
         final account = item['account'] as Map<String, dynamic>? ?? {};
         final provider = '${account['provider'] ?? ''}';
         final connected = account['connected'] == true;
@@ -178,16 +181,19 @@ class RidesPageState extends State<RidesPage> {
         if ((provider == 'strava' || provider == 'komoot') &&
             connected &&
             configured) {
-          await _api.startSync(provider);
+          await watcher.startProviderSync(provider);
           started.add(provider);
         }
       }
+      if (watcher.appleHealthConnected) {
+        unawaited(watcher.syncAppleHealth());
+        started.add('Apple Health');
+      }
       if (started.isEmpty) {
-        _toast('Connect Strava or Komoot in Settings first');
+        _toast('Connect Strava, Komoot, or Apple Health in Settings first');
         return;
       }
       _toast('Sync started for ${started.join(' & ')}');
-      unawaited(RideSyncWatcher.instance.reload());
     } catch (e) {
       _toast(e.toString());
     }
@@ -319,17 +325,33 @@ class RidesPageState extends State<RidesPage> {
                     final title = count > 0
                         ? (count == 1 ? '1 selected' : '$count selected')
                         : (_total == 1 ? '1 ride' : '$_total rides');
+                    final syncLine = RideSyncWatcher.instance.chromeMessage;
                     return Padding(
                       padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
                       child: Row(
                         children: [
                           Expanded(
-                            child: Text(
-                              title,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.86),
-                                fontWeight: FontWeight.w600,
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  title,
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.86),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                if (syncLine != null) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    syncLine,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(alpha: 0.62),
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                           if (_items.isNotEmpty)

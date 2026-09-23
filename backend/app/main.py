@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
-from app.api.v1 import profiles, routes, route_builder, guides, stories, images, forums, integrations, activities
+from app.api.v1 import profiles, routes, route_builder, guides, stories, images, forums, integrations, activities, webhooks
 from app.core.config import settings
 from app.startup import init_db
 import logging
@@ -65,4 +65,5 @@ app.include_router(images.router, prefix=settings.API_V1_STR, tags=["images"])
 app.include_router(forums.router, prefix=settings.API_V1_STR, tags=["forums"])
 app.include_router(integrations.router, prefix=settings.API_V1_STR, tags=["integrations"])
 app.include_router(activities.router, prefix=settings.API_V1_STR, tags=["activities"])
+app.include_router(webhooks.router, prefix=settings.API_V1_STR, tags=["webhooks"])
 
