@@ -75,6 +75,9 @@ class Settings(BaseSettings):
 
     ACTIVITY_SYNC_POLL_INTERVAL_S: float = 5.0
     ACTIVITY_SYNC_STALE_MINUTES: int = 20
+    ACTIVITY_SYNC_CHECK_COOLDOWN_MINUTES: int = 12
+    ACTIVITY_SYNC_SWEEP_HOURS: float = 6.0
+    STRAVA_WEBHOOK_VERIFY_TOKEN: Optional[str] = None
     MAX_GPX_UPLOAD_MB: int = 25
     
     class Config:

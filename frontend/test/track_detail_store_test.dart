@@ -37,6 +37,14 @@ TrackDetail _sample({required String name}) {
       ElevationSample(distanceM: 0, elevationM: 10, surface: 'paved'),
       ElevationSample(distanceM: 100, elevationM: 12, surface: 'gravel'),
     ],
+    hrProfile: const [
+      SensorSample(distanceM: 0, value: 140),
+      SensorSample(distanceM: 100, value: 150),
+    ],
+    powerProfile: const [
+      SensorSample(distanceM: 0, value: 180),
+      SensorSample(distanceM: 100, value: 210),
+    ],
     surfaceMix: const [
       SurfaceShare(surface: 'paved', distanceM: 50, fraction: 0.5),
       SurfaceShare(surface: 'gravel', distanceM: 50, fraction: 0.5),
@@ -68,6 +76,8 @@ void main() {
     expect(restored.id, original.id);
     expect(restored.name, 'Canal');
     expect(restored.elevationProfile.first.surface, 'paved');
+    expect(restored.hrProfile.last.value, 150);
+    expect(restored.powerProfile.last.value, 210);
     expect(restored.surfaceMix.last.surface, 'gravel');
     expect(restored.coordinates.last, [4.1, 51.1]);
   });
