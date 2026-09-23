@@ -21,6 +21,26 @@ void main() {
     expect(combined.last.surface, 'gravel');
   });
 
+  test('a ride span slices the combined profile', () {
+    const first = [
+      ElevationSample(distanceM: 0, elevationM: 10),
+      ElevationSample(distanceM: 100, elevationM: 30),
+    ];
+    const second = [
+      ElevationSample(distanceM: 0, elevationM: 30),
+      ElevationSample(distanceM: 50, elevationM: 12),
+    ];
+    final windows = rideElevationWindows([
+      (id: 'a', samples: first),
+      (id: 'b', samples: second),
+    ]);
+    final rideB = windows['b']!;
+    expect(rideB.first.distanceM, 100);
+    expect(rideB.first.elevationM, 30);
+    expect(rideB.last.distanceM, 150);
+    expect(rideB.last.elevationM, 12);
+  });
+
   test('downsample keeps elevation peaks', () {
     final samples = [
       for (var i = 0; i <= 1000; i++)

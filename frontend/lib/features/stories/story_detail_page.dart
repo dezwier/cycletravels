@@ -105,6 +105,8 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
   List<ElevationSample> _elevation = const [];
   List<SurfaceShare> _surfaceMix = const [];
   CombinedRouteAlong _combined = CombinedRouteAlong.fromTracks(const []);
+  String? _focusedRideId;
+  Map<String, List<ElevationSample>> _rideWindows = const {};
   final ValueNotifier<RouteCursor?> _cursor = ValueNotifier(null);
   bool _trackLoading = false;
   String? _trackIdsKey;
@@ -271,6 +273,10 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
       _elevation = combineElevationProfiles([
         for (final detail in loaded) detail.elevationProfile,
       ]);
+      _rideWindows = rideElevationWindows([
+        for (final detail in loaded)
+          (id: detail.id, samples: detail.elevationProfile),
+      ]);
       _surfaceMix = combineSurfaceMixes([
         for (final detail in loaded) detail.surfaceMix,
       ]);
@@ -280,7 +286,15 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
     _cursor.value = null;
   }
 
+  List<ElevationSample> get _chartElevation {
+    final rideId = _focusedRideId;
+    final window = rideId == null ? null : _rideWindows[rideId];
+    if (window == null || window.length < 2) return _elevation;
+    return window;
+  }
+
   Future<void> _focusRideOnMap(ActivityListItem item) async {
+    setState(() => _focusedRideId = item.ride.id);
     final target = _mapCardKey.currentContext;
     if (target != null) {
       await Scrollable.ensureVisible(
@@ -578,6 +592,10 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                       borderRadius: 0,
                       cursor: cursor,
                       onRouteTap: _setCursorFromMap,
+                      onSelectionCleared: () {
+                        if (_focusedRideId == null) return;
+                        setState(() => _focusedRideId = null);
+                      },
                       onInteracting: (active) {
                         if (_mapInteracting == active) return;
                         setState(() => _mapInteracting = active);
@@ -602,7 +620,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                   valueListenable: _cursor,
                   builder: (context, cursor, _) {
                     return ElevationProfileChart(
-                      samples: _elevation,
+                      samples: _chartElevation,
                       loading: _trackLoading,
                       style: DetailChartStyle.theme(context),
                       framed: false,

@@ -72,14 +72,16 @@ class RidePeriodStatsGrid extends StatelessWidget {
     required this.cardColor,
     required this.textColor,
     required this.textSecondaryColor,
-    this.includeExtended = false,
+    this.showDays = true,
+    this.trailing,
   });
 
   final RidePeriodStats period;
   final Color cardColor;
   final Color textColor;
   final Color textSecondaryColor;
-  final bool includeExtended;
+  final bool showDays;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -124,32 +126,16 @@ class RidePeriodStatsGrid extends StatelessWidget {
         textColor: textColor,
         textSecondaryColor: textSecondaryColor,
       ),
-      RideStatMetricCard(
-        icon: Icons.calendar_month,
-        label: 'Days',
-        value: formatRideNumber(period.days, decimals: 0),
-        cardColor: cardColor,
-        textColor: textColor,
-        textSecondaryColor: textSecondaryColor,
-      ),
-      if (includeExtended) ...[
+      if (showDays)
         RideStatMetricCard(
-          icon: Icons.public,
-          label: 'Countries',
-          value: formatRideNumber(period.countries, decimals: 0),
+          icon: Icons.calendar_month,
+          label: 'Days',
+          value: formatRideNumber(period.days, decimals: 0),
           cardColor: cardColor,
           textColor: textColor,
           textSecondaryColor: textSecondaryColor,
         ),
-        RideStatMetricCard(
-          icon: Icons.map,
-          label: 'Tiles',
-          value: '—',
-          cardColor: cardColor,
-          textColor: textColor,
-          textSecondaryColor: textSecondaryColor,
-        ),
-      ],
+      ?trailing,
     ];
 
     return GridView.count(

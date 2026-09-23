@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cycle_travels/features/profiles/ride_stats.dart';
+import 'package:cycle_travels/features/profiles/widgets/profile_stats_section.dart';
 import 'package:cycle_travels/features/rides/ride_stat_metric_card.dart';
 import 'package:cycle_travels/features/stories/story_detail_page.dart';
 import 'package:cycle_travels/features/stories/story_hero_layout.dart';
@@ -135,6 +136,43 @@ void main() {
     expect(find.text('Avg km/h'), findsOneWidget);
     expect(find.text('Days'), findsOneWidget);
     expect(find.text('Countries'), findsNothing);
+  });
+
+  testWidgets('profile stats hide days, countries, and tiles', (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ProfileStatsSection(
+            stats: RideStatsPayload.empty,
+            cardColor: Colors.white,
+            textColor: Colors.black87,
+            textSecondaryColor: Colors.black54,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Trips'), findsOneWidget);
+    expect(find.text('Distance'), findsOneWidget);
+    expect(find.text('Elevation'), findsOneWidget);
+    expect(find.text('Time'), findsOneWidget);
+    expect(find.text('Avg km/h'), findsOneWidget);
+    expect(find.text('Days'), findsNothing);
+    expect(find.text('Countries'), findsNothing);
+    expect(find.text('Tiles'), findsNothing);
+    expect(find.text('Additional'), findsNothing);
+    expect(find.text('This year'), findsOneWidget);
+    expect(find.text('All time'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'More'), findsOneWidget);
+
+    await tester.tap(find.text('This year'));
+    await tester.pump();
+    expect(find.text('This year'), findsNothing);
+    expect(find.text('All time'), findsOneWidget);
   });
 
   testWidgets('track stats grid shows distance, elevation, and time', (
