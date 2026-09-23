@@ -40,6 +40,7 @@ class _ProfilePageState extends State<ProfilePage> {
   final ActivityApiService _activityApi = ActivityApiService();
   late Map<String, dynamic>? _profileData;
   RideStatsPayload _rideStats = RideStatsPayload.empty;
+  bool _rideStatsReady = false;
   late bool _isLoading;
   String? _error;
   List<Map<String, dynamic>> _userStories = [];
@@ -122,6 +123,7 @@ class _ProfilePageState extends State<ProfilePage> {
       if (!mounted) return;
       setState(() {
         _rideStats = RideStatsPayload.fromJson(raw);
+        _rideStatsReady = true;
       });
     } catch (e) {
       debugPrint('Error loading ride stats: $e');
@@ -204,6 +206,7 @@ class _ProfilePageState extends State<ProfilePage> {
     setState(() {
       _profileData = null;
       _rideStats = RideStatsPayload.empty;
+      _rideStatsReady = false;
       _userStories = [];
       _userGuides = [];
       _isLoading = false;
@@ -341,6 +344,7 @@ class _ProfilePageState extends State<ProfilePage> {
       const SizedBox(height: 16),
       ProfileStatsSection(
         stats: _rideStats,
+        loading: !_rideStatsReady,
         cardColor: cardColor,
         textColor: textColor,
         textSecondaryColor: textSecondaryColor,

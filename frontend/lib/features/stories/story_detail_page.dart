@@ -94,6 +94,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
   Map<String, dynamic>? _story;
   String? _errorMessage;
   RidePeriodStats _stats = RidePeriodStats.empty;
+  bool _statsReady = false;
   final List<ActivityListItem> _rides = [];
   String? _ridesCursor;
   int _ridesTotal = 0;
@@ -136,6 +137,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
     final stats = _catalog.stats(widget.storyId);
     if (stats != null) {
       _stats = RidePeriodStats.fromJson(stats);
+      _statsReady = true;
     }
     final rides = _catalog.rides(widget.storyId);
     if (!_ridesExpanded && rides.items.isNotEmpty) {
@@ -159,6 +161,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
   void _applyStatsFromRides() {
     if (_rides.isEmpty) return;
     setState(() {
+      _statsReady = true;
       _stats = RidePeriodStats.fromRides(
         _rides.map(
           (item) => (
@@ -566,6 +569,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
             sliver: SliverToBoxAdapter(
               child: RidePeriodStatsGrid(
                 period: _stats,
+                loading: !_statsReady,
                 cardColor: cardColor,
                 textColor: textColor,
                 textSecondaryColor: textSecondaryColor,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/themes/app_theme.dart';
 import '../../shared/widgets/app_card.dart';
+import '../../shared/widgets/pulse_placeholder.dart';
 import '../map/map_ride_info.dart';
 import '../profiles/ride_stats.dart';
 
@@ -14,6 +15,7 @@ class RideStatMetricCard extends StatelessWidget {
     required this.cardColor,
     required this.textColor,
     required this.textSecondaryColor,
+    this.loading = false,
   });
 
   final IconData icon;
@@ -22,6 +24,7 @@ class RideStatMetricCard extends StatelessWidget {
   final Color cardColor;
   final Color textColor;
   final Color textSecondaryColor;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -36,17 +39,25 @@ class RideStatMetricCard extends StatelessWidget {
             Icon(icon, color: AppTheme.darkGreen, size: 22),
             const SizedBox(height: 4),
             Flexible(
-              child: Text(
-                value,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: textColor,
-                ),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              child: loading
+                  ? const SizedBox(
+                      width: 48,
+                      height: 16,
+                      child: PulsePlaceholder.image(
+                        borderRadius: BorderRadius.all(Radius.circular(4)),
+                      ),
+                    )
+                  : Text(
+                      value,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: textColor,
+                      ),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
             ),
             const SizedBox(height: 2),
             Flexible(
@@ -74,6 +85,7 @@ class RidePeriodStatsGrid extends StatelessWidget {
     required this.textSecondaryColor,
     this.showDays = true,
     this.trailing,
+    this.loading = false,
   });
 
   final RidePeriodStats period;
@@ -82,58 +94,57 @@ class RidePeriodStatsGrid extends StatelessWidget {
   final Color textSecondaryColor;
   final bool showDays;
   final Widget? trailing;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
+    RideStatMetricCard card({
+      required IconData icon,
+      required String label,
+      required String value,
+    }) {
+      return RideStatMetricCard(
+        icon: icon,
+        label: label,
+        value: value,
+        cardColor: cardColor,
+        textColor: textColor,
+        textSecondaryColor: textSecondaryColor,
+        loading: loading,
+      );
+    }
+
     final cards = <Widget>[
-      RideStatMetricCard(
+      card(
         icon: Icons.route,
         label: 'Trips',
         value: formatRideNumber(period.trips, decimals: 0),
-        cardColor: cardColor,
-        textColor: textColor,
-        textSecondaryColor: textSecondaryColor,
       ),
-      RideStatMetricCard(
+      card(
         icon: Icons.straighten,
         label: 'Distance',
         value: '${period.km.round()} km',
-        cardColor: cardColor,
-        textColor: textColor,
-        textSecondaryColor: textSecondaryColor,
       ),
-      RideStatMetricCard(
+      card(
         icon: Icons.trending_up,
         label: 'Elevation',
         value: formatRideElevation(period.elevationM),
-        cardColor: cardColor,
-        textColor: textColor,
-        textSecondaryColor: textSecondaryColor,
       ),
-      RideStatMetricCard(
+      card(
         icon: Icons.schedule,
         label: 'Time',
         value: formatRideDuration(period.durationS),
-        cardColor: cardColor,
-        textColor: textColor,
-        textSecondaryColor: textSecondaryColor,
       ),
-      RideStatMetricCard(
+      card(
         icon: Icons.speed,
         label: 'Avg km/h',
         value: formatRideNumber(period.avgKmh),
-        cardColor: cardColor,
-        textColor: textColor,
-        textSecondaryColor: textSecondaryColor,
       ),
       if (showDays)
-        RideStatMetricCard(
+        card(
           icon: Icons.calendar_month,
           label: 'Days',
           value: formatRideNumber(period.days, decimals: 0),
-          cardColor: cardColor,
-          textColor: textColor,
-          textSecondaryColor: textSecondaryColor,
         ),
       ?trailing,
     ];

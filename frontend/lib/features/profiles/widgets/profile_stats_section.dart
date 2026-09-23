@@ -16,12 +16,14 @@ class ProfileStatsSection extends StatefulWidget {
     required this.cardColor,
     required this.textColor,
     required this.textSecondaryColor,
+    this.loading = false,
   });
 
   final RideStatsPayload stats;
   final Color cardColor;
   final Color textColor;
   final Color textSecondaryColor;
+  final bool loading;
 
   @override
   State<ProfileStatsSection> createState() => _ProfileStatsSectionState();
@@ -45,6 +47,7 @@ class _ProfileStatsSectionState extends State<ProfileStatsSection> {
         textColor: widget.textColor,
         textSecondaryColor: widget.textSecondaryColor,
         showDays: false,
+        loading: widget.loading,
         trailing: _rangeCard(context),
       ),
     );
@@ -55,57 +58,53 @@ class _ProfileStatsSectionState extends State<ProfileStatsSection> {
     return AppCard(
       color: widget.cardColor,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
+        padding: const EdgeInsets.fromLTRB(6, 2, 6, 4),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _range = thisYear ? StatsRange.allTime : StatsRange.thisYear;
-                });
-              },
-              borderRadius: BorderRadius.circular(6),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.swap_horiz,
-                      size: 18,
-                      color: AppTheme.darkGreen,
-                    ),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        thisYear ? 'This year' : 'All time',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: widget.textColor,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
+            Text(
+              thisYear ? 'This year' : 'All time',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: widget.textColor,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            SizedBox(
+              height: 32,
+              child: FittedBox(
+                fit: BoxFit.contain,
+                child: Switch.adaptive(
+                  value: !thisYear,
+                  onChanged: (allTime) {
+                    setState(() {
+                      _range = allTime
+                          ? StatsRange.allTime
+                          : StatsRange.thisYear;
+                    });
+                  },
+                  activeTrackColor: AppTheme.darkGreen,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
               ),
             ),
-            const SizedBox(height: 8),
-            OutlinedButton(
+            TextButton(
               onPressed: () =>
                   MoreStatsSheet.show(context, stats: widget.stats),
-              style: OutlinedButton.styleFrom(
+              style: TextButton.styleFrom(
                 foregroundColor: AppTheme.darkGreen,
-                side: const BorderSide(color: AppTheme.darkGreen),
-                visualDensity: VisualDensity.compact,
+                backgroundColor: AppTheme.darkGreen.withValues(alpha: 0.12),
+                minimumSize: const Size(0, 26),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                minimumSize: const Size(64, 30),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                visualDensity: VisualDensity.compact,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
                 textStyle: const TextStyle(
-                  fontSize: 13,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
               ),
