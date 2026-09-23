@@ -46,7 +46,7 @@ class MapChromeInsets {
   }
 
   /// Screen-fraction over which builder FABs and the scale bar fade to 0.
-  static const double builderChromeFadeSpan = 0.22;
+  static const double builderChromeFadeSpan = 0.06;
 
   /// 1 while the drawer is below the fade window, 0 at max size.
   static double builderChromeOpacity({

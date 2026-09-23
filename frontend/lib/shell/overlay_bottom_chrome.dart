@@ -2,12 +2,8 @@ import 'package:flutter/material.dart';
 
 /// Bottom action strip for overlay panels.
 class OverlayBottomChrome extends StatelessWidget {
-  const OverlayBottomChrome({
-    super.key,
-    this.actions,
-    this.child,
-    this.leading,
-  }) : assert(actions != null || child != null);
+  const OverlayBottomChrome({super.key, this.actions, this.child, this.leading})
+    : assert(actions != null || child != null);
 
   /// Centered action buttons. When set, [leading] and [child] are ignored.
   final List<Widget>? actions;
@@ -27,10 +23,7 @@ class OverlayBottomChrome extends StatelessWidget {
   List<Widget> get _buttons {
     final custom = actions;
     if (custom != null && custom.isNotEmpty) return custom;
-    return [
-      if (leading != null) leading!,
-      if (child != null) child!,
-    ];
+    return [if (leading != null) leading!, if (child != null) child!];
   }
 
   @override

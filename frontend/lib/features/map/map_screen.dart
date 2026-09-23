@@ -1075,38 +1075,53 @@ class MapScreenState extends State<MapScreen> {
             },
           ),
         if (_builderActive && widget.showControls)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: SizedBox(
-                  height: MapChromeInsets.topRowHeight,
-                  child: Row(
-                    children: [
-                      ChromeFab(
-                        tooltip: 'Settings',
-                        heroTag: 'builder_settings',
-                        onPressed: () => unawaited(
-                          RouteBuilderSettingsSheet.show(context, _builder),
+          ListenableBuilder(
+            listenable: _builderSheetHeight,
+            builder: (context, _) {
+              final opacity = _builderChromeOpacity(context);
+              return Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  ignoring: opacity <= 0,
+                  child: Opacity(
+                    opacity: opacity.clamp(0.0, 1.0),
+                    child: SafeArea(
+                      bottom: false,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: SizedBox(
+                          height: MapChromeInsets.topRowHeight,
+                          child: Row(
+                            children: [
+                              ChromeFab(
+                                tooltip: 'Settings',
+                                heroTag: 'builder_settings',
+                                onPressed: () => unawaited(
+                                  RouteBuilderSettingsSheet.show(
+                                    context,
+                                    _builder,
+                                  ),
+                                ),
+                                child: const Icon(Icons.tune_rounded),
+                              ),
+                              const Spacer(),
+                              ChromeFab(
+                                tooltip: 'Close',
+                                heroTag: 'builder_dismiss',
+                                onPressed: stopBuilder,
+                                child: const Icon(Icons.close_rounded),
+                              ),
+                            ],
+                          ),
                         ),
-                        child: const Icon(Icons.tune_rounded),
                       ),
-                      const Spacer(),
-                      ChromeFab(
-                        tooltip: 'Close',
-                        heroTag: 'builder_dismiss',
-                        onPressed: stopBuilder,
-                        child: const Icon(Icons.close_rounded),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         if (widget.showControls)
           ListenableBuilder(

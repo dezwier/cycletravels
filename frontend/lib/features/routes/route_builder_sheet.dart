@@ -27,7 +27,7 @@ class RouteBuilderSheet extends StatefulWidget {
   final ValueNotifier<RouteCursor?>? cursor;
   final ValueChanged<double>? onCursor;
 
-  static const double maxFraction = 0.90;
+  static const double maxFraction = 0.95;
   static const double _handleHeight = 20;
   static const EdgeInsets _overviewPadding = EdgeInsets.fromLTRB(
     16,
