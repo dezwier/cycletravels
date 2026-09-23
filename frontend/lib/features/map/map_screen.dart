@@ -603,6 +603,7 @@ class MapScreenState extends State<MapScreen> {
     if (_replacingIndex != null) {
       setState(() => _replacingIndex = null);
     }
+    _placeCursorOnWaypoint(index);
     if (_selectedWaypoint == index) {
       _clearWaypointSelection();
       return;
@@ -623,6 +624,7 @@ class MapScreenState extends State<MapScreen> {
     if (index == null || index < 0 || index >= _builder.waypoints.length) {
       return;
     }
+    _placeCursorOnWaypoint(index);
     setState(() {
       _replacingIndex = index;
       _selectedWaypoint = index;
@@ -725,6 +727,21 @@ class MapScreenState extends State<MapScreen> {
     if (_builderCursor.value != null) _builderCursor.value = null;
     if (_builderCursorAnchor.value != null) _builderCursorAnchor.value = null;
     unawaited(_builderLayer.paintCursor(null));
+  }
+
+  void _placeCursorOnWaypoint(int index) {
+    if (index < 0 || index >= _builder.waypoints.length) return;
+    final point = _builder.waypoints[index];
+    final along = RouteAlong.fromLngLats(_builder.coordinates);
+    if (along == null) return;
+    final next = along.cursorForLngLat(
+      point.lng,
+      point.lat,
+      _builder.elevationProfile,
+    );
+    _builderCursor.value = next;
+    unawaited(_builderLayer.paintCursor(next));
+    unawaited(_syncBuilderCursorAnchor());
   }
 
   void _setBuilderCursorFromElevation(double distanceM) {

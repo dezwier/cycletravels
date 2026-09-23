@@ -138,7 +138,7 @@ void main() {
     expect(find.text('25%'), findsOneWidget);
     expect(find.text('75%'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Start'),
+      find.text('Waypoints'),
       300,
       scrollable: find
           .descendant(
@@ -147,8 +147,10 @@ void main() {
           )
           .first,
     );
-    expect(find.text('Start'), findsOneWidget);
-    expect(find.text('End'), findsOneWidget);
+    expect(find.text('Waypoints'), findsOneWidget);
+    expect(find.byIcon(Icons.flag_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.sports_score_rounded), findsOneWidget);
+    expect(find.textContaining('51.00000'), findsNothing);
     expect(find.byType(SurfaceMixChart), findsOneWidget);
     expect(find.textContaining('80 m'), findsWidgets);
     expect(find.textContaining(' 70 m'), findsOneWidget);

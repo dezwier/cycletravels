@@ -297,6 +297,11 @@ class TrackDetailPageState extends State<TrackDetailPage> {
     setState(() {
       _selectedWaypoint = _selectedWaypoint == index ? null : index;
     });
+    final stored = _detail?.waypoints ?? const <List<double>>[];
+    if (index < 0 || index >= stored.length || stored[index].length < 2) {
+      return;
+    }
+    _setCursorFromMap(lng: stored[index][0], lat: stored[index][1]);
   }
 
   void _revealWaypoint(int index) {
