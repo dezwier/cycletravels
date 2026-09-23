@@ -223,6 +223,7 @@ void main() {
     var previews = 0;
     final controller = RouteBuilderController(
       debounce: Duration.zero,
+      geocode: ({required lat, required lng}) async => 'Canal street',
       preview: ({required points, surface, directness, elevation}) async {
         previews++;
         return RoutePreview(
@@ -254,10 +255,13 @@ void main() {
         durationS: 9000,
       ),
     );
+    expect(controller.waypoints.map((point) => point.id).toSet(), {1, 2});
+    expect(controller.waypoints.every((point) => point.address != null), isTrue);
     await Future<void>.delayed(Duration.zero);
     expect(previews, 0);
     expect(controller.distanceM, 50000);
     expect(controller.coordinates.length, 4);
+    expect(controller.waypoints.first.address, 'Canal street');
 
     controller.addTap(lat: 51.1, lng: 4.1);
     await Future<void>.delayed(Duration.zero);

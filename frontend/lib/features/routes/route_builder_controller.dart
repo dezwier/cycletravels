@@ -222,7 +222,20 @@ class RouteBuilderController extends ChangeNotifier {
     _history.clear();
     waypoints
       ..clear()
-      ..addAll(seed.waypoints);
+      ..addAll([
+        for (final point in seed.waypoints)
+          RouteWaypoint(
+            lat: point.lat,
+            lng: point.lng,
+            address:
+                point.address ??
+                coordinateLabel(lat: point.lat, lng: point.lng),
+            id: _nextWaypointId++,
+          ),
+      ]);
+    for (final point in List<RouteWaypoint>.from(waypoints)) {
+      _lookupAddress(point);
+    }
     surface = seed.surface;
     directness = seed.directness;
     elevation = seed.elevation;
