@@ -218,6 +218,10 @@ void main() {
                     ElevationSample(distanceM: 0, elevationM: 10),
                     ElevationSample(distanceM: 1000, elevationM: 20),
                   ],
+                  speedProfile: [
+                    SensorSample(distanceM: 0, value: 22),
+                    SensorSample(distanceM: 1000, value: 28),
+                  ],
                   hrProfile: [
                     SensorSample(distanceM: 0, value: 140),
                     SensorSample(distanceM: 1000, value: 155),
@@ -236,11 +240,13 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('Elevation profile'), findsOneWidget);
+    expect(find.text('Speed'), findsOneWidget);
     expect(find.text('Heart rate'), findsOneWidget);
     expect(find.text('Power'), findsOneWidget);
+    expect(find.byKey(const ValueKey('speed-chart')), findsOneWidget);
     expect(find.byKey(const ValueKey('heart-rate-chart')), findsOneWidget);
     expect(find.byKey(const ValueKey('power-chart')), findsOneWidget);
-    expect(find.byType(DistanceSeriesChart), findsNWidgets(2));
+    expect(find.byType(DistanceSeriesChart), findsNWidgets(3));
 
     await tester.tap(find.byKey(const ValueKey('Heart rate-plot')));
     await tester.pump();
@@ -250,6 +256,8 @@ void main() {
     expect(state.debugCursor, isNotNull);
     expect(state.debugCursor!.heartRateBpm, isNotNull);
     expect(state.debugCursor!.powerW, isNotNull);
+    expect(state.debugCursor!.speedKmh, isNotNull);
+    expect(find.textContaining('km/h'), findsWidgets);
     expect(find.textContaining('bpm'), findsWidgets);
     expect(find.textContaining(' W'), findsWidgets);
   });

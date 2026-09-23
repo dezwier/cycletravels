@@ -76,6 +76,13 @@ class _FakeHealth implements AppleHealthCollector {
   }
 
   @override
+  Stream<AppleHealthWorkoutDraft> streamWorkouts({DateTime? after}) async* {
+    for (final workout in await collectWorkouts(after: after)) {
+      yield workout;
+    }
+  }
+
+  @override
   Future<void> startWatching(void Function() onChange) async {}
 
   @override

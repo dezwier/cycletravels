@@ -49,6 +49,7 @@ class TrackDetail {
     this.elevationProfile = const [],
     this.hrProfile = const [],
     this.powerProfile = const [],
+    this.speedProfile = const [],
     this.surfaceMix = const [],
     this.surfacePref,
     this.directnessPref,
@@ -71,6 +72,7 @@ class TrackDetail {
   final List<ElevationSample> elevationProfile;
   final List<SensorSample> hrProfile;
   final List<SensorSample> powerProfile;
+  final List<SensorSample> speedProfile;
   final List<SurfaceShare> surfaceMix;
   final double? surfacePref;
   final double? directnessPref;
@@ -100,6 +102,7 @@ class TrackDetail {
       elevationProfile: _asProfile(json['elevation_profile']),
       hrProfile: _asSensorProfile(json['hr_profile'], 'bpm'),
       powerProfile: _asSensorProfile(json['power_profile'], 'w'),
+      speedProfile: _asSensorProfile(json['speed_profile'], 'kmh'),
       surfaceMix: _asMix(json['surface_mix']),
       surfacePref: prefs is Map ? _asOptionalDouble(prefs['surface']) : null,
       directnessPref: prefs is Map
@@ -141,6 +144,10 @@ class TrackDetail {
       'power_profile': [
         for (final sample in powerProfile)
           {'d_m': sample.distanceM, 'w': sample.value},
+      ],
+      'speed_profile': [
+        for (final sample in speedProfile)
+          {'d_m': sample.distanceM, 'kmh': sample.value},
       ],
       'surface_mix': [
         for (final share in surfaceMix)

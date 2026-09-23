@@ -38,4 +38,36 @@ void main() {
     expect(attached.last.powerSamples, isEmpty);
     expect(attached.first.toJson()['hr_samples'], isNotEmpty);
   });
+
+  test('sample window stays on the workout', () {
+    final start = DateTime.utc(2024, 6, 1, 8);
+    final window = workoutSampleWindow(start, 3600);
+    expect(window.start, start.subtract(const Duration(seconds: 15)));
+    expect(window.end, start.add(const Duration(seconds: 3630)));
+    expect(window.start.isAfter(DateTime.utc(2015)), isTrue);
+  });
+
+  test('upload payload caps route and heart-rate samples', () {
+    final start = DateTime.utc(2024, 6, 1, 8);
+    final workout = AppleHealthWorkoutDraft(
+      externalId: 'hk:1',
+      name: 'Long',
+      startedAt: start,
+      durationS: 7200,
+      points: [
+        for (var i = 0; i < 2000; i++)
+          AppleHealthPoint(lat: 51 + i * 0.0001, lng: 4, time: start.add(Duration(seconds: i))),
+      ],
+      hrSamples: [
+        for (var i = 0; i < 2000; i++)
+          AppleHealthSample(time: start.add(Duration(seconds: i)), value: 120 + (i % 40)),
+      ],
+    );
+    final capped = prepareWorkoutUpload(workout.toJson());
+    expect((capped['points'] as List).length, lessThanOrEqualTo(maxRoutePoints));
+    expect((capped['points'] as List).length, greaterThanOrEqualTo(2));
+    expect((capped['hr_samples'] as List).length, lessThanOrEqualTo(maxSensorSamples));
+    expect((capped['points'] as List).first['lat'], workout.points.first.lat);
+    expect((capped['points'] as List).last['lat'], workout.points.last.lat);
+  });
 }

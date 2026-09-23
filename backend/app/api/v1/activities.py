@@ -10,7 +10,6 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.dependencies import get_current_profile, get_db
 from app.models.profile import Profile
-from app.models.connected_account import ConnectedAccount
 from app.schemas.activity import (
     ActivityFacetsResponse,
     ActivityListResponse,
@@ -20,7 +19,8 @@ from app.schemas.activity import (
     UploadResult,
 )
 from app.schemas.track_detail import TrackDetail
-from app.services.activity_import import import_gpx, import_ingest_activity
+from app.services.activity_import import import_gpx
+from app.services.ingest_queue import IngestTooLarge, enqueue_ingest_batches
 from app.services.activity_merge import delete_provider_activities
 from app.services.providers import ALL_IMPORT_PROVIDERS
 from app.services.track_detail import activity_detail
@@ -169,39 +169,11 @@ def ingest_activities(
 ):
     if provider not in ALL_IMPORT_PROVIDERS:
         raise HTTPException(status_code=400, detail="Invalid provider")
-    imported = duplicates = failed = 0
-    errors: list[str] = []
-    for item in body.activities:
-        try:
-            result = import_ingest_activity(
-                db,
-                profile_id=profile.id,
-                provider=provider,
-                payload=item,
-            )
-            if result.status == "imported":
-                imported += 1
-            elif result.status == "enriched":
-                imported += 1
-            else:
-                duplicates += 1
-        except Exception as exc:
-            failed += 1
-            errors.append(f"{item.external_id}: {exc}")
-    if provider == "apple_health":
-        account = (
-            db.query(ConnectedAccount)
-            .filter(
-                ConnectedAccount.profile_id == profile.id,
-                ConnectedAccount.provider == "apple_health",
-            )
-            .first()
-        )
-        if account is not None:
-            account.last_synced_at = datetime.utcnow()
-            db.add(account)
-            db.commit()
-    return IngestResult(imported=imported, duplicates=duplicates, failed=failed, errors=errors[:8])
+    try:
+        accepted = enqueue_ingest_batches(db, profile.id, provider, body.activities)
+    except IngestTooLarge as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return IngestResult(imported=0, duplicates=0, failed=0, errors=[], accepted=accepted)
 
 
 @router.delete("/activities")

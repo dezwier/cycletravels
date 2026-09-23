@@ -152,6 +152,19 @@ def _ensure_sync_job_modes():
         logger.info("Created provider_event table")
 
 
+def _ensure_speed_profile():
+    inspector = inspect(engine)
+    if "user_activity" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("user_activity")}
+    if "speed_profile" in columns:
+        return
+    column_type = "JSONB" if engine.dialect.name == "postgresql" else "TEXT"
+    with engine.begin() as connection:
+        connection.execute(text(f"ALTER TABLE user_activity ADD COLUMN speed_profile {column_type}"))
+    logger.info("Added user_activity.speed_profile")
+
+
 def init_db():
     """Create all database tables if they don't exist"""
     try:
@@ -162,6 +175,7 @@ def init_db():
         _ensure_story_sort_order()
         _ensure_route_gpx_fields()
         _ensure_sync_job_modes()
+        _ensure_speed_profile()
         logger.info("Database tables created successfully!")
     except Exception as e:
         logger.error(f"Error creating database tables: {e}")

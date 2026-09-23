@@ -11,6 +11,7 @@ class RouteCursor {
     this.elevationM,
     this.heartRateBpm,
     this.powerW,
+    this.speedKmh,
   });
 
   final double distanceM;
@@ -19,10 +20,15 @@ class RouteCursor {
   final double? elevationM;
   final double? heartRateBpm;
   final double? powerW;
+  final double? speedKmh;
 
   List<double> get lngLat => [lng, lat];
 
-  RouteCursor withSensors({double? heartRateBpm, double? powerW}) {
+  RouteCursor withSensors({
+    double? heartRateBpm,
+    double? powerW,
+    double? speedKmh,
+  }) {
     return RouteCursor(
       distanceM: distanceM,
       lng: lng,
@@ -30,6 +36,7 @@ class RouteCursor {
       elevationM: elevationM,
       heartRateBpm: heartRateBpm ?? this.heartRateBpm,
       powerW: powerW ?? this.powerW,
+      speedKmh: speedKmh ?? this.speedKmh,
     );
   }
 }

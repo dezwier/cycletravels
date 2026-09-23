@@ -18,6 +18,12 @@ class PowerSample(BaseModel):
     t_s: Optional[float] = None
 
 
+class SpeedSample(BaseModel):
+    d_m: float
+    kmh: float
+    t_s: Optional[float] = None
+
+
 class TrackDetail(BaseModel):
     id: UUID
     kind: str
@@ -31,6 +37,7 @@ class TrackDetail(BaseModel):
     elevation_profile: list[ElevationSample] = Field(default_factory=list)
     hr_profile: list[HeartRateSample] = Field(default_factory=list)
     power_profile: list[PowerSample] = Field(default_factory=list)
+    speed_profile: list[SpeedSample] = Field(default_factory=list)
     surface_mix: list[SurfaceShare] = Field(default_factory=list)
     builder_prefs: Optional[dict] = None
     min_lat: Optional[float] = None

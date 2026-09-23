@@ -199,6 +199,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
     return cursor.withSensors(
       heartRateBpm: sensorValueAt(detail?.hrProfile ?? const [], cursor.distanceM),
       powerW: sensorValueAt(detail?.powerProfile ?? const [], cursor.distanceM),
+      speedKmh: sensorValueAt(detail?.speedProfile ?? const [], cursor.distanceM),
     );
   }
 
@@ -360,6 +361,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
                       cursorDistanceM: cursor?.distanceM,
                       heartRateBpm: cursor?.heartRateBpm,
                       powerW: cursor?.powerW,
+                      speedKmh: cursor?.speedKmh,
                       onCursor: _setCursorFromElevation,
                       onInteracting: (active) {
                         if (_mapInteracting == active) return;
@@ -371,6 +373,44 @@ class TrackDetailPageState extends State<TrackDetailPage> {
               ),
             ),
           ),
+          if ((detail?.speedProfile.length ?? 0) >= 2 ||
+              (_loading && detail == null))
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                insets,
+                0,
+                insets,
+                DetailSectionCard.gap,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: DetailSectionCard(
+                  title: 'Speed',
+                  child: ValueListenableBuilder<RouteCursor?>(
+                    valueListenable: _cursor,
+                    builder: (context, cursor, _) {
+                      return DistanceSeriesChart(
+                        key: const ValueKey('speed-chart'),
+                        samples: detail?.speedProfile ?? const [],
+                        formatValue: formatSpeed,
+                        formatTick: (value) => '${value.round()}',
+                        seriesTitle: 'Speed',
+                        loading: _loading,
+                        style: chartStyle,
+                        lineColor: const Color(0xFF3E6B8A),
+                        cursorDistanceM: cursor?.distanceM,
+                        heartRateBpm: cursor?.heartRateBpm,
+                        powerW: cursor?.powerW,
+                        onCursor: _setCursorFromElevation,
+                        onInteracting: (active) {
+                          if (_mapInteracting == active) return;
+                          setState(() => _mapInteracting = active);
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
           if ((detail?.hrProfile.length ?? 0) >= 2 ||
               (_loading && detail == null))
             SliverPadding(
@@ -397,6 +437,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
                         lineColor: const Color(0xFFB94A48),
                         cursorDistanceM: cursor?.distanceM,
                         powerW: cursor?.powerW,
+                        speedKmh: cursor?.speedKmh,
                         onCursor: _setCursorFromElevation,
                         onInteracting: (active) {
                           if (_mapInteracting == active) return;
@@ -434,6 +475,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
                         lineColor: const Color(0xFFC47B2B),
                         cursorDistanceM: cursor?.distanceM,
                         heartRateBpm: cursor?.heartRateBpm,
+                        speedKmh: cursor?.speedKmh,
                         onCursor: _setCursorFromElevation,
                         onInteracting: (active) {
                           if (_mapInteracting == active) return;

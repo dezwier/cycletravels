@@ -31,6 +31,7 @@ from app.services.sync_modes import (
     PRIORITY_MANUAL,
     VALID_MODES,
 )
+from app.services.ingest_queue import ingest_job
 from app.services.sync_queue import (
     enqueue_connected_checks,
     enqueue_sync,
@@ -112,10 +113,15 @@ def list_integrations(
     providers = list(OAUTH_PROVIDERS) + ["upload"] + list(CLIENT_PROVIDERS)
     integrations = []
     for provider in providers:
+        job = _job_out(jobs.get(provider))
+        if provider in CLIENT_PROVIDERS:
+            queued = ingest_job(db, profile.id, provider)
+            if queued is not None:
+                job = queued
         integrations.append(
             IntegrationStatus(
                 account=_account_out(db, profile.id, provider, accounts.get(provider)),
-                job=_job_out(jobs.get(provider)),
+                job=job,
             )
         )
     return IntegrationsResponse(integrations=integrations)

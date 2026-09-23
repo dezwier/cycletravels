@@ -13,6 +13,11 @@ FIELD_GPS = "gps"
 FIELD_ELEVATION = "elevation"
 FIELD_HR = "hr"
 FIELD_POWER = "power"
+FIELD_SPEED = "speed"
+
+_MIN_SPEED_DT_S = 1.0
+_MAX_SPEED_GAP_S = 90.0
+_MAX_SPEED_KMH = 120.0
 
 
 def downsample_series(
@@ -108,7 +113,36 @@ def power_profile_from_points(
     return series_from_points(points, "power", "w", distance_m=distance_m)
 
 
-def incoming_fields(parsed, hr_profile, power_profile) -> list[str]:
+def speed_profile_from_points(points: list[TrackPoint]) -> list[dict]:
+    """km/h between consecutive GPS points. Gaps and GPS spikes are omitted."""
+    samples: list[dict] = []
+    distance = 0.0
+    previous = None
+    times = [point.time for point in points if point.time is not None]
+    start = times[0] if times else None
+    for point in points:
+        if previous is not None and previous.has_gps and point.has_gps:
+            delta_m = haversine_m(previous.lat, previous.lng, point.lat, point.lng)
+            distance += delta_m
+            if previous.time is not None and point.time is not None:
+                current = _as_naive_utc(point.time)
+                prior = _as_naive_utc(previous.time)
+                dt = (current - prior).total_seconds() if current and prior else 0.0
+                if _MIN_SPEED_DT_S <= dt <= _MAX_SPEED_GAP_S:
+                    kmh = (delta_m / dt) * 3.6
+                    if 0 <= kmh <= _MAX_SPEED_KMH:
+                        sample = {"d_m": round(distance, 1), "kmh": round(kmh, 1)}
+                        t_s = _elapsed_seconds(point.time, start)
+                        if t_s is not None:
+                            sample["t_s"] = t_s
+                        samples.append(sample)
+        previous = point
+    if len(samples) < 2:
+        return []
+    return downsample_series(samples, "kmh")
+
+
+def incoming_fields(parsed, hr_profile, power_profile, speed_profile=None) -> list[str]:
     fields: list[str] = []
     if any(p.has_gps for p in parsed.points):
         fields.append(FIELD_GPS)
@@ -118,6 +152,8 @@ def incoming_fields(parsed, hr_profile, power_profile) -> list[str]:
         fields.append(FIELD_HR)
     if len(power_profile) >= 2:
         fields.append(FIELD_POWER)
+    if len(speed_profile or []) >= 2:
+        fields.append(FIELD_SPEED)
     return fields
 
 

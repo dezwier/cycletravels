@@ -9,6 +9,13 @@ abstract class AppleHealthCollector {
 
   Future<List<AppleHealthWorkoutDraft>> collectWorkouts({DateTime? after});
 
+  /// One downsampled workout at a time so a long history is not held at once.
+  Stream<AppleHealthWorkoutDraft> streamWorkouts({DateTime? after}) async* {
+    for (final workout in await collectWorkouts(after: after)) {
+      yield workout;
+    }
+  }
+
   Future<void> startWatching(void Function() onChange) async {}
 
   void stopWatching() {}
@@ -29,6 +36,9 @@ class UnsupportedAppleHealthCollector implements AppleHealthCollector {
   }) async {
     return const [];
   }
+
+  @override
+  Stream<AppleHealthWorkoutDraft> streamWorkouts({DateTime? after}) async* {}
 
   @override
   Future<void> startWatching(void Function() onChange) async {}

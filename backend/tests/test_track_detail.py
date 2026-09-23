@@ -54,6 +54,7 @@ def _ride_row(**overrides):
         ],
         "hr_profile": [],
         "power_profile": [],
+        "speed_profile": [],
         "surface_profile": {
             "spans": [
                 {"d_m": 0, "surface": "paved"},

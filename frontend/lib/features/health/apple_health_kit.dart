@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:health/health.dart';
 
 import 'apple_health_collector.dart';
@@ -27,9 +28,23 @@ class HealthKitAppleHealthCollector implements AppleHealthCollector {
   }
 
   @override
-  Future<List<AppleHealthWorkoutDraft>> collectWorkouts({DateTime? after}) {
-    if (delegate != null) return delegate!(after: after);
-    return _collect(after: after);
+  Future<List<AppleHealthWorkoutDraft>> collectWorkouts({DateTime? after}) async {
+    final workouts = <AppleHealthWorkoutDraft>[];
+    await for (final workout in streamWorkouts(after: after)) {
+      workouts.add(workout);
+    }
+    return workouts;
+  }
+
+  @override
+  Stream<AppleHealthWorkoutDraft> streamWorkouts({DateTime? after}) async* {
+    if (delegate != null) {
+      for (final workout in await delegate!(after: after)) {
+        yield workout;
+      }
+      return;
+    }
+    yield* _stream(after: after);
   }
 
   @override
@@ -38,19 +53,56 @@ class HealthKitAppleHealthCollector implements AppleHealthCollector {
   @override
   void stopWatching() {}
 
-  Future<List<AppleHealthWorkoutDraft>> _collect({DateTime? after}) async {
+  Stream<AppleHealthWorkoutDraft> _stream({DateTime? after}) async* {
     final health = Health();
     await health.configure();
-    final types = _types();
     final start = after ?? DateTime.utc(2015);
     final end = DateTime.now();
+    final workoutType = _typeNamed('WORKOUT');
+    if (workoutType == null) return;
     final rows = await health.getHealthDataFromTypes(
-      types: types,
+      types: [workoutType],
       startTime: start,
       endTime: end,
     );
-    final workouts = <AppleHealthWorkoutDraft>[];
-    final routes = <_RouteDraft>[];
+    for (final row in rows) {
+      if (row.type != workoutType) continue;
+      final value = row.value;
+      if (value is! WorkoutHealthValue) continue;
+      final activity = value.workoutActivityType.name;
+      if (!isCyclingWorkoutType(activity)) continue;
+      final duration = row.dateTo.difference(row.dateFrom).inSeconds;
+      final workout = AppleHealthWorkoutDraft(
+        externalId: 'hk:${row.dateFrom.toUtc().millisecondsSinceEpoch}',
+        name: _prettyWorkoutName(activity),
+        startedAt: row.dateFrom.toUtc(),
+        durationS: duration > 0 ? duration : 1,
+        distanceM: _distanceMeters(value),
+      );
+      try {
+        yield await _withSamples(health, workout);
+      } catch (error, stack) {
+        debugPrint('Apple Health workout ${workout.externalId} skipped: $error\n$stack');
+      }
+      await Future<void>.delayed(Duration.zero);
+    }
+  }
+
+  Future<AppleHealthWorkoutDraft> _withSamples(
+    Health health,
+    AppleHealthWorkoutDraft workout,
+  ) async {
+    final window = workoutSampleWindow(workout.startedAt, workout.durationS);
+    final types = _sampleTypes();
+    if (types.isEmpty) {
+      return _capped(workout);
+    }
+    final rows = await health.getHealthDataFromTypes(
+      types: types,
+      startTime: window.start,
+      endTime: window.end,
+    );
+    final routes = <List<AppleHealthPoint>>[];
     final heartRates = <AppleHealthSample>[];
     final powers = <AppleHealthSample>[];
     for (final row in rows) {
@@ -58,39 +110,16 @@ class HealthKitAppleHealthCollector implements AppleHealthCollector {
       if (row.type == HealthDataType.WORKOUT_ROUTE) {
         final value = row.value;
         if (value is WorkoutRouteHealthValue && value.locations.isNotEmpty) {
-          routes.add(
-            _RouteDraft(
-              start: value.locations.first.timestamp.toUtc(),
-              end: value.locations.last.timestamp.toUtc(),
-              points: [
-                for (final location in value.locations)
-                  AppleHealthPoint(
-                    lat: location.latitude,
-                    lng: location.longitude,
-                    ele: location.altitude,
-                    time: location.timestamp.toUtc(),
-                  ),
-              ],
-            ),
-          );
+          routes.add([
+            for (final location in value.locations)
+              AppleHealthPoint(
+                lat: location.latitude,
+                lng: location.longitude,
+                ele: location.altitude,
+                time: location.timestamp.toUtc(),
+              ),
+          ]);
         }
-        continue;
-      }
-      if (row.type == HealthDataType.WORKOUT) {
-        final value = row.value;
-        if (value is! WorkoutHealthValue) continue;
-        final activity = value.workoutActivityType.name;
-        if (!isCyclingWorkoutType(activity)) continue;
-        final duration = row.dateTo.difference(row.dateFrom).inSeconds;
-        workouts.add(
-          AppleHealthWorkoutDraft(
-            externalId: 'hk:${row.dateFrom.toUtc().millisecondsSinceEpoch}',
-            name: _prettyWorkoutName(activity),
-            startedAt: row.dateFrom.toUtc(),
-            durationS: duration > 0 ? duration : 1,
-            distanceM: _distanceMeters(value),
-          ),
-        );
         continue;
       }
       final numeric = row.value;
@@ -111,8 +140,8 @@ class HealthKitAppleHealthCollector implements AppleHealthCollector {
         );
       }
     }
-    final withRoutes = [
-      for (final workout in workouts)
+    final attached = attachSamplesToWorkouts(
+      workouts: [
         AppleHealthWorkoutDraft(
           externalId: workout.externalId,
           name: workout.name,
@@ -121,35 +150,62 @@ class HealthKitAppleHealthCollector implements AppleHealthCollector {
           distanceM: workout.distanceM,
           elevationM: workout.elevationM,
           sportType: workout.sportType,
-          points: _routeFor(workout, routes),
+          points: routes.isEmpty ? const [] : routes.first,
         ),
-    ];
-    return attachSamplesToWorkouts(
-      workouts: withRoutes,
+      ],
       heartRates: heartRates,
       powers: powers,
+    ).single;
+    return _capped(attached);
+  }
+
+  AppleHealthWorkoutDraft _capped(AppleHealthWorkoutDraft workout) {
+    final json = prepareWorkoutUpload(workout.toJson());
+    return AppleHealthWorkoutDraft(
+      externalId: workout.externalId,
+      name: workout.name,
+      startedAt: workout.startedAt,
+      durationS: workout.durationS,
+      distanceM: workout.distanceM,
+      elevationM: workout.elevationM,
+      sportType: workout.sportType,
+      points: [
+        for (final item in json['points'] as List)
+          if (item is Map) _pointFromJson(Map<String, dynamic>.from(item)),
+      ],
+      hrSamples: [
+        for (final item in json['hr_samples'] as List)
+          if (item is Map) _sampleFromJson(Map<String, dynamic>.from(item)),
+      ],
+      powerSamples: [
+        for (final item in json['power_samples'] as List)
+          if (item is Map) _sampleFromJson(Map<String, dynamic>.from(item)),
+      ],
     );
   }
 
-  List<AppleHealthPoint> _routeFor(
-    AppleHealthWorkoutDraft workout,
-    List<_RouteDraft> routes,
-  ) {
-    final end = workout.startedAt.add(Duration(seconds: workout.durationS + 30));
-    for (final route in routes) {
-      if (route.start.isAfter(end) || route.end.isBefore(workout.startedAt)) {
-        continue;
-      }
-      return route.points;
-    }
-    return const [];
+  AppleHealthPoint _pointFromJson(Map<String, dynamic> json) {
+    return AppleHealthPoint(
+      lat: (json['lat'] as num?)?.toDouble(),
+      lng: (json['lng'] as num?)?.toDouble(),
+      ele: (json['ele'] as num?)?.toDouble(),
+      time: json['time'] is String ? DateTime.tryParse(json['time'] as String) : null,
+      hr: (json['hr'] as num?)?.toDouble(),
+      power: (json['power'] as num?)?.toDouble(),
+    );
+  }
+
+  AppleHealthSample _sampleFromJson(Map<String, dynamic> json) {
+    return AppleHealthSample(
+      time: DateTime.parse(json['t'] as String),
+      value: (json['value'] as num).toDouble(),
+    );
   }
 
   List<HealthDataType> _types() {
     const wanted = {
       'WORKOUT',
       'HEART_RATE',
-      'DISTANCE_CYCLING',
       'WORKOUT_ROUTE',
       'CYCLING_PEDALING_POWER',
       'CYCLING_POWER',
@@ -158,6 +214,20 @@ class HealthKitAppleHealthCollector implements AppleHealthCollector {
       for (final type in HealthDataType.values)
         if (wanted.contains(type.name)) type,
     ];
+  }
+
+  List<HealthDataType> _sampleTypes() {
+    return [
+      for (final type in _types())
+        if (type.name != 'WORKOUT') type,
+    ];
+  }
+
+  HealthDataType? _typeNamed(String name) {
+    for (final type in HealthDataType.values) {
+      if (type.name == name) return type;
+    }
+    return null;
   }
 
   double? _distanceMeters(WorkoutHealthValue value) {
@@ -173,16 +243,4 @@ class HealthKitAppleHealthCollector implements AppleHealthCollector {
     if (cleaned.trim().isEmpty) return 'Ride';
     return cleaned[0].toUpperCase() + cleaned.substring(1);
   }
-}
-
-class _RouteDraft {
-  const _RouteDraft({
-    required this.start,
-    required this.end,
-    required this.points,
-  });
-
-  final DateTime start;
-  final DateTime end;
-  final List<AppleHealthPoint> points;
 }

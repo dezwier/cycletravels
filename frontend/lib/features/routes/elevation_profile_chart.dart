@@ -26,6 +26,7 @@ class ElevationProfileChart extends StatefulWidget {
     this.onInteracting,
     this.heartRateBpm,
     this.powerW,
+    this.speedKmh,
     this.emptyLabel = 'Elevation profile appears after a route is drawn',
   });
 
@@ -46,6 +47,7 @@ class ElevationProfileChart extends StatefulWidget {
   final ValueChanged<bool>? onInteracting;
   final double? heartRateBpm;
   final double? powerW;
+  final double? speedKmh;
   final String emptyLabel;
 
   @override
@@ -241,7 +243,14 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
   ) {
     const left = ElevationProfileChart.leftAxis;
     const bottom = ElevationProfileChart.bottomAxis;
-    const labelWidth = RouteCursorReadout.width;
+    final label = RouteCursorReadout.text(
+      distanceM: selected.distanceM,
+      elevationM: selected.elevationM,
+      heartRateBpm: widget.heartRateBpm,
+      powerW: widget.powerW,
+      speedKmh: widget.speedKmh,
+    );
+    final labelWidth = RouteCursorReadout.layoutWidth(label);
     const labelHeight = RouteCursorReadout.height;
     final plotW = (size.width - left).clamp(1.0, size.width);
     final plotH = (size.height - bottom).clamp(1.0, size.height);
@@ -256,7 +265,8 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
         plotH *
         (1 - ((selected.elevationM - extents.lo) / (extents.hi - extents.lo)))
             .clamp(0.0, 1.0);
-    var leftPos = (dx - labelWidth / 2).clamp(left, size.width - labelWidth);
+    final rightLimit = math.max(left, size.width - labelWidth);
+    var leftPos = (dx - labelWidth / 2).clamp(left, rightLimit);
     var topPos = dy - labelHeight - 8;
     if (topPos < 0) topPos = dy + 10;
     return Positioned(
@@ -267,6 +277,7 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
         elevationM: selected.elevationM,
         heartRateBpm: widget.heartRateBpm,
         powerW: widget.powerW,
+        speedKmh: widget.speedKmh,
         foreground: style.title,
         background: style.markerFill.withValues(alpha: 0.94),
       ),
@@ -469,6 +480,8 @@ double _pretty(double value) {
 
 String formatElevationM(double meters) => '${meters.round()} m';
 
+String formatSpeedKmh(double kmh) => '${kmh.round()} km/h';
+
 String formatDistanceM(double meters) {
   if (meters >= 10000) return '${(meters / 1000).round()} km';
   if (meters >= 1000) return '${(meters / 1000).toStringAsFixed(1)} km';
@@ -494,6 +507,7 @@ class RouteCursorReadout extends StatelessWidget {
     this.valueLabel,
     this.heartRateBpm,
     this.powerW,
+    this.speedKmh,
     this.extras,
     this.foreground,
     this.background,
@@ -507,21 +521,46 @@ class RouteCursorReadout extends StatelessWidget {
   final String? valueLabel;
   final double? heartRateBpm;
   final double? powerW;
+  final double? speedKmh;
   final String? extras;
   final Color? foreground;
   final Color? background;
 
-  String get label {
+  String get label => RouteCursorReadout.text(
+    distanceM: distanceM,
+    elevationM: elevationM,
+    valueLabel: valueLabel,
+    heartRateBpm: heartRateBpm,
+    powerW: powerW,
+    speedKmh: speedKmh,
+    extras: extras,
+  );
+
+  static String text({
+    required double distanceM,
+    double? elevationM,
+    String? valueLabel,
+    double? heartRateBpm,
+    double? powerW,
+    double? speedKmh,
+    String? extras,
+  }) {
     final parts = <String>[formatDistanceM(distanceM)];
-    if (valueLabel != null && valueLabel!.isNotEmpty) {
-      parts.add(valueLabel!);
+    if (valueLabel != null && valueLabel.isNotEmpty) {
+      parts.add(valueLabel);
     } else if (elevationM != null) {
-      parts.add(formatElevationM(elevationM!));
+      parts.add(formatElevationM(elevationM));
     }
-    if (heartRateBpm != null) parts.add('${heartRateBpm!.round()} bpm');
-    if (powerW != null) parts.add('${powerW!.round()} W');
-    if (extras != null && extras!.isNotEmpty) parts.add(extras!);
+    if (speedKmh != null) parts.add(formatSpeedKmh(speedKmh));
+    if (heartRateBpm != null) parts.add('${heartRateBpm.round()} bpm');
+    if (powerW != null) parts.add('${powerW.round()} W');
+    if (extras != null && extras.isNotEmpty) parts.add(extras);
     return parts.join('  ·  ');
+  }
+
+  /// Width used to keep the chip on the plot. The chip itself sizes to its text.
+  static double layoutWidth(String label) {
+    return (label.length * 6.6 + 20).clamp(96.0, 360.0);
   }
 
   static List<Widget> onMap({
@@ -569,11 +608,16 @@ class RouteCursorReadout extends StatelessWidget {
     required double width,
     required double height,
   }) {
-    final maxLeft = (width - RouteCursorReadout.width - 8).clamp(
-      8.0,
-      double.infinity,
+    final label = RouteCursorReadout.text(
+      distanceM: cursor.distanceM,
+      elevationM: cursor.elevationM,
+      heartRateBpm: cursor.heartRateBpm,
+      powerW: cursor.powerW,
+      speedKmh: cursor.speedKmh,
     );
-    final left = (screen.dx - RouteCursorReadout.width / 2).clamp(8.0, maxLeft);
+    final labelWidth = RouteCursorReadout.layoutWidth(label);
+    final maxLeft = (width - labelWidth - 8).clamp(8.0, double.infinity);
+    final left = (screen.dx - labelWidth / 2).clamp(8.0, maxLeft);
     var top = screen.dy - RouteCursorReadout.height - 14;
     if (top < 8) top = screen.dy + 12;
     if (top + RouteCursorReadout.height > height - 8) {
@@ -588,6 +632,7 @@ class RouteCursorReadout extends StatelessWidget {
           elevationM: cursor.elevationM,
           heartRateBpm: cursor.heartRateBpm,
           powerW: cursor.powerW,
+          speedKmh: cursor.speedKmh,
         ),
       ),
     ];
