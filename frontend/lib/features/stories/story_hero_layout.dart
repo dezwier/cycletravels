@@ -32,6 +32,7 @@ class StoryHeroLayout {
 
   /// Widget height that lets [cameraForCoordinatesPadding] put [mapRouteInset]
   /// around a route whose mercator aspect is [mercatorAspect] (height / width).
+  /// Never shorter than a square.
   static double mapHeightFor({
     required double mapWidth,
     required double mercatorAspect,
@@ -42,8 +43,10 @@ class StoryHeroLayout {
         ? mercatorAspect
         : 1.0;
     final height = innerW * aspect + 2 * inset;
-    final maxH = math.max(minMapHeight, mapWidth * maxMapHeightPerWidth);
-    return height.clamp(minMapHeight, maxH);
+    final square = mapWidth < 1 ? 1.0 : mapWidth;
+    final minH = math.max(minMapHeight, square);
+    final maxH = math.max(minH, mapWidth * maxMapHeightPerWidth);
+    return height.clamp(minH, maxH);
   }
 
   static double mercatorAspect({
