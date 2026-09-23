@@ -168,7 +168,7 @@ class RideSyncWatcher extends ChangeNotifier with WidgetsBindingObserver {
     await reload(silent: true);
   }
 
-  Future<void> syncAppleHealth({bool full = false, bool force = true}) async {
+  Future<void> syncAppleHealth({bool full = false}) async {
     if (_healthBusy) return;
     final available = await _health.isAvailable();
     if (!available) {
@@ -260,7 +260,7 @@ class RideSyncWatcher extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     try {
-      await syncAppleHealth(full: appleHealthLastSynced() == null, force: false);
+      await syncAppleHealth(full: appleHealthLastSynced() == null);
     } catch (_) {
       // Keep the last error on the Health card; do not block the app.
     }
