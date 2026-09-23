@@ -8,11 +8,14 @@ from uuid import uuid4
 
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.services.sync_queue import claim_next_job, recover_stale_jobs
+from app.services.sync_queue import claim_next_job, enqueue_stale_checks, recover_stale_jobs
 from app.services.sync_runner import process_job
+from app.services.webhook_inbox import claim_next_event, process_event
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("activity_sync_worker")
+
+_SWEEP_EVERY_S = 60.0
 
 
 def _worker_id() -> str:
@@ -22,10 +25,28 @@ def _worker_id() -> str:
 def run_forever() -> None:
     worker_id = _worker_id()
     logger.info("activity_sync_worker started id=%s", worker_id)
+    last_sweep = 0.0
     while True:
         db = SessionLocal()
         try:
             recover_stale_jobs(db)
+            now = time.time()
+            if now - last_sweep >= _SWEEP_EVERY_S:
+                created = enqueue_stale_checks(db)
+                if created:
+                    logger.info("enqueued %s stale account checks", created)
+                last_sweep = now
+            event = claim_next_event(db)
+            if event is not None:
+                logger.info(
+                    "claimed event=%s provider=%s aspect=%s object=%s",
+                    event.id,
+                    event.provider,
+                    event.aspect_type,
+                    event.object_id,
+                )
+                process_event(db, event)
+                continue
             job = claim_next_job(db, worker_id)
             if job is None:
                 time.sleep(settings.ACTIVITY_SYNC_POLL_INTERVAL_S)

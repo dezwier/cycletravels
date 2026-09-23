@@ -11,6 +11,7 @@ from app.services.providers.base import (
     ActivityPage,
     ListedActivity,
     OAuthTokens,
+    ProbeResult,
     ProviderAuthError,
     ProviderNotConfigured,
     TrackPayload,
@@ -99,10 +100,13 @@ class KomootProvider:
         page_url = (cursor or {}).get("next")
         if not page_url:
             page_url = f"{KOMOOT_API}/users/{user_id}/tours/"
+        limit = int((cursor or {}).get("limit") or 50)
         with httpx.Client(timeout=45) as client:
             response = client.get(
                 page_url,
-                params=None if (cursor or {}).get("next") else {"type": "tour_recorded", "limit": 50},
+                params=None
+                if (cursor or {}).get("next")
+                else {"type": "tour_recorded", "limit": limit},
                 headers={"Authorization": f"Bearer {access_token}"},
             )
         if response.status_code == 401:
@@ -117,6 +121,34 @@ class KomootProvider:
         done = not next_link
         next_cursor = None if done else {"user_id": user_id, "next": next_link}
         return ActivityPage(activities=activities, next_cursor=next_cursor, done=done)
+
+    def probe_changes(self, access_token: str, watermark: Optional[dict]) -> ProbeResult:
+        page = self.list_activities(access_token, {"limit": 5})
+        newest = next((row for row in page.activities if row.is_cycling), None)
+        if newest is None:
+            newest = page.activities[0] if page.activities else None
+        if newest is None:
+            return ProbeResult(needs_sync=False)
+        known = (watermark or {}).get("newest_external_id")
+        return ProbeResult(
+            needs_sync=str(newest.external_id) != str(known or ""),
+            newest_external_id=newest.external_id,
+            newest_started_at=newest.started_at,
+            sample_ids=[row.external_id for row in page.activities[:5]],
+        )
+
+    def get_activity(self, access_token: str, external_id: str) -> ListedActivity:
+        url = f"{KOMOOT_API}/tours/{external_id}"
+        with httpx.Client(timeout=45) as client:
+            response = client.get(
+                url,
+                headers={"Authorization": f"Bearer {access_token}"},
+            )
+        if response.status_code == 401:
+            raise ProviderAuthError("Komoot access token rejected")
+        if response.status_code >= 400:
+            raise ValueError(f"Komoot tour {external_id} not found")
+        return self._listed(response.json())
 
     def fetch_track(self, access_token: str, listed: ListedActivity) -> TrackPayload:
         url = f"{KOMOOT_API}/tours/{listed.external_id}"

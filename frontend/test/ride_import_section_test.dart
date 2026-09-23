@@ -11,6 +11,27 @@ import 'package:cycle_travels/shared/services/auth_service.dart';
 
 class _FakeApi extends ActivityApiService {
   @override
+  Future<Map<String, dynamic>> refreshIntegrations() async {
+    return {'jobs': []};
+  }
+
+  @override
+  Future<Map<String, dynamic>> startSync(
+    String provider, {
+    String mode = 'delta',
+  }) async {
+    return {'provider': provider, 'status': 'pending', 'mode': mode};
+  }
+
+  @override
+  Future<Map<String, dynamic>> ingestActivities(
+    List<Map<String, dynamic>> activities, {
+    String provider = 'apple_health',
+  }) async {
+    return {'imported': 0, 'duplicates': 0};
+  }
+
+  @override
   Future<Map<String, dynamic>> getIntegrations() async {
     return {
       'integrations': [
@@ -62,6 +83,12 @@ class _FakeHealth implements AppleHealthCollector {
   Future<List<AppleHealthWorkoutDraft>> collectWorkouts({DateTime? after}) async {
     return const [];
   }
+
+  @override
+  Future<void> startWatching(void Function() onChange) async {}
+
+  @override
+  void stopWatching() {}
 }
 
 void main() {
@@ -93,4 +120,86 @@ void main() {
     RideSyncWatcher.instance = previous;
     await AuthService.logout();
   });
+
+  testWidgets('connected platform shows progress copy and full resync', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await AuthService.login('user-1', accessToken: 'token');
+    final previous = RideSyncWatcher.instance;
+    final watcher = RideSyncWatcher(
+      api: _ConnectedApi(),
+      health: _FakeHealth(),
+    );
+    RideSyncWatcher.instance = watcher;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RideImportSection(healthCollector: _FakeHealth()),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Checking Strava for new rides'), findsOneWidget);
+    expect(find.text('Full resync'), findsWidgets);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    watcher.dispose();
+    RideSyncWatcher.instance = previous;
+    await AuthService.logout();
+  });
+}
+
+class _ConnectedApi extends _FakeApi {
+  @override
+  Future<Map<String, dynamic>> getIntegrations() async {
+    return {
+      'integrations': [
+        {
+          'account': {
+            'provider': 'strava',
+            'connected': true,
+            'configured': true,
+            'display_name': 'Rider',
+            'ride_count': 4,
+            'last_synced_at': '2026-09-22T08:00:00Z',
+          },
+          'job': {
+            'status': 'running',
+            'phase': 'check',
+            'mode': 'check',
+            'message': 'Checking Strava for new rides',
+            'imported_count': 0,
+            'discovered_count': 0,
+          },
+        },
+        {
+          'account': {
+            'provider': 'komoot',
+            'connected': true,
+            'configured': true,
+            'ride_count': 1,
+          },
+        },
+        {
+          'account': {
+            'provider': 'upload',
+            'connected': false,
+            'configured': true,
+            'ride_count': 0,
+          },
+        },
+        {
+          'account': {
+            'provider': 'apple_health',
+            'connected': true,
+            'configured': true,
+            'ride_count': 2,
+          },
+        },
+      ],
+    };
+  }
 }

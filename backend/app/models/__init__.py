@@ -11,6 +11,7 @@ from app.models.message import Message
 from app.models.connected_account import ConnectedAccount
 from app.models.user_activity import UserActivity
 from app.models.activity_sync_job import ActivitySyncJob
+from app.models.provider_event import ProviderEvent
 
 __all__ = [
     "Route",
@@ -26,5 +27,6 @@ __all__ = [
     "ConnectedAccount",
     "UserActivity",
     "ActivitySyncJob",
+    "ProviderEvent",
 ]
 

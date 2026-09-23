@@ -8,6 +8,10 @@ abstract class AppleHealthCollector {
   Future<bool> requestAccess();
 
   Future<List<AppleHealthWorkoutDraft>> collectWorkouts({DateTime? after});
+
+  Future<void> startWatching(void Function() onChange) async {}
+
+  void stopWatching() {}
 }
 
 class UnsupportedAppleHealthCollector implements AppleHealthCollector {
@@ -25,6 +29,12 @@ class UnsupportedAppleHealthCollector implements AppleHealthCollector {
   }) async {
     return const [];
   }
+
+  @override
+  Future<void> startWatching(void Function() onChange) async {}
+
+  @override
+  void stopWatching() {}
 }
 
 bool get appleHealthSupported =>

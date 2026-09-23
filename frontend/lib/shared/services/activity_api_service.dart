@@ -72,10 +72,31 @@ class ActivityApiService extends BaseApiService {
     }
   }
 
-  Future<Map<String, dynamic>> startSync(String provider) async {
+  Future<Map<String, dynamic>> refreshIntegrations() async {
     try {
       final response = await http.post(
-        Uri.parse('${BaseApiService.baseUrl}/integrations/$provider/sync'),
+        Uri.parse('${BaseApiService.baseUrl}/integrations/refresh'),
+        headers: BaseApiService.jsonHeaders(),
+      );
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      throw handleError(response, 'refresh integrations');
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw handleNetworkError(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> startSync(
+    String provider, {
+    String mode = 'delta',
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse(
+          '${BaseApiService.baseUrl}/integrations/$provider/sync?mode=$mode',
+        ),
         headers: BaseApiService.jsonHeaders(),
       );
       if (response.statusCode == 200) {

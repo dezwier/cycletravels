@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Optional, Protocol
 
@@ -66,6 +66,14 @@ class TrackPayload:
     elevation_m: Optional[float] = None
 
 
+@dataclass
+class ProbeResult:
+    needs_sync: bool
+    newest_external_id: Optional[str] = None
+    newest_started_at: Optional[datetime] = None
+    sample_ids: list[str] = field(default_factory=list)
+
+
 class ActivityProvider(Protocol):
     slug: str
 
@@ -81,3 +89,7 @@ class ActivityProvider(Protocol):
     def list_activities(self, access_token: str, cursor: Optional[dict]) -> ActivityPage: ...
 
     def fetch_track(self, access_token: str, listed: ListedActivity) -> TrackPayload: ...
+
+    def probe_changes(self, access_token: str, watermark: Optional[dict]) -> ProbeResult: ...
+
+    def get_activity(self, access_token: str, external_id: str) -> ListedActivity: ...

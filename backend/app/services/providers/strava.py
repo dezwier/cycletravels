@@ -12,6 +12,7 @@ from app.services.providers.base import (
     ActivityPage,
     ListedActivity,
     OAuthTokens,
+    ProbeResult,
     ProviderAuthError,
     ProviderNotConfigured,
     TrackPayload,
@@ -96,8 +97,13 @@ class StravaProvider:
     def list_activities(self, access_token: str, cursor: Optional[dict]) -> ActivityPage:
         # Strava's page=N pagination silently stops after a few pages, which made
         # sync look finished after skipping already-imported rides. Walk history
-        # with `before` until a page comes back empty.
-        params: dict = {"per_page": 200}
+        # with `before` until a page comes back empty. Incremental jobs pass `after`.
+        per_page = 200
+        if cursor and cursor.get("per_page"):
+            per_page = int(cursor["per_page"])
+        params: dict = {"per_page": per_page}
+        if cursor and cursor.get("after") is not None:
+            params["after"] = int(cursor["after"])
         if cursor and cursor.get("before"):
             params["before"] = int(cursor["before"])
         response = self._get(
@@ -118,11 +124,36 @@ class StravaProvider:
         prev_before = int(cursor["before"]) if cursor and cursor.get("before") else None
         if prev_before is not None and next_before >= prev_before:
             next_before = prev_before - 1
+        next_cursor: dict = {"before": next_before}
+        if cursor and cursor.get("after") is not None:
+            next_cursor["after"] = int(cursor["after"])
         return ActivityPage(
             activities=activities,
-            next_cursor={"before": next_before},
+            next_cursor=next_cursor,
             done=False,
         )
+
+    def probe_changes(self, access_token: str, watermark: Optional[dict]) -> ProbeResult:
+        page = self.list_activities(access_token, {"per_page": 1})
+        newest = next((row for row in page.activities if row.is_cycling), None)
+        if newest is None:
+            newest = page.activities[0] if page.activities else None
+        if newest is None:
+            return ProbeResult(needs_sync=False)
+        known = (watermark or {}).get("newest_external_id")
+        return ProbeResult(
+            needs_sync=str(newest.external_id) != str(known or ""),
+            newest_external_id=newest.external_id,
+            newest_started_at=newest.started_at,
+            sample_ids=[newest.external_id],
+        )
+
+    def get_activity(self, access_token: str, external_id: str) -> ListedActivity:
+        response = self._get(access_token, f"{STRAVA_API}/activities/{external_id}")
+        payload = response.json()
+        if not isinstance(payload, dict) or payload.get("id") is None:
+            raise ValueError(f"Strava activity {external_id} not found")
+        return self._listed(payload)
 
     def fetch_track(self, access_token: str, listed: ListedActivity) -> TrackPayload:
         response = self._get(
