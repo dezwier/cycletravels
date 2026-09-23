@@ -193,17 +193,28 @@ class TrackDetailPageState extends State<TrackDetailPage> {
   RouteAlong? get _along =>
       RouteAlong.fromLngLats(_detail?.coordinates ?? widget.item.preview);
 
-  String _elevationTitle(TrackDetail? detail) {
-    final parts = <String>['Elevation'];
+  List<InlineSpan> _elevationInfo(TrackDetail? detail) {
+    final spans = <InlineSpan>[];
+    void add(IconData icon, String label, String semantics) {
+      if (spans.isNotEmpty) spans.add(const TextSpan(text: ' · '));
+      spans.add(
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: Icon(icon, semanticLabel: semantics),
+        ),
+      );
+      spans.add(TextSpan(text: ' $label'));
+    }
+
     final gain = detail?.elevationM;
     final loss = detail?.elevationLossM;
-    if (gain != null) parts.add('${gain.round()} m gained');
-    if (loss != null) parts.add('${loss.round()} m lost');
-    return parts.join(' · ');
+    if (gain != null) add(Icons.arrow_upward, '${gain.round()} m', 'gained');
+    if (loss != null) add(Icons.arrow_downward, '${loss.round()} m', 'lost');
+    return spans;
   }
 
-  String _sensorTitle(String name, List<SensorSample> samples, String unit) {
-    if (samples.length < 2) return name;
+  List<InlineSpan> _sensorInfo(List<SensorSample> samples, String unit) {
+    if (samples.length < 2) return const [];
     var peak = samples.first.value;
     var weighted = 0.0;
     var span = 0.0;
@@ -220,16 +231,24 @@ class TrackDetailPageState extends State<TrackDetailPage> {
         ? weighted / span
         : samples.map((sample) => sample.value).reduce((a, b) => a + b) /
               samples.length;
-    return '$name · avg ${avg.round()} $unit · max ${peak.round()} $unit';
+    return [
+      TextSpan(text: 'avg ${avg.round()} $unit · max ${peak.round()} $unit'),
+    ];
   }
 
   RouteCursor? _decorate(RouteCursor? cursor) {
     if (cursor == null) return null;
     final detail = _detail;
     return cursor.withSensors(
-      heartRateBpm: sensorValueAt(detail?.hrProfile ?? const [], cursor.distanceM),
+      heartRateBpm: sensorValueAt(
+        detail?.hrProfile ?? const [],
+        cursor.distanceM,
+      ),
       powerW: sensorValueAt(detail?.powerProfile ?? const [], cursor.distanceM),
-      speedKmh: sensorValueAt(detail?.speedProfile ?? const [], cursor.distanceM),
+      speedKmh: sensorValueAt(
+        detail?.speedProfile ?? const [],
+        cursor.distanceM,
+      ),
     );
   }
 
@@ -262,11 +281,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
     final along = _along;
     if (along == null) return;
     _cursor.value = _decorate(
-      along.cursorForLngLat(
-        lng,
-        lat,
-        _detail?.elevationProfile ?? const [],
-      ),
+      along.cursorForLngLat(lng, lat, _detail?.elevationProfile ?? const []),
     );
   }
 
@@ -372,7 +387,8 @@ class TrackDetailPageState extends State<TrackDetailPage> {
             ),
             sliver: SliverToBoxAdapter(
               child: DetailSectionCard(
-                title: _elevationTitle(detail),
+                title: 'Elevation',
+                titleInfo: _elevationInfo(detail),
                 child: ValueListenableBuilder<RouteCursor?>(
                   valueListenable: _cursor,
                   builder: (context, cursor, _) {
@@ -411,7 +427,11 @@ class TrackDetailPageState extends State<TrackDetailPage> {
               ),
               sliver: SliverToBoxAdapter(
                 child: DetailSectionCard(
-                  title: _sensorTitle('Speed', detail?.speedProfile ?? const [], 'km/h'),
+                  title: 'Speed',
+                  titleInfo: _sensorInfo(
+                    detail?.speedProfile ?? const [],
+                    'km/h',
+                  ),
                   child: ValueListenableBuilder<RouteCursor?>(
                     valueListenable: _cursor,
                     builder: (context, cursor, _) {
@@ -447,7 +467,8 @@ class TrackDetailPageState extends State<TrackDetailPage> {
               ),
               sliver: SliverToBoxAdapter(
                 child: DetailSectionCard(
-                  title: _sensorTitle('Heart rate', detail?.hrProfile ?? const [], 'bpm'),
+                  title: 'Heart rate',
+                  titleInfo: _sensorInfo(detail?.hrProfile ?? const [], 'bpm'),
                   child: ValueListenableBuilder<RouteCursor?>(
                     valueListenable: _cursor,
                     builder: (context, cursor, _) {
