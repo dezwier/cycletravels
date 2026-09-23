@@ -209,6 +209,67 @@ def mark_sensors_fetched(db: Session, activity: UserActivity, provider: str, ext
         db.commit()
 
 
+def unlink_provider_activity(
+    db: Session,
+    profile_id: UUID,
+    provider: str,
+    external_id: str,
+) -> bool:
+    row = (
+        db.query(UserActivity)
+        .filter(
+            UserActivity.profile_id == profile_id,
+            UserActivity.provider == provider,
+            UserActivity.external_id == external_id,
+        )
+        .first()
+    )
+    if row is None:
+        return False
+    storage = get_gpx_storage()
+    if row.duplicate_of_id is not None:
+        canonical = (
+            db.query(UserActivity).filter(UserActivity.id == row.duplicate_of_id).first()
+        )
+        if canonical is not None:
+            contrib = dict(canonical.source_contributions or {})
+            dropped = set((contrib.get(provider) or {}).get("fields") or [])
+            remaining = {key: value for key, value in contrib.items() if key != provider}
+            keep_fields: set[str] = set()
+            for payload in remaining.values():
+                keep_fields.update((payload or {}).get("fields") or [])
+            _strip_exclusive_fields(canonical, dropped - keep_fields)
+            canonical.source_contributions = remaining or None
+            db.add(canonical)
+        db.delete(row)
+        db.commit()
+        return True
+    contrib = dict(row.source_contributions or {})
+    remaining = {key: value for key, value in contrib.items() if key != provider}
+    if remaining:
+        dropped = set((contrib.get(provider) or {}).get("fields") or [])
+        keep_fields = set()
+        for payload in remaining.values():
+            keep_fields.update((payload or {}).get("fields") or [])
+        _strip_exclusive_fields(row, dropped - keep_fields)
+        other_provider, payload = next(iter(remaining.items()))
+        row.provider = other_provider
+        if payload.get("external_id"):
+            row.external_id = payload["external_id"]
+        row.source_contributions = remaining
+        db.add(row)
+        db.commit()
+        return True
+    shadows = db.query(UserActivity).filter(UserActivity.duplicate_of_id == row.id).all()
+    for shadow in shadows:
+        db.delete(shadow)
+    if row.gpx_storage_key:
+        storage.delete(row.gpx_storage_key)
+    db.delete(row)
+    db.commit()
+    return True
+
+
 def delete_provider_activities(db: Session, profile_id: UUID, provider: str) -> int:
     rows = (
         db.query(UserActivity)

@@ -47,3 +47,17 @@ def test_list_activities_keeps_going_after_short_page(monkeypatch):
     assert third.done is True
     assert third.activities == []
     assert all("page" not in call for call in calls)
+
+
+def test_list_activities_keeps_after_when_walking_before(monkeypatch):
+    provider = StravaProvider()
+    calls = []
+
+    def fake_get(_token, _url, params=None):
+        calls.append(dict(params or {}))
+        return SimpleNamespace(json=lambda: [_row(1, "2024-06-01T12:00:00Z")])
+
+    monkeypatch.setattr(provider, "_get", fake_get)
+    page = provider.list_activities("token", {"after": 100, "per_page": 200})
+    assert calls[0]["after"] == 100
+    assert page.next_cursor["after"] == 100

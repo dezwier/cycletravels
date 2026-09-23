@@ -21,6 +21,8 @@ class SyncJobOut(BaseModel):
     id: UUID
     provider: str
     status: str
+    mode: Optional[str] = None
+    message: Optional[str] = None
     cancel_requested: bool = False
     discovered_count: int = 0
     imported_count: int = 0

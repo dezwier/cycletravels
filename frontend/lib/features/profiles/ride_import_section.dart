@@ -69,13 +69,7 @@ class _RideImportSectionState extends State<RideImportSection> {
 
   Future<void> _reload({bool silent = false}) => _sync.reload(silent: silent);
 
-  Map<String, dynamic>? _item(String provider) {
-    for (final item in _integrations) {
-      final account = item['account'] as Map<String, dynamic>?;
-      if (account?['provider'] == provider) return item;
-    }
-    return null;
-  }
+  Map<String, dynamic>? _item(String provider) => _sync.itemFor(provider);
 
   Future<void> _connect(String provider) async {
     setState(() => _busyProvider = provider);
@@ -123,6 +117,7 @@ class _RideImportSectionState extends State<RideImportSection> {
       await _api.connectAppleHealth();
       _toast('Apple Health connected');
       await _reload();
+      unawaited(_sync.syncAppleHealth(full: true));
     } catch (e) {
       _toast(e.toString());
     } finally {
@@ -130,30 +125,12 @@ class _RideImportSectionState extends State<RideImportSection> {
     }
   }
 
-  Future<void> _syncAppleHealth() async {
+  Future<void> _syncAppleHealth({bool full = false}) async {
     setState(() => _busyProvider = 'apple_health');
     try {
-      final workouts = await _health.collectWorkouts();
-      if (workouts.isEmpty) {
-        _toast('No cycling workouts found in Apple Health.');
-        await _reload();
-        return;
-      }
-      var imported = 0;
-      var duplicates = 0;
-      const batchSize = 20;
-      for (var i = 0; i < workouts.length; i += batchSize) {
-        final end = (i + batchSize).clamp(0, workouts.length);
-        final batch = workouts.sublist(i, end);
-        final result = await _api.ingestActivities([
-          for (final workout in batch) workout.toJson(),
-        ]);
-        imported += (result['imported'] as num?)?.toInt() ?? 0;
-        duplicates += (result['duplicates'] as num?)?.toInt() ?? 0;
-      }
-      _toast('Imported $imported · $duplicates duplicates merged');
-      RideMapRefresh.notify();
-      await _reload();
+      await _sync.syncAppleHealth(full: full);
+      final message = _sync.healthJob?['message'] as String?;
+      if (message != null && message.isNotEmpty) _toast(message);
     } catch (e) {
       _toast(e.toString());
     } finally {
@@ -161,11 +138,10 @@ class _RideImportSectionState extends State<RideImportSection> {
     }
   }
 
-  Future<void> _startProviderSync(String provider) async {
+  Future<void> _startProviderSync(String provider, {String mode = 'delta'}) async {
     setState(() => _busyProvider = provider);
     try {
-      await _api.startSync(provider);
-      await _reload();
+      await _sync.startProviderSync(provider, mode: mode);
     } catch (e) {
       _toast(e.toString());
     } finally {
@@ -321,6 +297,7 @@ class _RideImportSectionState extends State<RideImportSection> {
           busy: _busyProvider == 'strava',
           onConnect: () => _connect('strava'),
           onSync: () => _startProviderSync('strava'),
+          onFullResync: () => _startProviderSync('strava', mode: 'backfill'),
           onPause: () => _pause('strava'),
           onDisconnect: () => _disconnect('strava'),
           onUpload: () => _upload(provider: 'strava'),
@@ -333,6 +310,7 @@ class _RideImportSectionState extends State<RideImportSection> {
           busy: _busyProvider == 'komoot',
           onConnect: () => _connect('komoot'),
           onSync: () => _startProviderSync('komoot'),
+          onFullResync: () => _startProviderSync('komoot', mode: 'backfill'),
           onPause: () => _pause('komoot'),
           onDisconnect: () => _disconnect('komoot'),
           onUpload: () => _upload(provider: 'komoot'),
@@ -343,10 +321,12 @@ class _RideImportSectionState extends State<RideImportSection> {
           title: 'Apple Health',
           icon: Icons.favorite_outline,
           item: _item('apple_health'),
-          busy: _busyProvider == 'apple_health',
+          busy: _busyProvider == 'apple_health' ||
+              (_sync.healthJob?['status'] == 'running'),
           connectHint: appleHealthSupported ? null : 'Available on iPhone',
           onConnect: () => _connectAppleHealth(),
           onSync: () => _syncAppleHealth(),
+          onFullResync: () => _syncAppleHealth(full: true),
           onPause: null,
           onDisconnect: () => _disconnect('apple_health'),
           onUpload: null,
@@ -380,6 +360,7 @@ class _PlatformCard extends StatelessWidget {
     this.connectHint,
     this.onConnect,
     this.onSync,
+    this.onFullResync,
     this.onPause,
     this.onDisconnect,
     this.onUpload,
@@ -394,6 +375,7 @@ class _PlatformCard extends StatelessWidget {
   final String? connectHint;
   final VoidCallback? onConnect;
   final VoidCallback? onSync;
+  final VoidCallback? onFullResync;
   final VoidCallback? onPause;
   final VoidCallback? onDisconnect;
   final VoidCallback? onUpload;
@@ -414,6 +396,7 @@ class _PlatformCard extends StatelessWidget {
       rides: rides,
       uploadOnly: uploadOnly,
       job: job,
+      lastSyncedAt: account['last_synced_at'] as String?,
     );
 
     final theme = Theme.of(context);
@@ -498,6 +481,11 @@ class _PlatformCard extends StatelessWidget {
                   _chip('Upload', onUpload, enabled: !busy),
                 if (!uploadOnly && connected && !active && onSync != null)
                   _chip('Sync', onSync, enabled: !busy),
+                if (!uploadOnly &&
+                    connected &&
+                    !active &&
+                    onFullResync != null)
+                  _chip('Full resync', onFullResync, enabled: !busy),
                 if (active && onPause != null)
                   _chip('Pause', onPause, enabled: !busy),
                 if (onUpload != null && (uploadOnly || connected))
@@ -552,15 +540,19 @@ class _JobExplain {
     required int rides,
     required bool uploadOnly,
     required Map<String, dynamic>? job,
+    String? lastSyncedAt,
   }) {
+    final lastSynced = _relative(lastSyncedAt ?? '');
     final idle = _JobExplain(
       headline: !connected && !uploadOnly
           ? 'Not connected'
           : (rides == 0 ? 'None yet' : '$rides rides'),
+      line: connected && lastSynced != null ? 'Last synced $lastSynced' : null,
     );
     if (job == null) return idle;
 
     final status = job['status'] as String?;
+    final message = (job['message'] as String?)?.trim();
     final imported = (job['imported_count'] as num?)?.toInt() ?? 0;
     final discovered = (job['discovered_count'] as num?)?.toInt() ?? 0;
     final skipped = (job['skipped_duplicate_count'] as num?)?.toInt() ?? 0;
@@ -571,26 +563,34 @@ class _JobExplain {
     final barValue = discovered > 0
         ? ((imported + skipped) / discovered).clamp(0.0, 1.0)
         : null;
+    final phase = job['phase'] as String?;
 
     if (status == 'cancelling') {
-      return const _JobExplain(headline: 'Pausing', showBar: true);
+      return _JobExplain(
+        headline: 'Pausing',
+        line: message,
+        showBar: true,
+      );
     }
     if (rateLimited) {
       final clock = _clock(until);
       final daily = kind == 'daily';
       return _JobExplain(
         headline: 'Waiting',
-        line: daily
-            ? 'Strava daily limit · resumes $clock'
-            : 'Strava 15-min limit · resumes $clock',
+        line: message ??
+            (daily
+                ? 'Strava daily limit · resumes $clock'
+                : 'Strava 15-min limit · resumes $clock'),
         showBar: true,
         progress: barValue,
       );
     }
     if (status == 'pending' || status == 'running') {
+      final headline = phase == 'check' ? 'Checking' : 'Syncing';
       return _JobExplain(
-        headline: 'Syncing',
-        line: remaining != null && remaining > 0 ? '$remaining left' : null,
+        headline: headline,
+        line: message ??
+            (remaining != null && remaining > 0 ? '$remaining left' : null),
         showBar: true,
         progress: barValue,
       );
@@ -604,9 +604,16 @@ class _JobExplain {
           err.contains('429') || err.toLowerCase().contains('rate limit');
       return _JobExplain(
         headline: hit429 ? 'Waiting' : 'Failed',
-        line: hit429
-            ? 'Strava rate limit'
-            : (err.isEmpty ? 'Sync failed' : err),
+        line: message ??
+            (hit429
+                ? 'Strava rate limit'
+                : (err.isEmpty ? 'Sync failed' : err)),
+      );
+    }
+    if (status == 'completed' && message != null && message.isNotEmpty) {
+      return _JobExplain(
+        headline: rides == 0 ? 'Up to date' : '$rides rides',
+        line: message,
       );
     }
     return idle;
@@ -625,5 +632,17 @@ class _JobExplain {
     final hh = dt.hour.toString().padLeft(2, '0');
     final mm = dt.minute.toString().padLeft(2, '0');
     return '$hh:$mm';
+  }
+
+  static String? _relative(String iso) {
+    final when = _parseTime(iso);
+    if (when == null) return null;
+    final minutes = DateTime.now().difference(when).inMinutes;
+    if (minutes < 2) return 'just now';
+    if (minutes < 60) return '$minutes minutes ago';
+    final hours = minutes ~/ 60;
+    if (hours < 48) return hours == 1 ? '1 hour ago' : '$hours hours ago';
+    final days = hours ~/ 24;
+    return days == 1 ? '1 day ago' : '$days days ago';
   }
 }

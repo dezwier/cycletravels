@@ -24,12 +24,21 @@ from app.schemas.activity import (
 )
 from app.services.providers import CLIENT_PROVIDERS, OAUTH_PROVIDERS, get_provider
 from app.services.providers.base import ProviderNotConfigured
+from app.services.sync_modes import (
+    MODE_BACKFILL,
+    MODE_DELTA,
+    PRIORITY_AUTO,
+    PRIORITY_MANUAL,
+    VALID_MODES,
+)
 from app.services.sync_queue import (
+    enqueue_connected_checks,
     enqueue_sync,
     job_to_dict,
     latest_jobs_by_provider,
     request_cancel,
 )
+from app.services.sync_watermark import needs_backfill
 
 router = APIRouter()
 
@@ -180,12 +189,30 @@ def oauth_callback(
     account.display_name = tokens.display_name
     account.updated_at = _utcnow()
     db.commit()
+    enqueue_sync(
+        db,
+        profile_id,
+        provider,
+        mode=MODE_BACKFILL if needs_backfill(account) else MODE_DELTA,
+        priority=PRIORITY_AUTO,
+        force=True,
+    )
     return RedirectResponse(_deep_link(provider, True))
+
+
+@router.post("/integrations/refresh")
+def refresh_integrations(
+    profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
+):
+    jobs = enqueue_connected_checks(db, profile.id, priority=PRIORITY_AUTO)
+    return {"jobs": [job_to_dict(job) for job in jobs]}
 
 
 @router.post("/integrations/{provider}/sync")
 def start_sync(
     provider: str,
+    mode: Optional[str] = None,
     profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db),
 ):
@@ -201,7 +228,17 @@ def start_sync(
     )
     if account is None:
         raise HTTPException(status_code=400, detail=f"Connect {provider} first")
-    job = enqueue_sync(db, profile.id, provider)
+    chosen = mode if mode in VALID_MODES else MODE_DELTA
+    if chosen == MODE_BACKFILL:
+        chosen = MODE_BACKFILL
+    job = enqueue_sync(
+        db,
+        profile.id,
+        provider,
+        mode=chosen,
+        priority=PRIORITY_MANUAL,
+        force=True,
+    )
     return job_to_dict(job)
 
 
