@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../../shared/services/activity_api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../health/apple_health_collector.dart';
+import '../health/apple_health_payload.dart';
 
 /// Polls provider sync jobs and bumps [RideMapRefresh] as new rides arrive.
 ///
@@ -184,8 +185,32 @@ class RideSyncWatcher extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     try {
       final after = full ? null : appleHealthLastSynced();
-      final workouts = await _health.collectWorkouts(after: after);
-      if (workouts.isEmpty) {
+      var imported = 0;
+      var duplicates = 0;
+      var queued = 0;
+      var uploaded = 0;
+      await for (final workout in _health.streamWorkouts(after: after)) {
+        uploaded++;
+        _setHealthJob(
+          status: 'running',
+          phase: 'importing',
+          message: 'Uploading $uploaded from Apple Health',
+          imported: imported,
+          discovered: uploaded,
+        );
+        notifyListeners();
+        await Future<void>.delayed(Duration.zero);
+        final payload = await _uploadPayload(workout);
+        final result = await _api.ingestActivities([payload]);
+        final accepted = (result['accepted'] as num?)?.toInt();
+        if (accepted == null) {
+          imported += (result['imported'] as num?)?.toInt() ?? 0;
+          duplicates += (result['duplicates'] as num?)?.toInt() ?? 0;
+        } else {
+          queued += accepted;
+        }
+      }
+      if (uploaded == 0) {
         _setHealthJob(
           status: 'completed',
           phase: 'done',
@@ -196,46 +221,79 @@ class RideSyncWatcher extends ChangeNotifier with WidgetsBindingObserver {
         await reload(silent: true);
         return;
       }
-      var imported = 0;
-      var duplicates = 0;
-      const batchSize = 20;
-      for (var i = 0; i < workouts.length; i += batchSize) {
-        final end = (i + batchSize).clamp(0, workouts.length);
+      if (queued > 0) {
+        await _waitForServerImport();
+      } else {
         _setHealthJob(
-          status: 'running',
-          phase: 'importing',
-          message: 'Uploading $end of ${workouts.length} from Apple Health',
+          status: 'completed',
+          phase: 'done',
+          message: imported == 0 && duplicates == 0
+              ? 'Up to date · last synced just now'
+              : 'Imported $imported · $duplicates duplicates merged',
           imported: imported,
-          discovered: workouts.length,
+          discovered: uploaded,
         );
-        notifyListeners();
-        await Future<void>.delayed(Duration.zero);
-        final batch = workouts.sublist(i, end);
-        final result = await _api.ingestActivities([
-          for (final workout in batch) workout.toJson(),
-        ]);
-        imported += (result['imported'] as num?)?.toInt() ?? 0;
-        duplicates += (result['duplicates'] as num?)?.toInt() ?? 0;
+        RideMapRefresh.notify();
+        await reload(silent: true);
       }
-      _setHealthJob(
-        status: 'completed',
-        phase: 'done',
-        message: imported == 0 && duplicates == 0
-            ? 'Up to date · last synced just now'
-            : 'Imported $imported · $duplicates duplicates merged',
-        imported: imported,
-        discovered: workouts.length,
-      );
-      RideMapRefresh.notify();
-      await reload(silent: true);
     } catch (e) {
       _setHealthJob(status: 'failed', message: e.toString());
-      rethrow;
     } finally {
       _healthBusy = false;
       _lastHealthAutoCheck = DateTime.now();
       notifyListeners();
     }
+  }
+
+  Future<Map<String, dynamic>> _uploadPayload(AppleHealthWorkoutDraft workout) {
+    final json = workout.toJson();
+    final points = (json['points'] as List?)?.length ?? 0;
+    final heart = (json['hr_samples'] as List?)?.length ?? 0;
+    final power = (json['power_samples'] as List?)?.length ?? 0;
+    if (points + heart + power < 200) {
+      return Future.value(prepareWorkoutUpload(json));
+    }
+    return compute(prepareWorkoutUpload, json);
+  }
+
+  Map<String, dynamic>? _serverHealthJob() {
+    for (final item in integrations) {
+      final account = item['account'] as Map<String, dynamic>?;
+      if (account?['provider'] == 'apple_health') {
+        final job = item['job'];
+        if (job is Map<String, dynamic>) return job;
+        if (job is Map) return Map<String, dynamic>.from(job);
+      }
+    }
+    return null;
+  }
+
+  Future<void> _waitForServerImport() async {
+    for (var attempt = 0; attempt < 60; attempt++) {
+      await reload(silent: true);
+      final job = _serverHealthJob();
+      final status = job?['status'] as String?;
+      if (job != null) {
+        _setHealthJob(
+          status: status ?? 'running',
+          phase: job['phase'] as String?,
+          message: job['message'] as String? ?? 'Importing from Apple Health',
+          imported: (job['imported_count'] as num?)?.toInt() ?? 0,
+          discovered: (job['discovered_count'] as num?)?.toInt() ?? 0,
+        );
+        notifyListeners();
+      }
+      if (status == 'completed' || status == 'failed' || status == 'cancelled') {
+        RideMapRefresh.notify();
+        return;
+      }
+      await Future<void>.delayed(const Duration(seconds: 2));
+    }
+    _setHealthJob(
+      status: 'running',
+      phase: 'importing',
+      message: 'Apple Health import is still running',
+    );
   }
 
   Future<void> _autoRefresh() async {

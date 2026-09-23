@@ -79,6 +79,51 @@ class AppleHealthSample {
   }
 }
 
+const maxRoutePoints = 400;
+const maxSensorSamples = 400;
+
+class WorkoutSampleWindow {
+  const WorkoutSampleWindow({required this.start, required this.end});
+
+  final DateTime start;
+  final DateTime end;
+}
+
+/// Sensor query bounds for one workout, with a small pad for route edges.
+WorkoutSampleWindow workoutSampleWindow(DateTime startedAt, int durationS) {
+  final duration = durationS < 0 ? 0 : durationS;
+  return WorkoutSampleWindow(
+    start: startedAt.subtract(const Duration(seconds: 15)),
+    end: startedAt.add(Duration(seconds: duration + 30)),
+  );
+}
+
+Map<String, dynamic> prepareWorkoutUpload(Map<String, dynamic> json) {
+  return {
+    ...json,
+    'points': _capSamples(json['points'], maxRoutePoints),
+    'hr_samples': _capSamples(json['hr_samples'], maxSensorSamples),
+    'power_samples': _capSamples(json['power_samples'], maxSensorSamples),
+  };
+}
+
+List<dynamic> _capSamples(dynamic raw, int cap) {
+  if (raw is! List || raw.length <= cap) {
+    return raw is List ? raw : const [];
+  }
+  if (cap < 2) return [raw.first, raw.last];
+  final out = <dynamic>[raw.first];
+  final inner = cap - 2;
+  final span = raw.length - 1;
+  for (var i = 1; i <= inner; i++) {
+    final index = (i * span / (inner + 1)).round().clamp(1, raw.length - 2);
+    final sample = raw[index];
+    if (!identical(sample, out.last)) out.add(sample);
+  }
+  out.add(raw.last);
+  return out;
+}
+
 bool isCyclingWorkoutType(String typeName) {
   final name = typeName.toUpperCase();
   return name.contains('CYCL') ||

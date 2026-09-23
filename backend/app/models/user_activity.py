@@ -43,6 +43,7 @@ class UserActivity(Base):
     elevation_loss_m = Column(Float, nullable=True)
     hr_profile = Column(JSONB, nullable=True)
     power_profile = Column(JSONB, nullable=True)
+    speed_profile = Column(JSONB, nullable=True)
     source_contributions = Column(JSONB, nullable=True)
     surface_mix = Column(JSONB, nullable=True)
     surface_profile = Column(JSONB, nullable=True)

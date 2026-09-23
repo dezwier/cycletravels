@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import bisect
 from dataclasses import dataclass
 from typing import Optional
 from uuid import UUID, uuid4
@@ -24,6 +25,7 @@ from app.services.sensor_profile import (
     hr_profile_from_points,
     incoming_fields,
     power_profile_from_points,
+    speed_profile_from_points,
 )
 from app.services.track_detail import _profile_from_points
 
@@ -88,6 +90,7 @@ def import_parsed_track(
     elevation = elevation_m if elevation_m is not None else parsed.elevation_m
     hr_profile = hr_profile_from_points(parsed.points, distance_m=distance)
     power_profile = power_profile_from_points(parsed.points, distance_m=distance)
+    speed_profile = speed_profile_from_points(parsed.points)
     match = detect_duplicate(
         db,
         profile_id,
@@ -131,6 +134,7 @@ def import_parsed_track(
             elevation_m=elevation,
             hr_profile=hr_profile,
             power_profile=power_profile,
+            speed_profile=speed_profile,
         )
         if match.reason == "external_id":
             return ImportResult(
@@ -168,7 +172,7 @@ def import_parsed_track(
                 source_contributions=contribution_payload(
                     provider,
                     external_id,
-                    incoming_fields(parsed, hr_profile, power_profile),
+                    incoming_fields(parsed, hr_profile, power_profile, speed_profile),
                 ),
             )
             db.add(shadow)
@@ -209,10 +213,11 @@ def import_parsed_track(
         elevation_loss_m=loss,
         hr_profile=hr_profile or None,
         power_profile=power_profile or None,
+        speed_profile=speed_profile or None,
         source_contributions=contribution_payload(
             provider,
             external_id,
-            incoming_fields(parsed, hr_profile, power_profile),
+            incoming_fields(parsed, hr_profile, power_profile, speed_profile),
         ),
         gpx_storage_key=storage_key,
         content_hash=digest or None,
@@ -268,6 +273,8 @@ def _points_from_ingest(payload) -> list[TrackPoint]:
         (sample.t.replace(tzinfo=None) if sample.t.tzinfo else sample.t): sample.value
         for sample in payload.power_samples or []
     }
+    hr_index = _indexed_samples(hr_by_t)
+    power_index = _indexed_samples(power_by_t)
     if points:
         for point in points:
             if point.time is None:
@@ -278,9 +285,9 @@ def _points_from_ingest(payload) -> list[TrackPoint]:
             if point.power is None and t in power_by_t:
                 point.power = power_by_t[t]
             if point.hr is None:
-                point.hr = _nearest_sample(hr_by_t, t)
+                point.hr = _nearest_from_index(hr_index, t)
             if point.power is None:
-                point.power = _nearest_sample(power_by_t, t)
+                point.power = _nearest_from_index(power_index, t)
         used_hr = {p.time.replace(tzinfo=None) if p.time and p.time.tzinfo else p.time for p in points if p.hr is not None}
         used_power = {p.time.replace(tzinfo=None) if p.time and p.time.tzinfo else p.time for p in points if p.power is not None}
         extra_times = (set(hr_by_t) | set(power_by_t)) - {p.time.replace(tzinfo=None) if p.time and p.time.tzinfo else p.time for p in points if p.time}
@@ -299,12 +306,21 @@ def _points_from_ingest(payload) -> list[TrackPoint]:
     ]
 
 
-def _nearest_sample(samples: dict, time, max_seconds: int = 5) -> Optional[float]:
-    if not samples:
+def _indexed_samples(samples: dict) -> list[tuple]:
+    return sorted(samples.items(), key=lambda item: item[0])
+
+
+def _nearest_from_index(index: list[tuple], time, max_seconds: int = 5) -> Optional[float]:
+    """Nearest sample within max_seconds. Index must be sorted by time."""
+    if not index:
         return None
+    pos = bisect.bisect_left(index, (time, float("-inf")))
     best = None
     best_dt = None
-    for sample_t, value in samples.items():
+    for candidate in (pos - 1, pos):
+        if candidate < 0 or candidate >= len(index):
+            continue
+        sample_t, value = index[candidate]
         delta = abs((sample_t - time).total_seconds())
         if delta > max_seconds:
             continue

@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from app.core.config import settings
 from app.db.session import SessionLocal
+from app.services.ingest_queue import claim_next_batch, process_batch, recover_stale_batches
 from app.services.sync_queue import claim_next_job, enqueue_stale_checks, recover_stale_jobs
 from app.services.sync_runner import process_job
 from app.services.webhook_inbox import claim_next_event, process_event
@@ -30,12 +31,23 @@ def run_forever() -> None:
         db = SessionLocal()
         try:
             recover_stale_jobs(db)
+            recover_stale_batches(db)
             now = time.time()
             if now - last_sweep >= _SWEEP_EVERY_S:
                 created = enqueue_stale_checks(db)
                 if created:
                     logger.info("enqueued %s stale account checks", created)
                 last_sweep = now
+            batch = claim_next_batch(db)
+            if batch is not None:
+                logger.info(
+                    "claimed ingest=%s provider=%s profile=%s",
+                    batch.id,
+                    batch.provider,
+                    batch.profile_id,
+                )
+                process_batch(db, batch)
+                continue
             event = claim_next_event(db)
             if event is not None:
                 logger.info(

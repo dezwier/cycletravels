@@ -21,6 +21,7 @@ class DistanceSeriesChart extends StatefulWidget {
     this.onInteracting,
     this.heartRateBpm,
     this.powerW,
+    this.speedKmh,
     this.readoutExtras,
   });
 
@@ -38,6 +39,7 @@ class DistanceSeriesChart extends StatefulWidget {
   final ValueChanged<bool>? onInteracting;
   final double? heartRateBpm;
   final double? powerW;
+  final double? speedKmh;
   final String? Function(SensorSample selected)? readoutExtras;
 
   @override
@@ -143,7 +145,15 @@ class _DistanceSeriesChartState extends State<DistanceSeriesChart> {
   ) {
     const left = ElevationProfileChart.leftAxis;
     const bottom = ElevationProfileChart.bottomAxis;
-    const labelWidth = RouteCursorReadout.width;
+    final label = RouteCursorReadout.text(
+      distanceM: selected.distanceM,
+      valueLabel: widget.formatValue(selected.value),
+      extras: widget.readoutExtras?.call(selected),
+      heartRateBpm: widget.heartRateBpm,
+      powerW: widget.powerW,
+      speedKmh: widget.speedKmh,
+    );
+    final labelWidth = RouteCursorReadout.layoutWidth(label);
     const labelHeight = RouteCursorReadout.height;
     final plotW = (size.width - left).clamp(1.0, size.width);
     final plotH = (size.height - bottom).clamp(1.0, size.height);
@@ -160,7 +170,10 @@ class _DistanceSeriesChartState extends State<DistanceSeriesChart> {
           0.0,
           1.0,
         );
-    var leftPos = (dx - labelWidth / 2).clamp(left, size.width - labelWidth);
+    final rightLimit = size.width - labelWidth < left
+        ? left
+        : size.width - labelWidth;
+    var leftPos = (dx - labelWidth / 2).clamp(left, rightLimit);
     var topPos = dy - labelHeight - 8;
     if (topPos < 0) topPos = dy + 10;
     return Positioned(
@@ -172,6 +185,7 @@ class _DistanceSeriesChartState extends State<DistanceSeriesChart> {
         extras: widget.readoutExtras?.call(selected),
         heartRateBpm: widget.heartRateBpm,
         powerW: widget.powerW,
+        speedKmh: widget.speedKmh,
         foreground: style.title,
         background: style.markerFill.withValues(alpha: 0.94),
       ),
@@ -455,6 +469,8 @@ class _SeriesPainter extends CustomPainter {
         oldDelegate.cursor?.value != cursor?.value;
   }
 }
+
+String formatSpeed(double kmh) => formatSpeedKmh(kmh);
 
 String formatHeartRate(double bpm) => '${bpm.round()} bpm';
 

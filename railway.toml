@@ -6,7 +6,7 @@ root = "backend"
 startCommand = "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"
 
 [[services]]
-name = "cycletravels-sync"
+name = "activity-sync"
 root = "backend"
 
 [services.deploy]

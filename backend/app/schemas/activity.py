@@ -96,6 +96,7 @@ class IngestResult(BaseModel):
     duplicates: int
     failed: int
     errors: list[str] = []
+    accepted: int = 0
 
 
 class RidePeriodStats(BaseModel):

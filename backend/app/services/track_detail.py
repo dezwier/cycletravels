@@ -21,6 +21,7 @@ from app.services.sensor_profile import (
     has_series,
     hr_profile_from_points,
     power_profile_from_points,
+    speed_profile_from_points,
 )
 from app.services.route_gpx import owned_gpx_route
 from app.services.surface import surface_mix_from_samples
@@ -39,9 +40,9 @@ def activity_detail(db: Session, profile: Profile, activity_id: UUID) -> Optiona
         stored_gain=row.elevation_m,
         stored_loss=row.elevation_loss_m,
     )
-    hr_profile, power_profile = _resolve_sensors(row, points_hint=None)
+    hr_profile, power_profile, speed_profile = _resolve_sensors(row, points_hint=None)
     if not samples:
-        _commit_sensor_cache(db, row, hr_profile, power_profile)
+        _commit_sensor_cache(db, row, hr_profile, power_profile, speed_profile)
         return _payload(
             kind="ride",
             id=row.id,
@@ -55,6 +56,7 @@ def activity_detail(db: Session, profile: Profile, activity_id: UUID) -> Optiona
             elevation_profile=[],
             hr_profile=hr_profile,
             power_profile=power_profile,
+            speed_profile=speed_profile,
             surface_mix=[],
             builder_prefs=None,
             min_lat=row.min_lat,
@@ -77,7 +79,7 @@ def activity_detail(db: Session, profile: Profile, activity_id: UUID) -> Optiona
         fresh_cache=fresh_cache,
         profile_missing=profile_missing,
     )
-    _commit_sensor_cache(db, row, hr_profile, power_profile)
+    _commit_sensor_cache(db, row, hr_profile, power_profile, speed_profile)
     return _payload(
         kind="ride",
         id=row.id,
@@ -91,6 +93,7 @@ def activity_detail(db: Session, profile: Profile, activity_id: UUID) -> Optiona
         elevation_profile=painted,
         hr_profile=hr_profile,
         power_profile=power_profile,
+        speed_profile=speed_profile,
         surface_mix=mix,
         builder_prefs=None,
         min_lat=row.min_lat,
@@ -149,6 +152,7 @@ def route_detail(db: Session, profile: Profile, route_id: UUID) -> Optional[dict
         elevation_profile=painted,
         hr_profile=[],
         power_profile=[],
+        speed_profile=[],
         surface_mix=mix,
         builder_prefs=row.builder_prefs if isinstance(row.builder_prefs, dict) else None,
         min_lat=row.min_lat,
@@ -253,13 +257,15 @@ def _line_coordinates(geometry, points) -> list[list[float]]:
     return []
 
 
-def _resolve_sensors(row, points_hint) -> tuple[list, list]:
+def _resolve_sensors(row, points_hint) -> tuple[list, list, list]:
     stored_hr = getattr(row, "hr_profile", None)
     stored_power = getattr(row, "power_profile", None)
+    stored_speed = getattr(row, "speed_profile", None)
     hr_ready = isinstance(stored_hr, list)
     power_ready = isinstance(stored_power, list)
-    if hr_ready and power_ready:
-        return stored_hr, stored_power
+    speed_ready = isinstance(stored_speed, list)
+    if hr_ready and power_ready and speed_ready:
+        return stored_hr, stored_power, stored_speed
     points = points_hint if points_hint is not None else _gpx_points(getattr(row, "gpx_storage_key", None))
     hr = stored_hr if hr_ready else hr_profile_from_points(
         points, distance_m=getattr(row, "distance_m", None)
@@ -267,16 +273,20 @@ def _resolve_sensors(row, points_hint) -> tuple[list, list]:
     power = stored_power if power_ready else power_profile_from_points(
         points, distance_m=getattr(row, "distance_m", None)
     )
-    return hr, power
+    speed = stored_speed if speed_ready else speed_profile_from_points(points)
+    return hr, power, speed
 
 
-def _commit_sensor_cache(db: Session, row, hr_profile, power_profile) -> None:
+def _commit_sensor_cache(db: Session, row, hr_profile, power_profile, speed_profile) -> None:
     dirty = False
     if has_series(hr_profile) and not has_series(getattr(row, "hr_profile", None)):
         row.hr_profile = hr_profile
         dirty = True
     if has_series(power_profile) and not has_series(getattr(row, "power_profile", None)):
         row.power_profile = power_profile
+        dirty = True
+    if has_series(speed_profile) and not has_series(getattr(row, "speed_profile", None)):
+        row.speed_profile = speed_profile
         dirty = True
     if dirty:
         db.commit()

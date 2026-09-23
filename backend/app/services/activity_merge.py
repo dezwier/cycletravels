@@ -16,6 +16,7 @@ from app.services.sensor_profile import (
     FIELD_GPS,
     FIELD_HR,
     FIELD_POWER,
+    FIELD_SPEED,
     align_samples_to_points,
     has_series,
     incoming_fields,
@@ -55,6 +56,7 @@ def merge_into_canonical(
     elevation_m: Optional[float],
     hr_profile: list[dict],
     power_profile: list[dict],
+    speed_profile: Optional[list[dict]] = None,
 ) -> bool:
     """Copy missing or better pieces onto the canonical ride. Returns True if changed."""
     changed = False
@@ -102,6 +104,16 @@ def merge_into_canonical(
             )
             if remapped:
                 canonical.power_profile = remapped
+        if has_series(canonical.speed_profile):
+            remapped = realign_profile_to_points(
+                canonical.speed_profile,
+                "kmh",
+                parsed.points,
+                started_at=canonical.started_at or started_at or parsed.started_at,
+                distance_m=distance_m or parsed.distance_m or canonical.distance_m,
+            )
+            if remapped:
+                canonical.speed_profile = remapped
         changed = True
 
     target_points = parsed.points if take_gps or incoming_gps >= 2 else _canonical_points(canonical)
@@ -140,6 +152,21 @@ def merge_into_canonical(
         canonical.power_profile = incoming_power
         changed = True
 
+    incoming_speed = list(speed_profile or [])
+    if incoming_speed and target_points and not take_gps:
+        remapped = realign_profile_to_points(
+            incoming_speed,
+            "kmh",
+            target_points,
+            started_at=started_at or parsed.started_at,
+            distance_m=target_distance,
+        )
+        if remapped:
+            incoming_speed = remapped
+    if _prefer_series(canonical.speed_profile, incoming_speed):
+        canonical.speed_profile = incoming_speed
+        changed = True
+
     if not (canonical.name or "").strip() and name:
         canonical.name = name
         changed = True
@@ -163,7 +190,7 @@ def merge_into_canonical(
         canonical.elevation_m = incoming_elevation
         changed = True
 
-    fields = incoming_fields(parsed, hr_profile, power_profile)
+    fields = incoming_fields(parsed, hr_profile, power_profile, speed_profile)
     if take_gps and FIELD_GPS not in fields:
         fields.append(FIELD_GPS)
     if take_gps and FIELD_ELEVATION not in fields and canonical.elevation_profile:
@@ -176,6 +203,11 @@ def merge_into_canonical(
     ):
         if FIELD_POWER not in fields:
             fields.append(FIELD_POWER)
+    if _prefer_series([], incoming_speed) or (
+        has_series(incoming_speed) and canonical.speed_profile == incoming_speed
+    ):
+        if FIELD_SPEED not in fields:
+            fields.append(FIELD_SPEED)
 
     merged = merge_contributions(
         canonical.source_contributions,
@@ -347,6 +379,8 @@ def _strip_exclusive_fields(row: UserActivity, fields: set[str]) -> None:
         row.hr_profile = None
     if FIELD_POWER in fields:
         row.power_profile = None
+    if FIELD_SPEED in fields:
+        row.speed_profile = None
     if FIELD_GPS in fields:
         row.geometry_simplified = None
         row.gpx_storage_key = None
