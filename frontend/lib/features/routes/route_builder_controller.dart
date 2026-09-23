@@ -227,9 +227,7 @@ class RouteBuilderController extends ChangeNotifier {
           RouteWaypoint(
             lat: point.lat,
             lng: point.lng,
-            address:
-                point.address ??
-                coordinateLabel(lat: point.lat, lng: point.lng),
+            address: point.address,
             id: _nextWaypointId++,
           ),
       ]);
@@ -354,7 +352,7 @@ class RouteBuilderController extends ChangeNotifier {
     final current = waypoints[index];
     if (current.lat != point.lat || current.lng != point.lng) return;
     waypoints[index] = current.copyWith(
-      address: label ?? coordinateLabel(lat: point.lat, lng: point.lng),
+      address: (label == null || label.trim().isEmpty) ? '' : label.trim(),
     );
     notifyListeners();
   }

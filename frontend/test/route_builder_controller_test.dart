@@ -256,7 +256,6 @@ void main() {
       ),
     );
     expect(controller.waypoints.map((point) => point.id).toSet(), {1, 2});
-    expect(controller.waypoints.every((point) => point.address != null), isTrue);
     await Future<void>.delayed(Duration.zero);
     expect(previews, 0);
     expect(controller.distanceM, 50000);

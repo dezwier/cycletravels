@@ -7,10 +7,6 @@ import '../../core/config/map_config.dart';
 typedef ReverseGeocodeFn =
     Future<String?> Function({required double lat, required double lng});
 
-String coordinateLabel({required double lat, required double lng}) {
-  return '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
-}
-
 String? addressFromGeocodeJson(Object? raw) {
   if (raw is! Map) return null;
   final features = raw['features'];

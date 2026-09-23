@@ -545,9 +545,9 @@ class _WaypointsCard extends StatelessWidget {
                 final text = DetailScreenPalette.textColor(context);
                 return Padding(
                   key: ValueKey('wp-${point.id}'),
-                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  padding: EdgeInsets.zero,
                   child: SizedBox(
-                    height: 40,
+                    height: 32,
                     child: Row(
                       children: [
                         Expanded(
