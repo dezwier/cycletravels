@@ -77,6 +77,9 @@ class StoryRouteMapState extends State<StoryRouteMap> {
   bool _cameraBusy = false;
   bool _cameraReady = false;
   bool _releasedViewport = false;
+  bool _stylePending = false;
+  bool _styleApplied = false;
+  bool _settingUpStyle = false;
   ViewportState? _initialViewport;
   CameraOptions? _pendingCamera;
   Offset? _tapOrigin;
@@ -96,12 +99,15 @@ class StoryRouteMapState extends State<StoryRouteMap> {
   @override
   void initState() {
     super.initState();
-    final cached = _catalog.mapGeoJson(widget.storyId);
-    if (cached != null) {
-      _applyGeo(cached);
-      _hasFeatures = !_cache.isEmpty;
-    }
+    _catalog.addListener(_onCatalogMap);
+    _readCachedMap();
     unawaited(_prefetch());
+  }
+
+  @override
+  void dispose() {
+    _catalog.removeListener(_onCatalogMap);
+    super.dispose();
   }
 
   @override
@@ -113,14 +119,13 @@ class StoryRouteMapState extends State<StoryRouteMap> {
       _ready = false;
       _cameraReady = false;
       _releasedViewport = false;
+      _stylePending = false;
+      _styleApplied = false;
+      _settingUpStyle = false;
       _initialViewport = null;
       _map = null;
       _hasFeatures = false;
-      final cached = _catalog.mapGeoJson(widget.storyId);
-      if (cached != null) {
-        _applyGeo(cached);
-        _hasFeatures = !_cache.isEmpty;
-      }
+      _readCachedMap();
     }
     if (oldWidget.storyId != widget.storyId ||
         oldWidget.routeColor != widget.routeColor) {
@@ -157,17 +162,34 @@ class StoryRouteMapState extends State<StoryRouteMap> {
     await _fitRide(pending, animate: true);
   }
 
+  void _readCachedMap() {
+    final geo = _catalog.mapGeoJson(widget.storyId);
+    if (geo == null) return;
+    _applyGeo(geo);
+    _hasFeatures = !_cache.isEmpty;
+  }
+
+  /// Disk hydration publishes the map before the network refresh finishes.
+  /// Waiting on [StoryCatalogStore.ensureStory] leaves the pulse up until then.
+  void _onCatalogMap() {
+    final geo = _catalog.mapGeoJson(widget.storyId);
+    if (geo == null) return;
+    _applyGeo(geo);
+    final hasFeatures = !_cache.isEmpty;
+    if (!mounted) {
+      _hasFeatures = hasFeatures;
+      return;
+    }
+    if (hasFeatures != _hasFeatures) {
+      setState(() => _hasFeatures = hasFeatures);
+    }
+    if (_ready) unawaited(_pushToMap());
+  }
+
   Future<void> _prefetch() async {
     await _catalog.ensureStory(widget.storyId);
-    final geo = _catalog.mapGeoJson(widget.storyId);
-    if (geo != null) {
-      _applyGeo(geo);
-    }
     if (!mounted) return;
-    setState(() {
-      _hasFeatures = !_cache.isEmpty;
-    });
-    if (_ready) await _pushToMap();
+    _onCatalogMap();
   }
 
   void _applyGeo(Map<String, dynamic> geo) {
@@ -697,10 +719,13 @@ class StoryRouteMapState extends State<StoryRouteMap> {
 
   Future<void> _onMapCreated(MapboxMap map) async {
     _map = map;
-    await _fit();
-    if (mounted) {
-      setState(() => _releasedViewport = true);
-    }
+    // A cached Standard style can finish loading before the listener is
+    // subscribed, so the first open never gets onStyleLoaded.
+    try {
+      if (_stylePending || await map.style.isStyleLoaded()) {
+        await _onStyleLoaded();
+      }
+    } catch (_) {}
     try {
       await map.gestures.updateSettings(
         GesturesSettings(
@@ -720,67 +745,102 @@ class StoryRouteMapState extends State<StoryRouteMap> {
       await map.logo.updateSettings(LogoSettings(enabled: false));
       await map.attribution.updateSettings(AttributionSettings(enabled: false));
     } catch (_) {}
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _styleApplied) return;
+      unawaited(_ensureStyle());
+    });
+  }
+
+  Future<void> _ensureStyle() async {
+    final map = _map;
+    if (map == null || _styleApplied || !mounted) return;
+    try {
+      if (_stylePending || await map.style.isStyleLoaded()) {
+        await _onStyleLoaded();
+      }
+    } catch (_) {}
   }
 
   Future<void> _onStyleLoaded() async {
     final map = _map;
-    if (map == null || !mounted) return;
-    await MapboxBasemapConfig.apply(
-      map,
-      brightness: Theme.of(context).brightness,
-      showPlaceLabels: true,
-    );
+    if (map == null || !mounted) {
+      _stylePending = true;
+      return;
+    }
+    if (_styleApplied || _settingUpStyle) return;
+    _settingUpStyle = true;
     try {
-      final hasSource = await map.style.styleSourceExists(_sourceId);
-      if (!hasSource) {
-        await map.style.addSource(
-          GeoJsonSource(id: _sourceId, data: _emptyGeoJson),
-        );
-      }
-      await _upsertLineLayer(
-        map,
-        id: _layerId,
-        width: RideLineStyle.lineWidth,
-        opacity: _baseLineOpacity,
-        borderWidth: 0.8,
-      );
-      await _upsertLineLayer(
-        map,
-        id: _selectedLayerId,
-        width: RideLineStyle.selectedLineWidth,
-        opacity: 1,
-        borderWidth: 1.4,
-        filter: _idFilter(_selectedId),
-      );
-      if (!await map.style.styleSourceExists(_cursorSourceId)) {
-        await map.style.addSource(
-          GeoJsonSource(id: _cursorSourceId, data: _emptyGeoJson),
-        );
-      }
-      final cursorColor = RideLineStyle.parse(widget.routeColor);
-      final cursor = CircleLayer(
-        id: _cursorLayerId,
-        sourceId: _cursorSourceId,
-        slot: LayerSlot.TOP,
-        circleRadius: 7,
-        circleColor: cursorColor.toARGB32(),
-        circleStrokeWidth: 3,
-        circleStrokeColor: RideLineStyle.borderColor.toARGB32(),
-        circleEmissiveStrength: 1,
-      );
-      if (await map.style.styleLayerExists(_cursorLayerId)) {
-        await map.style.updateLayer(cursor);
-      } else {
-        await map.style.addLayer(cursor);
-      }
+      await _installStyle(map);
       _ready = true;
+      _styleApplied = true;
+      _stylePending = false;
       await _pushToMap();
       await _paintCursor();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || _selectedId != null) return;
         unawaited(_fit());
       });
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      _settingUpStyle = false;
+    }
+    if (!mounted) return;
+    // Leave the pulse only after style setup. A failed first setCamera
+    // (platform view not sized yet) must not keep the loader up forever.
+    setState(() {
+      _cameraReady = true;
+      _releasedViewport = true;
+    });
+  }
+
+  Future<void> _installStyle(MapboxMap map) async {
+    await MapboxBasemapConfig.apply(
+      map,
+      brightness: Theme.of(context).brightness,
+      showPlaceLabels: true,
+    );
+    final hasSource = await map.style.styleSourceExists(_sourceId);
+    if (!hasSource) {
+      await map.style.addSource(
+        GeoJsonSource(id: _sourceId, data: _emptyGeoJson),
+      );
+    }
+    await _upsertLineLayer(
+      map,
+      id: _layerId,
+      width: RideLineStyle.lineWidth,
+      opacity: _baseLineOpacity,
+      borderWidth: 0.8,
+    );
+    await _upsertLineLayer(
+      map,
+      id: _selectedLayerId,
+      width: RideLineStyle.selectedLineWidth,
+      opacity: 1,
+      borderWidth: 1.4,
+      filter: _idFilter(_selectedId),
+    );
+    if (!await map.style.styleSourceExists(_cursorSourceId)) {
+      await map.style.addSource(
+        GeoJsonSource(id: _cursorSourceId, data: _emptyGeoJson),
+      );
+    }
+    final cursorColor = RideLineStyle.parse(widget.routeColor);
+    final cursor = CircleLayer(
+      id: _cursorLayerId,
+      sourceId: _cursorSourceId,
+      slot: LayerSlot.TOP,
+      circleRadius: 7,
+      circleColor: cursorColor.toARGB32(),
+      circleStrokeWidth: 3,
+      circleStrokeColor: RideLineStyle.borderColor.toARGB32(),
+      circleEmissiveStrength: 1,
+    );
+    if (await map.style.styleLayerExists(_cursorLayerId)) {
+      await map.style.updateLayer(cursor);
+    } else {
+      await map.style.addLayer(cursor);
+    }
   }
 
   Future<void> _upsertLineLayer(

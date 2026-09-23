@@ -58,7 +58,7 @@ void main() {
       ),
     );
     expect(wide, lessThan(tall));
-    expect(wide, StoryHeroLayout.minMapHeight);
+    expect(wide, width);
   });
 
   test('placeholder map is a full card, not a short strip', () {

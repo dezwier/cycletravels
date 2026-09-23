@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +23,7 @@ class _FakeStorySource implements StoryCatalogSource {
   Map<String, Map<String, dynamic>> maps;
   int listCalls = 0;
   final List<String> ensured = [];
+  Future<void>? mapDelay;
 
   @override
   Future<List<Map<String, dynamic>>> getAllStories() async {
@@ -51,6 +53,8 @@ class _FakeStorySource implements StoryCatalogSource {
 
   @override
   Future<Map<String, dynamic>> storyMapGeoJson(String storyId) async {
+    final delay = mapDelay;
+    if (delay != null) await delay;
     return maps[storyId] ?? {'type': 'FeatureCollection', 'features': []};
   }
 }
@@ -120,6 +124,38 @@ void main() {
     expect(source.listCalls, 1);
   });
 
+  test(
+    'ensureStory publishes the disk map before the network map returns',
+    () async {
+      await cache.write('stories/s1/map', {
+        'type': 'FeatureCollection',
+        'features': [
+          {
+            'id': 'cached',
+            'properties': {'id': 'cached'},
+          },
+        ],
+      });
+      final gate = Completer<void>();
+      source.mapDelay = gate.future;
+      final seen = <String>[];
+      store.addListener(() {
+        final features = store.mapGeoJson('s1')?['features'];
+        if (features is! List || features.isEmpty) return;
+        final first = features.first;
+        if (first is Map && first['id'] != null) seen.add('${first['id']}');
+      });
+      final pending = store.ensureStory('s1');
+      for (var i = 0; i < 50 && seen.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(seen, ['cached']);
+      gate.complete();
+      await pending;
+      expect(seen, ['cached', 'r1']);
+    },
+  );
+
   test('ensureStory hydrates detail stats rides and map', () async {
     await store.ensureStory('s1');
     expect(store.story('s1')?['text'], 'Hello');
@@ -129,16 +165,19 @@ void main() {
     expect(await cache.read('stories/s1/detail'), isNotNull);
   });
 
-  test('upsertStory patches the list and invalidateStory drops the map', () async {
-    await store.hydrate();
-    store.upsertStory({'id': 's1', 'title': 'Alps By Bike'});
-    expect(store.stories.single['title'], 'Alps By Bike');
+  test(
+    'upsertStory patches the list and invalidateStory drops the map',
+    () async {
+      await store.hydrate();
+      store.upsertStory({'id': 's1', 'title': 'Alps By Bike'});
+      expect(store.stories.single['title'], 'Alps By Bike');
 
-    await store.ensureStory('s1');
-    expect(store.mapGeoJson('s1'), isNotNull);
-    await store.invalidateStory('s1', dropMap: true);
-    expect(source.ensured, contains('s1'));
-  });
+      await store.ensureStory('s1');
+      expect(store.mapGeoJson('s1'), isNotNull);
+      await store.invalidateStory('s1', dropMap: true);
+      expect(source.ensured, contains('s1'));
+    },
+  );
 
   test('removeStory drops list item and disk blobs', () async {
     await store.ensureStory('s1');
