@@ -9,14 +9,29 @@ class RouteCursor {
     required this.lng,
     required this.lat,
     this.elevationM,
+    this.heartRateBpm,
+    this.powerW,
   });
 
   final double distanceM;
   final double lng;
   final double lat;
   final double? elevationM;
+  final double? heartRateBpm;
+  final double? powerW;
 
   List<double> get lngLat => [lng, lat];
+
+  RouteCursor withSensors({double? heartRateBpm, double? powerW}) {
+    return RouteCursor(
+      distanceM: distanceM,
+      lng: lng,
+      lat: lat,
+      elevationM: elevationM,
+      heartRateBpm: heartRateBpm ?? this.heartRateBpm,
+      powerW: powerW ?? this.powerW,
+    );
+  }
 }
 
 /// Distance along a lng/lat line, plus nearest-point lookup.

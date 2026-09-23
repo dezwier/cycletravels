@@ -24,6 +24,8 @@ class ElevationProfileChart extends StatefulWidget {
     this.cursorDistanceM,
     this.onCursor,
     this.onInteracting,
+    this.heartRateBpm,
+    this.powerW,
     this.emptyLabel = 'Elevation profile appears after a route is drawn',
   });
 
@@ -42,6 +44,8 @@ class ElevationProfileChart extends StatefulWidget {
   final double? cursorDistanceM;
   final ValueChanged<double>? onCursor;
   final ValueChanged<bool>? onInteracting;
+  final double? heartRateBpm;
+  final double? powerW;
   final String emptyLabel;
 
   @override
@@ -261,6 +265,8 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
       child: RouteCursorReadout(
         distanceM: selected.distanceM,
         elevationM: selected.elevationM,
+        heartRateBpm: widget.heartRateBpm,
+        powerW: widget.powerW,
         foreground: style.title,
         background: style.markerFill.withValues(alpha: 0.94),
       ),
@@ -485,22 +491,37 @@ class RouteCursorReadout extends StatelessWidget {
     super.key,
     required this.distanceM,
     this.elevationM,
+    this.valueLabel,
+    this.heartRateBpm,
+    this.powerW,
+    this.extras,
     this.foreground,
     this.background,
   });
 
-  static const width = 112.0;
+  static const width = 168.0;
   static const height = 22.0;
 
   final double distanceM;
   final double? elevationM;
+  final String? valueLabel;
+  final double? heartRateBpm;
+  final double? powerW;
+  final String? extras;
   final Color? foreground;
   final Color? background;
 
   String get label {
-    final elev = elevationM;
-    if (elev == null) return formatDistanceM(distanceM);
-    return '${formatDistanceM(distanceM)}  ·  ${formatElevationM(elev)}';
+    final parts = <String>[formatDistanceM(distanceM)];
+    if (valueLabel != null && valueLabel!.isNotEmpty) {
+      parts.add(valueLabel!);
+    } else if (elevationM != null) {
+      parts.add(formatElevationM(elevationM!));
+    }
+    if (heartRateBpm != null) parts.add('${heartRateBpm!.round()} bpm');
+    if (powerW != null) parts.add('${powerW!.round()} W');
+    if (extras != null && extras!.isNotEmpty) parts.add(extras!);
+    return parts.join('  ·  ');
   }
 
   static List<Widget> onMap({
@@ -565,6 +586,8 @@ class RouteCursorReadout extends StatelessWidget {
         child: RouteCursorReadout(
           distanceM: cursor.distanceM,
           elevationM: cursor.elevationM,
+          heartRateBpm: cursor.heartRateBpm,
+          powerW: cursor.powerW,
         ),
       ),
     ];

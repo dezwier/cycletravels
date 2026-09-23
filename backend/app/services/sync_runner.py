@@ -20,13 +20,29 @@ from app.models.connected_account import ConnectedAccount
 from app.models.user_activity import UserActivity
 from app.services.activity_import import import_gpx
 from app.services.providers import get_provider
+from app.services.sensor_profile import sensors_fetched
 from app.services.providers.base import (
     ListedActivity,
     ProviderAuthError,
     ProviderNotConfigured,
     RateLimitError,
 )
-from app.services.sync_queue import touch_job
+from app.services.sync_modes import (
+    MODE_BACKFILL,
+    MODE_CHECK,
+    MODE_DELTA,
+    MODE_EVENT,
+    provider_label,
+)
+from app.services.sync_queue import progress_message, touch_job
+from app.services.sync_watermark import (
+    after_epoch,
+    in_check_cooldown,
+    parse_dt,
+    touch_check,
+    update_watermark,
+    watermark,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +91,7 @@ def _pause_for_rate_limit(db: Session, job: ActivitySyncJob, exc: RateLimitError
     job.error_message = str(exc)
     job.status = STATUS_PENDING
     job.worker_id = None
+    job.message = progress_message(job)
     job.updated_at = _utcnow()
     db.add(job)
     db.commit()
@@ -95,43 +112,192 @@ def _process_job_inner(db: Session, job: ActivitySyncJob) -> None:
         return
 
     provider = get_provider(job.provider)
-    access_token = _fresh_access_token(db, account, provider)
-    # New jobs must rediscover. Reusing a completed import cursor skipped the rest
-    # of Strava history after the first batch of already-imported rides.
     cursor = dict(job.cursor or {})
-    known_ids = _known_external_ids(db, job.profile_id, job.provider)
+    mode = job.mode or cursor.get("mode") or MODE_DELTA
+    force = bool(cursor.get("force"))
+    job.mode = mode
+    _set_message(db, job, progress_message(job))
+
+    if mode == MODE_CHECK and cursor.get("phase") != "import":
+        if _run_check(db, job, account, provider, force=force):
+            return
+        mode = job.mode
+        cursor = dict(job.cursor or {})
+
+    if mode == MODE_EVENT and cursor.get("phase") != "discover":
+        if not (cursor.get("ids") or []):
+            _complete(db, job, account, imported=False)
+            return
+
+    known_ids = _skip_external_ids(db, job.profile_id, job.provider)
 
     if cursor.get("phase") != "import":
-        _discover(db, job, account, provider, cursor, known_ids)
+        _discover(db, job, account, provider, cursor, known_ids, mode=mode)
         cursor = dict(job.cursor or {})
         if _should_stop(db, job):
             return
 
+    _import_queued(db, job, account, provider, known_ids)
+    if _should_stop(db, job):
+        return
+    if job.status in (STATUS_CANCELLED, STATUS_FAILED, STATUS_PENDING):
+        return
+
+    newest = _newest_from_job(job, account)
+    update_watermark(
+        account,
+        newest_external_id=newest[0],
+        newest_started_at=newest[1],
+        backfill_complete=True if mode == MODE_BACKFILL else watermark(account).get("backfill_complete"),
+    )
+    db.add(account)
+    _complete(db, job, account, imported=job.imported_count > 0)
+
+
+def _run_check(db: Session, job: ActivitySyncJob, account: ConnectedAccount, provider, *, force: bool) -> bool:
+    cursor = dict(job.cursor or {})
+    cursor["phase"] = "check"
+    cursor["mode"] = MODE_CHECK
+    job.cursor = cursor
+    _set_message(db, job, f"Checking {provider_label(job.provider)} for new rides")
+    if in_check_cooldown(account, force=force):
+        touch_check(account)
+        db.add(account)
+        _complete(db, job, account, imported=False, noop=True)
+        return True
+    access_token = _fresh_access_token(db, account, provider)
+    probe = provider.probe_changes(access_token, watermark(account))
+    touch_check(account)
+    db.add(account)
+    db.commit()
+    if not probe.needs_sync:
+        _complete(db, job, account, imported=False, noop=True)
+        return True
+    job.mode = MODE_DELTA
+    cursor = dict(job.cursor or {})
+    cursor["mode"] = MODE_DELTA
+    cursor["phase"] = "discover"
+    cursor["force"] = True
+    job.cursor = cursor
+    _set_message(db, job, f"{len(probe.sample_ids) or 'New'} new rides to import")
+    return False
+
+
+def _discover(
+    db: Session,
+    job: ActivitySyncJob,
+    account: ConnectedAccount,
+    provider,
+    cursor: dict,
+    known_ids: set[str],
+    *,
+    mode: str,
+) -> None:
+    ids: list[dict] = list(cursor.get("ids") or [])
+    list_cursor = cursor.get("list_cursor")
+    if list_cursor is None and mode == MODE_DELTA:
+        epoch = after_epoch(account)
+        if epoch is not None:
+            list_cursor = {"after": epoch}
+    cycling_seen = int(cursor.get("cycling_seen") or 0)
+    mark = watermark(account)
+    stop_started = parse_dt(mark.get("newest_started_at")) if mode == MODE_DELTA else None
+    consecutive_known_pages = 0
+    while True:
+        if _should_stop(db, job):
+            return
+        access_token = _fresh_access_token(db, account, provider)
+        page = provider.list_activities(access_token, list_cursor)
+        page_known = 0
+        page_cycling = 0
+        older_than_mark = 0
+        for listed in page.activities:
+            if not listed.is_cycling:
+                job.skipped_non_cycling_count += 1
+                continue
+            page_cycling += 1
+            cycling_seen += 1
+            if stop_started and listed.started_at and listed.started_at < stop_started - timedelta(minutes=5):
+                older_than_mark += 1
+            payload = _listed_payload(listed)
+            if listed.external_id in known_ids or any(
+                item["external_id"] == listed.external_id for item in ids
+            ):
+                job.skipped_duplicate_count += 1
+                page_known += 1
+                continue
+            ids.append(payload)
+        list_cursor = page.next_cursor
+        job.cursor = {
+            "mode": mode,
+            "phase": "discover",
+            "ids": ids,
+            "list_cursor": list_cursor,
+            "cycling_seen": cycling_seen,
+        }
+        job.discovered_count = cycling_seen
+        job.message = progress_message(job)
+        job.updated_at = _utcnow()
+        db.add(job)
+        db.commit()
+        db.refresh(job)
+        if page.done:
+            break
+        if not page.activities:
+            break
+        if mode == MODE_DELTA and page_cycling and page_known == page_cycling:
+            consecutive_known_pages += 1
+            if consecutive_known_pages >= 1:
+                break
+        else:
+            consecutive_known_pages = 0
+        if mode == MODE_DELTA and page_cycling and older_than_mark == page_cycling:
+            break
+        if mode == MODE_EVENT:
+            break
+    job.cursor = {"mode": mode, "phase": "import", "ids": ids, "index": 0}
+    job.discovered_count = cycling_seen
+    job.message = progress_message(job)
+    job.updated_at = _utcnow()
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+
+
+def _import_queued(db: Session, job: ActivitySyncJob, account: ConnectedAccount, provider, known_ids: set[str]) -> None:
     ids: list[dict] = list((job.cursor or {}).get("ids") or [])
     index = int((job.cursor or {}).get("index") or 0)
+    mode = job.mode or (job.cursor or {}).get("mode") or MODE_DELTA
     job.discovered_count = max(job.discovered_count, len(ids) + job.skipped_duplicate_count)
-    touch_job(db, job)
+    touch_job(db, job, progress_message(job))
 
     while index < len(ids):
         if _should_stop(db, job):
             return
         item = ids[index]
-        listed = ListedActivity(
-            external_id=str(item["external_id"]),
-            name=item.get("name") or "Ride",
-            sport_type=item.get("sport_type") or "",
-            started_at=_parse_dt(item.get("started_at")),
-            duration_s=item.get("duration_s"),
-            distance_m=item.get("distance_m"),
-            elevation_m=item.get("elevation_m"),
-            is_cycling=True,
-        )
-        if listed.external_id in known_ids:
+        listed = _hydrate_listed(db, job, account, provider, item)
+        if listed is None:
+            job.failed_count += 1
+            index += 1
+            _save_import_cursor(db, job, ids, index, mode)
+            continue
+        if not listed.is_cycling:
+            job.skipped_non_cycling_count += 1
+            index += 1
+            _save_import_cursor(db, job, ids, index, mode)
+            continue
+        if listed.external_id in known_ids and mode != MODE_EVENT:
             job.skipped_duplicate_count += 1
         else:
             try:
                 access_token = _fresh_access_token(db, account, provider)
                 track = provider.fetch_track(access_token, listed)
+                cursor = dict(job.cursor or {})
+                cursor["phase"] = "enrich"
+                job.cursor = cursor
+                job.message = "Matching with rides you already have"
+                db.add(job)
+                db.commit()
                 result = import_gpx(
                     db,
                     profile_id=job.profile_id,
@@ -145,14 +311,14 @@ def _process_job_inner(db: Session, job: ActivitySyncJob) -> None:
                     distance_m=track.distance_m if track.distance_m is not None else listed.distance_m,
                     elevation_m=track.elevation_m if track.elevation_m is not None else listed.elevation_m,
                 )
-                if result.status == "imported":
+                if result.status in ("imported", "enriched"):
                     job.imported_count += 1
                     known_ids.add(listed.external_id)
                 else:
                     job.skipped_duplicate_count += 1
                     known_ids.add(listed.external_id)
             except RateLimitError:
-                job.cursor = {"phase": "import", "ids": ids, "index": index}
+                job.cursor = {"mode": mode, "phase": "import", "ids": ids, "index": index}
                 db.add(job)
                 db.commit()
                 raise
@@ -161,89 +327,106 @@ def _process_job_inner(db: Session, job: ActivitySyncJob) -> None:
                 job.failed_count += 1
 
         index += 1
-        job.cursor = {"phase": "import", "ids": ids, "index": index}
-        job.updated_at = _utcnow()
-        db.add(job)
-        db.commit()
-        db.refresh(job)
-
-    account.cursor = None
-    account.last_synced_at = _utcnow()
-    db.add(account)
-    job.status = STATUS_COMPLETED
-    job.finished_at = _utcnow()
-    job.updated_at = _utcnow()
-    db.add(job)
-    db.commit()
+        _save_import_cursor(db, job, ids, index, mode)
 
 
-def _discover(
-    db: Session,
-    job: ActivitySyncJob,
-    account: ConnectedAccount,
-    provider,
-    cursor: dict,
-    known_ids: set[str],
-) -> None:
-    ids: list[dict] = list(cursor.get("ids") or [])
-    list_cursor = cursor.get("list_cursor")
-    cycling_seen = int(cursor.get("cycling_seen") or 0)
-    while True:
-        if _should_stop(db, job):
-            return
+def _hydrate_listed(db, job, account, provider, item: dict) -> Optional[ListedActivity]:
+    if item.get("name") or item.get("sport_type") or item.get("started_at"):
+        return ListedActivity(
+            external_id=str(item["external_id"]),
+            name=item.get("name") or "Ride",
+            sport_type=item.get("sport_type") or "",
+            started_at=parse_dt(item.get("started_at")),
+            duration_s=item.get("duration_s"),
+            distance_m=item.get("distance_m"),
+            elevation_m=item.get("elevation_m"),
+            is_cycling=True,
+        )
+    try:
         access_token = _fresh_access_token(db, account, provider)
-        page = provider.list_activities(access_token, list_cursor)
-        for listed in page.activities:
-            if not listed.is_cycling:
-                job.skipped_non_cycling_count += 1
-                continue
-            cycling_seen += 1
-            payload = {
-                "external_id": listed.external_id,
-                "name": listed.name,
-                "sport_type": listed.sport_type,
-                "started_at": listed.started_at.isoformat() if listed.started_at else None,
-                "duration_s": listed.duration_s,
-                "distance_m": listed.distance_m,
-                "elevation_m": listed.elevation_m,
-            }
-            if listed.external_id in known_ids or any(
-                item["external_id"] == listed.external_id for item in ids
-            ):
-                job.skipped_duplicate_count += 1
-                continue
-            ids.append(payload)
-        list_cursor = page.next_cursor
-        job.cursor = {
-            "phase": "discover",
-            "ids": ids,
-            "list_cursor": list_cursor,
-            "cycling_seen": cycling_seen,
-        }
-        job.discovered_count = cycling_seen
-        job.updated_at = _utcnow()
-        db.add(job)
-        db.commit()
-        db.refresh(job)
-        if page.done:
-            break
-        if not page.activities:
-            break
-    job.cursor = {"phase": "import", "ids": ids, "index": 0}
-    job.discovered_count = cycling_seen
+        return provider.get_activity(access_token, str(item["external_id"]))
+    except Exception:
+        logger.exception("Failed loading %s activity %s", job.provider, item.get("external_id"))
+        return None
+
+
+def _listed_payload(listed: ListedActivity) -> dict:
+    return {
+        "external_id": listed.external_id,
+        "name": listed.name,
+        "sport_type": listed.sport_type,
+        "started_at": listed.started_at.isoformat() if listed.started_at else None,
+        "duration_s": listed.duration_s,
+        "distance_m": listed.distance_m,
+        "elevation_m": listed.elevation_m,
+    }
+
+
+def _save_import_cursor(db: Session, job: ActivitySyncJob, ids: list[dict], index: int, mode: str) -> None:
+    job.cursor = {"mode": mode, "phase": "import", "ids": ids, "index": index}
+    job.message = progress_message(job)
     job.updated_at = _utcnow()
     db.add(job)
     db.commit()
     db.refresh(job)
 
 
-def _known_external_ids(db: Session, profile_id: UUID, provider: str) -> set[str]:
+def _newest_from_job(job: ActivitySyncJob, account: ConnectedAccount) -> tuple[Optional[str], Optional[datetime]]:
+    ids = list((job.cursor or {}).get("ids") or [])
+    newest_id = watermark(account).get("newest_external_id")
+    newest_at = parse_dt(watermark(account).get("newest_started_at"))
+    for item in ids:
+        started = parse_dt(item.get("started_at"))
+        if started is None:
+            continue
+        if newest_at is None or started >= newest_at:
+            newest_at = started
+            newest_id = item.get("external_id") or newest_id
+    return newest_id, newest_at
+
+
+def _complete(db: Session, job: ActivitySyncJob, account: ConnectedAccount, *, imported: bool, noop: bool = False) -> None:
+    if noop:
+        touch_check(account)
+        db.add(account)
+    job.status = STATUS_COMPLETED
+    job.finished_at = _utcnow()
+    job.updated_at = _utcnow()
+    if noop or not imported:
+        job.message = f"Up to date · last synced {_ago()}"
+    else:
+        job.message = progress_message(job)
+    db.add(job)
+    db.commit()
+
+
+def _ago() -> str:
+    return "just now"
+
+
+def _set_message(db: Session, job: ActivitySyncJob, message: str) -> None:
+    job.message = message
+    job.updated_at = _utcnow()
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+
+
+def _skip_external_ids(db: Session, profile_id: UUID, provider: str) -> set[str]:
     rows = (
-        db.query(UserActivity.external_id)
+        db.query(UserActivity)
         .filter(UserActivity.profile_id == profile_id, UserActivity.provider == provider)
         .all()
     )
-    return {row[0] for row in rows}
+    skip = set()
+    for row in rows:
+        if sensors_fetched(row, provider):
+            skip.add(row.external_id)
+    return skip
+
+
+def _known_external_ids(db: Session, profile_id: UUID, provider: str) -> set[str]:
+    return _skip_external_ids(db, profile_id, provider)
 
 
 def _fresh_access_token(db: Session, account: ConnectedAccount, provider) -> str:
@@ -276,6 +459,7 @@ def _should_stop(db: Session, job: ActivitySyncJob) -> bool:
         job.status = STATUS_CANCELLED
         job.finished_at = _utcnow()
         job.updated_at = _utcnow()
+        job.message = "Paused"
         db.add(job)
         db.commit()
         return True
@@ -287,14 +471,6 @@ def _fail(db: Session, job: ActivitySyncJob, message: str) -> None:
     job.error_message = message[:2000]
     job.finished_at = _utcnow()
     job.updated_at = _utcnow()
+    job.message = message[:200]
     db.add(job)
     db.commit()
-
-
-def _parse_dt(value: Optional[str]):
-    if not value:
-        return None
-    try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00")).replace(tzinfo=None)
-    except ValueError:
-        return None
