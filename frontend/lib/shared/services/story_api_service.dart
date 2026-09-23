@@ -13,6 +13,7 @@ class StoryApiService extends BaseApiService {
     required String profileId,
     String? routeId,
     String? routeColor,
+    String kind = 'travel',
   }) async {
     try {
       final url = '${BaseApiService.baseUrl}/stories?profile_id=$profileId';
@@ -27,6 +28,7 @@ class StoryApiService extends BaseApiService {
       if (imageUrl != null) body['image_url'] = imageUrl;
       if (routeId != null) body['route_id'] = routeId;
       if (routeColor != null) body['route_color'] = routeColor;
+      body['kind'] = kind;
 
       final response = await http.post(
         Uri.parse(url),
@@ -49,10 +51,12 @@ class StoryApiService extends BaseApiService {
     int limit = 20,
     String? cursor,
     String? profileId,
+    String kind = 'travel',
   }) async {
     try {
       final params = <String, String>{
         'limit': '$limit',
+        'kind': kind,
         if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
         if (profileId != null && profileId.isNotEmpty) 'profile_id': profileId,
       };
@@ -73,7 +77,10 @@ class StoryApiService extends BaseApiService {
     }
   }
 
-  Future<List<Map<String, dynamic>>> getAllStories({String? profileId}) async {
+  Future<List<Map<String, dynamic>>> getAllStories({
+    String? profileId,
+    String kind = 'travel',
+  }) async {
     final all = <Map<String, dynamic>>[];
     String? cursor;
     do {
@@ -81,6 +88,7 @@ class StoryApiService extends BaseApiService {
         limit: 50,
         cursor: cursor,
         profileId: profileId,
+        kind: kind,
       );
       final items = (page['items'] as List? ?? [])
           .whereType<Map>()
@@ -217,6 +225,26 @@ class StoryApiService extends BaseApiService {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
       throw handleError(response, 'add rides to travel');
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw handleNetworkError(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> assignRoutes({
+    required String storyId,
+    required Map<String, dynamic> payload,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse('${BaseApiService.baseUrl}/stories/$storyId/routes'),
+        headers: BaseApiService.jsonHeaders(),
+        body: jsonEncode(payload),
+      );
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      throw handleError(response, 'add routes to planned travel');
     } catch (e) {
       if (e is Exception) rethrow;
       throw handleNetworkError(e);

@@ -12,7 +12,11 @@ import '../../shared/widgets/app_banner.dart';
 import '../../shared/widgets/app_card.dart';
 
 class StoriesPage extends StatefulWidget {
-  const StoriesPage({super.key});
+  const StoriesPage({super.key, this.kind = StoryKind.travel});
+
+  final String kind;
+
+  bool get planned => kind == StoryKind.planned;
 
   @override
   State<StoriesPage> createState() => StoriesPageState();
@@ -20,13 +24,24 @@ class StoriesPage extends StatefulWidget {
 
 class StoriesPageState extends State<StoriesPage> {
   final ApiService _apiService = ApiService();
-  final StoryCatalogStore _catalog = StoryCatalogStore.instance;
+  late StoryCatalogStore _catalog = StoryCatalogStore.forKind(widget.kind);
   String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
     _catalog.addListener(_onCatalog);
+    unawaited(_catalog.hydrate());
+  }
+
+  @override
+  void didUpdateWidget(StoriesPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.kind == widget.kind) return;
+    _catalog.removeListener(_onCatalog);
+    _catalog = StoryCatalogStore.forKind(widget.kind);
+    _catalog.addListener(_onCatalog);
+    _errorMessage = _catalog.listError;
     unawaited(_catalog.hydrate());
   }
 
@@ -76,7 +91,9 @@ class StoriesPageState extends State<StoriesPage> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Error loading travels',
+                      widget.planned
+                          ? 'Error loading planned travels'
+                          : 'Error loading travels',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w500,
@@ -113,21 +130,27 @@ class StoriesPageState extends State<StoriesPage> {
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    Icon(Icons.book, size: 80, color: AppTheme.darkGreen),
+                  children: [
+                    const Icon(Icons.book, size: 80, color: AppTheme.darkGreen),
                     SizedBox(height: 16),
                     Text(
-                      'Travels',
+                      widget.planned ? 'Planned travels' : 'Travels',
                       style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     SizedBox(height: 8),
-                    Text('Read inspiring travel blogposts'),
+                    Text(
+                      widget.planned
+                          ? 'Group routes you have not ridden yet'
+                          : 'Read inspiring travel blogposts',
+                    ),
                     SizedBox(height: 16),
                     Text(
-                      'No travels yet',
+                      widget.planned
+                          ? 'No planned travels yet'
+                          : 'No travels yet',
                       style: TextStyle(fontSize: 16, color: Colors.grey),
                     ),
                   ],
@@ -203,7 +226,12 @@ class StoriesPageState extends State<StoriesPage> {
   void create() {
     if (!mounted) return;
     if (!AuthService.isLoggedIn) {
-      AppBanner.show(context, 'Please log in to create a travel');
+      AppBanner.show(
+        context,
+        widget.planned
+            ? 'Please log in to create a planned travel'
+            : 'Please log in to create a travel',
+      );
       return;
     }
     _showAddStoryDialog(context);
@@ -215,13 +243,24 @@ class StoriesPageState extends State<StoriesPage> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => StoryCreateForm(
+        planned: widget.planned,
         onSaved: () {
           Navigator.of(context).pop();
           _loadStories();
-          AppBanner.show(context, 'Travel created successfully!');
+          AppBanner.show(
+            context,
+            widget.planned
+                ? 'Planned travel created successfully!'
+                : 'Travel created successfully!',
+          );
         },
         onError: (error) {
-          AppBanner.show(context, 'Error creating travel: $error');
+          AppBanner.show(
+            context,
+            widget.planned
+                ? 'Error creating planned travel: $error'
+                : 'Error creating travel: $error',
+          );
         },
       ),
     ).whenComplete(() {

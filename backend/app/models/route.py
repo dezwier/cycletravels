@@ -1,4 +1,5 @@
 from sqlalchemy import Column, String, Text, DateTime, Float, Integer
+from sqlalchemy import ForeignKey
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from app.db.session import Base
@@ -45,6 +46,15 @@ class Route(Base):
     elevation_profile = Column(JSONB, nullable=True)
     surface_mix = Column(JSONB, nullable=True)
     surface_profile = Column(JSONB, nullable=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+    story_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("stories.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
+    planned_story = relationship("Story", foreign_keys=[story_id])
 
     # Many-to-many relationship with Profile
     profiles = relationship("RouteProfile", back_populates="route", cascade="all, delete-orphan")

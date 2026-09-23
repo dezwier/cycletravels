@@ -28,6 +28,14 @@ class StoryBase(BaseModel):
     route_id: Optional[UUID] = None
     image_url: Optional[str] = None
     route_color: Optional[str] = None
+    kind: str = "travel"
+
+    @field_validator("kind")
+    @classmethod
+    def _kind(cls, value: str) -> str:
+        if value not in ("travel", "planned"):
+            raise ValueError("kind must be travel or planned")
+        return value
 
     @field_validator("route_color")
     @classmethod
@@ -115,3 +123,9 @@ class StoryActivitiesAssign(BaseModel):
 
 class StoryActivitiesAssignResult(BaseModel):
     assigned: int
+
+
+class StoryRoutesAssign(BaseModel):
+    route_ids: list[UUID] = []
+    select_all: bool = False
+    exclude_ids: list[UUID] = []

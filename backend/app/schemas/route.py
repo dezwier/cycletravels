@@ -94,4 +94,8 @@ class RouteListItem(BaseModel):
     min_lng: Optional[float] = None
     max_lng: Optional[float] = None
     preview: Optional[list[list[float]]] = None
+    story_id: Optional[str] = None
+    story_title: Optional[str] = None
+    route_color: Optional[str] = None
+    created_at: Optional[str] = None
 

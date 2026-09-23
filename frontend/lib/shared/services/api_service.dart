@@ -196,6 +196,7 @@ class ApiService {
     required String profileId,
     String? routeId,
     String? routeColor,
+    String kind = 'travel',
   }) {
     return _storyService.createStory(
       title: title,
@@ -207,6 +208,7 @@ class ApiService {
       profileId: profileId,
       routeId: routeId,
       routeColor: routeColor,
+      kind: kind,
     );
   }
 
@@ -267,6 +269,13 @@ class ApiService {
     required Map<String, dynamic> payload,
   }) {
     return _storyService.assignActivities(storyId: storyId, payload: payload);
+  }
+
+  Future<Map<String, dynamic>> assignRoutes({
+    required String storyId,
+    required Map<String, dynamic> payload,
+  }) {
+    return _storyService.assignRoutes(storyId: storyId, payload: payload);
   }
 
   Future<Map<String, dynamic>> listStoryActivities({

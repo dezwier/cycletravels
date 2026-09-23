@@ -7,6 +7,7 @@ import '../../core/themes/app_theme.dart';
 import '../../shared/cache/app_cache.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
+import 'story_catalog_store.dart';
 import 'story_detail_page.dart';
 
 const storyOverviewCardHeight = 168.0;
@@ -152,6 +153,7 @@ class StoryOverviewCard extends StatelessWidget {
           if (storyId == null) return;
           StoryDetailRequest.show(
             storyId,
+            kind: '${story['kind'] ?? StoryKind.travel}',
             initialStoryData: story,
             onDeleted: onDeleted,
           );

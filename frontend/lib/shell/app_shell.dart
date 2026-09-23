@@ -51,11 +51,13 @@ class _AppShellState extends State<AppShell> {
   bool _routesMounted = false;
   bool _storiesOpen = false;
   bool _storiesMounted = false;
+  String _storiesKind = StoryKind.travel;
   bool _guidesOpen = false;
   bool _guidesMounted = false;
   bool _ridesOpen = false;
   bool _ridesMounted = false;
   int _ridesSelectedCount = 0;
+  int _routesSelectedCount = 0;
   bool _trackOpen = false;
   bool _trackIsRoute = false;
   ActivityListItem? _trackItem;
@@ -63,6 +65,7 @@ class _AppShellState extends State<AppShell> {
       GlobalKey<TrackDetailPageState>();
   bool _storyOpen = false;
   String? _storyDetailId;
+  String _storyDetailKind = StoryKind.travel;
   Map<String, dynamic>? _storyDetailInitial;
   VoidCallback? _storyDetailOnDeleted;
 
@@ -138,6 +141,7 @@ class _AppShellState extends State<AppShell> {
     if (storyId == null) return;
     setState(() {
       _storyDetailId = storyId;
+      _storyDetailKind = StoryDetailRequest.kind;
       _storyDetailInitial = StoryDetailRequest.initialStoryData;
       _storyDetailOnDeleted = StoryDetailRequest.onDeleted;
       _storyOpen = true;
@@ -218,10 +222,12 @@ class _AppShellState extends State<AppShell> {
     bool community = false,
     bool routes = false,
     bool stories = false,
+    String? storiesKind,
     bool guides = false,
     bool rides = false,
   }) {
     setState(() {
+      if (storiesKind != null) _storiesKind = storiesKind;
       _profileOpen = profile;
       if (profile) _profileMounted = true;
       _communityOpen = community;
@@ -344,10 +350,39 @@ class _AppShellState extends State<AppShell> {
                     child: ShellOverlayPanel(
                       opaque: false,
                       onClose: _closeOverlays,
-                      onCreate: () => _routesKey.currentState?.create(),
+                      actions: [
+                        if (_routesSelectedCount > 0)
+                          OverlayChromeButton(
+                            onPressed: () =>
+                                _routesKey.currentState?.addToPlannedTravel(),
+                            icon: Icons.auto_stories_rounded,
+                            label: 'Add to travel',
+                            labelMaxLines: 2,
+                            tooltip: 'Add to planned travel',
+                          )
+                        else
+                          OverlayChromeButton(
+                            onPressed: () => _routesKey.currentState?.create(),
+                            icon: Icons.add_rounded,
+                            label: 'New',
+                          ),
+                        OverlayChromeButton(
+                          onPressed: _closeOverlays,
+                          icon: Icons.close_rounded,
+                          label: 'Close',
+                        ),
+                      ],
                       child: RoutesPage(
                         key: _routesKey,
                         onStartBuilder: _startRouteBuilder,
+                        onOpenTravels: () => _openOnly(
+                          stories: true,
+                          storiesKind: StoryKind.planned,
+                        ),
+                        onSelectionCountChanged: (count) {
+                          if (_routesSelectedCount == count) return;
+                          setState(() => _routesSelectedCount = count);
+                        },
                       ),
                     ),
                   ),
@@ -361,7 +396,7 @@ class _AppShellState extends State<AppShell> {
                       opaque: false,
                       onClose: _closeOverlays,
                       onCreate: () => _storiesKey.currentState?.create(),
-                      child: StoriesPage(key: _storiesKey),
+                      child: StoriesPage(key: _storiesKey, kind: _storiesKind),
                     ),
                   ),
                 ),
@@ -423,6 +458,10 @@ class _AppShellState extends State<AppShell> {
                         key: _ridesKey,
                         onViewRide: _viewRide,
                         onSelectionCountChanged: _onRideSelectionCountChanged,
+                        onOpenTravels: () => _openOnly(
+                          stories: true,
+                          storiesKind: StoryKind.travel,
+                        ),
                       ),
                     ),
                   ),
@@ -458,8 +497,9 @@ class _AppShellState extends State<AppShell> {
                   opaque: true,
                   onClose: _closeStory,
                   child: StoryDetailPage(
-                    key: ValueKey(_storyDetailId),
+                    key: ValueKey('$_storyDetailKind:$_storyDetailId'),
                     storyId: _storyDetailId!,
+                    kind: _storyDetailKind,
                     initialStoryData: _storyDetailInitial,
                     onDeleted: () {
                       _storyDetailOnDeleted?.call();
