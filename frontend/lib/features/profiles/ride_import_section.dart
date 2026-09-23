@@ -292,6 +292,21 @@ class _RideImportSectionState extends State<RideImportSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _PlatformCard(
+          title: 'Apple Health',
+          icon: Icons.favorite_outline,
+          item: _item('apple_health'),
+          busy: _busyProvider == 'apple_health' ||
+              (_sync.healthJob?['status'] == 'running'),
+          connectHint: appleHealthSupported ? null : 'Available on iPhone',
+          onConnect: () => _connectAppleHealth(),
+          onSync: () => _syncAppleHealth(),
+          onFullResync: () => _syncAppleHealth(full: true),
+          onPause: null,
+          onDisconnect: () => _disconnect('apple_health'),
+          onUpload: null,
+          onDelete: () => _deleteImported('apple_health'),
+        ),
+        _PlatformCard(
           title: 'Strava',
           icon: Icons.directions_bike,
           item: _item('strava'),
@@ -301,7 +316,6 @@ class _RideImportSectionState extends State<RideImportSection> {
           onFullResync: () => _startProviderSync('strava', mode: 'backfill'),
           onPause: () => _pause('strava'),
           onDisconnect: () => _disconnect('strava'),
-          onUpload: () => _upload(provider: 'strava'),
           onDelete: () => _deleteImported('strava'),
         ),
         _PlatformCard(
@@ -319,22 +333,7 @@ class _RideImportSectionState extends State<RideImportSection> {
           connectHint: 'Upload for now',
         ),
         _PlatformCard(
-          title: 'Apple Health',
-          icon: Icons.favorite_outline,
-          item: _item('apple_health'),
-          busy: _busyProvider == 'apple_health' ||
-              (_sync.healthJob?['status'] == 'running'),
-          connectHint: appleHealthSupported ? null : 'Available on iPhone',
-          onConnect: () => _connectAppleHealth(),
-          onSync: () => _syncAppleHealth(),
-          onFullResync: () => _syncAppleHealth(full: true),
-          onPause: null,
-          onDisconnect: () => _disconnect('apple_health'),
-          onUpload: null,
-          onDelete: () => _deleteImported('apple_health'),
-        ),
-        _PlatformCard(
-          title: 'Other files',
+          title: 'Manual upload',
           icon: Icons.upload_file,
           item: _item('upload'),
           busy: _busyProvider == 'upload',
@@ -509,13 +508,15 @@ class _PlatformCard extends StatelessWidget {
     bool enabled = true,
     bool danger = false,
   }) {
-    return TextButton(
+    final color = danger ? Colors.red.shade700 : AppTheme.darkGreen;
+    return OutlinedButton(
       onPressed: enabled ? onPressed : null,
-      style: TextButton.styleFrom(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: color,
+        side: BorderSide(color: color.withValues(alpha: enabled ? 1 : 0.4)),
         visualDensity: VisualDensity.compact,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        foregroundColor: danger ? Colors.red.shade700 : AppTheme.darkGreen,
-        minimumSize: Size.zero,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        minimumSize: const Size(0, 36),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       child: Text(label),
