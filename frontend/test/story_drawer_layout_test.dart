@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cycle_travels/features/profiles/ride_stats.dart';
 import 'package:cycle_travels/features/profiles/widgets/profile_stats_section.dart';
 import 'package:cycle_travels/features/rides/ride_stat_metric_card.dart';
+import 'package:cycle_travels/shared/widgets/pulse_placeholder.dart';
 import 'package:cycle_travels/features/stories/story_detail_page.dart';
 import 'package:cycle_travels/features/stories/story_hero_layout.dart';
 
@@ -167,12 +168,42 @@ void main() {
     expect(find.text('Additional'), findsNothing);
     expect(find.text('This year'), findsOneWidget);
     expect(find.text('All time'), findsNothing);
-    expect(find.widgetWithText(OutlinedButton, 'More'), findsOneWidget);
+    expect(find.byType(Switch), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('This year')).dy,
+      lessThan(tester.getTopLeft(find.byType(Switch)).dy),
+    );
+    expect(find.widgetWithText(TextButton, 'More'), findsOneWidget);
 
-    await tester.tap(find.text('This year'));
+    await tester.tap(find.byType(Switch));
     await tester.pump();
     expect(find.text('This year'), findsNothing);
     expect(find.text('All time'), findsOneWidget);
+  });
+
+  testWidgets('profile stats pulse until the first numbers arrive', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ProfileStatsSection(
+            stats: RideStatsPayload.empty,
+            loading: true,
+            cardColor: Colors.white,
+            textColor: Colors.black87,
+            textSecondaryColor: Colors.black54,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(PulsePlaceholder), findsNWidgets(5));
+    expect(find.text('0'), findsNothing);
+    expect(find.text('0 km'), findsNothing);
+    expect(find.text('0h'), findsNothing);
+    expect(find.text('0 m'), findsNothing);
+    expect(find.text('Trips'), findsOneWidget);
   });
 
   testWidgets('track stats grid shows distance, elevation, and time', (
