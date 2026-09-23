@@ -12,6 +12,7 @@ import 'elevation_profile_chart.dart';
 import 'route_along.dart';
 import 'route_builder_controller.dart';
 import 'surface_mix_chart.dart';
+import 'waypoint_insert.dart';
 
 class RouteBuilderSheet extends StatefulWidget {
   const RouteBuilderSheet({
@@ -20,12 +21,16 @@ class RouteBuilderSheet extends StatefulWidget {
     this.onHeightChanged,
     this.cursor,
     this.onCursor,
+    this.selectedWaypoint,
+    this.onWaypointSelected,
   });
 
   final RouteBuilderController controller;
   final ValueChanged<double>? onHeightChanged;
   final ValueNotifier<RouteCursor?>? cursor;
   final ValueChanged<double>? onCursor;
+  final int? selectedWaypoint;
+  final ValueChanged<int>? onWaypointSelected;
 
   static const double maxFraction = 0.95;
   static const double _handleHeight = 20;
@@ -190,6 +195,23 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet> {
     _sheet.jumpTo(next);
   }
 
+  void _revealWaypoint(int index) {
+    final scroll = _overviewScroll;
+    if (scroll != null && scroll.hasClients) {
+      unawaited(
+        scroll.animateTo(
+          0,
+          duration: RouteBuilderSheet._extentAnimation,
+          curve: Curves.easeOutCubic,
+        ),
+      );
+    }
+    _animateTo(RouteBuilderSheet.peekFractionFor(MediaQuery.of(context)));
+    widget.onWaypointSelected?.call(index);
+  }
+
+  ScrollController? _overviewScroll;
+
   void _snapSheet() {
     if (!_sheet.isAttached) return;
     final media = MediaQuery.of(context);
@@ -231,6 +253,7 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet> {
       snapSizes: snapSizes.isEmpty ? null : snapSizes,
       shouldCloseOnMinExtent: false,
       builder: (context, scrollController) {
+        _overviewScroll = scrollController;
         return Material(
           key: const ValueKey('route-builder-sheet-panel'),
           color: Theme.of(context).scaffoldBackgroundColor,
@@ -277,6 +300,10 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet> {
                       scrollController: scrollController,
                       cursor: widget.cursor,
                       onCursor: widget.onCursor,
+                      selectedWaypoint: widget.selectedWaypoint,
+                      onWaypointSelected: widget.onWaypointSelected == null
+                          ? null
+                          : _revealWaypoint,
                     );
                   },
                 ),
@@ -295,12 +322,16 @@ class _OverviewBody extends StatelessWidget {
     required this.scrollController,
     this.cursor,
     this.onCursor,
+    this.selectedWaypoint,
+    this.onWaypointSelected,
   });
 
   final RouteBuilderController controller;
   final ScrollController scrollController;
   final ValueNotifier<RouteCursor?>? cursor;
   final ValueChanged<double>? onCursor;
+  final int? selectedWaypoint;
+  final ValueChanged<int>? onWaypointSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -314,6 +345,8 @@ class _OverviewBody extends StatelessWidget {
           controller: controller,
           cursor: cursor,
           onCursor: onCursor,
+          selectedWaypoint: selectedWaypoint,
+          onWaypointTap: onWaypointSelected,
         ),
         const SizedBox(height: DetailSectionCard.gap),
         DetailSectionCard(
@@ -326,7 +359,11 @@ class _OverviewBody extends StatelessWidget {
           ),
         ),
         const SizedBox(height: DetailSectionCard.gap),
-        _WaypointsCard(controller: controller),
+        _WaypointsCard(
+          controller: controller,
+          selectedIndex: selectedWaypoint,
+          onSelect: onWaypointSelected,
+        ),
       ],
     );
   }
@@ -404,11 +441,19 @@ class _StatsBlock extends StatelessWidget {
 }
 
 class _ElevationCard extends StatelessWidget {
-  const _ElevationCard({required this.controller, this.cursor, this.onCursor});
+  const _ElevationCard({
+    required this.controller,
+    this.cursor,
+    this.onCursor,
+    this.selectedWaypoint,
+    this.onWaypointTap,
+  });
 
   final RouteBuilderController controller;
   final ValueNotifier<RouteCursor?>? cursor;
   final ValueChanged<double>? onCursor;
+  final int? selectedWaypoint;
+  final ValueChanged<int>? onWaypointTap;
 
   @override
   Widget build(BuildContext context) {
@@ -436,6 +481,8 @@ class _ElevationCard extends StatelessWidget {
         lineColor: RideLineStyle.defaultColor,
         cursorDistanceM: value?.distanceM,
         onCursor: onCursor,
+        selectedWaypoint: selectedWaypoint,
+        onWaypointTap: onWaypointTap,
       );
     }
 
@@ -453,9 +500,15 @@ class _ElevationCard extends StatelessWidget {
 }
 
 class _WaypointsCard extends StatelessWidget {
-  const _WaypointsCard({required this.controller});
+  const _WaypointsCard({
+    required this.controller,
+    this.selectedIndex,
+    this.onSelect,
+  });
 
   final RouteBuilderController controller;
+  final int? selectedIndex;
+  final ValueChanged<int>? onSelect;
 
   @override
   Widget build(BuildContext context) {
@@ -488,9 +541,8 @@ class _WaypointsCard extends StatelessWidget {
               },
               itemBuilder: (context, index) {
                 final point = waypoints[index];
-                final isStart = index == 0;
-                final isFinish =
-                    waypoints.length > 1 && index == waypoints.length - 1;
+                final number = waypointBadgeLabel(index, waypoints.length);
+                final text = DetailScreenPalette.textColor(context);
                 return Padding(
                   key: ValueKey('wp-${point.id}'),
                   padding: const EdgeInsets.symmetric(vertical: 2),
@@ -498,44 +550,55 @@ class _WaypointsCard extends StatelessWidget {
                     height: 40,
                     child: Row(
                       children: [
-                        SizedBox(
-                          width: 28,
-                          child: isStart
-                              ? Icon(
-                                  Icons.flag_rounded,
-                                  size: 18,
-                                  color: DetailScreenPalette.textColor(context),
-                                )
-                              : isFinish
-                              ? Icon(
-                                  Icons.sports_score_rounded,
-                                  size: 18,
-                                  color: DetailScreenPalette.textColor(context),
-                                )
-                              : null,
-                        ),
                         Expanded(
-                          child: point.address == null
-                              ? const SizedBox(
-                                  height: 14,
-                                  child: PulsePlaceholder.image(
-                                    borderRadius: BorderRadius.all(
-                                      Radius.circular(4),
+                          child: Material(
+                            color: selectedIndex == index
+                                ? text.withValues(alpha: 0.06)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(8),
+                            child: InkWell(
+                              onTap: onSelect == null
+                                  ? null
+                                  : () => onSelect!(index),
+                              borderRadius: BorderRadius.circular(8),
+                              child: Row(
+                                children: [
+                                  SizedBox(
+                                    width: 28,
+                                    child: Center(
+                                      child: _WaypointBadge(
+                                        number: number,
+                                        index: index,
+                                        total: waypoints.length,
+                                        color: text,
+                                      ),
                                     ),
                                   ),
-                                )
-                              : Text(
-                                  point.address!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: DetailScreenPalette.textColor(
-                                      context,
-                                    ),
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
+                                  Expanded(
+                                    child: point.address == null
+                                        ? const SizedBox(
+                                            height: 14,
+                                            child: PulsePlaceholder.image(
+                                              borderRadius: BorderRadius.all(
+                                                Radius.circular(4),
+                                              ),
+                                            ),
+                                          )
+                                        : Text(
+                                            point.address!,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: text,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
                                   ),
-                                ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
                         _WaypointCircleButton(
                           tooltip: 'Remove waypoint',
@@ -557,6 +620,40 @@ class _WaypointsCard extends StatelessWidget {
               },
             ),
     );
+  }
+}
+
+class _WaypointBadge extends StatelessWidget {
+  const _WaypointBadge({
+    required this.number,
+    required this.index,
+    required this.total,
+    required this.color,
+  });
+
+  final String? number;
+  final int index;
+  final int total;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    if (number != null) {
+      return Text(
+        number!,
+        style: TextStyle(
+          color: color.withValues(alpha: 0.7),
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+        ),
+      );
+    }
+    final icon = index <= 0
+        ? Icons.flag_rounded
+        : (total > 1 && index == total - 1)
+        ? Icons.sports_score_rounded
+        : null;
+    return Icon(icon ?? Icons.flag_rounded, size: 18, color: color);
   }
 }
 

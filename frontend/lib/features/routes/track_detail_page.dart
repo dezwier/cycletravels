@@ -50,6 +50,8 @@ class TrackDetailPageState extends State<TrackDetailPage> {
   String? _error;
   bool _mapInteracting = false;
   int _request = 0;
+  int? _selectedWaypoint;
+  final _mapAnchor = GlobalKey();
   final ValueNotifier<RouteCursor?> _cursor = ValueNotifier(null);
 
   @visibleForTesting
@@ -291,6 +293,24 @@ class TrackDetailPageState extends State<TrackDetailPage> {
     if (next != null) _cursor.value = _decorate(next);
   }
 
+  void _onMapWaypoint(int index) {
+    setState(() {
+      _selectedWaypoint = _selectedWaypoint == index ? null : index;
+    });
+  }
+
+  void _revealWaypoint(int index) {
+    setState(() => _selectedWaypoint = index);
+    final target = _mapAnchor.currentContext;
+    if (target == null) return;
+    Scrollable.ensureVisible(
+      target,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+      alignment: 0.02,
+    );
+  }
+
   void _setCursorFromMap({required double lng, required double lat}) {
     final along = _along;
     if (along == null) return;
@@ -349,6 +369,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
                 DetailSectionCard.gap,
               ),
               child: DetailMapCard(
+                key: _mapAnchor,
                 child: ValueListenableBuilder<RouteCursor?>(
                   valueListenable: _cursor,
                   builder: (context, cursor, _) {
@@ -361,6 +382,8 @@ class TrackDetailPageState extends State<TrackDetailPage> {
                       minLng: detail?.minLng ?? widget.item.minLng,
                       maxLng: detail?.maxLng ?? widget.item.maxLng,
                       cursor: cursor,
+                      selectedWaypoint: _selectedWaypoint,
+                      onWaypointTap: _onMapWaypoint,
                       onRouteTap: _setCursorFromMap,
                       loading: _loading && (detail == null),
                       onInteracting: (active) {
@@ -420,6 +443,8 @@ class TrackDetailPageState extends State<TrackDetailPage> {
                       lineColor: RideLineStyle.parse(widget.item.routeColor),
                       cursorDistanceM: cursor?.distanceM,
                       onCursor: _setCursorFromElevation,
+                      selectedWaypoint: _selectedWaypoint,
+                      onWaypointTap: _revealWaypoint,
                       onInteracting: (active) {
                         if (_mapInteracting == active) return;
                         setState(() => _mapInteracting = active);
@@ -574,7 +599,11 @@ class TrackDetailPageState extends State<TrackDetailPage> {
                           borderRadius: BorderRadius.all(Radius.circular(12)),
                         ),
                       )
-                    : WaypointList(waypoints: waypoints),
+                    : WaypointList(
+                        waypoints: waypoints,
+                        selectedIndex: _selectedWaypoint,
+                        onTap: _revealWaypoint,
+                      ),
               ),
             ),
           ),

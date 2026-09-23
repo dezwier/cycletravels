@@ -15,17 +15,107 @@ class WaypointMapStyle {
   static const finishImageId = 'ct-waypoint-finish';
   static const emptyGeoJson = '{"type":"FeatureCollection","features":[]}';
 
+  static const quietFill = Color(0xFF8E8E8E);
+  static const quietFillHex = '#8E8E8E';
+  static const quietStrokeHex = '#F7F7F7';
+  static const selectedStrokeHex = '#F2F7F4';
+
+  /// Numbers only on the selected via point.
   static const viaFilter = [
-    '==',
-    ['get', 'role'],
-    'via',
+    'all',
+    [
+      '==',
+      ['get', 'role'],
+      'via',
+    ],
+    [
+      '==',
+      ['get', 'sel'],
+      1,
+    ],
   ];
 
+  /// Start and finish icons only on the selected ends.
   static const endsFilter = [
-    '!=',
-    ['get', 'role'],
-    'via',
+    'all',
+    [
+      '!=',
+      ['get', 'role'],
+      'via',
+    ],
+    [
+      '==',
+      ['get', 'sel'],
+      1,
+    ],
   ];
+
+  static List<Object> circleRadiusExpression = [
+    'case',
+    [
+      '==',
+      ['get', 'sel'],
+      1,
+    ],
+    11,
+    5,
+  ];
+
+  static List<Object> circleStrokeWidthExpression = [
+    'case',
+    [
+      '==',
+      ['get', 'sel'],
+      1,
+    ],
+    2,
+    1,
+  ];
+
+  static List<Object> circleColorExpression(String selectedHex) => [
+    'case',
+    [
+      '==',
+      ['get', 'sel'],
+      1,
+    ],
+    selectedHex,
+    quietFillHex,
+  ];
+
+  static List<Object> circleStrokeColorExpression = [
+    'case',
+    [
+      '==',
+      ['get', 'sel'],
+      1,
+    ],
+    selectedStrokeHex,
+    quietStrokeHex,
+  ];
+
+  static CircleLayer circles({
+    required String id,
+    required String sourceId,
+    required String selectedColorHex,
+  }) {
+    return CircleLayer(
+      id: id,
+      sourceId: sourceId,
+      slot: LayerSlot.TOP,
+      circleRadiusExpression: circleRadiusExpression,
+      circleColorExpression: circleColorExpression(selectedColorHex),
+      circleStrokeWidthExpression: circleStrokeWidthExpression,
+      circleStrokeColorExpression: circleStrokeColorExpression,
+      circleEmissiveStrength: 1,
+      circleSortKeyExpression: ['get', 'sel'],
+    );
+  }
+
+  static String colorHex(Color color) {
+    final rgb = color.toARGB32() & 0xFFFFFF;
+    return '#${rgb.toRadixString(16).padLeft(6, '0').toUpperCase()}';
+  }
 
   static List<Object> iconImageExpression = [
     'match',
@@ -89,7 +179,10 @@ class WaypointMapStyle {
     }
   }
 
-  static String pointsGeoJson(List<RouteWaypoint> waypoints) {
+  static String pointsGeoJson(
+    List<RouteWaypoint> waypoints, {
+    int? selectedIndex,
+  }) {
     if (waypoints.isEmpty) return emptyGeoJson;
     return jsonEncode({
       'type': 'FeatureCollection',
@@ -101,6 +194,7 @@ class WaypointMapStyle {
               'i': i,
               'n': i + 1,
               'role': waypointRole(i, waypoints.length),
+              'sel': i == selectedIndex ? 1 : 0,
             },
             'geometry': {'type': 'Point', 'coordinates': waypoints[i].lngLat},
           },

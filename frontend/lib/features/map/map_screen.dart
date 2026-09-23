@@ -168,7 +168,7 @@ class MapScreenState extends State<MapScreen> {
   }
 
   void _onBuilderChanged() {
-    unawaited(_builderLayer.paint(_builder));
+    unawaited(_builderLayer.paint(_builder, selectedIndex: _selectedWaypoint));
     unawaited(_maybeFitBuilderRoute());
     final coords = _builder.coordinates;
     final routeKey = Object.hash(
@@ -435,7 +435,7 @@ class MapScreenState extends State<MapScreen> {
     await _rides.setVisible(false);
     await _builderLayer.attach(map);
     _bindBuilderInteractions(map);
-    await _builderLayer.paint(_builder);
+    await _builderLayer.paint(_builder, selectedIndex: _selectedWaypoint);
   }
 
   Future<void> _applyBuilderDefaultZoom() async {
@@ -611,6 +611,7 @@ class MapScreenState extends State<MapScreen> {
       _selectedWaypoint = index;
       _deleteAnchor = null;
     });
+    unawaited(_builderLayer.paint(_builder, selectedIndex: index));
     unawaited(_syncDeleteAnchor());
   }
 
@@ -627,7 +628,46 @@ class MapScreenState extends State<MapScreen> {
       _selectedWaypoint = index;
       _deleteAnchor = null;
     });
+    unawaited(_builderLayer.paint(_builder, selectedIndex: index));
     unawaited(_syncDeleteAnchor());
+  }
+
+  void _selectWaypointFromSheet(int index) {
+    setState(() {
+      _replacingIndex = null;
+      _selectedWaypoint = index;
+      _deleteAnchor = null;
+    });
+    unawaited(_builderLayer.paint(_builder, selectedIndex: index));
+    unawaited(_focusWaypoint(index));
+    unawaited(_syncDeleteAnchor());
+  }
+
+  Future<void> _focusWaypoint(int index) async {
+    final map = _map;
+    if (map == null || !mounted) return;
+    if (index < 0 || index >= _builder.waypoints.length) return;
+    final point = _builder.waypoints[index];
+    try {
+      final camera = await map.getCameraState();
+      if (!mounted || _selectedWaypoint != index) return;
+      final sheet = _builderSheetHeight.value;
+      await map.flyTo(
+        CameraOptions(
+          center: Point(coordinates: Position(point.lng, point.lat)),
+          zoom: camera.zoom,
+          bearing: camera.bearing,
+          pitch: camera.pitch,
+          padding: MbxEdgeInsets(
+            top: MapChromeInsets.profileHudBottom(context) + 24,
+            left: 32,
+            bottom: sheet + 36,
+            right: 32,
+          ),
+        ),
+        MapAnimationOptions(duration: 450),
+      );
+    } catch (_) {}
   }
 
   void _clearWaypointSelection() {
@@ -647,6 +687,7 @@ class MapScreenState extends State<MapScreen> {
       _replacingIndex = null;
       _deleteAnchor = null;
     });
+    unawaited(_builderLayer.paint(_builder));
   }
 
   void _deleteSelectedWaypoint() {
@@ -1067,6 +1108,8 @@ class MapScreenState extends State<MapScreen> {
             controller: _builder,
             cursor: _builderCursor,
             onCursor: _setBuilderCursorFromElevation,
+            selectedWaypoint: _selectedWaypoint,
+            onWaypointSelected: _selectWaypointFromSheet,
             onHeightChanged: (height) {
               if (_builderSheetHeight.value == height) return;
               _builderSheetHeight.value = height;

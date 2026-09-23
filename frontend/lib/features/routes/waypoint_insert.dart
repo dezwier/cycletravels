@@ -137,6 +137,13 @@ List<List<double>> sampleLngLats(List<List<double>> points, int maxPoints) {
   return out;
 }
 
+/// Card badge for a via point: `2` … `n-1`. Start and finish keep icons.
+String? waypointBadgeLabel(int index, int total) {
+  if (index <= 0) return null;
+  if (total > 1 && index == total - 1) return null;
+  return '${index + 1}';
+}
+
 String waypointLabel(int index, int total) {
   if (index <= 0) return 'Start';
   if (total > 1 && index == total - 1) return 'End';
@@ -149,7 +156,7 @@ String waypointRole(int index, int total) {
   return 'via';
 }
 
-int? waypointIndexFromProperties(Map<String, Object?> properties) {
+int? waypointIndexFromProperties(Map properties) {
   final raw = properties['i'];
   if (raw is int) return raw;
   if (raw is num) return raw.toInt();
