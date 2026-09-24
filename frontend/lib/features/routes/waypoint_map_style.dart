@@ -20,6 +20,21 @@ class WaypointMapStyle {
   static const quietStrokeHex = '#F7F7F7';
   static const selectedStrokeHex = '#F2F7F4';
 
+  /// A selected via, or either end. Ends stay marked even when nothing is selected.
+  static const emphasized = [
+    'any',
+    [
+      '==',
+      ['get', 'sel'],
+      1,
+    ],
+    [
+      '!=',
+      ['get', 'role'],
+      'via',
+    ],
+  ];
+
   /// Numbers only on the selected via point.
   static const viaFilter = [
     'all',
@@ -35,61 +50,37 @@ class WaypointMapStyle {
     ],
   ];
 
-  /// Start and finish icons only on the selected ends.
+  /// Start and finish icons on the first and last points.
   static const endsFilter = [
-    'all',
-    [
-      '!=',
-      ['get', 'role'],
-      'via',
-    ],
-    [
-      '==',
-      ['get', 'sel'],
-      1,
-    ],
+    '!=',
+    ['get', 'role'],
+    'via',
   ];
 
   static List<Object> circleRadiusExpression = [
     'case',
-    [
-      '==',
-      ['get', 'sel'],
-      1,
-    ],
+    emphasized,
     11,
     5,
   ];
 
   static List<Object> circleStrokeWidthExpression = [
     'case',
-    [
-      '==',
-      ['get', 'sel'],
-      1,
-    ],
+    emphasized,
     2,
     1,
   ];
 
   static List<Object> circleColorExpression(String selectedHex) => [
     'case',
-    [
-      '==',
-      ['get', 'sel'],
-      1,
-    ],
+    emphasized,
     selectedHex,
     quietFillHex,
   ];
 
   static List<Object> circleStrokeColorExpression = [
     'case',
-    [
-      '==',
-      ['get', 'sel'],
-      1,
-    ],
+    emphasized,
     selectedStrokeHex,
     quietStrokeHex,
   ];
@@ -182,22 +173,24 @@ class WaypointMapStyle {
   static String pointsGeoJson(
     List<RouteWaypoint> waypoints, {
     int? selectedIndex,
+    bool endsOnly = false,
   }) {
     if (waypoints.isEmpty) return emptyGeoJson;
     return jsonEncode({
       'type': 'FeatureCollection',
       'features': [
         for (var i = 0; i < waypoints.length; i++)
-          {
-            'type': 'Feature',
-            'properties': {
-              'i': i,
-              'n': i + 1,
-              'role': waypointRole(i, waypoints.length),
-              'sel': i == selectedIndex ? 1 : 0,
+          if (!endsOnly || waypointRole(i, waypoints.length) != 'via')
+            {
+              'type': 'Feature',
+              'properties': {
+                'i': i,
+                'n': i + 1,
+                'role': waypointRole(i, waypoints.length),
+                'sel': i == selectedIndex ? 1 : 0,
+              },
+              'geometry': {'type': 'Point', 'coordinates': waypoints[i].lngLat},
             },
-            'geometry': {'type': 'Point', 'coordinates': waypoints[i].lngLat},
-          },
       ],
     });
   }
