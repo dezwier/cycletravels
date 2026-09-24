@@ -26,6 +26,7 @@ class ElevationProfileChart extends StatefulWidget {
     this.onCursor,
     this.onWaypointTap,
     this.selectedWaypoint,
+    this.endsOnly = false,
     this.onInteracting,
     this.heartRateBpm,
     this.powerW,
@@ -49,6 +50,9 @@ class ElevationProfileChart extends StatefulWidget {
   final ValueChanged<double>? onCursor;
   final ValueChanged<int>? onWaypointTap;
   final int? selectedWaypoint;
+
+  /// Ride and route detail charts draw only the start and finish.
+  final bool endsOnly;
   final ValueChanged<bool>? onInteracting;
   final double? heartRateBpm;
   final double? powerW;
@@ -155,7 +159,7 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
                     child: const SizedBox.expand(),
                   ),
                   for (var i = 0; i < widget.waypoints.length; i++)
-                    if (i != widget.selectedWaypoint)
+                    if (_showsWaypoint(i) && !_waypointEmphasized(i))
                       _WaypointIndexMark(
                         index: i + 1,
                         role: waypointRole(i, widget.waypoints.length),
@@ -167,24 +171,20 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
                         fill: lineColor,
                         ring: style.markerFill,
                       ),
-                  if (widget.selectedWaypoint != null &&
-                      widget.selectedWaypoint! >= 0 &&
-                      widget.selectedWaypoint! < widget.waypoints.length)
-                    _WaypointIndexMark(
-                      index: widget.selectedWaypoint! + 1,
-                      role: waypointRole(
-                        widget.selectedWaypoint!,
-                        widget.waypoints.length,
+                  for (var i = 0; i < widget.waypoints.length; i++)
+                    if (_showsWaypoint(i) && _waypointEmphasized(i))
+                      _WaypointIndexMark(
+                        index: i + 1,
+                        role: waypointRole(i, widget.waypoints.length),
+                        offset: _plotOffset(
+                          widget.waypoints[i],
+                          extents,
+                          plotSize,
+                        ),
+                        fill: lineColor,
+                        ring: style.markerFill,
+                        selected: true,
                       ),
-                      offset: _plotOffset(
-                        widget.waypoints[widget.selectedWaypoint!],
-                        extents,
-                        plotSize,
-                      ),
-                      fill: lineColor,
-                      ring: style.markerFill,
-                      selected: true,
-                    ),
                   if (selected != null && !widget.showTitle)
                     _cursorReadout(selected, extents, plotSize, style),
                 ],
@@ -321,6 +321,19 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
     );
   }
 
+  bool _showsWaypoint(int index) {
+    if (index < 0 || index >= widget.waypoints.length) return false;
+    if (!widget.endsOnly) return true;
+    return waypointRole(index, widget.waypoints.length) != 'via';
+  }
+
+  /// Start and finish always show their icons. A via shows its number only
+  /// while it is selected.
+  bool _waypointEmphasized(int index) {
+    if (waypointRole(index, widget.waypoints.length) != 'via') return true;
+    return index == widget.selectedWaypoint;
+  }
+
   int? _waypointAt(Offset global, _Extents extents) {
     if (widget.onWaypointTap == null || widget.waypoints.isEmpty) return null;
     final box = _plotKey.currentContext?.findRenderObject() as RenderBox?;
@@ -329,6 +342,7 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
     int? best;
     var bestDistance = 16.0;
     for (var i = 0; i < widget.waypoints.length; i++) {
+      if (!_showsWaypoint(i)) continue;
       final offset = _plotOffset(widget.waypoints[i], extents, box.size);
       final distance = (offset - local).distance;
       if (distance <= bestDistance) {

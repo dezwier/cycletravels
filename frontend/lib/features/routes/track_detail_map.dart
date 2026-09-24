@@ -594,6 +594,7 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
       WaypointMapStyle.pointsGeoJson(
         widget.waypoints,
         selectedIndex: widget.selectedWaypoint,
+        endsOnly: true,
       ),
     );
     await _paintCursor();

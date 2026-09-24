@@ -116,6 +116,13 @@ void main() {
     final selectedFeatures = selected['features'] as List;
     expect((selectedFeatures[1] as Map)['properties']['sel'], 1);
     expect((selectedFeatures[0] as Map)['properties']['sel'], 0);
+    final ends = jsonDecode(
+      WaypointMapStyle.pointsGeoJson(points, endsOnly: true),
+    ) as Map;
+    final endFeatures = ends['features'] as List;
+    expect(endFeatures.length, 2);
+    expect((endFeatures[0] as Map)['properties']['role'], 'start');
+    expect((endFeatures[1] as Map)['properties']['role'], 'finish');
   });
 
   test('waypoint index from GeoJSON properties', () {

@@ -306,6 +306,10 @@ class TrackDetailPageState extends State<TrackDetailPage> {
 
   void _revealWaypoint(int index) {
     setState(() => _selectedWaypoint = index);
+    final stored = _detail?.waypoints ?? const <List<double>>[];
+    if (index >= 0 && index < stored.length && stored[index].length >= 2) {
+      _setCursorFromMap(lng: stored[index][0], lat: stored[index][1]);
+    }
     final target = _mapAnchor.currentContext;
     if (target == null) return;
     Scrollable.ensureVisible(
@@ -449,6 +453,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
                       cursorDistanceM: cursor?.distanceM,
                       onCursor: _setCursorFromElevation,
                       selectedWaypoint: _selectedWaypoint,
+                      endsOnly: true,
                       onWaypointTap: _revealWaypoint,
                       onInteracting: (active) {
                         if (_mapInteracting == active) return;

@@ -148,8 +148,8 @@ void main() {
           .first,
     );
     expect(find.text('Waypoints'), findsOneWidget);
-    expect(find.byIcon(Icons.flag_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.sports_score_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.flag_rounded), findsWidgets);
+    expect(find.byIcon(Icons.sports_score_rounded), findsWidgets);
     expect(find.textContaining('51.00000'), findsNothing);
     expect(find.byType(SurfaceMixChart), findsOneWidget);
     expect(find.textContaining('80 m'), findsWidgets);

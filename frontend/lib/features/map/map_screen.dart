@@ -63,13 +63,15 @@ class MapScreenState extends State<MapScreen> {
   late final RouteBuilderLayer _builderLayer = RouteBuilderLayer();
   bool _builderActive = false;
   final ValueNotifier<double> _builderSheetHeight = ValueNotifier(0);
+  Timer? _sheetFitTimer;
+  double? _fittedForSheet;
+  int _cameraMove = 0;
   final ValueNotifier<RouteCursor?> _builderCursor = ValueNotifier(null);
   final ValueNotifier<Offset?> _builderCursorAnchor = ValueNotifier(null);
   int _builderCursorRouteKey = 0;
   double _scaleMarginBottom = -1;
   bool _scaleEnabled = true;
   double _scaleOpacity = 1;
-  bool _didFitBuilderRoute = false;
   int? _selectedWaypoint;
   int? _replacingIndex;
   Offset? _deleteAnchor;
@@ -121,6 +123,7 @@ class MapScreenState extends State<MapScreen> {
     MapSettingsStore.instance.removeListener(_onMapSettingsChanged);
     _builder.removeListener(_onBuilderChanged);
     _builderSheetHeight.removeListener(_onBuilderChromeChanged);
+    _sheetFitTimer?.cancel();
     _unbindBuilderInteractions();
     _builderSheetHeight.dispose();
     _builderCursor.dispose();
@@ -169,7 +172,6 @@ class MapScreenState extends State<MapScreen> {
 
   void _onBuilderChanged() {
     unawaited(_builderLayer.paint(_builder, selectedIndex: _selectedWaypoint));
-    unawaited(_maybeFitBuilderRoute());
     final coords = _builder.coordinates;
     final routeKey = Object.hash(
       coords.length,
@@ -180,6 +182,8 @@ class MapScreenState extends State<MapScreen> {
     if (routeKey != _builderCursorRouteKey) {
       _builderCursorRouteKey = routeKey;
       _clearBuilderCursor();
+      _fittedForSheet = null;
+      _scheduleFitBuilderRoute();
     }
     unawaited(_syncScaleBar());
     final selected = _selectedWaypoint;
@@ -198,6 +202,45 @@ class MapScreenState extends State<MapScreen> {
 
   void _onBuilderChromeChanged() {
     unawaited(_syncScaleBar());
+    _scheduleFitBuilderRoute();
+  }
+
+  /// Fit after the drawer stops, so a drag to the mid or low stop recenters
+  /// the route in the map above it.
+  void _scheduleFitBuilderRoute() {
+    if (!_builderActive) return;
+    if (_builder.coordinates.length < 2) {
+      _fittedForSheet = null;
+      return;
+    }
+    _sheetFitTimer?.cancel();
+    _sheetFitTimer = Timer(const Duration(milliseconds: 160), () {
+      unawaited(_fitBuilderRouteToSheet());
+    });
+  }
+
+  double? _settledSheetHeight(double height) {
+    if (!mounted || !_builder.canPreview) return null;
+    final min = RouteBuilderSheet.minHeight(context);
+    final peek = RouteBuilderSheet.peekHeight(context);
+    if (height <= 0) return peek;
+    const slop = 40.0;
+    final minDist = (height - min).abs();
+    final peekDist = (height - peek).abs();
+    if (minDist <= slop && minDist <= peekDist) return height;
+    if (peekDist <= slop) return height;
+    return null;
+  }
+
+  Future<void> _fitBuilderRouteToSheet() async {
+    if (!mounted || !_builderActive || _builder.coordinates.length < 2) return;
+    final sheet = _settledSheetHeight(_builderSheetHeight.value);
+    if (sheet == null) return;
+    if (_fittedForSheet != null && (sheet - _fittedForSheet!).abs() < 12) {
+      return;
+    }
+    _fittedForSheet = sheet;
+    await _fitBuilderRoute(sheetHeight: sheet);
   }
 
   double _builderSheetExtent(BuildContext context) {
@@ -260,7 +303,8 @@ class MapScreenState extends State<MapScreen> {
     if (_builderActive) return;
     _clearWaypointSelection();
     _clearBuilderCursor();
-    _didFitBuilderRoute = false;
+    _sheetFitTimer?.cancel();
+    _fittedForSheet = null;
     _suggestedTitle = seed?.title;
     setState(() {
       _builderActive = true;
@@ -291,10 +335,13 @@ class MapScreenState extends State<MapScreen> {
     _unbindBuilderInteractions();
     _clearWaypointSelection();
     _clearBuilderCursor();
+    _sheetFitTimer?.cancel();
+    _fittedForSheet = null;
     _suggestedTitle = null;
     _builder.clear();
     _builderSheetHeight.value = 0;
-    _didFitBuilderRoute = false;
+    final move = ++_cameraMove;
+    unawaited(_resetMapPadding(move));
     unawaited(_builderLayer.clear());
     unawaited(_rides.setVisible(true));
     unawaited(_rides.setSelectionEnabled(true));
@@ -468,26 +515,34 @@ class MapScreenState extends State<MapScreen> {
     } catch (_) {}
   }
 
-  Future<void> _maybeFitBuilderRoute() async {
-    if (!_builderActive) return;
-    if (!_builder.canPreview) {
-      _didFitBuilderRoute = false;
-      return;
-    }
-    if (_didFitBuilderRoute || _builder.coordinates.length < 2) return;
-    _didFitBuilderRoute = true;
-    await _fitBuilderRoute();
+  Future<void> _resetMapPadding(int move) async {
+    final map = _map;
+    if (map == null) return;
+    try {
+      final camera = await map.getCameraState();
+      if (!mounted || move != _cameraMove || _builderActive) return;
+      await map.setCamera(
+        CameraOptions(
+          center: Point(coordinates: camera.center.coordinates),
+          zoom: camera.zoom,
+          bearing: camera.bearing,
+          pitch: camera.pitch,
+          padding: MbxEdgeInsets(top: 0, left: 0, bottom: 0, right: 0),
+        ),
+      );
+    } catch (_) {}
   }
 
-  Future<void> _fitBuilderRoute() async {
+  Future<void> _fitBuilderRoute({double? sheetHeight}) async {
     if (!mounted || !_builderActive) return;
+    final move = ++_cameraMove;
     final line = _builder.coordinates.length >= 2
         ? _builder.coordinates
         : [for (final point in _builder.waypoints) point.lngLat];
     final bounds = _lngLatBounds(line);
     if (bounds == null) return;
     final media = MediaQuery.of(context);
-    final sheet = _builderSheetExtent(context);
+    final sheet = sheetHeight ?? _builderSheetExtent(context);
     final bottom =
         (sheet > 0 ? sheet : media.padding.bottom) + RouteBuilderSheet.fitGap;
     await _fitRide(
@@ -503,6 +558,7 @@ class MapScreenState extends State<MapScreen> {
         bottom: bottom,
         right: 48,
       ),
+      move: move,
     );
   }
 
@@ -646,13 +702,16 @@ class MapScreenState extends State<MapScreen> {
   }
 
   Future<void> _focusWaypoint(int index) async {
+    final move = ++_cameraMove;
     final map = _map;
     if (map == null || !mounted) return;
     if (index < 0 || index >= _builder.waypoints.length) return;
     final point = _builder.waypoints[index];
     try {
       final camera = await map.getCameraState();
-      if (!mounted || _selectedWaypoint != index) return;
+      if (!mounted || move != _cameraMove || _selectedWaypoint != index) {
+        return;
+      }
       final sheet = _builderSheetHeight.value;
       await map.flyTo(
         CameraOptions(
@@ -810,7 +869,9 @@ class MapScreenState extends State<MapScreen> {
     double? maxLng,
     List<List<double>>? fallback,
     MbxEdgeInsets? padding,
+    int? move,
   }) async {
+    final generation = move ?? ++_cameraMove;
     final map = _map;
     if (map == null) return;
     final points = _fitPoints(
@@ -833,12 +894,13 @@ class MapScreenState extends State<MapScreen> {
           );
       final camera = await map.cameraForCoordinatesPadding(
         points,
-        CameraOptions(bearing: 0, pitch: 0),
+        CameraOptions(bearing: 0, pitch: 0, padding: insets),
         insets,
         MapConfig.maxZoom,
         null,
       );
-      await map.flyTo(camera, MapAnimationOptions(duration: 600));
+      if (!mounted || generation != _cameraMove) return;
+      await map.flyTo(camera, MapAnimationOptions(duration: 450));
     } catch (_) {}
   }
 
