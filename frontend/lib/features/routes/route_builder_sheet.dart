@@ -482,6 +482,7 @@ class _ElevationCard extends StatelessWidget {
         cursorDistanceM: value?.distanceM,
         onCursor: onCursor,
         selectedWaypoint: selectedWaypoint,
+        endsOnly: true,
         onWaypointTap: onWaypointTap,
       );
     }

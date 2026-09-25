@@ -205,8 +205,7 @@ class MapScreenState extends State<MapScreen> {
     _scheduleFitBuilderRoute();
   }
 
-  /// Fit after the drawer stops, so a drag to the mid or low stop recenters
-  /// the route in the map above it.
+  /// Fit after the drawer stops, including the low and mid heights.
   void _scheduleFitBuilderRoute() {
     if (!_builderActive) return;
     if (_builder.coordinates.length < 2) {
@@ -215,32 +214,20 @@ class MapScreenState extends State<MapScreen> {
     }
     _sheetFitTimer?.cancel();
     _sheetFitTimer = Timer(const Duration(milliseconds: 160), () {
-      unawaited(_fitBuilderRouteToSheet());
+      if (!mounted) return;
+      _fitBuilderRouteToSheet();
     });
   }
 
-  double? _settledSheetHeight(double height) {
-    if (!mounted || !_builder.canPreview) return null;
-    final min = RouteBuilderSheet.minHeight(context);
-    final peek = RouteBuilderSheet.peekHeight(context);
-    if (height <= 0) return peek;
-    const slop = 40.0;
-    final minDist = (height - min).abs();
-    final peekDist = (height - peek).abs();
-    if (minDist <= slop && minDist <= peekDist) return height;
-    if (peekDist <= slop) return height;
-    return null;
-  }
-
-  Future<void> _fitBuilderRouteToSheet() async {
+  void _fitBuilderRouteToSheet() {
     if (!mounted || !_builderActive || _builder.coordinates.length < 2) return;
-    final sheet = _settledSheetHeight(_builderSheetHeight.value);
-    if (sheet == null) return;
+    final raw = _builderSheetHeight.value;
+    final sheet = raw > 0 ? raw : RouteBuilderSheet.peekHeight(context);
     if (_fittedForSheet != null && (sheet - _fittedForSheet!).abs() < 12) {
       return;
     }
     _fittedForSheet = sheet;
-    await _fitBuilderRoute(sheetHeight: sheet);
+    _fitBuilderRoute(sheetHeight: sheet);
   }
 
   double _builderSheetExtent(BuildContext context) {
@@ -315,15 +302,30 @@ class MapScreenState extends State<MapScreen> {
       _pendingRouteColor = null;
     });
     widget.onBuilderActiveChanged?.call(true);
-    unawaited(_enableBuilderOnMap());
+    unawaited(_openBuilder(seed));
+    unawaited(_refreshBasemap());
+    unawaited(_syncScaleBar());
+  }
+
+  Future<void> _openBuilder(TrackBuilderSeed? seed) async {
+    await _enableBuilderOnMap();
+    if (!mounted || !_builderActive) return;
     if (seed != null && seed.waypoints.isNotEmpty) {
       _builder.loadSeed(seed);
     }
-    if (seed == null || seed.waypoints.length < 2) {
-      unawaited(_applyBuilderDefaultZoom());
+    if (_builder.coordinates.length < 2) {
+      if (seed == null || seed.waypoints.length < 2) {
+        await _applyBuilderDefaultZoom();
+      }
+      return;
     }
-    unawaited(_refreshBasemap());
-    unawaited(_syncScaleBar());
+    await Future<void>.delayed(const Duration(milliseconds: 32));
+    if (!mounted || !_builderActive) return;
+    _fittedForSheet = null;
+    final sheet = _builderSheetHeight.value;
+    _fitBuilderRoute(
+      sheetHeight: sheet > 0 ? sheet : RouteBuilderSheet.peekHeight(context),
+    );
   }
 
   void stopBuilder({bool saved = false}) {
@@ -340,6 +342,7 @@ class MapScreenState extends State<MapScreen> {
     _suggestedTitle = null;
     _builder.clear();
     _builderSheetHeight.value = 0;
+    if (mounted) setState(() => _viewport = const IdleViewportState());
     final move = ++_cameraMove;
     unawaited(_resetMapPadding(move));
     unawaited(_builderLayer.clear());
@@ -533,55 +536,36 @@ class MapScreenState extends State<MapScreen> {
     } catch (_) {}
   }
 
-  Future<void> _fitBuilderRoute({double? sheetHeight}) async {
+  void _fitBuilderRoute({double? sheetHeight}) {
     if (!mounted || !_builderActive) return;
-    final move = ++_cameraMove;
     final line = _builder.coordinates.length >= 2
         ? _builder.coordinates
         : [for (final point in _builder.waypoints) point.lngLat];
-    final bounds = _lngLatBounds(line);
-    if (bounds == null) return;
+    final positions = [
+      for (final point in line)
+        if (point.length >= 2) Position(point[0], point[1]),
+    ];
+    if (positions.length < 2) return;
     final media = MediaQuery.of(context);
     final sheet = sheetHeight ?? _builderSheetExtent(context);
     final bottom =
         (sheet > 0 ? sheet : media.padding.bottom) + RouteBuilderSheet.fitGap;
-    await _fitRide(
-      'builder',
-      minLat: bounds.minLat,
-      maxLat: bounds.maxLat,
-      minLng: bounds.minLng,
-      maxLng: bounds.maxLng,
-      fallback: line,
-      padding: MbxEdgeInsets(
-        top: MapChromeInsets.profileHudBottom(context) + 16,
-        left: 48,
-        bottom: bottom,
-        right: 48,
+    final top = MapChromeInsets.profileHudBottom(context) + 16;
+    setStateWithViewportAnimation(
+      () {
+        _viewport = OverviewViewportState(
+          geometry: LineString(coordinates: positions),
+          geometryPadding: EdgeInsets.fromLTRB(48, top, 48, bottom),
+          bearing: 0,
+          pitch: 0,
+          maxZoom: MapConfig.maxZoom,
+          animationDuration: const Duration(milliseconds: 450),
+        );
+      },
+      transition: const DefaultViewportTransition(
+        maxDuration: Duration(milliseconds: 450),
       ),
-      move: move,
     );
-  }
-
-  ({double minLat, double maxLat, double minLng, double maxLng})? _lngLatBounds(
-    List<List<double>> coordinates,
-  ) {
-    double? minLat;
-    double? maxLat;
-    double? minLng;
-    double? maxLng;
-    for (final point in coordinates) {
-      if (point.length < 2) continue;
-      final lng = point[0];
-      final lat = point[1];
-      minLat = minLat == null ? lat : (lat < minLat ? lat : minLat);
-      maxLat = maxLat == null ? lat : (lat > maxLat ? lat : maxLat);
-      minLng = minLng == null ? lng : (lng < minLng ? lng : minLng);
-      maxLng = maxLng == null ? lng : (lng > maxLng ? lng : maxLng);
-    }
-    if (minLat == null || maxLat == null || minLng == null || maxLng == null) {
-      return null;
-    }
-    return (minLat: minLat, maxLat: maxLat, minLng: minLng, maxLng: maxLng);
   }
 
   void _bindBuilderInteractions(MapboxMap map) {
@@ -697,6 +681,7 @@ class MapScreenState extends State<MapScreen> {
       _deleteAnchor = null;
     });
     unawaited(_builderLayer.paint(_builder, selectedIndex: index));
+    _placeCursorOnWaypoint(index);
     unawaited(_focusWaypoint(index));
     unawaited(_syncDeleteAnchor());
   }
@@ -1255,7 +1240,7 @@ class MapScreenState extends State<MapScreen> {
               return MapControlButtons(
                 opacity: _builderChromeOpacity(context),
                 onCenterLocation: _builderActive && _builder.canPreview
-                    ? () => unawaited(_fitBuilderRoute())
+                    ? () => _fitBuilderRoute()
                     : _centerOnLocation,
                 locationBusy: _builderActive && _builder.canPreview
                     ? false
