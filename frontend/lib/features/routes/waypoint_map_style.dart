@@ -180,7 +180,9 @@ class WaypointMapStyle {
       'type': 'FeatureCollection',
       'features': [
         for (var i = 0; i < waypoints.length; i++)
-          if (!endsOnly || waypointRole(i, waypoints.length) != 'via')
+          if (!endsOnly ||
+              i == selectedIndex ||
+              waypointRole(i, waypoints.length) != 'via')
             {
               'type': 'Feature',
               'properties': {

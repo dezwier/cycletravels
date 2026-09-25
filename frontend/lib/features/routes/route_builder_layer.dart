@@ -54,6 +54,7 @@ class RouteBuilderLayer {
       WaypointMapStyle.pointsGeoJson(
         controller.waypoints,
         selectedIndex: selectedIndex,
+        endsOnly: true,
       ),
     );
   }

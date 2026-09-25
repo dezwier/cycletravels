@@ -324,6 +324,7 @@ class _ElevationProfileChartState extends State<ElevationProfileChart> {
   bool _showsWaypoint(int index) {
     if (index < 0 || index >= widget.waypoints.length) return false;
     if (!widget.endsOnly) return true;
+    if (index == widget.selectedWaypoint) return true;
     return waypointRole(index, widget.waypoints.length) != 'via';
   }
 
