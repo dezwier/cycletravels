@@ -32,6 +32,8 @@ class RideMediaStage extends StatefulWidget {
   final VoidCallback onToggle;
 
   static const double squareSize = 96;
+  static const double squareRadius = 10;
+  static const double squareBorder = 2;
 
   @override
   State<RideMediaStage> createState() => _RideMediaStageState();
@@ -176,10 +178,14 @@ class _RideMediaStageState extends State<RideMediaStage> {
             child: Container(
               width: RideMediaStage.squareSize,
               height: RideMediaStage.squareSize,
-              clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.white, width: 2),
+                borderRadius: BorderRadius.circular(
+                  RideMediaStage.squareRadius,
+                ),
+                border: Border.all(
+                  color: Colors.white,
+                  width: RideMediaStage.squareBorder,
+                ),
                 boxShadow: const [
                   BoxShadow(
                     color: Colors.black26,
@@ -188,42 +194,47 @@ class _RideMediaStageState extends State<RideMediaStage> {
                   ),
                 ],
               ),
-              child: widget.showMedia
-                  ? RideMediaMapThumb(
-                      key: const ValueKey('ride-media-map-thumb'),
-                      line: widget.line,
-                      colorHex: widget.colorHex,
-                    )
-                  : Stack(
-                      key: const ValueKey('ride-media-preview'),
-                      fit: StackFit.expand,
-                      children: [
-                        _still(first),
-                        if (uploading)
-                          const Positioned(
-                            right: 6,
-                            bottom: 6,
-                            child: SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(
+                  RideMediaStage.squareRadius - RideMediaStage.squareBorder,
+                ),
+                child: widget.showMedia
+                    ? RideMediaMapThumb(
+                        key: const ValueKey('ride-media-map-thumb'),
+                        line: widget.line,
+                        colorHex: widget.colorHex,
+                      )
+                    : Stack(
+                        key: const ValueKey('ride-media-preview'),
+                        fit: StackFit.expand,
+                        children: [
+                          _still(first),
+                          if (uploading)
+                            const Positioned(
+                              right: 6,
+                              bottom: 6,
+                              child: SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
-                          ),
-                        if (!uploading && failed)
-                          const Positioned(
-                            right: 4,
-                            bottom: 4,
-                            child: Icon(
-                              Icons.error_outline,
-                              color: Colors.white,
-                              size: 16,
+                          if (!uploading && failed)
+                            const Positioned(
+                              right: 4,
+                              bottom: 4,
+                              child: Icon(
+                                Icons.error_outline,
+                                color: Colors.white,
+                                size: 16,
+                              ),
                             ),
-                          ),
-                      ],
-                    ),
+                        ],
+                      ),
+              ),
             ),
           ),
         ),
