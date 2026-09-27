@@ -38,7 +38,7 @@ class MapDetailSheet extends StatefulWidget {
   final Key? panelKey;
   final Key? handleKey;
 
-  static const double maxFraction = 0.95;
+  static const double maxFraction = 0.70;
   static const double handleHeight = 20;
   static const EdgeInsets overviewPadding = EdgeInsets.fromLTRB(16, 12, 16, 16);
   static const double overviewGap = DetailSectionCard.gap;

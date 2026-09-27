@@ -46,7 +46,7 @@ void main() {
     );
     expect(
       MapChromeInsets.hidesBuilderMapChrome(
-        sheetHeight: 0.95 * 900,
+        sheetHeight: RouteBuilderSheet.maxFraction * 900,
         screenHeight: 900,
         maxFraction: RouteBuilderSheet.maxFraction,
       ),
@@ -63,27 +63,28 @@ void main() {
       ),
       1,
     );
+    final max = RouteBuilderSheet.maxFraction;
     expect(
       MapChromeInsets.builderChromeOpacity(
-        sheetHeight: 0.88 * 900,
+        sheetHeight: (max - 0.10) * 900,
         screenHeight: 900,
-        maxFraction: RouteBuilderSheet.maxFraction,
+        maxFraction: max,
       ),
       1,
     );
     expect(
       MapChromeInsets.builderChromeOpacity(
-        sheetHeight: 0.92 * 900,
+        sheetHeight: (max - 0.03) * 900,
         screenHeight: 900,
-        maxFraction: RouteBuilderSheet.maxFraction,
+        maxFraction: max,
       ),
       closeTo(0.5, 0.02),
     );
     expect(
       MapChromeInsets.builderChromeOpacity(
-        sheetHeight: 0.95 * 900,
+        sheetHeight: max * 900,
         screenHeight: 900,
-        maxFraction: RouteBuilderSheet.maxFraction,
+        maxFraction: max,
       ),
       0,
     );

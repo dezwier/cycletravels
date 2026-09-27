@@ -530,8 +530,11 @@ class MapScreenState extends State<MapScreen> {
     final map = _map;
     if (map == null) return;
     try {
+      await map.cancelCameraAnimation();
       final camera = await map.getCameraState();
-      if (!mounted || move != _cameraMove || _builderActive) return;
+      if (!mounted || move != _cameraMove || _builderActive || _detailActive) {
+        return;
+      }
       await map.setCamera(
         CameraOptions(
           center: Point(coordinates: camera.center.coordinates),
@@ -602,6 +605,8 @@ class MapScreenState extends State<MapScreen> {
     final epoch = ++_detailEpoch;
     if (_builderActive) return;
     if (mounted) setState(() => _viewport = const IdleViewportState());
+    final move = ++_cameraMove;
+    unawaited(_resetMapPadding(move));
     unawaited(_refreshBasemap());
     unawaited(_releaseDetail(epoch));
   }
