@@ -184,14 +184,38 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
+    await tester.drag(
+      find.byKey(const ValueKey('map-detail-sheet-handle')),
+      const Offset(0, -1400),
+    );
+    await tester.pumpAndSettle();
     final before = tester
         .widget<ElevationProfileChart>(find.byType(ElevationProfileChart))
         .samples;
     expect(before.last.distanceM, greaterThan(1000));
 
+    await tester.scrollUntilVisible(
+      find.text('Day 2'),
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     await tester.tap(find.text('Day 2'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byType(ElevationProfileChart),
+      400,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
 
     final after = tester
         .widget<ElevationProfileChart>(find.byType(ElevationProfileChart))

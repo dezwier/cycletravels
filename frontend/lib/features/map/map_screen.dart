@@ -13,6 +13,7 @@ import '../../shared/widgets/app_banner.dart';
 import '../../shell/map_chrome_insets.dart';
 import '../../theme/map_chrome_theme.dart';
 import '../../widgets/chrome_fab.dart';
+import '../map/ride_line_style.dart';
 import '../rides/ride_list_tile.dart';
 import '../rides/rides_filter_drawer.dart';
 import '../rides/rides_filter_store.dart';
@@ -25,6 +26,7 @@ import '../routes/route_builder_sheet.dart';
 import '../routes/route_builder_waypoint_delete.dart';
 import '../routes/waypoint_insert.dart';
 import 'activity_info_overlay.dart';
+import 'detail_map_view.dart';
 import 'map_control_buttons.dart';
 import 'map_ride_info.dart';
 import 'map_settings_store.dart';
@@ -62,6 +64,13 @@ class MapScreenState extends State<MapScreen> {
   late final RouteBuilderController _builder = RouteBuilderController();
   late final RouteBuilderLayer _builderLayer = RouteBuilderLayer();
   bool _builderActive = false;
+  bool _detailActive = false;
+  DetailMapView? _detailView;
+  int _detailEpoch = 0;
+  int _detailPaint = 0;
+  Timer? _detailFitTimer;
+  double? _detailFittedSheet;
+  String? _detailFitFocus;
   final ValueNotifier<double> _builderSheetHeight = ValueNotifier(0);
   Timer? _sheetFitTimer;
   double? _fittedForSheet;
@@ -124,6 +133,7 @@ class MapScreenState extends State<MapScreen> {
     _builder.removeListener(_onBuilderChanged);
     _builderSheetHeight.removeListener(_onBuilderChromeChanged);
     _sheetFitTimer?.cancel();
+    _detailFitTimer?.cancel();
     _unbindBuilderInteractions();
     _builderSheetHeight.dispose();
     _builderCursor.dispose();
@@ -280,14 +290,9 @@ class MapScreenState extends State<MapScreen> {
     } catch (_) {}
   }
 
-  void _setBuilderActive(bool value) {
-    if (_builderActive == value) return;
-    setState(() => _builderActive = value);
-    widget.onBuilderActiveChanged?.call(value);
-  }
-
   void startBuilder({TrackBuilderSeed? seed}) {
     if (_builderActive) return;
+    _detailEpoch++;
     _clearWaypointSelection();
     _clearBuilderCursor();
     _sheetFitTimer?.cancel();
@@ -342,14 +347,20 @@ class MapScreenState extends State<MapScreen> {
     _suggestedTitle = null;
     _builder.clear();
     _builderSheetHeight.value = 0;
-    if (mounted) setState(() => _viewport = const IdleViewportState());
+    if (mounted) {
+      setState(() {
+        _viewport = const IdleViewportState();
+        _builderActive = false;
+      });
+    } else {
+      _builderActive = false;
+    }
     final move = ++_cameraMove;
     unawaited(_resetMapPadding(move));
-    unawaited(_builderLayer.clear());
-    unawaited(_rides.setVisible(true));
-    unawaited(_rides.setSelectionEnabled(true));
+    final epoch = ++_detailEpoch;
+    unawaited(_releaseDetail(epoch));
+    widget.onBuilderActiveChanged?.call(false);
     widget.onBuilderStopped?.call(saved);
-    _setBuilderActive(false);
     unawaited(_refreshBasemap());
     unawaited(_syncScaleBar());
   }
@@ -568,6 +579,175 @@ class MapScreenState extends State<MapScreen> {
     );
   }
 
+  void showDetail(DetailMapView view) {
+    if (!mounted || _builderActive) return;
+    _detailEpoch++;
+    final previous = _detailView;
+    _detailActive = true;
+    _detailView = view;
+    unawaited(_paintDetail(view));
+    if (_detailFitChanged(previous, view)) {
+      _detailFitTimer?.cancel();
+      _detailFitTimer = Timer(const Duration(milliseconds: 160), () {
+        final latest = _detailView;
+        if (!mounted || !_detailActive || latest == null) return;
+        _frameDetail(latest);
+      });
+    }
+  }
+
+  void recenterDetail() {
+    final view = _detailView;
+    if (!mounted || !_detailActive || view == null) return;
+    _detailFittedSheet = null;
+    _detailFitFocus = null;
+    _frameDetail(view);
+  }
+
+  void clearDetail() {
+    if (!_detailActive && _detailView == null) return;
+    _detailActive = false;
+    _detailView = null;
+    _detailFitTimer?.cancel();
+    _detailFittedSheet = null;
+    _detailFitFocus = null;
+    _clearBuilderCursor();
+    final epoch = ++_detailEpoch;
+    if (_builderActive) return;
+    if (mounted) setState(() => _viewport = const IdleViewportState());
+    unawaited(_releaseDetail(epoch));
+  }
+
+  Future<void> _releaseDetail(int epoch) async {
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted || epoch != _detailEpoch || _builderActive || _detailActive) {
+      return;
+    }
+    await _builderLayer.clear();
+    if (!mounted || epoch != _detailEpoch || _builderActive || _detailActive) {
+      return;
+    }
+    await _rides.setVisible(true);
+    await _rides.setSelectionEnabled(true);
+  }
+
+  bool _detailFitChanged(DetailMapView? previous, DetailMapView next) {
+    if (previous == null) return true;
+    if ((previous.sheetHeight - next.sheetHeight).abs() > 12) return true;
+    if (_focusKey(previous.focus) != _focusKey(next.focus)) return true;
+    if (_lineKey(previous.fitLine) != _lineKey(next.fitLine)) return true;
+    if (previous.lines.length != next.lines.length) return true;
+    if (previous.lines.isEmpty || next.lines.isEmpty) {
+      return previous.lines.length != next.lines.length;
+    }
+    final before = previous.lines.first;
+    final after = next.lines.first;
+    if (before.length != after.length) return true;
+    if (before.isEmpty || after.isEmpty) return true;
+    return before.first[0] != after.first[0] || before.last[1] != after.last[1];
+  }
+
+  String _lineKey(List<List<double>>? line) {
+    if (line == null || line.length < 2) return '';
+    return '${line.length}:${line.first[0]}:${line.last[1]}';
+  }
+
+  String _focusKey(List<double>? focus) {
+    if (focus == null || focus.length < 2) return '';
+    return '${focus[0].toStringAsFixed(5)},${focus[1].toStringAsFixed(5)}';
+  }
+
+  Future<void> _paintDetail(DetailMapView view) async {
+    final paint = ++_detailPaint;
+    final map = _map;
+    if (map == null || !_detailActive) return;
+    await _rides.setSelectionEnabled(false);
+    await _rides.setVisible(false);
+    await _builderLayer.attach(map);
+    if (paint != _detailPaint || !_detailActive) return;
+    await _builderLayer.paintDetail(
+      lines: view.lines,
+      waypoints: view.waypoints,
+      selectedIndex: view.selectedWaypoint,
+      lineColor: RideLineStyle.parse(view.routeColor).toARGB32(),
+    );
+    if (paint != _detailPaint || !_detailActive) return;
+    await _builderLayer.paintCursor(view.cursor);
+    if (paint != _detailPaint || !_detailActive) return;
+    _builderCursor.value = view.cursor;
+    unawaited(_syncBuilderCursorAnchor());
+  }
+
+  void _frameDetail(DetailMapView view) {
+    if (!mounted || !_detailActive) return;
+    final focusKey = '${_focusKey(view.focus)}|${_lineKey(view.fitLine)}';
+    if (_detailFittedSheet != null &&
+        (view.sheetHeight - _detailFittedSheet!).abs() < 12 &&
+        _detailFitFocus == focusKey) {
+      return;
+    }
+    final focus = view.focus;
+    if (focus != null && focus.length >= 2) {
+      _detailFittedSheet = view.sheetHeight;
+      _detailFitFocus = focusKey;
+      _frameDetailPoint(focus[0], focus[1], view.sheetHeight);
+      return;
+    }
+    final positions = <Position>[
+      for (final point in (view.fitLine ?? const <List<double>>[]))
+        if (point.length >= 2) Position(point[0], point[1]),
+      if (view.fitLine == null || view.fitLine!.length < 2)
+        for (final line in view.lines)
+          for (final point in line)
+            if (point.length >= 2) Position(point[0], point[1]),
+    ];
+    if (positions.length < 2) return;
+    _detailFittedSheet = view.sheetHeight;
+    _detailFitFocus = focusKey;
+    final sheet = view.sheetHeight > 0
+        ? view.sheetHeight
+        : RouteBuilderSheet.peekHeight(context);
+    final bottom = sheet + RouteBuilderSheet.fitGap;
+    final top = MapChromeInsets.profileHudBottom(context) + 16;
+    setStateWithViewportAnimation(
+      () {
+        _viewport = OverviewViewportState(
+          geometry: LineString(coordinates: positions),
+          geometryPadding: EdgeInsets.fromLTRB(48, top, 48, bottom),
+          bearing: 0,
+          pitch: 0,
+          maxZoom: MapConfig.maxZoom,
+          animationDuration: const Duration(milliseconds: 450),
+        );
+      },
+      transition: const DefaultViewportTransition(
+        maxDuration: Duration(milliseconds: 450),
+      ),
+    );
+  }
+
+  void _frameDetailPoint(double lng, double lat, double sheetHeight) {
+    final sheet = sheetHeight > 0
+        ? sheetHeight
+        : RouteBuilderSheet.peekHeight(context);
+    final bottom = sheet + RouteBuilderSheet.fitGap;
+    final top = MapChromeInsets.profileHudBottom(context) + 16;
+    setStateWithViewportAnimation(
+      () {
+        _viewport = CameraViewportState(
+          center: Point(coordinates: Position(lng, lat)),
+          zoom: 14,
+          bearing: 0,
+          pitch: 0,
+          padding: EdgeInsets.fromLTRB(48, top, 48, bottom),
+        );
+      },
+      transition: const DefaultViewportTransition(
+        maxDuration: Duration(milliseconds: 450),
+      ),
+    );
+  }
+
   void _bindBuilderInteractions(MapboxMap map) {
     _unbindBuilderInteractions();
     map.addInteraction(
@@ -763,6 +943,8 @@ class MapScreenState extends State<MapScreen> {
       unawaited(_syncDeleteAnchor());
     }
     if (_builderActive && _builderCursor.value != null) {
+      unawaited(_syncBuilderCursorAnchor());
+    } else if (_detailActive && _builderCursor.value != null) {
       unawaited(_syncBuilderCursorAnchor());
     }
   }
@@ -1001,6 +1183,8 @@ class MapScreenState extends State<MapScreen> {
     await _rides.attach(_map!);
     if (_builderActive) {
       await _enableBuilderOnMap();
+    } else if (_detailActive && _detailView != null) {
+      await _paintDetail(_detailView!);
     }
     if (mounted) {
       setState(() => _styleReady = true);
@@ -1140,7 +1324,7 @@ class MapScreenState extends State<MapScreen> {
               ),
             ),
           ),
-        if (_builderActive)
+        if (_builderActive || _detailActive)
           Positioned.fill(
             child: IgnorePointer(
               child: ListenableBuilder(
