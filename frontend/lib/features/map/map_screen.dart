@@ -68,15 +68,12 @@ class MapScreenState extends State<MapScreen> {
   DetailMapView? _detailView;
   int _detailEpoch = 0;
   int _detailPaint = 0;
-  double? _detailFittedSheet;
-  String? _detailFitFocus;
   final ValueNotifier<double> _builderSheetHeight = ValueNotifier(0);
   Timer? _sheetFitTimer;
-  double? _fittedForSheet;
   int _fitGeneration = 0;
   bool _followReady = false;
-  double? _cameraFitSheet;
   List<Position>? _followPositions;
+  CoordinateBounds? _followBounds;
   Position? _followFocus;
   double? _followTarget;
   bool _followBusy = false;
@@ -197,7 +194,6 @@ class MapScreenState extends State<MapScreen> {
     if (routeKey != _builderCursorRouteKey) {
       _builderCursorRouteKey = routeKey;
       _clearBuilderCursor();
-      _fittedForSheet = null;
       _scheduleFitBuilderRoute();
     }
     unawaited(_syncScaleBar());
@@ -226,7 +222,6 @@ class MapScreenState extends State<MapScreen> {
   void _scheduleFitBuilderRoute() {
     if (!_builderActive) return;
     if (_builder.coordinates.length < 2) {
-      _fittedForSheet = null;
       return;
     }
     _sheetFitTimer?.cancel();
@@ -240,10 +235,6 @@ class MapScreenState extends State<MapScreen> {
     if (!mounted || !_builderActive || _builder.coordinates.length < 2) return;
     final raw = _builderSheetHeight.value;
     final sheet = raw > 0 ? raw : RouteBuilderSheet.peekHeight(context);
-    if (_fittedForSheet != null && (sheet - _fittedForSheet!).abs() < 12) {
-      return;
-    }
-    _fittedForSheet = sheet;
     _fitBuilderRoute(sheetHeight: sheet);
   }
 
@@ -303,7 +294,6 @@ class MapScreenState extends State<MapScreen> {
     _clearWaypointSelection();
     _clearBuilderCursor();
     _sheetFitTimer?.cancel();
-    _fittedForSheet = null;
     _suggestedTitle = seed?.title;
     setState(() {
       _builderActive = true;
@@ -333,7 +323,6 @@ class MapScreenState extends State<MapScreen> {
     }
     await Future<void>.delayed(const Duration(milliseconds: 32));
     if (!mounted || !_builderActive) return;
-    _fittedForSheet = null;
     final sheet = _builderSheetHeight.value;
     _fitBuilderRoute(
       sheetHeight: sheet > 0 ? sheet : RouteBuilderSheet.peekHeight(context),
@@ -350,7 +339,6 @@ class MapScreenState extends State<MapScreen> {
     _clearWaypointSelection();
     _clearBuilderCursor();
     _sheetFitTimer?.cancel();
-    _fittedForSheet = null;
     _cancelFollow();
     _suggestedTitle = null;
     _builder.clear();
@@ -565,34 +553,23 @@ class MapScreenState extends State<MapScreen> {
         if (point.length >= 2) Position(point[0], point[1]),
     ];
     if (positions.length < 2) return;
-    final media = MediaQuery.of(context);
     final sheet = sheetHeight ?? _builderSheetExtent(context);
-    final bottom =
-        (sheet > 0 ? sheet : media.padding.bottom) + RouteBuilderSheet.fitGap;
-    final top = MapChromeInsets.profileHudBottom(context) + 16;
-    _followPositions = positions;
-    _followFocus = null;
-    _presentCamera(
-      sheet: sheet,
-      apply: () {
-        _viewport = OverviewViewportState(
-          geometry: LineString(coordinates: positions),
-          geometryPadding: EdgeInsets.fromLTRB(48, top, 48, bottom),
-          bearing: 0,
-          pitch: 0,
-          maxZoom: MapConfig.maxZoom,
-          animationDuration: const Duration(milliseconds: 450),
-        );
-      },
+    unawaited(
+      _showFrame(
+        sheet: sheet > 0 ? sheet : RouteBuilderSheet.peekHeight(context),
+        positions: positions,
+      ),
     );
   }
 
   void showDetail(DetailMapView view) {
     if (!mounted || _builderActive) return;
     final previous = _detailView;
-    final first = !_detailActive || previous == null;
+    final opening = !_detailActive;
+    final first = opening || previous == null;
     _detailActive = true;
     _detailView = view;
+    if (opening) unawaited(_refreshBasemap());
     final contentChanged = first || _detailContentChanged(previous, view);
     final cursorChanged = first || _detailCursorChanged(previous, view);
     final sheetChanged =
@@ -612,8 +589,6 @@ class MapScreenState extends State<MapScreen> {
   void recenterDetail() {
     final view = _detailView;
     if (!mounted || !_detailActive || view == null) return;
-    _detailFittedSheet = null;
-    _detailFitFocus = null;
     _frameDetail(view);
   }
 
@@ -621,13 +596,12 @@ class MapScreenState extends State<MapScreen> {
     if (!_detailActive && _detailView == null) return;
     _detailActive = false;
     _detailView = null;
-    _detailFittedSheet = null;
-    _detailFitFocus = null;
     _cancelFollow();
     _clearBuilderCursor();
     final epoch = ++_detailEpoch;
     if (_builderActive) return;
     if (mounted) setState(() => _viewport = const IdleViewportState());
+    unawaited(_refreshBasemap());
     unawaited(_releaseDetail(epoch));
   }
 
@@ -651,13 +625,7 @@ class MapScreenState extends State<MapScreen> {
     if (previous.waypoints.length != next.waypoints.length) return true;
     if (_focusKey(previous.focus) != _focusKey(next.focus)) return true;
     if (_lineKey(previous.fitLine) != _lineKey(next.fitLine)) return true;
-    if (previous.lines.length != next.lines.length) return true;
-    if (previous.lines.isEmpty || next.lines.isEmpty) return false;
-    final before = previous.lines.first;
-    final after = next.lines.first;
-    if (before.length != after.length) return true;
-    if (before.isEmpty || after.isEmpty) return false;
-    return before.first[0] != after.first[0] || before.last[1] != after.last[1];
+    return _linesSignature(previous.lines) != _linesSignature(next.lines);
   }
 
   bool _detailCursorChanged(DetailMapView? previous, DetailMapView next) {
@@ -665,6 +633,15 @@ class MapScreenState extends State<MapScreen> {
     final after = next.cursor;
     if (before == null || after == null) return before != after;
     return before.lng != after.lng || before.lat != after.lat;
+  }
+
+  String _linesSignature(List<List<List<double>>> lines) {
+    final parts = <String>[];
+    for (final line in lines) {
+      if (line.length < 2) continue;
+      parts.add('${line.length}:${line.first[0]}:${line.last[1]}');
+    }
+    return parts.join('|');
   }
 
   String _lineKey(List<List<double>>? line) {
@@ -700,17 +677,14 @@ class MapScreenState extends State<MapScreen> {
 
   void _frameDetail(DetailMapView view) {
     if (!mounted || !_detailActive) return;
-    final focusKey = '${_focusKey(view.focus)}|${_lineKey(view.fitLine)}';
-    if (_detailFittedSheet != null &&
-        (view.sheetHeight - _detailFittedSheet!).abs() < 12 &&
-        _detailFitFocus == focusKey) {
-      return;
-    }
     final focus = view.focus;
+    final sheet = view.sheetHeight > 0
+        ? view.sheetHeight
+        : RouteBuilderSheet.peekHeight(context);
     if (focus != null && focus.length >= 2) {
-      _detailFittedSheet = view.sheetHeight;
-      _detailFitFocus = focusKey;
-      _frameDetailPoint(focus[0], focus[1], view.sheetHeight);
+      unawaited(
+        _showFrame(sheet: sheet, focus: Position(focus[0], focus[1])),
+      );
       return;
     }
     final positions = <Position>[
@@ -722,111 +696,46 @@ class MapScreenState extends State<MapScreen> {
             if (point.length >= 2) Position(point[0], point[1]),
     ];
     if (positions.length < 2) return;
-    _detailFittedSheet = view.sheetHeight;
-    _detailFitFocus = focusKey;
-    final sheet = view.sheetHeight > 0
-        ? view.sheetHeight
-        : RouteBuilderSheet.peekHeight(context);
-    final bottom = sheet + RouteBuilderSheet.fitGap;
-    final top = MapChromeInsets.profileHudBottom(context) + 16;
-    _followPositions = positions;
-    _followFocus = null;
-    _presentCamera(
-      sheet: sheet,
-      apply: () {
-        _viewport = OverviewViewportState(
-          geometry: LineString(coordinates: positions),
-          geometryPadding: EdgeInsets.fromLTRB(48, top, 48, bottom),
-          bearing: 0,
-          pitch: 0,
-          maxZoom: MapConfig.maxZoom,
-          animationDuration: const Duration(milliseconds: 450),
-        );
-      },
-    );
+    unawaited(_showFrame(sheet: sheet, positions: positions));
   }
 
-  void _frameDetailPoint(double lng, double lat, double sheetHeight) {
-    final sheet = sheetHeight > 0
-        ? sheetHeight
-        : RouteBuilderSheet.peekHeight(context);
-    final bottom = sheet + RouteBuilderSheet.fitGap;
-    final top = MapChromeInsets.profileHudBottom(context) + 16;
-    _followPositions = null;
-    _followFocus = Position(lng, lat);
-    _presentCamera(
-      sheet: sheet,
-      apply: () {
-        _viewport = CameraViewportState(
-          center: Point(coordinates: Position(lng, lat)),
-          zoom: 14,
-          bearing: 0,
-          pitch: 0,
-          padding: EdgeInsets.fromLTRB(48, top, 48, bottom),
-        );
-      },
-    );
-  }
-
-  /// Fits once, then keeps that geometry framed in the space above the drawer.
-  void _presentCamera({
+  /// One camera for the open animation, the recenter button, and drawer drags.
+  Future<void> _showFrame({
     required double sheet,
-    required VoidCallback apply,
-  }) {
-    final generation = ++_fitGeneration;
-    _followReady = false;
-    _followTarget = null;
-    _cameraFitSheet = sheet;
-    setStateWithViewportAnimation(
-      apply,
-      transition: const DefaultViewportTransition(
-        maxDuration: Duration(milliseconds: 450),
-      ),
-      completion: (ok) {
-        if (!mounted || !ok || generation != _fitGeneration) return;
-        _handoffFollow(generation);
-      },
-    );
-  }
-
-  void _handoffFollow(int generation) {
-    setStateWithViewportAnimation(
-      () => _viewport = const IdleViewportState(),
-      transition: const DefaultViewportTransition(maxDuration: Duration.zero),
-      completion: (_) {
-        if (!mounted || generation != _fitGeneration) return;
-        unawaited(_lockFollowAnchor());
-      },
-    );
-  }
-
-  Future<void> _lockFollowAnchor() async {
-    if (!mounted || (!_builderActive && !_detailActive)) return;
-    if (_followPositions == null && _followFocus == null) return;
+    List<Position>? positions,
+    Position? focus,
+    bool animate = true,
+  }) async {
+    _followPositions = positions;
+    _followFocus = focus;
+    _followBounds = positions == null ? null : _boundsFor(positions);
     _followReady = true;
-    final live = _liveSheetHeight() ?? _cameraFitSheet;
-    if (live != null) await _queueFollow(live);
-  }
-
-  double? _liveSheetHeight() {
-    if (_builderActive) {
-      final sheet = _builderSheetHeight.value;
-      return sheet > 0 ? sheet : null;
+    final generation = ++_fitGeneration;
+    if (_viewport is! IdleViewportState) {
+      setState(() => _viewport = const IdleViewportState());
+      await Future<void>.delayed(Duration.zero);
     }
-    if (_detailActive) {
-      final sheet = _detailView?.sheetHeight ?? 0;
-      return sheet > 0 ? sheet : null;
-    }
-    return null;
+    if (!mounted || generation != _fitGeneration) return;
+    final map = _map;
+    if (map == null) return;
+    try {
+      final camera = await _cameraForSheet(map, sheet);
+      if (camera == null || !mounted || generation != _fitGeneration) return;
+      if (animate) {
+        await map.easeTo(camera, MapAnimationOptions(duration: 320));
+      } else {
+        await map.setCamera(camera);
+      }
+    } catch (_) {}
   }
 
   void _cancelFollow() {
     _fitGeneration++;
     _followReady = false;
     _followPositions = null;
+    _followBounds = null;
     _followFocus = null;
     _followTarget = null;
-    _cameraFitSheet = null;
   }
 
   Future<void> _queueFollow(double sheet) async {
@@ -853,52 +762,60 @@ class MapScreenState extends State<MapScreen> {
   Future<void> _applyFollow(double sheet) async {
     final map = _map;
     if (!mounted || map == null || !_followReady) return;
-    final padding = _sheetCameraPadding(sheet);
-    final focus = _followFocus;
+    final generation = _fitGeneration;
     try {
-      if (focus != null) {
-        await map.setCamera(
-          CameraOptions(
-            center: Point(coordinates: focus),
-            zoom: 14,
-            bearing: 0,
-            pitch: 0,
-            padding: padding,
-          ),
-        );
+      await map.cancelCameraAnimation();
+      final camera = await _cameraForSheet(map, sheet);
+      if (camera == null ||
+          !mounted ||
+          !_followReady ||
+          generation != _fitGeneration) {
         return;
       }
-      final positions = _followPositions;
-      if (positions == null || positions.length < 2) return;
-      final bounds = _boundsFor(positions);
-      if (bounds == null) {
-        await map.setCamera(
-          CameraOptions(
-            center: Point(coordinates: positions.first),
-            zoom: 14,
-            bearing: 0,
-            pitch: 0,
-            padding: padding,
-          ),
-        );
-        return;
-      }
-      final camera = await map.cameraForCoordinateBounds(
-        bounds,
-        padding,
-        0,
-        0,
-        MapConfig.maxZoom,
-        null,
-      );
-      if (!mounted || !_followReady) return;
       await map.setCamera(camera);
     } catch (_) {}
   }
 
+  Future<CameraOptions?> _cameraForSheet(MapboxMap map, double sheet) async {
+    final padding = _sheetCameraPadding(sheet);
+    final focus = _followFocus;
+    if (focus != null) {
+      return CameraOptions(
+        center: Point(coordinates: focus),
+        zoom: 14,
+        bearing: 0,
+        pitch: 0,
+        padding: padding,
+      );
+    }
+    final bounds = _followBounds;
+    if (bounds == null) {
+      final positions = _followPositions;
+      if (positions == null || positions.isEmpty) return null;
+      return CameraOptions(
+        center: Point(coordinates: positions.first),
+        zoom: 14,
+        bearing: 0,
+        pitch: 0,
+        padding: padding,
+      );
+    }
+    return map.cameraForCoordinateBounds(
+      bounds,
+      padding,
+      0,
+      0,
+      MapConfig.maxZoom,
+      null,
+    );
+  }
+
+  /// Status bar only. The profile row is hidden while a route is framed.
+  double _routeFrameTop() => MediaQuery.paddingOf(context).top + 12;
+
   MbxEdgeInsets _sheetCameraPadding(double sheet) {
     final height = MediaQuery.sizeOf(context).height;
-    final top = MapChromeInsets.profileHudBottom(context) + 16;
+    final top = _routeFrameTop();
     final maxBottom = (height - top - 80).clamp(0.0, height);
     final bottom = (sheet + RouteBuilderSheet.fitGap).clamp(0.0, maxBottom);
     return MbxEdgeInsets(top: top, left: 48, bottom: bottom, right: 48);
@@ -1064,7 +981,7 @@ class MapScreenState extends State<MapScreen> {
           bearing: camera.bearing,
           pitch: camera.pitch,
           padding: MbxEdgeInsets(
-            top: MapChromeInsets.profileHudBottom(context) + 24,
+            top: _routeFrameTop(),
             left: 32,
             bottom: sheet + 36,
             right: 32,
@@ -1389,12 +1306,15 @@ class MapScreenState extends State<MapScreen> {
         map,
         brightness: brightness,
         showPlaceLabels:
-            _builderActive || MapSettingsStore.instance.showPlaceLabels,
+            _framedMap || MapSettingsStore.instance.showPlaceLabels,
+        showMapLabels: _framedMap,
       );
     } catch (_) {
       // Standard import config is optional.
     }
   }
+
+  bool get _framedMap => _builderActive || _detailActive;
 
   Future<void> _centerOnLocation() async {
     if (_centeringLocation) return;
