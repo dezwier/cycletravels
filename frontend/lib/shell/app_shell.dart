@@ -339,8 +339,30 @@ class _AppShellState extends State<AppShell> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _applyStatusBar(Theme.of(context).brightness);
+  }
+
+  void _applyStatusBar(Brightness brightness) {
+    final darkTheme = brightness == Brightness.dark;
+    SystemChrome.setSystemUIOverlayStyle(
+      SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: darkTheme ? Brightness.light : Brightness.dark,
+        statusBarBrightness: darkTheme ? Brightness.dark : Brightness.light,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarIconBrightness: darkTheme
+            ? Brightness.light
+            : Brightness.dark,
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     AppBanner.bind(context);
+    final darkTheme = Theme.of(context).brightness == Brightness.dark;
     return PopScope(
       canPop: !_anyOverlayOpen && !_builderActive,
       onPopInvokedWithResult: (didPop, _) {
@@ -367,10 +389,17 @@ class _AppShellState extends State<AppShell> {
         }
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value:
-            _pageOverlayOpen && Theme.of(context).brightness == Brightness.light
-            ? SystemUiOverlayStyle.dark
-            : SystemUiOverlayStyle.light,
+        value: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: darkTheme
+              ? Brightness.light
+              : Brightness.dark,
+          statusBarBrightness: darkTheme ? Brightness.dark : Brightness.light,
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarIconBrightness: darkTheme
+              ? Brightness.light
+              : Brightness.dark,
+        ),
         child: Scaffold(
           backgroundColor: Colors.black,
           resizeToAvoidBottomInset: false,
