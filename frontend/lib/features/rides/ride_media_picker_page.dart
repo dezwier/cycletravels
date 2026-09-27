@@ -37,6 +37,7 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
   List<RideLibraryAsset> _assets = const [];
   final Set<String> _selected = {};
   final Map<String, RideMediaRecord> _saved = {};
+  String? _previewId;
   bool _loading = true;
   bool _denied = false;
   bool _saving = false;
@@ -91,18 +92,28 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
 
   Future<void> _toggle(RideLibraryAsset asset) async {
     if (!_selected.contains(asset.id)) {
-      setState(() => _selected.add(asset.id));
+      setState(() {
+        _selected.add(asset.id);
+        if (asset.isVideo) _previewId = asset.id;
+      });
       return;
     }
     final saved = _saved[asset.id];
-    setState(() => _selected.remove(asset.id));
+    final wasPreview = _previewId == asset.id;
+    setState(() {
+      _selected.remove(asset.id);
+      if (wasPreview) _previewId = null;
+    });
     if (saved == null) return;
     try {
       await (widget.store ?? RideMediaStore.instance).remove(saved);
       _saved.remove(asset.id);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _selected.add(asset.id));
+      setState(() {
+        _selected.add(asset.id);
+        if (wasPreview && asset.isVideo) _previewId = asset.id;
+      });
     }
   }
 
@@ -190,15 +201,13 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
 
   Widget _body() {
     if (_loading) {
-      return ListView.separated(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        itemCount: 3,
-        separatorBuilder: (_, _) => const SizedBox(height: 8),
-        itemBuilder: (_, _) => const AspectRatio(
-          aspectRatio: 3 / 4,
-          child: PulsePlaceholder.image(),
-        ),
-      );
+      return _mediaGrid([
+        for (var i = 0; i < 12; i++)
+          const AspectRatio(
+            aspectRatio: 3 / 4,
+            child: PulsePlaceholder.image(),
+          ),
+      ]);
     }
     if (_denied) {
       return Center(
@@ -232,11 +241,32 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
         ),
       );
     }
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      itemCount: _assets.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
-      itemBuilder: (context, index) => _tile(_assets[index]),
+    return _mediaGrid([for (final asset in _assets) _tile(asset)]);
+  }
+
+  Widget _mediaGrid(List<Widget> tiles) {
+    const columns = 4;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(2, 0, 2, 12),
+      children: [
+        for (var start = 0; start < tiles.length; start += columns)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var column = 0; column < columns; column++) ...[
+                  if (column > 0) const SizedBox(width: 2),
+                  Expanded(
+                    child: start + column < tiles.length
+                        ? tiles[start + column]
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
     );
   }
 
@@ -266,20 +296,20 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
 
   Widget _tile(RideLibraryAsset asset) {
     final selected = _selected.contains(asset.id);
-    return GestureDetector(
-      onTap: () => _toggle(asset),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected ? AppTheme.darkGreen : Colors.transparent,
-            width: 3,
+    return AspectRatio(
+      aspectRatio: asset.aspectRatio,
+      child: GestureDetector(
+        onTap: () => _toggle(asset),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? AppTheme.darkGreen : Colors.transparent,
+              width: 3,
+            ),
           ),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(9),
-          child: AspectRatio(
-            aspectRatio: asset.aspectRatio,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(9),
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -287,12 +317,16 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
                 FutureBuilder<Uint8List?>(
                   future: _thumb(asset),
                   builder: (context, snapshot) {
-                    final bytes = snapshot.data;
-                    if (asset.isVideo) {
-                      return _LibraryVideoPreview(asset: asset, poster: bytes);
-                    }
-                    if (bytes == null) return const PulsePlaceholder.image();
-                    return Image.memory(bytes, fit: BoxFit.contain);
+                  final bytes = snapshot.data;
+                  if (asset.isVideo && selected && _previewId == asset.id) {
+                    return _LibraryVideoPreview(
+                      key: ValueKey(asset.id),
+                      asset: asset,
+                      poster: bytes,
+                    );
+                  }
+                  if (bytes == null) return const PulsePlaceholder.image();
+                  return Image.memory(bytes, fit: BoxFit.contain);
                   },
                 ),
                 if (asset.isVideo)
@@ -344,9 +378,13 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
   }
 }
 
-/// Muted looping playback of one library video, at the file's own size.
+/// Muted looping playback of the selected video.
 class _LibraryVideoPreview extends StatefulWidget {
-  const _LibraryVideoPreview({required this.asset, required this.poster});
+  const _LibraryVideoPreview({
+    super.key,
+    required this.asset,
+    required this.poster,
+  });
 
   final RideLibraryAsset asset;
   final Uint8List? poster;
@@ -402,6 +440,7 @@ class _LibraryVideoPreviewState extends State<_LibraryVideoPreview> {
       final size = controller.value.size;
       return FittedBox(
         fit: BoxFit.contain,
+        clipBehavior: Clip.hardEdge,
         child: SizedBox(
           width: size.width,
           height: size.height,

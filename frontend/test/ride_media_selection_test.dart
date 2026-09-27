@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:cycle_travels/features/rides/ride_media.dart';
 import 'package:cycle_travels/features/rides/ride_media_library.dart';
 import 'package:cycle_travels/features/rides/ride_media_picker_page.dart';
+import 'package:cycle_travels/shared/services/activity_media_api_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -33,6 +34,20 @@ void main() {
     expect(attached['photo-1']?.serverId, 'saved-photo');
     expect(attached['clip-1']?.serverId, 'saved-clip');
     expect(attached.containsKey('photo-2'), isFalse);
+  });
+
+  test('old uploads without a library id still match the photo', () {
+    final saved = rideMediaFromJson('ride', {
+      'id': 'saved-old',
+      'kind': 'image',
+      'url': '/api/v1/activities/media/files/old.jpg',
+      'captured_at': '2024-06-01T08:15:30',
+    });
+    expect(saved.capturedAt.toUtc(), DateTime.utc(2024, 6, 1, 8, 15, 30));
+    final photo = _asset('old-photo', saved.capturedAt);
+    final attached = attachedLibraryMedia([photo], [saved]);
+    expect(attached['old-photo']?.serverId, 'saved-old');
+    expect(attached['old-photo']?.sourceId, isNull);
   });
 }
 
