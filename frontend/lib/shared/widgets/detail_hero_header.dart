@@ -11,6 +11,7 @@ class DetailHeroHeader extends StatefulWidget {
     required this.title,
     this.subtitle = '',
     this.storyTitle,
+    this.storyColor,
     this.onStoryTap,
     this.imageUrl,
     this.showOwnerActions = false,
@@ -24,6 +25,7 @@ class DetailHeroHeader extends StatefulWidget {
   final String title;
   final String subtitle;
   final String? storyTitle;
+  final String? storyColor;
   final VoidCallback? onStoryTap;
   final String? imageUrl;
   final bool showOwnerActions;
@@ -105,6 +107,7 @@ class _DetailHeroHeaderState extends State<DetailHeroHeader> {
                   RideTitleLine(
                     title: widget.title,
                     storyTitle: widget.storyTitle,
+                    storyColor: widget.storyColor,
                     onStoryTap: widget.onStoryTap,
                     titleStyle: TextStyle(
                       color: DetailScreenPalette.textColor(context),

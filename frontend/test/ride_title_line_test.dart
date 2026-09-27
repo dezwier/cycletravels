@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cycle_travels/features/rides/ride_title_line.dart';
 
 void main() {
-  testWidgets('shows collection after a dot and tapping it is independent',
+  testWidgets('shows collection in a badge and tapping it is independent',
       (tester) async {
     var storyTapped = false;
     var parentTapped = false;
@@ -26,7 +26,7 @@ void main() {
 
     expect(find.text('Canal ride'), findsOneWidget);
     expect(find.text('Alps By Bike'), findsOneWidget);
-    expect(find.textContaining('·'), findsOneWidget);
+    expect(find.textContaining('·'), findsNothing);
 
     await tester.tap(find.text('Alps By Bike'));
     expect(storyTapped, isTrue);

@@ -9,6 +9,7 @@ import '../../shared/services/activity_api_service.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/widgets/app_banner.dart';
+import '../../shared/widgets/detail_screen_style.dart';
 import '../../shell/shell_overlay_panel.dart';
 import '../../theme/map_chrome_decorations.dart';
 import '../../theme/map_chrome_theme.dart';
@@ -297,7 +298,7 @@ class RidesPageState extends State<RidesPage> {
   Widget _countHeader({required String title, required bool canSelect}) {
     final syncLine = RideSyncWatcher.instance.chromeMessage;
     final actionStyle = TextStyle(
-      color: Colors.white.withValues(alpha: 0.62),
+      color: DetailScreenPalette.textSecondaryColor(context),
       fontSize: 13,
       fontWeight: FontWeight.w500,
     );
@@ -312,7 +313,7 @@ class RidesPageState extends State<RidesPage> {
                 Text(
                   title,
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.86),
+                    color: DetailScreenPalette.textColor(context),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -321,7 +322,7 @@ class RidesPageState extends State<RidesPage> {
                   Text(
                     syncLine,
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.62),
+                      color: DetailScreenPalette.textSecondaryColor(context),
                       fontSize: 12,
                     ),
                   ),
@@ -479,7 +480,7 @@ class RideMonthDivider extends StatelessWidget {
           Text(
             RideMonthSection.label(startedAt),
             style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.5),
+              color: DetailScreenPalette.textSecondaryColor(context),
               fontSize: 12,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.15,
@@ -488,7 +489,9 @@ class RideMonthDivider extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: ColoredBox(
-              color: Colors.white.withValues(alpha: 0.14),
+              color: DetailScreenPalette.textSecondaryColor(
+                context,
+              ).withValues(alpha: 0.28),
               child: const SizedBox(height: 1),
             ),
           ),

@@ -433,7 +433,6 @@ class _AppShellState extends State<AppShell> {
                   child: TickerMode(
                     enabled: _routesOpen,
                     child: ShellOverlayPanel(
-                      opaque: false,
                       onClose: _closeOverlays,
                       actions: [
                         OverlayChromeButton(
@@ -481,7 +480,6 @@ class _AppShellState extends State<AppShell> {
                   child: TickerMode(
                     enabled: _storiesOpen,
                     child: ShellOverlayPanel(
-                      opaque: false,
                       onClose: _closeStories,
                       onCreate: () =>
                           (_storiesKind == StoryKind.planned
@@ -520,7 +518,6 @@ class _AppShellState extends State<AppShell> {
                   child: TickerMode(
                     enabled: _ridesOpen,
                     child: ShellOverlayPanel(
-                      opaque: false,
                       onClose: _closeOverlays,
                       actions: [
                         if (_ridesSelectedCount > 0)
