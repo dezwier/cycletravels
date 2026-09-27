@@ -110,6 +110,8 @@ void main() {
       30,
     );
 
+    await tester.ensureVisible(find.byTooltip('Remove waypoint').at(1));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Remove waypoint').at(1));
     await tester.pump(const Duration(milliseconds: 1));
     expect(controller.waypoints.length, 3);
@@ -386,7 +388,7 @@ void main() {
     expect(sheetSize(tester).height, greaterThan(before + 40));
   });
 
-  test('sheet min shows full stats, peek adds profile, max is 95%', () {
+  test('sheet min shows full stats, peek adds profile, max is 70%', () {
     const media = MediaQueryData(size: Size(400, 900));
     const inset = MediaQueryData(
       size: Size(400, 900),
@@ -398,8 +400,8 @@ void main() {
     final insetMin = RouteBuilderSheet.minFractionFor(inset);
     expect(min, lessThan(peek));
     expect(insetMin, greaterThan(min));
-    expect(RouteBuilderSheet.maxFraction, 0.95);
-    expect(peek, lessThan(0.95));
+    expect(RouteBuilderSheet.maxFraction, 0.70);
+    expect(peek, lessThan(0.70));
     expect(min * 900, greaterThan(120));
     expect(peek * 900, greaterThan(300));
     expect(RouteBuilderSheet.fitBottomInsetFor(media), greaterThan(peek * 900));
