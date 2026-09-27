@@ -28,6 +28,7 @@ import '../routes/waypoint_insert.dart';
 import 'activity_info_overlay.dart';
 import 'detail_map_view.dart';
 import 'map_control_buttons.dart';
+import 'two_finger_map.dart';
 import 'map_ride_info.dart';
 import 'map_settings_store.dart';
 import 'user_rides_layer.dart';
@@ -625,6 +626,9 @@ class MapScreenState extends State<MapScreen> {
     if (previous.waypoints.length != next.waypoints.length) return true;
     if (_focusKey(previous.focus) != _focusKey(next.focus)) return true;
     if (_lineKey(previous.fitLine) != _lineKey(next.fitLine)) return true;
+    if (_boundsKey(previous.fitBounds) != _boundsKey(next.fitBounds)) {
+      return true;
+    }
     return _linesSignature(previous.lines) != _linesSignature(next.lines);
   }
 
@@ -642,6 +646,11 @@ class MapScreenState extends State<MapScreen> {
       parts.add('${line.length}:${line.first[0]}:${line.last[1]}');
     }
     return parts.join('|');
+  }
+
+  String _boundsKey(DetailMapBounds? bounds) {
+    if (bounds == null) return '';
+    return '${bounds.minLng}:${bounds.minLat}:${bounds.maxLng}:${bounds.maxLat}';
   }
 
   String _lineKey(List<List<double>>? line) {
@@ -687,6 +696,19 @@ class MapScreenState extends State<MapScreen> {
       );
       return;
     }
+    final travel = view.fitBounds;
+    if (travel != null && (view.fitLine == null || view.fitLine!.length < 2)) {
+      unawaited(
+        _showFrame(
+          sheet: sheet,
+          positions: [
+            Position(travel.minLng, travel.minLat),
+            Position(travel.maxLng, travel.maxLat),
+          ],
+        ),
+      );
+      return;
+    }
     final positions = <Position>[
       for (final point in (view.fitLine ?? const <List<double>>[]))
         if (point.length >= 2) Position(point[0], point[1]),
@@ -719,7 +741,7 @@ class MapScreenState extends State<MapScreen> {
     final map = _map;
     if (map == null) return;
     try {
-      final camera = await _cameraForSheet(map, sheet);
+      final camera = _cameraForSheet(sheet);
       if (camera == null || !mounted || generation != _fitGeneration) return;
       if (animate) {
         await map.easeTo(camera, MapAnimationOptions(duration: 320));
@@ -765,7 +787,7 @@ class MapScreenState extends State<MapScreen> {
     final generation = _fitGeneration;
     try {
       await map.cancelCameraAnimation();
-      final camera = await _cameraForSheet(map, sheet);
+      final camera = _cameraForSheet(sheet);
       if (camera == null ||
           !mounted ||
           !_followReady ||
@@ -776,7 +798,7 @@ class MapScreenState extends State<MapScreen> {
     } catch (_) {}
   }
 
-  Future<CameraOptions?> _cameraForSheet(MapboxMap map, double sheet) async {
+  CameraOptions? _cameraForSheet(double sheet) {
     final padding = _sheetCameraPadding(sheet);
     final focus = _followFocus;
     if (focus != null) {
@@ -800,13 +822,38 @@ class MapScreenState extends State<MapScreen> {
         padding: padding,
       );
     }
-    return map.cameraForCoordinateBounds(
-      bounds,
-      padding,
-      0,
-      0,
-      MapConfig.maxZoom,
-      null,
+    return _cameraFitting(bounds, padding);
+  }
+
+  /// Mercator fit of the bounds into the area above the drawer.
+  ///
+  /// Mapbox's bounds camera on the globe projection zooms long routes out and
+  /// shifts them sideways. Rides and travels both use this placement.
+  CameraOptions _cameraFitting(CoordinateBounds bounds, MbxEdgeInsets padding) {
+    final size = MediaQuery.sizeOf(context);
+    final width = (size.width - padding.left - padding.right).clamp(
+      1.0,
+      size.width,
+    );
+    final height = (size.height - padding.top - padding.bottom).clamp(
+      1.0,
+      size.height,
+    );
+    final fit = StoryMapTwoFingerCamera.fit(
+      minLng: bounds.southwest.coordinates.lng.toDouble(),
+      minLat: bounds.southwest.coordinates.lat.toDouble(),
+      maxLng: bounds.northeast.coordinates.lng.toDouble(),
+      maxLat: bounds.northeast.coordinates.lat.toDouble(),
+      width: width,
+      height: height,
+      inset: 0,
+    );
+    return CameraOptions(
+      center: Point(coordinates: Position(fit.lng, fit.lat)),
+      zoom: fit.zoom,
+      bearing: 0,
+      pitch: 0,
+      padding: padding,
     );
   }
 
@@ -1281,6 +1328,7 @@ class MapScreenState extends State<MapScreen> {
       await _enableBuilderOnMap();
     } else if (_detailActive && _detailView != null) {
       await _paintDetail(_detailView!);
+      _frameDetail(_detailView!);
     }
     if (mounted) {
       setState(() => _styleReady = true);
@@ -1295,6 +1343,9 @@ class MapScreenState extends State<MapScreen> {
   Future<void> _refreshBasemap() async {
     if (!_styleReady || !mounted) return;
     await _applyBasemapConfig(Theme.of(context).brightness);
+    if (!mounted || _builderActive) return;
+    final view = _detailView;
+    if (_detailActive && view != null) _frameDetail(view);
   }
 
   Future<void> _applyBasemapConfig(Brightness brightness) async {

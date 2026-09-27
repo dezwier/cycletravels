@@ -383,7 +383,59 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
         cursor: _cursor.value,
         sheetHeight: _sheetHeight.value,
         fitLine: fitLine,
+        fitBounds: _focusedRideId == null ? _travelBounds() : null,
       ),
+    );
+  }
+
+  /// Union of every ride's stored extent, then its line if the extent is missing.
+  DetailMapBounds? _travelBounds() {
+    double? west;
+    double? east;
+    double? south;
+    double? north;
+    void grow(double lng, double lat) {
+      west = west == null || lng < west! ? lng : west;
+      east = east == null || lng > east! ? lng : east;
+      south = south == null || lat < south! ? lat : south;
+      north = north == null || lat > north! ? lat : north;
+    }
+
+    void growLine(List<List<double>> line) {
+      for (final point in line) {
+        if (point.length < 2) continue;
+        grow(point[0], point[1]);
+      }
+    }
+
+    for (final item in _rides) {
+      if (item.hasBounds) {
+        grow(item.minLng!, item.minLat!);
+        grow(item.maxLng!, item.maxLat!);
+        continue;
+      }
+      final line = _trackLines[item.ride.id];
+      if (line != null) {
+        growLine(line);
+      } else {
+        growLine(item.preview);
+      }
+    }
+    final minLng = west;
+    final maxLng = east;
+    final minLat = south;
+    final maxLat = north;
+    if (minLng == null || maxLng == null || minLat == null || maxLat == null) {
+      return null;
+    }
+    if ((maxLng - minLng).abs() < 1e-7 && (maxLat - minLat).abs() < 1e-7) {
+      return null;
+    }
+    return DetailMapBounds(
+      minLng: minLng,
+      minLat: minLat,
+      maxLng: maxLng,
+      maxLat: maxLat,
     );
   }
 
