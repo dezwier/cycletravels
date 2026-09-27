@@ -52,17 +52,25 @@ class RideListSnapshot {
     this.items = const [],
     this.nextCursor,
     this.total = 0,
+    this.distanceM = 0,
+    this.durationS = 0,
+    this.totalsKnown = false,
   });
 
   final List<ActivityListItem> items;
   final String? nextCursor;
   final int total;
+  final double distanceM;
+  final int durationS;
+  final bool totalsKnown;
 
   Map<String, dynamic> toJson() {
     return {
       'items': [for (final item in items) item.toJson()],
       'next_cursor': nextCursor,
       'total': total,
+      'distance_m': distanceM,
+      'duration_s': durationS,
     };
   }
 
@@ -76,6 +84,9 @@ class RideListSnapshot {
       ],
       nextCursor: json['next_cursor'] as String?,
       total: (json['total'] as num?)?.toInt() ?? 0,
+      distanceM: (json['distance_m'] as num?)?.toDouble() ?? 0,
+      durationS: (json['duration_s'] as num?)?.toInt() ?? 0,
+      totalsKnown: json.containsKey('distance_m'),
     );
   }
 }

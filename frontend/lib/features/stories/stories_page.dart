@@ -12,9 +12,18 @@ import '../../shared/widgets/app_banner.dart';
 import '../../shared/widgets/app_card.dart';
 
 class StoriesPage extends StatefulWidget {
-  const StoriesPage({super.key, this.kind = StoryKind.travel});
+  const StoriesPage({
+    super.key,
+    this.kind = StoryKind.travel,
+    this.bottomInset,
+    this.topInset = 16,
+    this.compactEmpty = false,
+  });
 
   final String kind;
+  final double? bottomInset;
+  final double topInset;
+  final bool compactEmpty;
 
   bool get planned => kind == StoryKind.planned;
 
@@ -127,7 +136,19 @@ class StoriesPageState extends State<StoriesPage> {
             ),
           )
         : _stories.isEmpty && _catalog.listFetched
+        ? widget.compactEmpty
         ? Center(
+            child: Text(
+              widget.planned ? 'No planned travels yet' : 'No travels yet',
+              style: TextStyle(
+                fontSize: 15,
+                color: Theme.of(context).colorScheme.onSurface.withValues(
+                  alpha: 0.6,
+                ),
+              ),
+            ),
+          )
+        : Center(
             child: AppCard(
               child: Padding(
                 padding: const EdgeInsets.all(24),
@@ -175,9 +196,9 @@ class StoriesPageState extends State<StoriesPage> {
   EdgeInsets _listPadding(BuildContext context) {
     return EdgeInsets.fromLTRB(
       16,
+      widget.topInset,
       16,
-      16,
-      ShellOverlayPanel.contentBottomInset(context),
+      widget.bottomInset ?? ShellOverlayPanel.contentBottomInset(context),
     );
   }
 

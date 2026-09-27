@@ -23,7 +23,6 @@ import '../shared/services/auth_service.dart';
 import '../shared/services/profile_avatar_cache.dart';
 import '../shared/services/theme_service.dart';
 import '../shared/widgets/app_banner.dart';
-import '../widgets/overlay_chrome_button.dart';
 import 'map_bottom_chrome.dart';
 import 'map_top_chrome.dart';
 import 'shell_overlay_panel.dart';
@@ -58,8 +57,6 @@ class _AppShellState extends State<AppShell> {
   bool _guidesMounted = false;
   bool _ridesOpen = false;
   bool _ridesMounted = false;
-  int _ridesSelectedCount = 0;
-  int _routesSelectedCount = 0;
   bool _trackOpen = false;
   bool _trackIsRoute = false;
   ActivityListItem? _trackItem;
@@ -256,11 +253,6 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
-  void _onRideSelectionCountChanged(int count) {
-    if (_ridesSelectedCount == count) return;
-    setState(() => _ridesSelectedCount = count);
-  }
-
   void _closeOverlays() {
     setState(() {
       _profileOpen = false;
@@ -271,11 +263,6 @@ class _AppShellState extends State<AppShell> {
       _ridesOpen = false;
       _storiesReturn = null;
     });
-  }
-
-  void _openTravelsFrom(String origin, {required String kind}) {
-    setState(() => _storiesReturn = origin);
-    _openOnly(stories: true, storiesKind: kind);
   }
 
   void _closeStories() {
@@ -434,42 +421,11 @@ class _AppShellState extends State<AppShell> {
                     enabled: _routesOpen,
                     child: ShellOverlayPanel(
                       onClose: _closeOverlays,
-                      actions: [
-                        OverlayChromeButton(
-                          onPressed: () => _routesKey.currentState?.upload(),
-                          icon: Icons.upload_rounded,
-                          label: 'Upload',
-                        ),
-                        if (_routesSelectedCount > 0)
-                          OverlayChromeButton(
-                            onPressed: () =>
-                                _routesKey.currentState?.addToPlannedTravel(),
-                            icon: Icons.auto_stories_rounded,
-                            label: 'Add to travel',
-                            labelMaxLines: 2,
-                            tooltip: 'Add to planned travel',
-                          )
-                        else
-                          OverlayChromeButton(
-                            onPressed: () => _routesKey.currentState?.create(),
-                            icon: Icons.add_rounded,
-                            label: 'New',
-                          ),
-                        OverlayChromeButton(
-                          onPressed: _closeOverlays,
-                          icon: Icons.close_rounded,
-                          label: 'Close',
-                        ),
-                      ],
+                      showBottomChrome: false,
                       child: RoutesPage(
                         key: _routesKey,
                         onStartBuilder: _startRouteBuilder,
-                        onOpenTravels: () =>
-                            _openTravelsFrom('routes', kind: StoryKind.planned),
-                        onSelectionCountChanged: (count) {
-                          if (_routesSelectedCount == count) return;
-                          setState(() => _routesSelectedCount = count);
-                        },
+                        onClose: _closeOverlays,
                       ),
                     ),
                   ),
@@ -519,45 +475,11 @@ class _AppShellState extends State<AppShell> {
                     enabled: _ridesOpen,
                     child: ShellOverlayPanel(
                       onClose: _closeOverlays,
-                      actions: [
-                        if (_ridesSelectedCount > 0)
-                          OverlayChromeButton(
-                            onPressed: () =>
-                                _ridesKey.currentState?.addToStory(),
-                            icon: Icons.auto_stories_rounded,
-                            label: 'Add to travel',
-                            labelMaxLines: 2,
-                            tooltip: 'Add to travel',
-                          )
-                        else ...[
-                          OverlayChromeButton(
-                            onPressed: () => _ridesKey.currentState?.upload(),
-                            icon: Icons.upload_rounded,
-                            label: 'Upload',
-                          ),
-                          OverlayChromeButton(
-                            onPressed: () => _ridesKey.currentState?.sync(),
-                            icon: Icons.sync_rounded,
-                            label: 'Sync',
-                          ),
-                        ],
-                        OverlayChromeButton(
-                          onPressed: () => _ridesKey.currentState?.openFilter(),
-                          icon: Icons.filter_alt_rounded,
-                          label: 'Filter',
-                        ),
-                        OverlayChromeButton(
-                          onPressed: _closeOverlays,
-                          icon: Icons.close_rounded,
-                          label: 'Close',
-                        ),
-                      ],
+                      showBottomChrome: false,
                       child: RidesPage(
                         key: _ridesKey,
                         onViewRide: _viewRide,
-                        onSelectionCountChanged: _onRideSelectionCountChanged,
-                        onOpenTravels: () =>
-                            _openTravelsFrom('rides', kind: StoryKind.travel),
+                        onClose: _closeOverlays,
                       ),
                     ),
                   ),
