@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../shared/widgets/pulse_placeholder.dart';
 import 'ride_media.dart';
@@ -138,15 +139,14 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
 
   Widget _body() {
     if (_loading) {
-      return GridView.builder(
-        padding: const EdgeInsets.symmetric(horizontal: 2),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 3,
-          mainAxisSpacing: 2,
-          crossAxisSpacing: 2,
+      return ListView.separated(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        itemCount: 3,
+        separatorBuilder: (_, _) => const SizedBox(height: 8),
+        itemBuilder: (_, _) => const AspectRatio(
+          aspectRatio: 3 / 4,
+          child: PulsePlaceholder.image(),
         ),
-        itemCount: 12,
-        itemBuilder: (context, index) => const PulsePlaceholder.image(),
       );
     }
     if (_denied) {
@@ -181,14 +181,10 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
         ),
       );
     }
-    return GridView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        mainAxisSpacing: 2,
-        crossAxisSpacing: 2,
-      ),
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       itemCount: _assets.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) => _tile(_assets[index]),
     );
   }
@@ -201,45 +197,62 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
           if (!_selected.add(asset.id)) _selected.remove(asset.id);
         });
       },
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          FutureBuilder<Uint8List?>(
-            future: _thumb(asset),
-            builder: (context, snapshot) {
-              final bytes = snapshot.data;
-              if (bytes == null) return const PulsePlaceholder.image();
-              return Image.memory(bytes, fit: BoxFit.cover);
-            },
-          ),
-          if (asset.isVideo)
-            Positioned(
-              left: 6,
-              bottom: 6,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Colors.black54,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 2,
-                  ),
-                  child: Text(
-                    _clock(asset.duration),
-                    style: const TextStyle(color: Colors.white, fontSize: 11),
-                  ),
-                ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: AspectRatio(
+          aspectRatio: asset.aspectRatio,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const ColoredBox(color: Colors.black),
+              FutureBuilder<Uint8List?>(
+                future: _thumb(asset),
+                builder: (context, snapshot) {
+                  final bytes = snapshot.data;
+                  if (asset.isVideo) {
+                    return _LibraryVideoPreview(asset: asset, poster: bytes);
+                  }
+                  if (bytes == null) return const PulsePlaceholder.image();
+                  return Image.memory(bytes, fit: BoxFit.contain);
+                },
               ),
-            ),
-          if (selected)
-            const Positioned(
-              top: 6,
-              right: 6,
-              child: Icon(Icons.check_circle, color: Colors.white),
-            ),
-        ],
+              if (asset.isVideo)
+                Positioned(
+                  left: 8,
+                  bottom: 8,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      child: Text(
+                        _clock(asset.duration),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (selected)
+                const Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Icon(
+                    Icons.check_circle,
+                    color: Colors.white,
+                    size: 28,
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -253,5 +266,76 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
     final ss = remain.toString().padLeft(2, '0');
     if (hours > 0) return '$hours:$mm:$ss';
     return '$minutes:$ss';
+  }
+}
+
+/// Muted looping playback of one library video, at the file's own size.
+class _LibraryVideoPreview extends StatefulWidget {
+  const _LibraryVideoPreview({required this.asset, required this.poster});
+
+  final RideLibraryAsset asset;
+  final Uint8List? poster;
+
+  @override
+  State<_LibraryVideoPreview> createState() => _LibraryVideoPreviewState();
+}
+
+class _LibraryVideoPreviewState extends State<_LibraryVideoPreview> {
+  VideoPlayerController? _controller;
+  var _token = 0;
+  var _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Future<void> _start() async {
+    final token = ++_token;
+    final file = await widget.asset.loadFile();
+    if (!mounted || token != _token || file == null) return;
+    final controller = VideoPlayerController.file(file);
+    _controller = controller;
+    try {
+      await controller.initialize();
+      if (!mounted || token != _token) {
+        await controller.dispose();
+        return;
+      }
+      await controller.setLooping(true);
+      await controller.setVolume(0);
+      await controller.play();
+    } catch (_) {
+      return;
+    }
+    if (!mounted || token != _token) return;
+    setState(() => _ready = true);
+  }
+
+  @override
+  void dispose() {
+    _token++;
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (_ready && controller != null && controller.value.isInitialized) {
+      final size = controller.value.size;
+      return FittedBox(
+        fit: BoxFit.contain,
+        child: SizedBox(
+          width: size.width,
+          height: size.height,
+          child: VideoPlayer(controller),
+        ),
+      );
+    }
+    final poster = widget.poster;
+    if (poster != null) return Image.memory(poster, fit: BoxFit.contain);
+    return const PulsePlaceholder.image();
   }
 }

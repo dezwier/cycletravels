@@ -1,9 +1,31 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:photo_manager/photo_manager.dart';
 
 import 'ride_media_window.dart';
+
+/// Longest side of a picker preview, in pixels.
+const int rideMediaPreviewMaxSide = 1600;
+
+/// Thumbnail pixel size that keeps [width] and [height].
+ThumbnailSize rideMediaPreviewSize(int width, int height) {
+  if (width <= 0 || height <= 0) return const ThumbnailSize(1200, 1600);
+  final long = math.max(width, height);
+  if (long <= rideMediaPreviewMaxSide) return ThumbnailSize(width, height);
+  final scale = rideMediaPreviewMaxSide / long;
+  return ThumbnailSize(
+    math.max(1, (width * scale).round()),
+    math.max(1, (height * scale).round()),
+  );
+}
+
+/// Width divided by height. Portrait phone media is the fallback.
+double rideMediaAspectRatio(int width, int height) {
+  if (width <= 0 || height <= 0) return 3 / 4;
+  return width / height;
+}
 
 /// One photo or video the device library can hand to the ride picker.
 class RideLibraryAsset {
@@ -12,6 +34,8 @@ class RideLibraryAsset {
     required this.isVideo,
     required this.capturedAt,
     required this.duration,
+    required this.width,
+    required this.height,
     required this.loadThumbnail,
     required this.loadFile,
   });
@@ -20,9 +44,13 @@ class RideLibraryAsset {
   final bool isVideo;
   final DateTime capturedAt;
   final Duration duration;
+  final int width;
+  final int height;
   final Future<Uint8List?> Function() loadThumbnail;
   final Future<File?> Function() loadFile;
   Uint8List? thumbnail;
+
+  double get aspectRatio => rideMediaAspectRatio(width, height);
 }
 
 enum RideLibraryAccess { granted, denied }
@@ -74,21 +102,35 @@ class PhotoRideMediaLibrary implements RideMediaLibrary {
       }
       final captured = asset.createDateTime;
       if (!window.contains(captured)) continue;
+      final width = asset.orientatedWidth;
+      final height = asset.orientatedHeight;
       matched.add(
         RideLibraryAsset(
           id: asset.id,
           isVideo: asset.type == AssetType.video,
           capturedAt: captured,
           duration: asset.videoDuration,
-          loadThumbnail: () => asset.thumbnailDataWithSize(
-            const ThumbnailSize.square(400),
-            quality: 80,
-          ),
+          width: width,
+          height: height,
+          loadThumbnail: () => _previewBytes(asset, width, height),
           loadFile: () => asset.originFile,
         ),
       );
     }
     matched.sort((a, b) => a.capturedAt.compareTo(b.capturedAt));
     return matched;
+  }
+
+  Future<Uint8List?> _previewBytes(AssetEntity asset, int width, int height) {
+    final size = rideMediaPreviewSize(width, height);
+    final option = Platform.isIOS || Platform.isMacOS
+        ? ThumbnailOption.ios(
+            size: size,
+            quality: 90,
+            resizeMode: ResizeMode.exact,
+            resizeContentMode: ResizeContentMode.fit,
+          )
+        : ThumbnailOption(size: size, quality: 90);
+    return asset.thumbnailDataWithOption(option);
   }
 }
