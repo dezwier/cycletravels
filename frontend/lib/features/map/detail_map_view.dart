@@ -11,6 +11,7 @@ class DetailMapView {
     this.selectedWaypoint,
     this.sheetHeight = 0,
     this.fitLine,
+    this.fitBounds,
     this.focus,
   });
 
@@ -24,6 +25,24 @@ class DetailMapView {
   /// When set, the camera frames this line instead of every line.
   final List<List<double>>? fitLine;
 
+  /// Southwest and northeast of every ride, used to frame a whole travel.
+  final DetailMapBounds? fitBounds;
+
   /// A single point to frame, as `[lng, lat]`.
   final List<double>? focus;
+}
+
+/// Inclusive longitude and latitude extent.
+class DetailMapBounds {
+  const DetailMapBounds({
+    required this.minLng,
+    required this.minLat,
+    required this.maxLng,
+    required this.maxLat,
+  });
+
+  final double minLng;
+  final double minLat;
+  final double maxLng;
+  final double maxLat;
 }
