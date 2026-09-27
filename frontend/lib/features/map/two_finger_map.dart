@@ -322,6 +322,8 @@ class StoryMapTwoFingerCamera {
     required double width,
     required double height,
     double inset = StoryHeroLayout.mapRouteInset,
+    double? minZoom,
+    double? maxZoom,
   }) {
     var west = minLng;
     var east = maxLng;
@@ -341,10 +343,12 @@ class StoryMapTwoFingerCamera {
     final spanY = (_latToY(south) - _latToY(north)).abs().clamp(1e-12, 1.0);
     final zoomX = math.log(innerW / (spanX * tileSize)) / math.ln2;
     final zoomY = math.log(innerH / (spanY * tileSize)) / math.ln2;
+    final lo = minZoom ?? MapConfig.minZoom;
+    final hi = maxZoom ?? MapConfig.maxZoom;
     return (
       lng: _xToLng((_lngToX(west) + _lngToX(east)) / 2),
       lat: _yToLat((_latToY(south) + _latToY(north)) / 2),
-      zoom: MapConfig.clampZoom(math.min(zoomX, zoomY)),
+      zoom: math.min(zoomX, zoomY).clamp(lo, hi),
     );
   }
 
@@ -357,14 +361,15 @@ class StoryMapTwoFingerCamera {
     required Offset startFocal,
     required Offset currentFocal,
     required double scale,
+    double? minZoom,
+    double? maxZoom,
     double padLeft = 0,
     double padTop = 0,
     double padRight = 0,
     double padBottom = 0,
   }) {
-    final zoom = MapConfig.clampZoom(
-      startZoom + math.log(scale.clamp(1 / 32, 32)) / math.ln2,
-    );
+    final zoom = (startZoom + math.log(scale.clamp(1 / 32, 32)) / math.ln2)
+        .clamp(minZoom ?? MapConfig.minZoom, maxZoom ?? MapConfig.maxZoom);
     final center = Offset(
       padLeft + (width - padLeft - padRight) / 2,
       padTop + (height - padTop - padBottom) / 2,

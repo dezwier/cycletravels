@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'ride_stats.dart';
 import 'widgets/cumulative_km_chart.dart';
+import 'widgets/profile_world_section.dart';
 import 'widgets/ride_heatmap.dart';
 
 class MoreStatsSheet extends StatelessWidget {
@@ -122,6 +123,8 @@ class MoreStatsSheet extends StatelessWidget {
                         heatmaps: stats.charts.heatmaps,
                       ),
                     ),
+                    const SizedBox(height: 22),
+                    ProfileWorldSections(exploration: stats.exploration),
                   ],
                 ),
               ),
