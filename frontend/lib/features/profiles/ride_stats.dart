@@ -1,3 +1,5 @@
+import 'exploration_stats.dart';
+
 class RidePeriodStats {
   const RidePeriodStats({
     required this.trips,
@@ -45,8 +47,15 @@ class RidePeriodStats {
   }
 
   factory RidePeriodStats.fromRides(
-    Iterable<({DateTime? startedAt, double? distanceM, int? durationS, double? elevationM})>
-        rides,
+    Iterable<
+      ({
+        DateTime? startedAt,
+        double? distanceM,
+        int? durationS,
+        double? elevationM,
+      })
+    >
+    rides,
   ) {
     var trips = 0;
     var distanceM = 0.0;
@@ -197,11 +206,13 @@ class RideStatsPayload {
     required this.thisYear,
     required this.allTime,
     required this.charts,
+    this.exploration = ExplorationStats.empty,
   });
 
   final RidePeriodStats thisYear;
   final RidePeriodStats allTime;
   final RideCharts charts;
+  final ExplorationStats exploration;
 
   static final empty = RideStatsPayload(
     thisYear: RidePeriodStats.empty,
@@ -218,6 +229,9 @@ class RideStatsPayload {
         json['all_time'] as Map<String, dynamic>?,
       ),
       charts: RideCharts.fromJson(json['charts'] as Map<String, dynamic>?),
+      exploration: ExplorationStats.fromJson(
+        json['exploration'] as Map<String, dynamic>?,
+      ),
     );
   }
 }

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.models.route import Route
 from app.models.user_activity import UserActivity
 from app.services.country_lookup import country_code_for
+from app.services.exploration import exploration_from_geometries
 
 DAYS_IN_YEAR = 365
 _MONTH_STARTS = (0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
@@ -198,9 +199,26 @@ def fetch_canonical_rides(db: Session, profile_id: UUID) -> list[RideRow]:
     ]
 
 
+def fetch_canonical_geometries(db: Session, profile_id: UUID) -> list:
+    rows = (
+        db.query(UserActivity.geometry_simplified)
+        .filter(
+            UserActivity.profile_id == profile_id,
+            UserActivity.duplicate_of_id.is_(None),
+            UserActivity.geometry_simplified.isnot(None),
+        )
+        .all()
+    )
+    return [row[0] for row in rows]
+
+
 def get_activity_stats(db: Session, profile_id: UUID, today: Optional[date] = None) -> dict:
     backfill_country_codes(db, profile_id)
-    return build_stats(fetch_canonical_rides(db, profile_id), today=today)
+    payload = build_stats(fetch_canonical_rides(db, profile_id), today=today)
+    payload["exploration"] = exploration_from_geometries(
+        fetch_canonical_geometries(db, profile_id)
+    )
+    return payload
 
 
 def fetch_story_rides(db: Session, story_id: UUID) -> list[RideRow]:
