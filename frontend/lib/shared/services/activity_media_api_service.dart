@@ -101,15 +101,37 @@ RideMediaRecord rideMediaFromJson(
   String activityId,
   Map<String, dynamic> json,
 ) {
-  final captured = DateTime.tryParse('${json['captured_at'] ?? ''}');
   return RideMediaRecord(
     activityId: activityId,
     serverId: '${json['id']}',
     kind: '${json['kind'] ?? 'image'}',
-    capturedAt: (captured ?? DateTime.fromMillisecondsSinceEpoch(0)).toLocal(),
+    capturedAt:
+        rideMediaCapturedAt(json['captured_at']) ??
+        DateTime.fromMillisecondsSinceEpoch(0),
     url: absoluteMediaUrl('${json['url'] ?? ''}'),
     sourceId: _sourceId(json['source_asset_id']),
   );
+}
+
+/// Capture time from the API. Values without a timezone are UTC.
+DateTime? rideMediaCapturedAt(Object? raw) {
+  final text = '$raw'.trim();
+  if (text.isEmpty || text == 'null') return null;
+  final parsed = DateTime.tryParse(text);
+  if (parsed == null) return null;
+  if (parsed.isUtc) return parsed.toLocal();
+  final zoned = RegExp(r'(?:Z|[+-]\d{2}:\d{2})$').hasMatch(text);
+  if (zoned) return parsed.toLocal();
+  return DateTime.utc(
+    parsed.year,
+    parsed.month,
+    parsed.day,
+    parsed.hour,
+    parsed.minute,
+    parsed.second,
+    parsed.millisecond,
+    parsed.microsecond,
+  ).toLocal();
 }
 
 String? _sourceId(Object? value) {
