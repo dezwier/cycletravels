@@ -11,8 +11,22 @@ void main() {
       isTrue,
     );
     expect(
-      MapboxBasemapConfig.styleConfig(showPlaceLabels: false)['showPlaceLabels'],
+      MapboxBasemapConfig.styleConfig(showPlaceLabels: false)['showRoadLabels'],
       isFalse,
+    );
+    expect(
+      MapboxBasemapConfig.styleConfig(showMapLabels: true)['showPlaceLabels'],
+      isTrue,
+    );
+    expect(
+      MapboxBasemapConfig.styleConfig(showMapLabels: true)['showRoadLabels'],
+      isTrue,
+    );
+    expect(
+      MapboxBasemapConfig.styleConfig(
+        showMapLabels: true,
+      )['showPointOfInterestLabels'],
+      isTrue,
     );
   });
 
