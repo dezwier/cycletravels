@@ -42,6 +42,7 @@ class ParsedTrack:
     max_lat: Optional[float]
     min_lng: Optional[float]
     max_lng: Optional[float]
+    elapsed_s: Optional[int] = None
 
 
 def haversine_m(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
@@ -92,6 +93,28 @@ def parse_gpx_bytes(data: bytes) -> ParsedTrack:
     return build_parsed_track(points, name=name)
 
 
+def elapsed_span_s(points) -> Optional[int]:
+    """Wall-clock seconds from the first timestamp to the last, pauses included."""
+    times = [point.time for point in points if getattr(point, "time", None) is not None]
+    if len(times) < 2:
+        return None
+    span = int((times[-1] - times[0]).total_seconds())
+    return span if span > 0 else None
+
+
+def wall_clock_seconds(*values: Optional[int]) -> Optional[int]:
+    best: Optional[int] = None
+    for value in values:
+        if value is None:
+            continue
+        seconds = int(value)
+        if seconds <= 0:
+            continue
+        if best is None or seconds > best:
+            best = seconds
+    return best
+
+
 def build_parsed_track(points: list[TrackPoint], name: Optional[str] = None) -> ParsedTrack:
     if not points:
         raise ValueError("Track has no points")
@@ -104,9 +127,7 @@ def build_parsed_track(points: list[TrackPoint], name: Optional[str] = None) -> 
             elevation += curr.ele - prev.ele
     times = [p.time for p in points if p.time is not None]
     started_at = times[0] if times else None
-    duration_s = None
-    if len(times) >= 2:
-        duration_s = max(0, int((times[-1] - times[0]).total_seconds()))
+    duration_s = elapsed_span_s(points)
     lats = [p.lat for p in gps if p.lat is not None]
     lngs = [p.lng for p in gps if p.lng is not None]
     start = gps[0] if gps else None
@@ -115,6 +136,7 @@ def build_parsed_track(points: list[TrackPoint], name: Optional[str] = None) -> 
         points=points,
         started_at=_as_naive_utc(started_at),
         duration_s=duration_s,
+        elapsed_s=duration_s,
         distance_m=distance,
         elevation_m=elevation,
         start_lat=start.lat if start else None,

@@ -46,6 +46,7 @@ class ListedActivity:
     distance_m: Optional[float]
     elevation_m: Optional[float]
     is_cycling: bool
+    elapsed_s: Optional[int] = None
 
 
 @dataclass
@@ -62,6 +63,7 @@ class TrackPayload:
     sport_type: str
     started_at: Optional[datetime] = None
     duration_s: Optional[int] = None
+    elapsed_s: Optional[int] = None
     distance_m: Optional[float] = None
     elevation_m: Optional[float] = None
 

@@ -165,6 +165,18 @@ def _ensure_speed_profile():
     logger.info("Added user_activity.speed_profile")
 
 
+def _ensure_elapsed_s():
+    inspector = inspect(engine)
+    if "user_activity" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("user_activity")}
+    if "elapsed_s" in columns:
+        return
+    with engine.begin() as connection:
+        connection.execute(text("ALTER TABLE user_activity ADD COLUMN elapsed_s INTEGER"))
+    logger.info("Added user_activity.elapsed_s")
+
+
 def init_db():
     """Create all database tables if they don't exist"""
     try:
@@ -176,6 +188,7 @@ def init_db():
         _ensure_route_gpx_fields()
         _ensure_sync_job_modes()
         _ensure_speed_profile()
+        _ensure_elapsed_s()
         logger.info("Database tables created successfully!")
     except Exception as e:
         logger.error(f"Error creating database tables: {e}")

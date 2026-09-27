@@ -148,6 +148,7 @@ class ActivityListItem(BaseModel):
     started_at: Optional[datetime] = None
     distance_m: Optional[float] = None
     duration_s: Optional[int] = None
+    elapsed_s: Optional[int] = None
     elevation_m: Optional[float] = None
     min_lat: Optional[float] = None
     max_lat: Optional[float] = None

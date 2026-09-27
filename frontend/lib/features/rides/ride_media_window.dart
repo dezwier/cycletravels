@@ -11,12 +11,28 @@ class RideMediaWindow {
   }
 }
 
-/// Local start and end of the ride. Missing or empty durations have no window.
-RideMediaWindow? rideMediaWindow({DateTime? startedAt, int? durationS}) {
-  if (startedAt == null || durationS == null || durationS <= 0) return null;
+/// Local start and end of the ride, including pauses.
+///
+/// [elapsedS] is total time. [durationS] is moving time. The window uses the
+/// longer of the two so photos taken while stopped still match the ride.
+RideMediaWindow? rideMediaWindow({
+  DateTime? startedAt,
+  int? durationS,
+  int? elapsedS,
+}) {
+  final seconds = _spanSeconds(durationS, elapsedS);
+  if (startedAt == null || seconds == null) return null;
   final start = startedAt.toLocal();
   return RideMediaWindow(
     start: start,
-    end: start.add(Duration(seconds: durationS)),
+    end: start.add(Duration(seconds: seconds)),
   );
+}
+
+int? _spanSeconds(int? durationS, int? elapsedS) {
+  final moving = durationS != null && durationS > 0 ? durationS : null;
+  final elapsed = elapsedS != null && elapsedS > 0 ? elapsedS : null;
+  if (moving == null) return elapsed;
+  if (elapsed == null) return moving;
+  return elapsed > moving ? elapsed : moving;
 }

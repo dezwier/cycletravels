@@ -71,6 +71,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
   final _sheetHeight = ValueNotifier<double>(0);
   final _sheet = MapDetailSheetController();
   final ValueNotifier<RouteCursor?> _cursor = ValueNotifier(null);
+  Future<void>? _detailLoad;
 
   void republishMap() => _publishMap();
 
@@ -91,7 +92,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
     super.initState();
     _cursor.addListener(_publishMap);
     RideMediaStore.instance.addListener(_onRideMedia);
-    unawaited(_load(initial: true));
+    _detailLoad = _load(initial: true);
     _loadRideMedia();
     WidgetsBinding.instance.addPostFrameCallback((_) => _publishMap());
   }
@@ -105,18 +106,22 @@ class TrackDetailPageState extends State<TrackDetailPage> {
       _media = widget.isRoute
           ? const []
           : RideMediaStore.instance.forActivity(widget.item.ride.id);
-      unawaited(_load());
+      _detailLoad = _load();
       _loadRideMedia();
     }
   }
 
+  RideMediaWindow? get _mediaWindow {
+    return rideMediaWindow(
+      startedAt: widget.item.ride.startedAt,
+      durationS: _detail?.durationS ?? widget.item.ride.durationS,
+      elapsedS: _detail?.elapsedS ?? widget.item.ride.elapsedS,
+    );
+  }
+
   bool get _canAddMedia {
     if (widget.isRoute || kIsWeb) return false;
-    return rideMediaWindow(
-          startedAt: widget.item.ride.startedAt,
-          durationS: widget.item.ride.durationS,
-        ) !=
-        null;
+    return _mediaWindow != null;
   }
 
   void _loadRideMedia() {
@@ -133,11 +138,12 @@ class TrackDetailPageState extends State<TrackDetailPage> {
     });
   }
 
-  void _openMediaPicker() {
-    final window = rideMediaWindow(
-      startedAt: widget.item.ride.startedAt,
-      durationS: widget.item.ride.durationS,
-    );
+  Future<void> _openMediaPicker() async {
+    if (widget.item.ride.elapsedS == null && _detail?.elapsedS == null) {
+      await _detailLoad;
+    }
+    if (!mounted) return;
+    final window = _mediaWindow;
     if (window == null) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -747,7 +753,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
               sheetHeight: height,
               onClose: widget.onClose,
               onRecenter: _recenter,
-              onAddMedia: _canAddMedia ? _openMediaPicker : null,
+              onAddMedia: _canAddMedia ? () => unawaited(_openMediaPicker()) : null,
               onEdit: edit,
               editTooltip: widget.isRoute ? 'Edit' : 'Make route',
               editIcon: widget.isRoute

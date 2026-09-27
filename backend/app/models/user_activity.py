@@ -29,6 +29,7 @@ class UserActivity(Base):
     sport_type = Column(String(64), nullable=True)
     started_at = Column(DateTime, nullable=True, index=True)
     duration_s = Column(Integer, nullable=True)
+    elapsed_s = Column(Integer, nullable=True)
     distance_m = Column(Float, nullable=True)
     elevation_m = Column(Float, nullable=True)
     start_lat = Column(Float, nullable=True)
