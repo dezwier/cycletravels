@@ -1543,66 +1543,31 @@ class MapScreenState extends State<MapScreen> {
             },
           ),
         if (_builderActive)
-          ListenableBuilder(
-            listenable: _builderSheetHeight,
-            builder: (context, _) {
-              final opacity = _builderChromeOpacity(context);
-              final faded = opacity.clamp(0.0, 1.0);
-              return Stack(
-                children: [
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: IgnorePointer(
-                      ignoring: opacity <= 0,
-                      child: Opacity(
-                        opacity: faded,
-                        child: SafeArea(
-                          bottom: false,
-                          child: Padding(
-                            padding: const EdgeInsets.only(left: 12),
-                            child: SizedBox(
-                              height: MapChromeInsets.topRowHeight,
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: ChromeFab(
-                                  tooltip: 'Settings',
-                                  heroTag: 'builder_settings',
-                                  onPressed: () => unawaited(
-                                    RouteBuilderSettingsSheet.show(
-                                      context,
-                                      _builder,
-                                    ),
-                                  ),
-                                  child: const Icon(Icons.tune_rounded),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+          Stack(
+            children: [
+              Positioned(
+                top: MapChromeInsets.dismissTop(context),
+                left: MapChromeInsets.dismissRight,
+                child: ChromeFab(
+                  tooltip: 'Settings',
+                  heroTag: 'builder_settings',
+                  onPressed: () => unawaited(
+                    RouteBuilderSettingsSheet.show(context, _builder),
                   ),
-                  Positioned(
-                    top: MapChromeInsets.dismissTop(context),
-                    right: MapChromeInsets.dismissRight,
-                    child: IgnorePointer(
-                      ignoring: opacity <= 0,
-                      child: Opacity(
-                        opacity: faded,
-                        child: ChromeFab(
-                          tooltip: 'Close',
-                          heroTag: 'builder_dismiss',
-                          onPressed: stopBuilder,
-                          child: const Icon(Icons.close_rounded),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
+                  child: const Icon(Icons.tune_rounded),
+                ),
+              ),
+              Positioned(
+                top: MapChromeInsets.dismissTop(context),
+                right: MapChromeInsets.dismissRight,
+                child: ChromeFab(
+                  tooltip: 'Close',
+                  heroTag: 'builder_dismiss',
+                  onPressed: stopBuilder,
+                  child: const Icon(Icons.close_rounded),
+                ),
+              ),
+            ],
           ),
         if (_builderActive || widget.showControls)
           ListenableBuilder(
