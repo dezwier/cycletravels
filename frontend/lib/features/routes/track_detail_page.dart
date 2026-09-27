@@ -175,20 +175,9 @@ class TrackDetailPageState extends State<TrackDetailPage> {
   void edit() {
     final detail = _detail;
     final line = detail?.coordinates ?? widget.item.preview;
-    final stored = detail?.waypoints ?? const <List<double>>[];
-    final source = widget.isRoute
-        ? editWaypoints(
-            stored: stored,
-            line: line,
-            distanceM: detail?.distanceM,
-          )
-        : sampleLngLats(line.length >= 2 ? line : stored, maxRouteWaypoints);
     widget.onEdit(
       TrackBuilderSeed(
-        waypoints: [
-          for (final point in source)
-            if (point.length >= 2) RouteWaypoint(lng: point[0], lat: point[1]),
-        ],
+        waypoints: _shownWaypoints(),
         coordinates: [
           for (final point in line)
             if (point.length >= 2) point,
@@ -316,22 +305,16 @@ class TrackDetailPageState extends State<TrackDetailPage> {
       for (final point in _detail?.coordinates ?? widget.item.preview)
         if (point.length >= 2) point,
     ];
-    final stored = _detail?.waypoints ?? const <List<double>>[];
+    final shown = _shownWaypoints();
     final index = _selectedWaypoint;
     List<double>? focus;
-    if (index != null &&
-        index >= 0 &&
-        index < stored.length &&
-        stored[index].length >= 2) {
-      focus = [stored[index][0], stored[index][1]];
+    if (index != null && index >= 0 && index < shown.length) {
+      focus = shown[index].lngLat;
     }
     onMapChanged(
       DetailMapView(
         lines: [line],
-        waypoints: [
-          for (final point in stored)
-            if (point.length >= 2) RouteWaypoint(lng: point[0], lat: point[1]),
-        ],
+        waypoints: shown,
         routeColor: widget.item.routeColor,
         cursor: _cursor.value,
         selectedWaypoint: _selectedWaypoint,
@@ -356,12 +339,31 @@ class TrackDetailPageState extends State<TrackDetailPage> {
 
   void _revealWaypoint(int index) {
     setState(() => _selectedWaypoint = index);
-    final stored = _detail?.waypoints ?? const <List<double>>[];
-    if (index >= 0 && index < stored.length && stored[index].length >= 2) {
-      _setCursorFromMap(lng: stored[index][0], lat: stored[index][1]);
+    final shown = _shownWaypoints();
+    if (index >= 0 && index < shown.length) {
+      _setCursorFromMap(lng: shown[index].lng, lat: shown[index].lat);
     }
     _sheet.peek();
     _publishMap();
+  }
+
+  /// Same points the route builder opens with: every saved waypoint, or a
+  /// sample of the ride line when only the start and finish were stored.
+  List<RouteWaypoint> _shownWaypoints() {
+    final detail = _detail;
+    final line = detail?.coordinates ?? widget.item.preview;
+    final stored = detail?.waypoints ?? const <List<double>>[];
+    final source = widget.isRoute
+        ? editWaypoints(
+            stored: stored,
+            line: line,
+            distanceM: detail?.distanceM,
+          )
+        : sampleLngLats(line.length >= 2 ? line : stored, maxRouteWaypoints);
+    return [
+      for (final point in source)
+        if (point.length >= 2) RouteWaypoint(lng: point[0], lat: point[1]),
+    ];
   }
 
   void _setCursorFromMap({required double lng, required double lat}) {
@@ -379,10 +381,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
     final bottom = MediaQuery.paddingOf(context).bottom + 24;
     final insets = StoryHeroLayout.cardEdgeInset;
     final chartStyle = DetailChartStyle.theme(context);
-    final waypoints = [
-      for (final point in detail?.waypoints ?? const <List<double>>[])
-        if (point.length >= 2) RouteWaypoint(lng: point[0], lat: point[1]),
-    ];
+    final waypoints = _shownWaypoints();
     return Stack(
       children: [
         MapDetailSheet(
