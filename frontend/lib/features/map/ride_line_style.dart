@@ -13,9 +13,10 @@ class RideLineStyle {
   static const double lineWidth = 3.5;
   static const double selectedLineWidth = 7.0;
 
-  /// Mapbox otherwise simplifies GeoJSON in screen space, so tight bends
-  /// look coarse at some zooms.
-  static const double geoJsonTolerance = 0;
+  /// Douglas-Peucker tolerance in tile pixels. The SDK default (0.375) chops
+  /// tight bends. Exactly 0 skips tiling on this Mapbox build, so the line
+  /// never appears.
+  static const double geoJsonTolerance = 0.05;
   static const double lineOpacity = 0.92;
   static const double dimmedLineOpacity = 0.4;
 
