@@ -12,7 +12,6 @@ import 'ride_stats.dart';
 import 'widgets/profile_header_card.dart';
 import 'widgets/profile_stats_section.dart';
 import 'widgets/profile_content_section.dart';
-import 'widgets/profile_world_section.dart';
 import '../../shared/widgets/app_banner.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -309,12 +308,6 @@ class _ProfilePageState extends State<ProfilePage> {
         cardColor: cardColor,
         textColor: textColor,
         textSecondaryColor: textSecondaryColor,
-      ),
-      const SizedBox(height: 16),
-      ProfileWorldSections(
-        exploration: _rideStats.exploration,
-        loading: !_rideStatsReady,
-        cardColor: cardColor,
       ),
       const SizedBox(height: 16),
       ProfileStoriesSection(
