@@ -164,10 +164,11 @@ class RideListTile extends StatelessWidget {
       if (ride.dateTimeLabel != null) ride.dateTimeLabel!,
       if (ride.sportLabel != null) ride.sportLabel!,
     ];
-    final stats = [
-      if (ride.distanceLabel != null) ride.distanceLabel!,
-      if (ride.durationLabel != null) ride.durationLabel!,
-      if (ride.elevationLabel != null) ride.elevationLabel!,
+    final stats = <(IconData, String)>[
+      if (ride.distanceLabel != null)
+        (Icons.directions_bike, ride.distanceLabel!),
+      if (ride.durationLabel != null) (Icons.schedule, ride.durationLabel!),
+      if (ride.elevationLabel != null) (Icons.terrain, ride.elevationLabel!),
     ];
     final titleColor = textColor ?? DetailScreenPalette.textColor(context);
     final metaColor =
@@ -278,16 +279,7 @@ class RideListTile extends StatelessWidget {
                                     if (stats.isNotEmpty) ...[
                                       if (meta.isNotEmpty)
                                         const SizedBox(height: 6),
-                                      Text(
-                                        stats.join('  ·  '),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: statsColor,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
+                                      _StatRow(stats: stats, color: statsColor),
                                     ],
                                   ],
                                 ),
@@ -311,6 +303,41 @@ class RideListTile extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: inner,
       ),
+    );
+  }
+}
+
+class _StatRow extends StatelessWidget {
+  const _StatRow({required this.stats, required this.color});
+
+  final List<(IconData, String)> stats;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 10,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final stat in stats)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(stat.$1, size: 13, color: color),
+              const SizedBox(width: 3),
+              Text(
+                stat.$2,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  height: 1.1,
+                ),
+              ),
+            ],
+          ),
+      ],
     );
   }
 }
