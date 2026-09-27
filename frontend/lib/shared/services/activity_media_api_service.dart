@@ -36,6 +36,7 @@ class ActivityMediaApi extends BaseApiService {
     required File file,
     required DateTime capturedAt,
     required String kind,
+    String? sourceAssetId,
     void Function(int sent, int total)? onProgress,
   }) async {
     try {
@@ -45,6 +46,8 @@ class ActivityMediaApi extends BaseApiService {
       );
       request.headers.addAll(BaseApiService.authHeaders());
       request.fields['captured_at'] = capturedAt.toUtc().toIso8601String();
+      final source = sourceAssetId?.trim() ?? '';
+      if (source.isNotEmpty) request.fields['source_asset_id'] = source;
       final length = await file.length();
       final name = _uploadName(file.path.split('/').last, kind);
       request.files.add(
@@ -73,6 +76,25 @@ class ActivityMediaApi extends BaseApiService {
       throw handleNetworkError(e);
     }
   }
+
+  Future<void> delete({
+    required String activityId,
+    required String mediaId,
+  }) async {
+    try {
+      final response = await http.delete(
+        Uri.parse(
+          '${BaseApiService.baseUrl}/activities/$activityId/media/$mediaId',
+        ),
+        headers: BaseApiService.authHeaders(),
+      );
+      if (response.statusCode == 204 || response.statusCode == 200) return;
+      throw handleError(response, 'delete ride media');
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw handleNetworkError(e);
+    }
+  }
 }
 
 RideMediaRecord rideMediaFromJson(
@@ -86,7 +108,14 @@ RideMediaRecord rideMediaFromJson(
     kind: '${json['kind'] ?? 'image'}',
     capturedAt: (captured ?? DateTime.fromMillisecondsSinceEpoch(0)).toLocal(),
     url: absoluteMediaUrl('${json['url'] ?? ''}'),
+    sourceId: _sourceId(json['source_asset_id']),
   );
+}
+
+String? _sourceId(Object? value) {
+  final text = '$value'.trim();
+  if (text.isEmpty || text == 'null') return null;
+  return text;
 }
 
 String absoluteMediaUrl(String url) {

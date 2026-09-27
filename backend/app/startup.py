@@ -177,6 +177,20 @@ def _ensure_elapsed_s():
     logger.info("Added user_activity.elapsed_s")
 
 
+def _ensure_media_source_asset_id():
+    inspector = inspect(engine)
+    if "activity_media" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("activity_media")}
+    if "source_asset_id" in columns:
+        return
+    with engine.begin() as connection:
+        connection.execute(
+            text("ALTER TABLE activity_media ADD COLUMN source_asset_id VARCHAR(512)")
+        )
+    logger.info("Added activity_media.source_asset_id")
+
+
 def init_db():
     """Create all database tables if they don't exist"""
     try:
@@ -189,6 +203,7 @@ def init_db():
         _ensure_sync_job_modes()
         _ensure_speed_profile()
         _ensure_elapsed_s()
+        _ensure_media_source_asset_id()
         logger.info("Database tables created successfully!")
     except Exception as e:
         logger.error(f"Error creating database tables: {e}")

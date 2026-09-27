@@ -28,6 +28,7 @@ from app.services.providers import ALL_IMPORT_PROVIDERS
 from app.services.activity_media import (
     MediaRejected,
     add_activity_media,
+    delete_activity_media,
     list_activity_media,
     parse_captured_at,
     resolve_media_file,
@@ -250,6 +251,7 @@ def post_activity_media(
     captured_at: str = Form(...),
     profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db),
+    source_asset_id: str = Form(""),
 ):
     try:
         when = parse_captured_at(captured_at)
@@ -263,6 +265,7 @@ def post_activity_media(
             activity_id,
             file,
             when,
+            source_asset_id=source_asset_id,
             storage_dir=Path(settings.IMAGE_STORAGE_PATH),
             max_image_bytes=image_limit,
             max_video_bytes=video_limit,
@@ -272,6 +275,27 @@ def post_activity_media(
     if created is None:
         raise HTTPException(status_code=404, detail="Ride not found")
     return created
+
+
+@router.delete("/activities/{activity_id}/media/{media_id}", status_code=204)
+def delete_activity_media_route(
+    activity_id: UUID,
+    media_id: UUID,
+    profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
+):
+    removed = delete_activity_media(
+        db,
+        profile,
+        activity_id,
+        media_id,
+        Path(settings.IMAGE_STORAGE_PATH),
+    )
+    if removed is None:
+        raise HTTPException(status_code=404, detail="Ride not found")
+    if not removed:
+        raise HTTPException(status_code=404, detail="Media not found")
+    return None
 
 
 @router.get("/activities/media/files/{filename}")

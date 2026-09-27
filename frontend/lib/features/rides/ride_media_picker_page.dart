@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../core/themes/app_theme.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
 import 'ride_media.dart';
 import 'ride_media_library.dart';
@@ -35,6 +36,7 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
   final Map<String, Future<Uint8List?>> _thumbs = {};
   List<RideLibraryAsset> _assets = const [];
   final Set<String> _selected = {};
+  final Map<String, RideMediaRecord> _saved = {};
   bool _loading = true;
   bool _denied = false;
   bool _saving = false;
@@ -56,11 +58,52 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
       return;
     }
     final assets = await _library.inWindow(widget.window);
+    final store = widget.store ?? RideMediaStore.instance;
+    try {
+      await store.refresh(widget.activityId);
+    } catch (_) {}
+    final attached = attachedLibraryMedia(
+      assets,
+      store.forActivity(widget.activityId),
+    );
     if (!mounted) return;
     setState(() {
       _assets = assets;
+      _saved
+        ..clear()
+        ..addAll(attached);
+      _selected
+        ..clear()
+        ..addAll(attached.keys);
       _loading = false;
     });
+  }
+
+  int get _freshCount {
+    var count = 0;
+    for (final asset in _assets) {
+      if (_selected.contains(asset.id) && !_saved.containsKey(asset.id)) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  Future<void> _toggle(RideLibraryAsset asset) async {
+    if (!_selected.contains(asset.id)) {
+      setState(() => _selected.add(asset.id));
+      return;
+    }
+    final saved = _saved[asset.id];
+    setState(() => _selected.remove(asset.id));
+    if (saved == null) return;
+    try {
+      await (widget.store ?? RideMediaStore.instance).remove(saved);
+      _saved.remove(asset.id);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _selected.add(asset.id));
+    }
   }
 
   Future<Uint8List?> _thumb(RideLibraryAsset asset) {
@@ -72,11 +115,19 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
   }
 
   Future<void> _confirm() async {
-    if (_selected.isEmpty || _saving) return;
+    if (_saving) return;
+    final fresh = [
+      for (final asset in _assets)
+        if (_selected.contains(asset.id) && !_saved.containsKey(asset.id))
+          asset,
+    ];
+    if (fresh.isEmpty) {
+      if (_selected.isNotEmpty && mounted) Navigator.of(context).pop();
+      return;
+    }
     setState(() => _saving = true);
     final drafts = <RideMediaDraft>[];
-    for (final asset in _assets) {
-      if (!_selected.contains(asset.id)) continue;
+    for (final asset in fresh) {
       final file = await asset.loadFile();
       if (file == null) continue;
       drafts.add(
@@ -85,6 +136,7 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
           kind: asset.isVideo ? 'video' : 'image',
           capturedAt: asset.capturedAt,
           thumbnail: asset.thumbnail,
+          sourceId: asset.id,
         ),
       );
     }
@@ -114,6 +166,7 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
             child: Text(range, style: Theme.of(context).textTheme.bodyMedium),
           ),
           Expanded(child: _body()),
+          if (_selected.isNotEmpty) _selectedStrip(),
           SafeArea(
             top: false,
             child: Padding(
@@ -126,9 +179,7 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(
-                        _selected.isEmpty ? 'Add' : 'Add ${_selected.length}',
-                      ),
+                    : Text(_freshCount == 0 ? 'Done' : 'Add $_freshCount'),
               ),
             ),
           ),
@@ -189,68 +240,92 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
     );
   }
 
+  Widget _selectedStrip() {
+    final chosen = [
+      for (final asset in _assets)
+        if (_selected.contains(asset.id)) asset,
+    ];
+    return SizedBox(
+      height: 76,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        itemCount: chosen.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final asset = chosen[index];
+          return _SelectedThumb(
+            asset: asset,
+            preview: _thumb(asset),
+            onRemove: () => _toggle(asset),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _tile(RideLibraryAsset asset) {
     final selected = _selected.contains(asset.id);
     return GestureDetector(
-      onTap: () {
-        setState(() {
-          if (!_selected.add(asset.id)) _selected.remove(asset.id);
-        });
-      },
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: AspectRatio(
-          aspectRatio: asset.aspectRatio,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              const ColoredBox(color: Colors.black),
-              FutureBuilder<Uint8List?>(
-                future: _thumb(asset),
-                builder: (context, snapshot) {
-                  final bytes = snapshot.data;
-                  if (asset.isVideo) {
-                    return _LibraryVideoPreview(asset: asset, poster: bytes);
-                  }
-                  if (bytes == null) return const PulsePlaceholder.image();
-                  return Image.memory(bytes, fit: BoxFit.contain);
-                },
-              ),
-              if (asset.isVideo)
-                Positioned(
-                  left: 8,
-                  bottom: 8,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Colors.black54,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
+      onTap: () => _toggle(asset),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? AppTheme.darkGreen : Colors.transparent,
+            width: 3,
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(9),
+          child: AspectRatio(
+            aspectRatio: asset.aspectRatio,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                const ColoredBox(color: Colors.black),
+                FutureBuilder<Uint8List?>(
+                  future: _thumb(asset),
+                  builder: (context, snapshot) {
+                    final bytes = snapshot.data;
+                    if (asset.isVideo) {
+                      return _LibraryVideoPreview(asset: asset, poster: bytes);
+                    }
+                    if (bytes == null) return const PulsePlaceholder.image();
+                    return Image.memory(bytes, fit: BoxFit.contain);
+                  },
+                ),
+                if (asset.isVideo)
+                  Positioned(
+                    left: 8,
+                    bottom: 8,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(4),
                       ),
-                      child: Text(
-                        _clock(asset.duration),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        child: Text(
+                          _clock(asset.duration),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              if (selected)
-                const Positioned(
+                Positioned(
                   top: 8,
                   right: 8,
-                  child: Icon(
-                    Icons.check_circle,
-                    color: Colors.white,
-                    size: 28,
-                  ),
+                  child: _SelectMark(selected: selected),
                 ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -338,4 +413,113 @@ class _LibraryVideoPreviewState extends State<_LibraryVideoPreview> {
     if (poster != null) return Image.memory(poster, fit: BoxFit.contain);
     return const PulsePlaceholder.image();
   }
+}
+
+class _SelectMark extends StatelessWidget {
+  const _SelectMark({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(
+        color: selected ? AppTheme.darkGreen : Colors.black45,
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 1.5),
+      ),
+      child: selected
+          ? const Icon(Icons.check, color: Colors.white, size: 18)
+          : null,
+    );
+  }
+}
+
+class _SelectedThumb extends StatelessWidget {
+  const _SelectedThumb({
+    required this.asset,
+    required this.preview,
+    required this.onRemove,
+  });
+
+  final RideLibraryAsset asset;
+  final Future<Uint8List?> preview;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 64,
+      height: 64,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: FutureBuilder<Uint8List?>(
+                future: preview,
+                builder: (context, snapshot) {
+                  final bytes = snapshot.data;
+                  if (bytes == null) return const PulsePlaceholder.image();
+                  return Image.memory(bytes, fit: BoxFit.cover);
+                },
+              ),
+            ),
+          ),
+          Positioned(
+            top: -6,
+            right: -6,
+            child: GestureDetector(
+              onTap: onRemove,
+              child: const DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.black87,
+                  shape: BoxShape.circle,
+                ),
+                child: Padding(
+                  padding: EdgeInsets.all(2),
+                  child: Icon(Icons.close, color: Colors.white, size: 16),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ride media that came from these library items, keyed by library id.
+Map<String, RideMediaRecord> attachedLibraryMedia(
+  List<RideLibraryAsset> assets,
+  List<RideMediaRecord> saved,
+) {
+  final used = <String>{};
+  final attached = <String, RideMediaRecord>{};
+  for (final asset in assets) {
+    RideMediaRecord? match;
+    for (final item in saved) {
+      if (item.id.isEmpty || used.contains(item.id)) continue;
+      if (_belongsToAsset(item, asset)) {
+        match = item;
+        break;
+      }
+    }
+    if (match == null) continue;
+    used.add(match.id);
+    attached[asset.id] = match;
+  }
+  return attached;
+}
+
+bool _belongsToAsset(RideMediaRecord item, RideLibraryAsset asset) {
+  final source = item.sourceId;
+  if (source != null && source.isNotEmpty) return source == asset.id;
+  final kind = asset.isVideo ? 'video' : 'image';
+  if (item.kind != kind) return false;
+  final gap = item.capturedAt.toUtc().difference(asset.capturedAt.toUtc());
+  return gap.inSeconds.abs() <= 2;
 }

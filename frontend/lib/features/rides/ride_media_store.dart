@@ -18,6 +18,7 @@ class _PendingUpload {
     required this.capturedAt,
     required this.fileName,
     this.thumbName,
+    this.sourceId,
     this.failed = false,
   });
 
@@ -27,7 +28,9 @@ class _PendingUpload {
   final DateTime capturedAt;
   final String fileName;
   final String? thumbName;
+  final String? sourceId;
   bool failed;
+  bool cancelled = false;
 
   Map<String, dynamic> toJson() {
     return {
@@ -37,6 +40,7 @@ class _PendingUpload {
       'capturedAt': capturedAt.toUtc().toIso8601String(),
       'fileName': fileName,
       if (thumbName != null) 'thumbName': thumbName,
+      if (sourceId != null) 'sourceId': sourceId,
       'failed': failed,
     };
   }
@@ -55,6 +59,7 @@ class _PendingUpload {
           .toLocal(),
       fileName: fileName,
       thumbName: json['thumbName'] as String?,
+      sourceId: RideMediaStore._optionalText(json['sourceId']),
       failed: json['failed'] == true,
     );
   }
@@ -161,6 +166,47 @@ class RideMediaStore extends ChangeNotifier {
     unawaited(_pump());
   }
 
+  Future<void> remove(RideMediaRecord record) async {
+    await _ensureReady();
+    if (!_loaded) {
+      _loaded = true;
+      _pending.addAll(_readPending());
+      _thumbs.addAll(_readThumbs());
+    }
+    final localId = record.localId;
+    if (localId != null) {
+      final pending = _pending
+          .where((item) => item.localId == localId)
+          .toList();
+      for (final item in pending) {
+        item.cancelled = true;
+      }
+      _pending.removeWhere((item) => item.localId == localId);
+      _progress.remove(localId);
+      final inFlight = pending.any((item) => _attempted.contains(item.localId));
+      if (!inFlight) {
+        _attempted.remove(localId);
+        for (final item in pending) {
+          _deleteFile(item.fileName);
+          _deleteFile(item.thumbName);
+        }
+      }
+      _visible[record.activityId]?.removeWhere(
+        (item) => item.localId == localId,
+      );
+    }
+    final serverId = record.serverId;
+    if (serverId != null && serverId.isNotEmpty) {
+      await _api.delete(activityId: record.activityId, mediaId: serverId);
+      _thumbs.remove(serverId);
+      _visible[record.activityId]?.removeWhere(
+        (item) => item.serverId == serverId,
+      );
+    }
+    await _persist();
+    notifyListeners();
+  }
+
   Future<void> _ensureReady() async {
     _prefs ??= await SharedPreferences.getInstance();
     if (_dir == null) {
@@ -214,6 +260,7 @@ class RideMediaStore extends ChangeNotifier {
       thumbPath: pending.thumbName == null
           ? null
           : '${dir.path}/${pending.thumbName}',
+      sourceId: pending.sourceId,
       pending: true,
       failed: pending.failed,
     );
@@ -246,6 +293,7 @@ class RideMediaStore extends ChangeNotifier {
       capturedAt: draft.capturedAt,
       fileName: fileName,
       thumbName: thumbName,
+      sourceId: draft.sourceId,
     );
   }
 
@@ -286,8 +334,17 @@ class RideMediaStore extends ChangeNotifier {
         file: file,
         capturedAt: item.capturedAt,
         kind: item.kind,
+        sourceAssetId: item.sourceId,
         onProgress: (sent, total) => _noteProgress(item.localId, sent, total),
       );
+      if (item.cancelled) {
+        final serverId = remote.serverId;
+        if (serverId != null) {
+          await _api.delete(activityId: item.activityId, mediaId: serverId);
+        }
+        if (file.existsSync()) await file.delete();
+        return;
+      }
       _pending.remove(item);
       _progress.remove(item.localId);
       if (item.thumbName != null && remote.serverId != null) {
@@ -302,6 +359,7 @@ class RideMediaStore extends ChangeNotifier {
       if (file.existsSync()) await file.delete();
       notifyListeners();
     } catch (_) {
+      if (item.cancelled) return;
       item.failed = true;
       _progress.remove(item.localId);
       _replacePending(item);
@@ -375,6 +433,18 @@ class RideMediaStore extends ChangeNotifier {
       jsonEncode([for (final item in _pending) item.toJson()]),
     );
     await prefs.setString(thumbsKey, jsonEncode(_thumbs));
+  }
+
+  void _deleteFile(String? name) {
+    if (name == null || name.isEmpty || _dir == null) return;
+    final file = File('${_dir!.path}/$name');
+    if (file.existsSync()) file.deleteSync();
+  }
+
+  static String? _optionalText(Object? value) {
+    final text = '$value'.trim();
+    if (text.isEmpty || text == 'null') return null;
+    return text;
   }
 
   String _id() {
