@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/widgets/app_card.dart';
 import '../../stories/story_overview_card.dart';
-import 'profile_section_wrapper.dart';
 
 /// Travels shown on a profile.
 class ProfileStoriesSection extends StatelessWidget {
@@ -60,6 +59,6 @@ class ProfileStoriesSection extends StatelessWidget {
       );
     }
 
-    return ProfileSectionWrapper(title: 'Travels', child: content);
+    return content;
   }
 }

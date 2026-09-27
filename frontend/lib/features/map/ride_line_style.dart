@@ -10,8 +10,12 @@ class RideLineStyle {
   static const String defaultColorHex = '#5E8B73';
   static const Color defaultColor = AppTheme.darkGreen;
   static const Color borderColor = Color(0xFFF2F7F4);
-  static const double lineWidth = 4.0;
-  static const double selectedLineWidth = 8.0;
+  static const double lineWidth = 3.5;
+  static const double selectedLineWidth = 7.0;
+
+  /// Mapbox otherwise simplifies GeoJSON in screen space, so tight bends
+  /// look coarse at some zooms.
+  static const double geoJsonTolerance = 0;
   static const double lineOpacity = 0.92;
   static const double dimmedLineOpacity = 0.4;
 

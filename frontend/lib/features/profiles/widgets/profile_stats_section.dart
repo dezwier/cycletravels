@@ -5,7 +5,6 @@ import '../../../shared/widgets/app_card.dart';
 import '../../rides/ride_stat_metric_card.dart';
 import '../more_stats_sheet.dart';
 import '../ride_stats.dart';
-import 'profile_section_wrapper.dart';
 
 enum StatsRange { thisYear, allTime }
 
@@ -39,17 +38,14 @@ class _ProfileStatsSectionState extends State<ProfileStatsSection> {
   @override
   Widget build(BuildContext context) {
     final period = _period;
-    return ProfileSectionWrapper(
-      title: 'Stats',
-      child: RidePeriodStatsGrid(
-        period: period,
-        cardColor: widget.cardColor,
-        textColor: widget.textColor,
-        textSecondaryColor: widget.textSecondaryColor,
-        showDays: false,
-        loading: widget.loading,
-        trailing: _rangeCard(context),
-      ),
+    return RidePeriodStatsGrid(
+      period: period,
+      cardColor: widget.cardColor,
+      textColor: widget.textColor,
+      textSecondaryColor: widget.textSecondaryColor,
+      showDays: false,
+      loading: widget.loading,
+      trailing: _rangeCard(context),
     );
   }
 
