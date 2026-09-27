@@ -12,7 +12,6 @@ import 'ride_stats.dart';
 import 'widgets/profile_header_card.dart';
 import 'widgets/profile_stats_section.dart';
 import 'widgets/profile_content_section.dart';
-import 'widgets/profile_section_wrapper.dart';
 import '../../shared/widgets/app_banner.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -294,16 +293,13 @@ class _ProfilePageState extends State<ProfilePage> {
     return [
       actions,
       const SizedBox(height: 8),
-      ProfileSectionWrapper(
-        title: 'Bio',
-        child: ProfileHeaderCard(
-          profile: profile,
-          cardColor: cardColor,
-          textColor: textColor,
-          textSecondaryColor: textSecondaryColor,
-          onEditPressed: _showEditProfileDialog,
-          formatDate: _formatDate,
-        ),
+      ProfileHeaderCard(
+        profile: profile,
+        cardColor: cardColor,
+        textColor: textColor,
+        textSecondaryColor: textSecondaryColor,
+        onEditPressed: _showEditProfileDialog,
+        formatDate: _formatDate,
       ),
       const SizedBox(height: 16),
       ProfileStatsSection(

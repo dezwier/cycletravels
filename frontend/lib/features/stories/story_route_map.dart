@@ -805,7 +805,11 @@ class StoryRouteMapState extends State<StoryRouteMap> {
     final hasSource = await map.style.styleSourceExists(_sourceId);
     if (!hasSource) {
       await map.style.addSource(
-        GeoJsonSource(id: _sourceId, data: _emptyGeoJson),
+        GeoJsonSource(
+          id: _sourceId,
+          data: _emptyGeoJson,
+          tolerance: RideLineStyle.geoJsonTolerance,
+        ),
       );
     }
     await _upsertLineLayer(

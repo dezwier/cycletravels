@@ -506,7 +506,13 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
 
   Future<void> _ensureSources(MapboxMap map) async {
     if (!await map.style.styleSourceExists(_lineSource)) {
-      await map.style.addSource(GeoJsonSource(id: _lineSource, data: _empty));
+      await map.style.addSource(
+        GeoJsonSource(
+          id: _lineSource,
+          data: _empty,
+          tolerance: RideLineStyle.geoJsonTolerance,
+        ),
+      );
     }
     if (!await map.style.styleSourceExists(_pointSource)) {
       await map.style.addSource(GeoJsonSource(id: _pointSource, data: _empty));

@@ -146,8 +146,9 @@ def content_hash(points: list[TrackPoint]) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
-MAP_POINT_CAP = 800
-RDP_TOLERANCE_M = 10.0
+MAP_POINT_CAP = 2000
+RDP_TOLERANCE_M = 8.0
+RDP_TOLERANCE_MAX_M = 40.0
 
 
 def simplify_points(
@@ -160,9 +161,11 @@ def simplify_points(
         return points
     coords = [(p.lng, p.lat) for p in points]
     simplified = _rdp(coords, tolerance_m)
-    while len(simplified) > max_points and tolerance_m < 2000:
-        tolerance_m *= 1.6
+    while len(simplified) > max_points and tolerance_m < RDP_TOLERANCE_MAX_M:
+        tolerance_m = min(tolerance_m * 1.6, RDP_TOLERANCE_MAX_M)
         simplified = _rdp(coords, tolerance_m)
+        if tolerance_m >= RDP_TOLERANCE_MAX_M:
+            break
     if len(simplified) > max_points:
         step = max(1, (len(simplified) - 1) // (max_points - 1))
         reduced = simplified[::step]

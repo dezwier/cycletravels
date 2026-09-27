@@ -40,7 +40,17 @@ class UserRidesLayer {
       final hasSource = await map.style.styleSourceExists(_sourceId);
       if (!hasSource) {
         await map.style.addSource(
-          GeoJsonSource(id: _sourceId, data: _emptyGeoJson),
+          GeoJsonSource(
+            id: _sourceId,
+            data: _emptyGeoJson,
+            tolerance: RideLineStyle.geoJsonTolerance,
+          ),
+        );
+      } else {
+        await map.style.setStyleSourceProperty(
+          _sourceId,
+          'tolerance',
+          RideLineStyle.geoJsonTolerance,
         );
       }
       await _upsertLineLayer(
@@ -91,7 +101,7 @@ class UserRidesLayer {
       lineCap: LineCap.ROUND,
       lineJoin: LineJoin.ROUND,
       lineBorderWidthExpression: RideLineStyle.scaledWidth(
-        id == _selectedLayerId ? 1.4 : 0.8,
+        id == _selectedLayerId ? 1.2 : 0.7,
       ),
       lineBorderColor: RideLineStyle.borderColor.toARGB32(),
     );

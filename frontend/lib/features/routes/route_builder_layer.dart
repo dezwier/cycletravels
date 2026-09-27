@@ -102,7 +102,19 @@ class RouteBuilderLayer {
   Future<void> _ensureSource(MapboxMap map, String id) async {
     final hasSource = await map.style.styleSourceExists(id);
     if (!hasSource) {
-      await map.style.addSource(GeoJsonSource(id: id, data: _emptyGeoJson));
+      await map.style.addSource(
+        GeoJsonSource(
+          id: id,
+          data: _emptyGeoJson,
+          tolerance: RideLineStyle.geoJsonTolerance,
+        ),
+      );
+    } else if (id == _lineSourceId) {
+      await map.style.setStyleSourceProperty(
+        id,
+        'tolerance',
+        RideLineStyle.geoJsonTolerance,
+      );
     }
   }
 
@@ -119,7 +131,7 @@ class RouteBuilderLayer {
       lineElevationReference: LineElevationReference.NONE,
       lineCap: LineCap.ROUND,
       lineJoin: LineJoin.ROUND,
-      lineBorderWidth: 1.2,
+      lineBorderWidth: 1.0,
       lineBorderColor: RideLineStyle.borderColor.toARGB32(),
     );
     if (await map.style.styleLayerExists(_lineLayerId)) {
