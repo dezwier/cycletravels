@@ -292,6 +292,7 @@ def activity_to_list_item(row: Any) -> dict:
         "started_at": isoformat_utc(getattr(row, "started_at", None)),
         "distance_m": row.distance_m,
         "duration_s": row.duration_s,
+        "elapsed_s": getattr(row, "elapsed_s", None),
         "elevation_m": row.elevation_m,
         "min_lat": getattr(row, "min_lat", None),
         "max_lat": getattr(row, "max_lat", None),

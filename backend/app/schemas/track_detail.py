@@ -30,6 +30,7 @@ class TrackDetail(BaseModel):
     name: str
     distance_m: Optional[float] = None
     duration_s: Optional[int] = None
+    elapsed_s: Optional[int] = None
     elevation_m: Optional[float] = None
     elevation_loss_m: Optional[float] = None
     coordinates: list[list[float]] = Field(default_factory=list)

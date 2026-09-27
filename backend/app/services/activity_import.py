@@ -18,6 +18,7 @@ from app.services.gpx_parse import (
     content_hash,
     geometry_geojson,
     parse_gpx_bytes,
+    wall_clock_seconds,
 )
 from app.services.gpx_storage import get_gpx_storage, gpx_key
 from app.services.sensor_profile import (
@@ -37,6 +38,16 @@ class ImportResult:
     reason: Optional[str] = None
 
 
+def _remember_elapsed(activity: UserActivity, elapsed: Optional[int]) -> bool:
+    if elapsed is None or elapsed <= 0:
+        return False
+    current = getattr(activity, "elapsed_s", None)
+    if current is not None and int(current) >= elapsed:
+        return False
+    activity.elapsed_s = elapsed
+    return True
+
+
 def import_gpx(
     db: Session,
     *,
@@ -48,6 +59,7 @@ def import_gpx(
     sport_type: Optional[str] = None,
     started_at=None,
     duration_s: Optional[int] = None,
+    elapsed_s: Optional[int] = None,
     distance_m: Optional[float] = None,
     elevation_m: Optional[float] = None,
 ) -> ImportResult:
@@ -63,6 +75,7 @@ def import_gpx(
         sport_type=sport_type,
         started_at=started_at or parsed.started_at,
         duration_s=duration_s if duration_s is not None else parsed.duration_s,
+        elapsed_s=elapsed_s,
         distance_m=distance_m if distance_m is not None else parsed.distance_m,
         elevation_m=elevation_m if elevation_m is not None else parsed.elevation_m,
     )
@@ -82,8 +95,10 @@ def import_parsed_track(
     duration_s: Optional[int],
     distance_m: Optional[float],
     elevation_m: Optional[float],
+    elapsed_s: Optional[int] = None,
 ) -> ImportResult:
     digest = content_hash(parsed.points)
+    elapsed = wall_clock_seconds(elapsed_s, parsed.elapsed_s, duration_s)
     started = started_at or parsed.started_at
     duration = duration_s if duration_s is not None else parsed.duration_s
     distance = distance_m if distance_m is not None else parsed.distance_m
@@ -136,6 +151,10 @@ def import_parsed_track(
             power_profile=power_profile,
             speed_profile=speed_profile,
         )
+        if _remember_elapsed(canonical, elapsed):
+            db.add(canonical)
+            db.commit()
+            changed = True
         if match.reason == "external_id":
             return ImportResult(
                 status="enriched" if changed else "duplicate",
@@ -161,6 +180,7 @@ def import_parsed_track(
                 sport_type=sport_type,
                 started_at=started,
                 duration_s=duration,
+                elapsed_s=elapsed,
                 distance_m=distance,
                 elevation_m=elevation,
                 start_lat=parsed.start_lat,
@@ -199,6 +219,7 @@ def import_parsed_track(
         sport_type=sport_type,
         started_at=started,
         duration_s=duration,
+        elapsed_s=elapsed,
         distance_m=distance,
         elevation_m=elevation,
         start_lat=parsed.start_lat,

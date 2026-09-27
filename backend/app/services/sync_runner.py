@@ -308,6 +308,7 @@ def _import_queued(db: Session, job: ActivitySyncJob, account: ConnectedAccount,
                     sport_type=track.sport_type or listed.sport_type,
                     started_at=track.started_at or listed.started_at,
                     duration_s=track.duration_s if track.duration_s is not None else listed.duration_s,
+                    elapsed_s=track.elapsed_s if track.elapsed_s is not None else listed.elapsed_s,
                     distance_m=track.distance_m if track.distance_m is not None else listed.distance_m,
                     elevation_m=track.elevation_m if track.elevation_m is not None else listed.elevation_m,
                 )
@@ -338,6 +339,7 @@ def _hydrate_listed(db, job, account, provider, item: dict) -> Optional[ListedAc
             sport_type=item.get("sport_type") or "",
             started_at=parse_dt(item.get("started_at")),
             duration_s=item.get("duration_s"),
+            elapsed_s=item.get("elapsed_s"),
             distance_m=item.get("distance_m"),
             elevation_m=item.get("elevation_m"),
             is_cycling=True,
@@ -357,6 +359,7 @@ def _listed_payload(listed: ListedActivity) -> dict:
         "sport_type": listed.sport_type,
         "started_at": listed.started_at.isoformat() if listed.started_at else None,
         "duration_s": listed.duration_s,
+        "elapsed_s": listed.elapsed_s,
         "distance_m": listed.distance_m,
         "elevation_m": listed.elevation_m,
     }

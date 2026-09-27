@@ -10,6 +10,7 @@ class MapRideInfo {
     this.startedAt,
     this.distanceM,
     this.durationS,
+    this.elapsedS,
     this.elevationM,
     this.storyId,
     this.storyTitle,
@@ -22,6 +23,7 @@ class MapRideInfo {
   final DateTime? startedAt;
   final double? distanceM;
   final int? durationS;
+  final int? elapsedS;
   final double? elevationM;
   final String? storyId;
   final String? storyTitle;
@@ -35,6 +37,7 @@ class MapRideInfo {
       startedAt: _asDate(properties['started_at']),
       distanceM: _asDouble(properties['distance_m']),
       durationS: _asInt(properties['duration_s']),
+      elapsedS: _asInt(properties['elapsed_s']),
       elevationM: _asDouble(properties['elevation_m']),
       storyId: _asString(properties['story_id']),
       storyTitle: _asString(properties['story_title']),

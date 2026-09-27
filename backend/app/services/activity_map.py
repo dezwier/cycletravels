@@ -28,6 +28,7 @@ def activity_to_map_feature(row: Any) -> dict:
         "created_at": isoformat_utc(row.created_at),
         "distance_m": row.distance_m,
         "duration_s": row.duration_s,
+        "elapsed_s": getattr(row, "elapsed_s", None),
         "elevation_m": row.elevation_m,
     }
     story_id = getattr(row, "story_id", None)

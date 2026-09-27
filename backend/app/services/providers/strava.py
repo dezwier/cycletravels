@@ -184,6 +184,7 @@ class StravaProvider:
             sport_type=listed.sport_type,
             started_at=listed.started_at,
             duration_s=listed.duration_s,
+            elapsed_s=listed.elapsed_s,
             distance_m=listed.distance_m,
             elevation_m=listed.elevation_m,
         )
@@ -251,6 +252,7 @@ class StravaProvider:
             sport_type=sport,
             started_at=started,
             duration_s=row.get("moving_time") or row.get("elapsed_time"),
+            elapsed_s=row.get("elapsed_time"),
             distance_m=float(row["distance"]) if row.get("distance") is not None else None,
             elevation_m=float(row["total_elevation_gain"])
             if row.get("total_elevation_gain") is not None

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models.profile import Profile
 from app.models.user_activity import UserActivity
-from app.services.gpx_parse import haversine_m, parse_gpx_bytes
+from app.services.gpx_parse import elapsed_span_s, haversine_m, parse_gpx_bytes
 from app.services.gpx_storage import get_gpx_storage
 from app.services.route_builder import (
     downsample_elevation_profile,
@@ -35,6 +35,7 @@ def activity_detail(db: Session, profile: Profile, activity_id: UUID) -> Optiona
     )
     if row is None:
         return None
+    elapsed = _remember_elapsed(db, row)
     samples, gain, loss, coordinates, profile_missing = _resolve_track(
         row,
         stored_gain=row.elevation_m,
@@ -49,6 +50,7 @@ def activity_detail(db: Session, profile: Profile, activity_id: UUID) -> Optiona
             name=row.name or "Ride",
             distance_m=row.distance_m,
             duration_s=row.duration_s,
+            elapsed_s=elapsed,
             elevation_m=row.elevation_m,
             elevation_loss_m=loss,
             coordinates=coordinates,
@@ -86,6 +88,7 @@ def activity_detail(db: Session, profile: Profile, activity_id: UUID) -> Optiona
         name=row.name or "Ride",
         distance_m=row.distance_m,
         duration_s=row.duration_s,
+        elapsed_s=elapsed,
         elevation_m=row.elevation_m if row.elevation_m is not None else gain,
         elevation_loss_m=loss if loss is not None else row.elevation_loss_m,
         coordinates=coordinates,
@@ -233,6 +236,18 @@ def _with_surface(
         return painted, mix, None
     painted, mix = paint_profile(samples, matched)
     return painted, mix, matched
+
+
+def _remember_elapsed(db: Session, row) -> Optional[int]:
+    stored = getattr(row, "elapsed_s", None)
+    if stored is not None and int(stored) > 0:
+        return int(stored)
+    span = elapsed_span_s(_gpx_points(getattr(row, "gpx_storage_key", None)))
+    if span is None:
+        return None
+    row.elapsed_s = span
+    db.commit()
+    return span
 
 
 def _gpx_points(key: Optional[str]):

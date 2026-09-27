@@ -7,6 +7,7 @@ from urllib.parse import urlencode
 import httpx
 
 from app.core.config import settings
+from app.services.gpx_parse import wall_clock_seconds
 from app.services.providers.base import (
     ActivityPage,
     ListedActivity,
@@ -34,6 +35,10 @@ CYCLING_SPORTS = {
     "e-racebike",
     "unicycle",
 }
+
+
+def _komoot_elapsed(row: dict) -> Optional[int]:
+    return wall_clock_seconds(row.get("duration"), row.get("time_in_motion"))
 
 
 class KomootProvider:
@@ -237,6 +242,7 @@ class KomootProvider:
             sport_type=sport,
             started_at=started,
             duration_s=row.get("duration") or row.get("time_in_motion"),
+            elapsed_s=_komoot_elapsed(row),
             distance_m=float(row["distance"]) if row.get("distance") is not None else None,
             elevation_m=float(row["elevation_up"]) if row.get("elevation_up") is not None else None,
             is_cycling=sport in CYCLING_SPORTS or sport.startswith("e-") and "hike" not in sport,

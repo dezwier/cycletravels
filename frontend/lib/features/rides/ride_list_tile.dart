@@ -62,6 +62,7 @@ class ActivityListItem {
       'started_at': ride.startedAt?.toUtc().toIso8601String(),
       'distance_m': ride.distanceM,
       'duration_s': ride.durationS,
+      'elapsed_s': ride.elapsedS,
       'elevation_m': ride.elevationM,
       'min_lat': minLat,
       'max_lat': maxLat,

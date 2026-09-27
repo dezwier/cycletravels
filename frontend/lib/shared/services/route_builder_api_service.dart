@@ -42,6 +42,7 @@ class TrackDetail {
     required this.name,
     this.distanceM,
     this.durationS,
+    this.elapsedS,
     this.elevationM,
     this.elevationLossM,
     this.coordinates = const [],
@@ -65,6 +66,7 @@ class TrackDetail {
   final String name;
   final double? distanceM;
   final int? durationS;
+  final int? elapsedS;
   final double? elevationM;
   final double? elevationLossM;
   final List<List<double>> coordinates;
@@ -95,6 +97,7 @@ class TrackDetail {
       name: '${json['name'] ?? ''}',
       distanceM: _asOptionalDouble(json['distance_m']),
       durationS: json['duration_s'] == null ? null : _asInt(json['duration_s']),
+      elapsedS: json['elapsed_s'] == null ? null : _asInt(json['elapsed_s']),
       elevationM: _asOptionalDouble(json['elevation_m']),
       elevationLossM: _asOptionalDouble(json['elevation_loss_m']),
       coordinates: _asLngLats(json['coordinates']),
@@ -125,6 +128,7 @@ class TrackDetail {
       'name': name,
       'distance_m': distanceM,
       'duration_s': durationS,
+      'elapsed_s': elapsedS,
       'elevation_m': elevationM,
       'elevation_loss_m': elevationLossM,
       'coordinates': coordinates,
