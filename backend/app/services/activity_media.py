@@ -1,0 +1,206 @@
+"""Photos and videos attached to one ride."""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import UUID, uuid4
+
+from fastapi import UploadFile
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.models.activity_media import ActivityMedia
+from app.models.profile import Profile
+from app.models.user_activity import UserActivity
+from app.schemas.activity_media import ActivityMediaOut
+
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif"}
+VIDEO_EXTENSIONS = {".mp4", ".mov"}
+_CHUNK = 1024 * 1024
+_FILENAME = re.compile(
+    r"^[0-9a-fA-F-]{36}\.(jpg|jpeg|png|gif|webp|heic|heif|mp4|mov)$"
+)
+
+_CONTENT_TYPES = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".heic": "image/heic",
+    ".heif": "image/heif",
+    ".mp4": "video/mp4",
+    ".mov": "video/quicktime",
+}
+
+
+class MediaRejected(Exception):
+    def __init__(self, status_code: int, detail: str):
+        super().__init__(detail)
+        self.status_code = status_code
+        self.detail = detail
+
+
+def kind_for(filename: str) -> str | None:
+    ext = Path(filename or "").suffix.lower()
+    if ext in IMAGE_EXTENSIONS:
+        return "image"
+    if ext in VIDEO_EXTENSIONS:
+        return "video"
+    return None
+
+
+def content_type_for(filename: str) -> str:
+    ext = Path(filename or "").suffix.lower()
+    return _CONTENT_TYPES.get(ext, "application/octet-stream")
+
+
+def parse_captured_at(value: str) -> datetime:
+    text = (value or "").strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    parsed = datetime.fromisoformat(text)
+    if parsed.tzinfo is not None:
+        return parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    return parsed
+
+
+def _owned_activity(db: Session, profile_id: UUID, activity_id: UUID):
+    return (
+        db.query(UserActivity)
+        .filter(UserActivity.id == activity_id, UserActivity.profile_id == profile_id)
+        .one_or_none()
+    )
+
+
+def _media_url(filename: str) -> str:
+    return f"{settings.API_V1_STR}/activities/media/files/{filename}"
+
+
+def to_media_out(row) -> ActivityMediaOut:
+    return ActivityMediaOut(
+        id=row.id,
+        kind=row.kind,
+        url=_media_url(row.filename),
+        captured_at=row.captured_at,
+    )
+
+
+def list_activity_media(
+    db: Session, profile: Profile, activity_id: UUID
+) -> list[ActivityMediaOut] | None:
+    if _owned_activity(db, profile.id, activity_id) is None:
+        return None
+    rows = (
+        db.query(ActivityMedia)
+        .filter(
+            ActivityMedia.activity_id == activity_id,
+            ActivityMedia.profile_id == profile.id,
+        )
+        .order_by(ActivityMedia.captured_at.asc(), ActivityMedia.created_at.asc())
+        .all()
+    )
+    rows = list(rows)
+    rows.sort(
+        key=lambda row: (
+            row.captured_at or datetime.min,
+            row.created_at or datetime.min,
+        )
+    )
+    return [to_media_out(row) for row in rows]
+
+
+def store_media_upload(
+    upload: UploadFile,
+    dest_dir: Path,
+    *,
+    max_image_bytes: int,
+    max_video_bytes: int,
+) -> tuple[str, str]:
+    kind = kind_for(upload.filename or "")
+    if kind is None:
+        allowed = ", ".join(sorted(IMAGE_EXTENSIONS | VIDEO_EXTENSIONS))
+        raise MediaRejected(400, f"Invalid file type. Allowed extensions: {allowed}")
+    ext = Path(upload.filename or "").suffix.lower()
+    limit = max_image_bytes if kind == "image" else max_video_bytes
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    filename = f"{uuid4()}{ext}"
+    dest = dest_dir / filename
+    written = 0
+    try:
+        with dest.open("wb") as out:
+            while True:
+                chunk = upload.file.read(_CHUNK)
+                if not chunk:
+                    break
+                written += len(chunk)
+                if written > limit:
+                    raise MediaRejected(
+                        400,
+                        "File too large. "
+                        f"Maximum size: {limit // (1024 * 1024)}MB",
+                    )
+                out.write(chunk)
+        if written == 0:
+            raise MediaRejected(400, "Empty file")
+    except Exception:
+        dest.unlink(missing_ok=True)
+        raise
+    return filename, kind
+
+
+def add_activity_media(
+    db: Session,
+    profile: Profile,
+    activity_id: UUID,
+    upload: UploadFile,
+    captured_at: datetime,
+    *,
+    storage_dir: Path,
+    max_image_bytes: int,
+    max_video_bytes: int,
+) -> ActivityMediaOut | None:
+    if _owned_activity(db, profile.id, activity_id) is None:
+        return None
+    filename, kind = store_media_upload(
+        upload,
+        storage_dir,
+        max_image_bytes=max_image_bytes,
+        max_video_bytes=max_video_bytes,
+    )
+    row = ActivityMedia(
+        id=uuid4(),
+        activity_id=activity_id,
+        profile_id=profile.id,
+        kind=kind,
+        filename=filename,
+        captured_at=captured_at,
+        created_at=datetime.now(timezone.utc).replace(tzinfo=None),
+    )
+    db.add(row)
+    db.commit()
+    return to_media_out(row)
+
+
+def resolve_media_file(
+    db: Session, profile: Profile, filename: str, storage_dir: Path
+) -> tuple[Path, str] | None:
+    if not _FILENAME.match(filename or ""):
+        raise MediaRejected(400, "Invalid filename")
+    row = (
+        db.query(ActivityMedia)
+        .filter(
+            ActivityMedia.filename == filename,
+            ActivityMedia.profile_id == profile.id,
+        )
+        .one_or_none()
+    )
+    if row is None:
+        return None
+    path = (storage_dir / filename).resolve()
+    root = storage_dir.resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        return None
+    return path, content_type_for(filename)

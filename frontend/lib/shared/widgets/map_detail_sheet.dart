@@ -241,7 +241,9 @@ class _MapDetailSheetState extends State<MapDetailSheet> {
                 },
                 onPointerUp: (_) => _snapSheet(),
                 child: SizedBox(
-                  key: widget.handleKey ?? const ValueKey('map-detail-sheet-handle'),
+                  key:
+                      widget.handleKey ??
+                      const ValueKey('map-detail-sheet-handle'),
                   width: double.infinity,
                   height: MapDetailSheet.handleHeight,
                   child: Center(
@@ -274,6 +276,7 @@ class DetailMapChrome extends StatelessWidget {
     required this.sheetHeight,
     required this.onRecenter,
     this.onClose,
+    this.onAddMedia,
     this.onEdit,
     this.editTooltip = 'Edit',
     this.editIcon = Icons.edit_rounded,
@@ -282,6 +285,7 @@ class DetailMapChrome extends StatelessWidget {
   final double sheetHeight;
   final VoidCallback onRecenter;
   final VoidCallback? onClose;
+  final VoidCallback? onAddMedia;
   final VoidCallback? onEdit;
   final String editTooltip;
   final IconData editIcon;
@@ -310,6 +314,16 @@ class DetailMapChrome extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (onAddMedia != null) ...[
+                ChromeFab(
+                  heroTag: 'detail_add_media',
+                  tooltip: 'Add media',
+                  tone: ChromeFabTone.warm,
+                  onPressed: onAddMedia,
+                  child: const Icon(Icons.add_a_photo_rounded),
+                ),
+                const SizedBox(height: 8),
+              ],
               ChromeFab(
                 heroTag: 'detail_recenter',
                 tooltip: 'Center route',

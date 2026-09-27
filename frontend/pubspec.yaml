@@ -50,6 +50,8 @@ dependencies:
   flutter_cache_manager: ^3.4.1
   path_provider: ^2.1.5
   health: ^13.2.1
+  photo_manager: ^3.7.1
+  video_player: ^2.10.0
 
 dev_dependencies:
   flutter_test:

@@ -13,6 +13,7 @@ from app.models.user_activity import UserActivity
 from app.models.activity_sync_job import ActivitySyncJob
 from app.models.provider_event import ProviderEvent
 from app.models.activity_ingest_batch import ActivityIngestBatch
+from app.models.activity_media import ActivityMedia
 
 __all__ = [
     "Route",
@@ -30,5 +31,6 @@ __all__ = [
     "ActivitySyncJob",
     "ProviderEvent",
     "ActivityIngestBatch",
+    "ActivityMedia",
 ]
 

@@ -1,0 +1,207 @@
+import io
+import os
+from datetime import datetime
+
+os.environ.setdefault(
+    "SQLALCHEMY_DATABASE_URI", "postgresql://test:test@localhost/test"
+)
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+from uuid import uuid4
+
+import pytest
+from fastapi import HTTPException, UploadFile
+
+from app.api.v1.activities import get_activity_media, post_activity_media
+from app.models.activity_media import ActivityMedia
+from app.models.user_activity import UserActivity
+from app.services.activity_media import (
+    MediaRejected,
+    add_activity_media,
+    content_type_for,
+    list_activity_media,
+    resolve_media_file,
+    store_media_upload,
+)
+
+
+def _profile():
+    return SimpleNamespace(id=uuid4())
+
+
+def _upload(name: str, payload: bytes) -> UploadFile:
+    return UploadFile(filename=name, file=io.BytesIO(payload))
+
+
+class _MediaQuery:
+    def __init__(self, rows, one=None):
+        self.rows = rows
+        self.one = one
+
+    def filter(self, *args, **kwargs):
+        return self
+
+    def order_by(self, *args, **kwargs):
+        return self
+
+    def all(self):
+        return list(self.rows)
+
+    def one_or_none(self):
+        if self.one is not None:
+            return self.one()
+        return self.rows[0] if self.rows else None
+
+
+def _db(activity, media):
+    db = MagicMock()
+
+    def query(model):
+        if model is UserActivity:
+            return _MediaQuery([], one=lambda: activity)
+        if model is ActivityMedia:
+            return _MediaQuery(media, one=lambda: media[0] if media else None)
+        raise AssertionError(model)
+
+    db.query.side_effect = query
+    db.add.side_effect = media.append
+    return db
+
+
+def test_store_image_and_video(tmp_path):
+    image_name, image_kind = store_media_upload(
+        _upload("shot.JPG", b"\xff\xd8\xff"),
+        tmp_path,
+        max_image_bytes=1024,
+        max_video_bytes=1024,
+    )
+    video_name, video_kind = store_media_upload(
+        _upload("clip.mp4", b"\x00\x00\x00"),
+        tmp_path,
+        max_image_bytes=1024,
+        max_video_bytes=1024,
+    )
+    assert image_kind == "image"
+    assert video_kind == "video"
+    assert (tmp_path / image_name).is_file()
+    assert (tmp_path / video_name).is_file()
+    assert content_type_for(image_name) == "image/jpeg"
+    assert content_type_for(video_name) == "video/mp4"
+
+
+def test_store_rejects_bad_type_and_oversize(tmp_path):
+    with pytest.raises(MediaRejected) as bad:
+        store_media_upload(
+            _upload("notes.txt", b"hello"),
+            tmp_path,
+            max_image_bytes=1024,
+            max_video_bytes=1024,
+        )
+    assert bad.value.status_code == 400
+    assert list(tmp_path.iterdir()) == []
+
+    with pytest.raises(MediaRejected) as image:
+        store_media_upload(
+            _upload("big.jpg", b"abcdef"),
+            tmp_path,
+            max_image_bytes=4,
+            max_video_bytes=1024,
+        )
+    assert image.value.status_code == 400
+    assert list(tmp_path.iterdir()) == []
+
+    with pytest.raises(MediaRejected) as video:
+        store_media_upload(
+            _upload("big.mov", b"abcdef"),
+            tmp_path,
+            max_image_bytes=1024,
+            max_video_bytes=4,
+        )
+    assert video.value.status_code == 400
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_other_profile_cannot_list_or_upload(tmp_path):
+    profile = _profile()
+    activity_id = uuid4()
+    db = _db(None, [])
+    assert list_activity_media(db, profile, activity_id) is None
+    created = add_activity_media(
+        db,
+        profile,
+        activity_id,
+        _upload("shot.jpg", b"\xff\xd8"),
+        datetime(2024, 6, 1, 8, 0),
+        storage_dir=tmp_path,
+        max_image_bytes=1024,
+        max_video_bytes=1024,
+    )
+    assert created is None
+    assert list(tmp_path.iterdir()) == []
+    db.add.assert_not_called()
+
+
+def test_owner_uploads_and_lists_in_capture_order(tmp_path):
+    profile = _profile()
+    activity_id = uuid4()
+    activity = SimpleNamespace(id=activity_id, profile_id=profile.id)
+    media = []
+    db = _db(activity, media)
+    later = add_activity_media(
+        db,
+        profile,
+        activity_id,
+        _upload("later.jpg", b"\xff\xd8"),
+        datetime(2024, 6, 1, 9, 0),
+        storage_dir=tmp_path,
+        max_image_bytes=1024,
+        max_video_bytes=1024,
+    )
+    earlier = add_activity_media(
+        db,
+        profile,
+        activity_id,
+        _upload("earlier.mp4", b"\x00\x00"),
+        datetime(2024, 6, 1, 8, 0),
+        storage_dir=tmp_path,
+        max_image_bytes=1024,
+        max_video_bytes=1024,
+    )
+    listed = list_activity_media(db, profile, activity_id)
+    assert [item.id for item in listed] == [earlier.id, later.id]
+    assert listed[0].kind == "video"
+    assert listed[0].url.endswith(media[1].filename)
+    assert listed[1].kind == "image"
+
+
+def test_file_is_private_to_the_owner(tmp_path):
+    profile = _profile()
+    filename = f"{uuid4()}.jpg"
+    (tmp_path / filename).write_bytes(b"\xff\xd8")
+    row = SimpleNamespace(filename=filename, profile_id=profile.id)
+    owned = resolve_media_file(_db(None, [row]), profile, filename, tmp_path)
+    assert owned is not None
+    assert owned[0].name == filename
+    assert owned[1] == "image/jpeg"
+    hidden = resolve_media_file(_db(None, []), profile, filename, tmp_path)
+    assert hidden is None
+    with pytest.raises(MediaRejected):
+        resolve_media_file(_db(None, [row]), profile, "../secret.jpg", tmp_path)
+
+
+def test_media_routes_hide_missing_rides_and_reject_bad_timestamps():
+    profile = _profile()
+    activity_id = uuid4()
+    db = _db(None, [])
+    with pytest.raises(HTTPException) as missing:
+        get_activity_media(activity_id, profile, db)
+    assert missing.value.status_code == 404
+    with pytest.raises(HTTPException) as bad_time:
+        post_activity_media(
+            activity_id,
+            _upload("shot.jpg", b"\xff\xd8"),
+            "not-a-date",
+            profile,
+            db,
+        )
+    assert bad_time.value.status_code == 400

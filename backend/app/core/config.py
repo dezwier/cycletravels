@@ -71,6 +71,7 @@ class Settings(BaseSettings):
     # Railway volumes are mounted at /data, use that if available, otherwise use local storage
     IMAGE_STORAGE_PATH: str = os.getenv("IMAGE_STORAGE_PATH", "/data/uploads" if os.path.exists("/data") else "./uploads")
     MAX_IMAGE_SIZE_MB: int = 10
+    MAX_VIDEO_SIZE_MB: int = 80
     ALLOWED_IMAGE_EXTENSIONS: list = [".jpg", ".jpeg", ".png", ".gif", ".webp"]
 
     ACTIVITY_SYNC_POLL_INTERVAL_S: float = 5.0

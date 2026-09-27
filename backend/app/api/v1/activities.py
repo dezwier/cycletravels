@@ -4,12 +4,14 @@ from datetime import datetime
 from pathlib import Path
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.dependencies import get_current_profile, get_db
 from app.models.profile import Profile
+from app.schemas.activity_media import ActivityMediaOut
 from app.schemas.activity import (
     ActivityFacetsResponse,
     ActivityListResponse,
@@ -23,6 +25,13 @@ from app.services.activity_import import import_gpx
 from app.services.ingest_queue import IngestTooLarge, enqueue_ingest_batches
 from app.services.activity_merge import delete_provider_activities
 from app.services.providers import ALL_IMPORT_PROVIDERS
+from app.services.activity_media import (
+    MediaRejected,
+    add_activity_media,
+    list_activity_media,
+    parse_captured_at,
+    resolve_media_file,
+)
 from app.services.track_detail import activity_detail
 from app.services.activity_list import (
     DEFAULT_LIMIT,
@@ -209,3 +218,79 @@ def get_activity_detail_endpoint(
     if detail is None:
         raise HTTPException(status_code=404, detail="Ride not found")
     return TrackDetail(**detail)
+
+
+def _media_limits() -> tuple[int, int]:
+    return (
+        settings.MAX_IMAGE_SIZE_MB * 1024 * 1024,
+        settings.MAX_VIDEO_SIZE_MB * 1024 * 1024,
+    )
+
+
+def _reject(exc: MediaRejected) -> HTTPException:
+    return HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.get("/activities/{activity_id}/media", response_model=list[ActivityMediaOut])
+def get_activity_media(
+    activity_id: UUID,
+    profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
+):
+    rows = list_activity_media(db, profile, activity_id)
+    if rows is None:
+        raise HTTPException(status_code=404, detail="Ride not found")
+    return rows
+
+
+@router.post("/activities/{activity_id}/media", response_model=ActivityMediaOut)
+def post_activity_media(
+    activity_id: UUID,
+    file: UploadFile = File(...),
+    captured_at: str = Form(...),
+    profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
+):
+    try:
+        when = parse_captured_at(captured_at)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid captured_at") from None
+    image_limit, video_limit = _media_limits()
+    try:
+        created = add_activity_media(
+            db,
+            profile,
+            activity_id,
+            file,
+            when,
+            storage_dir=Path(settings.IMAGE_STORAGE_PATH),
+            max_image_bytes=image_limit,
+            max_video_bytes=video_limit,
+        )
+    except MediaRejected as exc:
+        raise _reject(exc) from exc
+    if created is None:
+        raise HTTPException(status_code=404, detail="Ride not found")
+    return created
+
+
+@router.get("/activities/media/files/{filename}")
+def get_activity_media_file(
+    filename: str,
+    profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
+):
+    try:
+        found = resolve_media_file(
+            db, profile, filename, Path(settings.IMAGE_STORAGE_PATH)
+        )
+    except MediaRejected as exc:
+        raise _reject(exc) from exc
+    if found is None:
+        raise HTTPException(status_code=404, detail="Media not found")
+    path, media_type = found
+    return FileResponse(
+        path,
+        media_type=media_type,
+        headers={"Cache-Control": "private, max-age=2592000"},
+    )

@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../shared/services/auth_service.dart';
 import '../../shared/services/route_builder_api_service.dart';
 import '../../shared/widgets/detail_hero_header.dart';
 import '../../shared/widgets/detail_screen_style.dart';
@@ -10,6 +12,11 @@ import '../../shared/widgets/pulse_placeholder.dart';
 import '../map/detail_map_view.dart';
 import '../map/ride_line_style.dart';
 import '../rides/ride_list_tile.dart';
+import '../rides/ride_media.dart';
+import '../rides/ride_media_picker_page.dart';
+import '../rides/ride_media_stage.dart';
+import '../rides/ride_media_store.dart';
+import '../rides/ride_media_window.dart';
 import '../stories/story_catalog_store.dart';
 import '../stories/story_detail_page.dart';
 import '../rides/ride_stat_metric_card.dart';
@@ -59,6 +66,8 @@ class TrackDetailPageState extends State<TrackDetailPage> {
   bool _mapInteracting = false;
   int _request = 0;
   int? _selectedWaypoint;
+  bool _showMedia = false;
+  List<RideMediaRecord> _media = const [];
   final _sheetHeight = ValueNotifier<double>(0);
   final _sheet = MapDetailSheetController();
   final ValueNotifier<RouteCursor?> _cursor = ValueNotifier(null);
@@ -70,6 +79,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
 
   @override
   void dispose() {
+    RideMediaStore.instance.removeListener(_onRideMedia);
     _cursor.removeListener(_publishMap);
     _sheetHeight.dispose();
     _cursor.dispose();
@@ -80,7 +90,9 @@ class TrackDetailPageState extends State<TrackDetailPage> {
   void initState() {
     super.initState();
     _cursor.addListener(_publishMap);
+    RideMediaStore.instance.addListener(_onRideMedia);
     unawaited(_load(initial: true));
+    _loadRideMedia();
     WidgetsBinding.instance.addPostFrameCallback((_) => _publishMap());
   }
 
@@ -89,8 +101,52 @@ class TrackDetailPageState extends State<TrackDetailPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.item.ride.id != widget.item.ride.id ||
         oldWidget.isRoute != widget.isRoute) {
+      _showMedia = false;
+      _media = widget.isRoute
+          ? const []
+          : RideMediaStore.instance.forActivity(widget.item.ride.id);
       unawaited(_load());
+      _loadRideMedia();
     }
+  }
+
+  bool get _canAddMedia {
+    if (widget.isRoute || kIsWeb) return false;
+    return rideMediaWindow(
+          startedAt: widget.item.ride.startedAt,
+          durationS: widget.item.ride.durationS,
+        ) !=
+        null;
+  }
+
+  void _loadRideMedia() {
+    if (widget.isRoute || !AuthService.isLoggedIn) return;
+    unawaited(RideMediaStore.instance.refresh(widget.item.ride.id));
+  }
+
+  void _onRideMedia() {
+    if (!mounted || widget.isRoute) return;
+    final next = RideMediaStore.instance.forActivity(widget.item.ride.id);
+    setState(() {
+      _media = next;
+      if (next.isEmpty) _showMedia = false;
+    });
+  }
+
+  void _openMediaPicker() {
+    final window = rideMediaWindow(
+      startedAt: widget.item.ride.startedAt,
+      durationS: widget.item.ride.durationS,
+    );
+    if (window == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => RideMediaPickerPage(
+          activityId: widget.item.ride.id,
+          window: window,
+        ),
+      ),
+    );
   }
 
   Future<void> _load({bool initial = false}) async {
@@ -398,8 +454,28 @@ class TrackDetailPageState extends State<TrackDetailPage> {
     final insets = StoryHeroLayout.cardEdgeInset;
     final chartStyle = DetailChartStyle.theme(context);
     final waypoints = _shownWaypoints();
+    final mediaLine = [
+      for (final point in _detail?.coordinates ?? widget.item.preview)
+        if (point.length >= 2) point,
+    ];
     return Stack(
       children: [
+        if (!widget.isRoute)
+          Positioned.fill(
+            child: ValueListenableBuilder<double>(
+              valueListenable: _sheetHeight,
+              builder: (context, height, _) {
+                return RideMediaStage(
+                  items: _media,
+                  showMedia: _showMedia,
+                  sheetHeight: height,
+                  line: mediaLine,
+                  colorHex: widget.item.routeColor,
+                  onToggle: () => setState(() => _showMedia = !_showMedia),
+                );
+              },
+            ),
+          ),
         MapDetailSheet(
           controller: _sheet,
           onHeightChanged: _onSheetHeight,
@@ -671,6 +747,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
               sheetHeight: height,
               onClose: widget.onClose,
               onRecenter: _recenter,
+              onAddMedia: _canAddMedia ? _openMediaPicker : null,
               onEdit: edit,
               editTooltip: widget.isRoute ? 'Edit' : 'Make route',
               editIcon: widget.isRoute
