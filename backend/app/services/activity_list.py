@@ -315,6 +315,15 @@ def paginate_rows(
     limit = clamp_limit(limit)
     matched = [row for row in rows if matches_filters(row, filters)]
     total = len(matched)
+    distance_m = 0.0
+    duration_s = 0
+    for row in matched:
+        distance = getattr(row, "distance_m", None)
+        if distance is not None:
+            distance_m += float(distance)
+        seconds = getattr(row, "duration_s", None)
+        if seconds is not None:
+            duration_s += int(seconds)
     matched = chronology_sort(matched) if ascending else recency_sort(matched)
     if cursor:
         cursor_started, cursor_id = decode_cursor(cursor)
@@ -334,6 +343,8 @@ def paginate_rows(
         "items": [activity_to_list_item(row) for row in page],
         "next_cursor": next_cursor,
         "total": total,
+        "distance_m": distance_m,
+        "duration_s": duration_s,
     }
 
 
@@ -471,6 +482,12 @@ def _paginated_activity_items(
 
     limit = clamp_limit(limit)
     total = filtered_query.with_entities(func.count(UserActivity.id)).scalar() or 0
+    summed = filtered_query.with_entities(
+        func.coalesce(func.sum(UserActivity.distance_m), 0),
+        func.coalesce(func.sum(UserActivity.duration_s), 0),
+    ).one()
+    distance_m = float(summed[0] or 0)
+    duration_s = int(summed[1] or 0)
     if ascending:
         page_query = filtered_query.options(joinedload(UserActivity.story)).order_by(
             nullslast(asc(UserActivity.started_at)),
@@ -493,6 +510,8 @@ def _paginated_activity_items(
         "items": [activity_to_list_item(row) for row in rows],
         "next_cursor": next_cursor,
         "total": int(total),
+        "distance_m": distance_m,
+        "duration_s": duration_s,
     }
 
 

@@ -5,12 +5,15 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/themes/app_theme.dart';
 import '../../shared/services/activity_api_service.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/widgets/app_banner.dart';
+import '../../shared/widgets/catalog_screen_header.dart';
 import '../../shared/widgets/detail_screen_style.dart';
-import '../../shell/shell_overlay_panel.dart';
+import '../stories/stories_page.dart';
+import '../stories/story_catalog_store.dart';
 import '../../theme/map_chrome_decorations.dart';
 import '../../theme/map_chrome_theme.dart';
 import 'ride_catalog_store.dart';
@@ -27,13 +30,13 @@ class RidesPage extends StatefulWidget {
   const RidesPage({
     super.key,
     required this.onViewRide,
+    this.onClose,
     this.onSelectionCountChanged,
-    this.onOpenTravels,
   });
 
   final void Function(ActivityListItem item) onViewRide;
+  final VoidCallback? onClose;
   final ValueChanged<int>? onSelectionCountChanged;
-  final VoidCallback? onOpenTravels;
 
   @override
   State<RidesPage> createState() => RidesPageState();
@@ -53,6 +56,12 @@ class RidesPageState extends State<RidesPage> {
   int _requestId = 0;
   final RideSelection _selection = RideSelection();
   bool _selecting = false;
+  int _tab = 0;
+  double _distanceM = 0;
+  int _durationS = 0;
+  bool _totalsKnown = false;
+  final GlobalKey<StoriesPageState> _storiesKey = GlobalKey<StoriesPageState>();
+  final StoryCatalogStore _travels = StoryCatalogStore.instance;
 
   RidesFilter get _filter => _filters.filter;
 
@@ -67,6 +76,7 @@ class RidesPageState extends State<RidesPage> {
     _filters.addListener(_onFilterChanged);
     _catalog.addListener(_onCatalog);
     RideSyncWatcher.instance.addListener(_onSyncProgress);
+    _travels.addListener(_onTravels);
     _syncFromCatalog();
     unawaited(_catalog.hydrate());
   }
@@ -79,7 +89,12 @@ class RidesPageState extends State<RidesPage> {
     _filters.removeListener(_onFilterChanged);
     _catalog.removeListener(_onCatalog);
     RideSyncWatcher.instance.removeListener(_onSyncProgress);
+    _travels.removeListener(_onTravels);
     super.dispose();
+  }
+
+  void _onTravels() {
+    if (mounted) setState(() {});
   }
 
   void _onSyncProgress() {
@@ -225,6 +240,9 @@ class RidesPageState extends State<RidesPage> {
         _items.clear();
         _nextCursor = null;
         _total = 0;
+        _distanceM = 0;
+        _durationS = 0;
+        _totalsKnown = false;
         _error = null;
       });
       return;
@@ -235,6 +253,9 @@ class RidesPageState extends State<RidesPage> {
         ..addAll(_catalog.listItems);
       _nextCursor = _catalog.nextCursor;
       _total = _catalog.total;
+      _distanceM = _catalog.list.distanceM;
+      _durationS = _catalog.list.durationS;
+      _totalsKnown = _catalog.list.totalsKnown;
       _error = _catalog.listError;
     });
   }
@@ -277,6 +298,11 @@ class RidesPageState extends State<RidesPage> {
         _items.addAll(items);
         _nextCursor = page['next_cursor'] as String?;
         _total = (page['total'] as num?)?.toInt() ?? _items.length;
+        if (page.containsKey('distance_m')) {
+          _distanceM = (page['distance_m'] as num?)?.toDouble() ?? 0;
+          _durationS = (page['duration_s'] as num?)?.toInt() ?? 0;
+          _totalsKnown = true;
+        }
         _loadingMore = false;
         _error = null;
       });
@@ -295,65 +321,120 @@ class RidesPageState extends State<RidesPage> {
     await _reload(reset: false, silent: true);
   }
 
-  Widget _countHeader({required String title, required bool canSelect}) {
+  List<Map<String, dynamic>> get _travelStories => [
+    for (final story in _travels.stories)
+      if ('${story['kind'] ?? StoryKind.travel}' == StoryKind.travel) story,
+  ];
+
+  bool get _subtitleLoading {
+    if (_tab == 1) {
+      return !_travels.listFetched && _travelStories.isEmpty;
+    }
+    return !_catalog.listFetched && _items.isEmpty && AuthService.isLoggedIn;
+  }
+
+  String get _subtitle {
+    if (_tab == 1) {
+      var distance = 0.0;
+      for (final story in _travelStories) {
+        final meters = story['distance_m'];
+        if (meters is num) distance += meters.toDouble();
+      }
+      return catalogSummary(
+        count: _travelStories.length,
+        distanceM: distance,
+        singular: 'travel',
+      );
+    }
     final syncLine = RideSyncWatcher.instance.chromeMessage;
-    final actionStyle = TextStyle(
-      color: DetailScreenPalette.textSecondaryColor(context),
-      fontSize: 13,
-      fontWeight: FontWeight.w500,
+    final distance = _totalsKnown
+        ? _distanceM
+        : _items.fold<double>(
+            0,
+            (sum, item) => sum + (item.ride.distanceM ?? 0),
+          );
+    final duration = _totalsKnown
+        ? _durationS
+        : _items.fold<int>(0, (sum, item) => sum + (item.ride.durationS ?? 0));
+    final line = catalogSummary(
+      count: _total,
+      distanceM: distance,
+      singular: 'ride',
+      durationS: duration,
     );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: DetailScreenPalette.textColor(context),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (syncLine != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    syncLine,
-                    style: TextStyle(
-                      color: DetailScreenPalette.textSecondaryColor(context),
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (widget.onOpenTravels != null)
-            GestureDetector(
-              onTap: widget.onOpenTravels,
-              child: Text('Travels', style: actionStyle),
-            ),
-          if (canSelect && _items.isNotEmpty) ...[
-            const SizedBox(width: 16),
-            GestureDetector(
-              onTap: _selection.hasSelection
-                  ? _clearSelection
-                  : _selecting
-                  ? _selectAllMatching
-                  : _startSelecting,
-              child: Text(
-                _selection.hasSelection
-                    ? 'Clear'
-                    : _selecting
-                    ? 'Select all'
-                    : 'Select',
-                style: actionStyle,
-              ),
-            ),
-          ],
-        ],
+    if (syncLine == null) return line;
+    return '$line\n$syncLine';
+  }
+
+  List<CatalogHeaderAction> _headerActions() {
+    final close = CatalogHeaderAction(
+      icon: Icons.close_rounded,
+      tooltip: 'Close',
+      onPressed: widget.onClose ?? () {},
+    );
+    if (_tab == 1) {
+      return [
+        CatalogHeaderAction(
+          icon: Icons.add_rounded,
+          tooltip: 'New travel',
+          onPressed: () => _storiesKey.currentState?.create(),
+        ),
+        close,
+      ];
+    }
+    final filter = CatalogHeaderAction(
+      icon: Icons.filter_alt_rounded,
+      tooltip: 'Filter',
+      color: _filter.hasActiveFilters ? AppTheme.darkGreen : null,
+      onPressed: openFilter,
+    );
+    if (selectedCount > 0) {
+      return [
+        CatalogHeaderAction(
+          icon: Icons.auto_stories_rounded,
+          tooltip: 'Add to travel',
+          onPressed: () => unawaited(addToStory()),
+        ),
+        filter,
+        close,
+      ];
+    }
+    return [
+      CatalogHeaderAction(
+        icon: Icons.upload_rounded,
+        tooltip: 'Upload',
+        onPressed: () => unawaited(upload()),
+      ),
+      CatalogHeaderAction(
+        icon: Icons.sync_rounded,
+        tooltip: 'Sync',
+        onPressed: () => unawaited(sync()),
+      ),
+      filter,
+      close,
+    ];
+  }
+
+  Widget? _selectControl() {
+    if (_tab != 0 || !AuthService.isLoggedIn || _items.isEmpty) return null;
+    final label = _selection.hasSelection
+        ? 'Clear'
+        : _selecting
+        ? 'Select all'
+        : 'Select';
+    return GestureDetector(
+      onTap: _selection.hasSelection
+          ? _clearSelection
+          : _selecting
+          ? _selectAllMatching
+          : _startSelecting,
+      child: Text(
+        label,
+        style: TextStyle(
+          color: DetailScreenPalette.textSecondaryColor(context),
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -365,77 +446,96 @@ class RidesPageState extends State<RidesPage> {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = ShellOverlayPanel.contentBottomInset(context);
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: !AuthService.isLoggedIn
-          ? _SignedOut(bottom: bottom)
-          : _error != null && _items.isEmpty
-          ? _Message(bottom: bottom, text: _error!)
-          : _items.isEmpty && _catalog.listFetched
-          ? Column(
-              children: [
-                _countHeader(title: '0 rides', canSelect: false),
-                Expanded(
-                  child: _Message(
-                    bottom: bottom,
-                    text: _filter.hasActiveFilters
-                        ? 'No rides match these filters'
-                        : 'No rides yet. Upload a GPX or sync from Settings.',
-                  ),
-                ),
-              ],
-            )
-          : NotificationListener<ScrollNotification>(
-              onNotification: (_) => false,
-              child: ListView.builder(
-                controller: _scroll,
-                padding: EdgeInsets.fromLTRB(0, 12, 0, bottom),
-                itemCount: _items.length + 1 + (_loadingMore ? 1 : 0),
-                itemBuilder: (context, index) {
-                  if (index == 0) {
-                    final count = selectedCount;
-                    final title = count > 0
-                        ? (count == 1 ? '1 selected' : '$count selected')
-                        : (_total == 1 ? '1 ride' : '$_total rides');
-                    return _countHeader(title: title, canSelect: true);
-                  }
-                  final rideIndex = index - 1;
-                  if (rideIndex >= _items.length) {
-                    return const SizedBox(height: 24);
-                  }
-                  final item = _items[rideIndex];
-                  final previous = rideIndex > 0 ? _items[rideIndex - 1] : null;
-                  final tile = RideListTile(
-                    item: item,
-                    selected: _selection.isSelected(item.ride.id),
-                    onToggleSelect: _selecting
-                        ? () => _toggleSelect(item.ride.id)
-                        : null,
-                    onView: () => widget.onViewRide(item),
-                    onStoryTap: item.ride.hasCollection
-                        ? () => StoryDetailRequest.show(item.ride.storyId!)
-                        : null,
-                  );
-                  if (!RideMonthSection.startsGroup(
-                    item.ride.startedAt,
-                    previous?.ride.startedAt,
-                  )) {
-                    return tile;
-                  }
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      RideMonthDivider(
-                        startedAt: item.ride.startedAt,
-                        first: rideIndex == 0,
-                      ),
-                      tile,
-                    ],
-                  );
-                },
-              ),
+    final bottom = MediaQuery.paddingOf(context).bottom + 16;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CatalogScreenHeader(
+          title: 'Rides',
+          actions: _headerActions(),
+          subtitle: _subtitle,
+          subtitleLoading: _subtitleLoading,
+          tabs: const ['Rides', 'Travels'],
+          selectedTab: _tab,
+          onTabChanged: (index) {
+            if (_tab == index) return;
+            setState(() => _tab = index);
+          },
+          trailing: _selectControl(),
+        ),
+        Expanded(child: _tab == 0 ? _ridesBody(bottom) : _travelsBody(bottom)),
+      ],
+    );
+  }
+
+  Widget _travelsBody(double bottom) {
+    return StoriesPage(
+      key: _storiesKey,
+      kind: StoryKind.travel,
+      bottomInset: bottom,
+      topInset: 4,
+      compactEmpty: true,
+    );
+  }
+
+  Widget _ridesBody(double bottom) {
+    if (!AuthService.isLoggedIn) return _SignedOut(bottom: bottom);
+    if (_error != null && _items.isEmpty) {
+      return _Message(bottom: bottom, text: _error!);
+    }
+    if (_items.isEmpty && _catalog.listFetched) {
+      return _Message(
+        bottom: bottom,
+        text: _filter.hasActiveFilters
+            ? 'No rides match these filters'
+            : 'No rides yet. Upload a GPX or sync from Settings.',
+      );
+    }
+    final months = RideMonthSection.totals(_items);
+    return ListView.builder(
+      controller: _scroll,
+      padding: EdgeInsets.fromLTRB(0, 4, 0, bottom),
+      itemCount: _items.length + (_loadingMore ? 1 : 0),
+      itemBuilder: (context, rideIndex) {
+        if (rideIndex >= _items.length) {
+          return const SizedBox(height: 24);
+        }
+        final item = _items[rideIndex];
+        final previous = rideIndex > 0 ? _items[rideIndex - 1] : null;
+        final tile = RideListTile(
+          item: item,
+          selected: _selection.isSelected(item.ride.id),
+          onToggleSelect: _selecting ? () => _toggleSelect(item.ride.id) : null,
+          onView: () => widget.onViewRide(item),
+          onStoryTap: item.ride.hasCollection
+              ? () => StoryDetailRequest.show(item.ride.storyId!)
+              : null,
+        );
+        if (!RideMonthSection.startsGroup(
+          item.ride.startedAt,
+          previous?.ride.startedAt,
+        )) {
+          return tile;
+        }
+        final bucket = months[RideMonthSection.key(item.ride.startedAt)];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            RideMonthDivider(
+              startedAt: item.ride.startedAt,
+              first: rideIndex == 0,
+              trailing: bucket == null
+                  ? null
+                  : catalogSummary(
+                      count: bucket.count,
+                      distanceM: bucket.distanceM,
+                      singular: 'ride',
+                    ),
             ),
+            tile,
+          ],
+        );
+      },
     );
   }
 }
@@ -459,40 +559,62 @@ class RideMonthSection {
     if (previous == null) return true;
     return key(current) != key(previous);
   }
+
+  static Map<String?, ({int count, double distanceM})> totals(
+    List<ActivityListItem> items,
+  ) {
+    final out = <String?, ({int count, double distanceM})>{};
+    for (final item in items) {
+      final month = key(item.ride.startedAt);
+      final current = out[month];
+      final distance = item.ride.distanceM ?? 0;
+      out[month] = (
+        count: (current?.count ?? 0) + 1,
+        distanceM: (current?.distanceM ?? 0) + distance,
+      );
+    }
+    return out;
+  }
 }
 
 class RideMonthDivider extends StatelessWidget {
   const RideMonthDivider({
     super.key,
     required this.startedAt,
+    this.trailing,
     this.first = false,
   });
 
   final DateTime? startedAt;
+  final String? trailing;
   final bool first;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, first ? 2 : 10, 20, 2),
+      padding: EdgeInsets.fromLTRB(20, first ? 6 : 16, 20, 6),
       child: Row(
         children: [
           Text(
             RideMonthSection.label(startedAt),
             style: TextStyle(
-              color: DetailScreenPalette.textSecondaryColor(context),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.15,
+              color: DetailScreenPalette.textColor(context),
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
-            child: ColoredBox(
-              color: DetailScreenPalette.textSecondaryColor(
-                context,
-              ).withValues(alpha: 0.28),
-              child: const SizedBox(height: 1),
+            child: Text(
+              trailing ?? '',
+              textAlign: TextAlign.end,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: DetailScreenPalette.textSecondaryColor(context),
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],

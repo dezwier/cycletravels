@@ -97,6 +97,8 @@ def test_recency_order_and_page_walk():
     first = paginate_rows(rows, ActivityListFilters(), limit=2)
     assert [item["name"] for item in first["items"]] == ["e", "d"]
     assert first["total"] == 5
+    assert first["distance_m"] == 5 * 32000.0
+    assert first["duration_s"] == 5 * 5400
     assert first["next_cursor"]
 
     second = paginate_rows(

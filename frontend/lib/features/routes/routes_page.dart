@@ -7,8 +7,9 @@ import 'package:flutter/material.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/widgets/app_banner.dart';
+import '../../shared/widgets/catalog_screen_header.dart';
 import '../../shared/widgets/detail_screen_style.dart';
-import '../../shell/shell_overlay_panel.dart';
+import '../stories/stories_page.dart';
 import '../../theme/map_chrome_decorations.dart';
 import '../../theme/map_chrome_theme.dart';
 import '../rides/ride_list_tile.dart';
@@ -22,12 +23,12 @@ class RoutesPage extends StatefulWidget {
   const RoutesPage({
     super.key,
     this.onStartBuilder,
-    this.onOpenTravels,
+    this.onClose,
     this.onSelectionCountChanged,
   });
 
   final VoidCallback? onStartBuilder;
-  final VoidCallback? onOpenTravels;
+  final VoidCallback? onClose;
   final ValueChanged<int>? onSelectionCountChanged;
 
   @override
@@ -41,6 +42,9 @@ class RoutesPageState extends State<RoutesPage> {
   String? _errorMessage;
   final RideSelection _selection = RideSelection();
   bool _selecting = false;
+  int _tab = 0;
+  final GlobalKey<StoriesPageState> _plannedKey = GlobalKey<StoriesPageState>();
+  final StoryCatalogStore _planned = StoryCatalogStore.planned;
 
   int get selectedCount => _selection.selectedCount(_routes.length);
 
@@ -48,13 +52,19 @@ class RoutesPageState extends State<RoutesPage> {
   void initState() {
     super.initState();
     AuthService.loginListenable.addListener(_onAuthChanged);
+    _planned.addListener(_onPlanned);
     _loadRoutes();
   }
 
   @override
   void dispose() {
     AuthService.loginListenable.removeListener(_onAuthChanged);
+    _planned.removeListener(_onPlanned);
     super.dispose();
+  }
+
+  void _onPlanned() {
+    if (mounted) setState(() {});
   }
 
   void _onAuthChanged() => _loadRoutes();
@@ -193,9 +203,151 @@ class RoutesPageState extends State<RoutesPage> {
     AppBanner.show(context, message);
   }
 
+  List<Map<String, dynamic>> get _plannedStories => [
+    for (final story in _planned.stories)
+      if ('${story['kind'] ?? StoryKind.travel}' == StoryKind.planned) story,
+  ];
+
+  bool get _subtitleLoading {
+    if (_tab == 1) {
+      return !_planned.listFetched && _plannedStories.isEmpty;
+    }
+    return _isLoadingRoutes && _routes.isEmpty && AuthService.isLoggedIn;
+  }
+
+  String get _subtitle {
+    if (_tab == 1) {
+      var distance = 0.0;
+      for (final story in _plannedStories) {
+        final meters = story['distance_m'];
+        if (meters is num) distance += meters.toDouble();
+      }
+      return catalogSummary(
+        count: _plannedStories.length,
+        distanceM: distance,
+        singular: 'planned travel',
+      );
+    }
+    final distance = _routes.fold<double>(
+      0,
+      (sum, item) => sum + (item.ride.distanceM ?? 0),
+    );
+    final duration = _routes.fold<int>(
+      0,
+      (sum, item) => sum + (item.ride.durationS ?? 0),
+    );
+    return catalogSummary(
+      count: _routes.length,
+      distanceM: distance,
+      singular: 'route',
+      durationS: duration,
+    );
+  }
+
+  List<CatalogHeaderAction> _headerActions() {
+    final close = CatalogHeaderAction(
+      icon: Icons.close_rounded,
+      tooltip: 'Close',
+      onPressed: widget.onClose ?? () {},
+    );
+    if (_tab == 1) {
+      return [
+        CatalogHeaderAction(
+          icon: Icons.add_rounded,
+          tooltip: 'New planned travel',
+          onPressed: () => _plannedKey.currentState?.create(),
+        ),
+        close,
+      ];
+    }
+    final uploadAction = CatalogHeaderAction(
+      icon: Icons.upload_rounded,
+      tooltip: 'Upload',
+      onPressed: () => unawaited(upload()),
+    );
+    if (selectedCount > 0) {
+      return [
+        uploadAction,
+        CatalogHeaderAction(
+          icon: Icons.auto_stories_rounded,
+          tooltip: 'Add to planned travel',
+          onPressed: () => unawaited(addToPlannedTravel()),
+        ),
+        close,
+      ];
+    }
+    return [
+      uploadAction,
+      CatalogHeaderAction(
+        icon: Icons.add_rounded,
+        tooltip: 'New route',
+        onPressed: create,
+      ),
+      close,
+    ];
+  }
+
+  Widget? _selectControl() {
+    if (_tab != 0 || !AuthService.isLoggedIn || _routes.isEmpty) return null;
+    final label = _selection.hasSelection
+        ? 'Clear'
+        : _selecting
+        ? 'Select all'
+        : 'Select';
+    return GestureDetector(
+      onTap: _selection.hasSelection
+          ? _clearSelection
+          : _selecting
+          ? _selectAllMatching
+          : _startSelecting,
+      child: Text(
+        label,
+        style: TextStyle(
+          color: DetailScreenPalette.textSecondaryColor(context),
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final bottom = ShellOverlayPanel.contentBottomInset(context);
+    final bottom = MediaQuery.paddingOf(context).bottom + 16;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CatalogScreenHeader(
+          title: 'Routes',
+          actions: _headerActions(),
+          subtitle: _subtitle,
+          subtitleLoading: _subtitleLoading,
+          tabs: const ['Routes', 'Planned Travels'],
+          selectedTab: _tab,
+          onTabChanged: (index) {
+            if (_tab == index) return;
+            setState(() => _tab = index);
+          },
+          trailing: _selectControl(),
+        ),
+        Expanded(
+          child: _tab == 0 ? _routesBody(bottom) : _plannedBody(bottom),
+        ),
+      ],
+    );
+  }
+
+  Widget _plannedBody(double bottom) {
+    return StoriesPage(
+      key: _plannedKey,
+      kind: StoryKind.planned,
+      bottomInset: bottom,
+      topInset: 4,
+      compactEmpty: true,
+    );
+  }
+
+  Widget _routesBody(double bottom) {
     if (!AuthService.isLoggedIn) {
       return _Message(bottom: bottom, text: 'Log in to see your routes.');
     }
@@ -203,34 +355,18 @@ class RoutesPageState extends State<RoutesPage> {
       return _Message(bottom: bottom, text: _errorMessage!);
     }
     if (_routes.isEmpty && !_isLoadingRoutes) {
-      return Column(
-        children: [
-          _countHeader(title: '0 routes', canSelect: false),
-          Expanded(
-            child: _Message(
-              bottom: bottom,
-              text: 'No routes yet. Tap New to draw one on the map.',
-            ),
-          ),
-        ],
+      return _Message(
+        bottom: bottom,
+        text: 'No routes yet. Tap New to draw one on the map.',
       );
     }
+    final months = RideMonthSection.totals(_routes);
     return RefreshIndicator(
       onRefresh: _loadRoutes,
       child: ListView.builder(
-        padding: EdgeInsets.fromLTRB(0, 12, 0, bottom),
-        itemCount: _routes.length + 1,
-        itemBuilder: (context, index) {
-          if (index == 0) {
-            final count = selectedCount;
-            final title = count > 0
-                ? (count == 1 ? '1 selected' : '$count selected')
-                : (_routes.length == 1
-                      ? '1 route'
-                      : '${_routes.length} routes');
-            return _countHeader(title: title, canSelect: true);
-          }
-          final routeIndex = index - 1;
+        padding: EdgeInsets.fromLTRB(0, 4, 0, bottom),
+        itemCount: _routes.length,
+        itemBuilder: (context, routeIndex) {
           final item = _routes[routeIndex];
           final previous = routeIndex > 0 ? _routes[routeIndex - 1] : null;
           final tile = RideListTile(
@@ -253,64 +389,25 @@ class RoutesPageState extends State<RoutesPage> {
           )) {
             return tile;
           }
+          final bucket = months[RideMonthSection.key(item.ride.startedAt)];
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               RideMonthDivider(
                 startedAt: item.ride.startedAt,
                 first: routeIndex == 0,
+                trailing: bucket == null
+                    ? null
+                    : catalogSummary(
+                        count: bucket.count,
+                        distanceM: bucket.distanceM,
+                        singular: 'route',
+                      ),
               ),
               tile,
             ],
           );
         },
-      ),
-    );
-  }
-
-  Widget _countHeader({required String title, required bool canSelect}) {
-    final actionStyle = TextStyle(
-      color: DetailScreenPalette.textSecondaryColor(context),
-      fontSize: 13,
-      fontWeight: FontWeight.w500,
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              title,
-              style: TextStyle(
-                color: DetailScreenPalette.textColor(context),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          if (widget.onOpenTravels != null)
-            GestureDetector(
-              onTap: widget.onOpenTravels,
-              child: Text('Travels', style: actionStyle),
-            ),
-          if (canSelect && _routes.isNotEmpty) ...[
-            const SizedBox(width: 16),
-            GestureDetector(
-              onTap: _selection.hasSelection
-                  ? _clearSelection
-                  : _selecting
-                  ? _selectAllMatching
-                  : _startSelecting,
-              child: Text(
-                _selection.hasSelection
-                    ? 'Clear'
-                    : _selecting
-                    ? 'Select all'
-                    : 'Select',
-                style: actionStyle,
-              ),
-            ),
-          ],
-        ],
       ),
     );
   }
