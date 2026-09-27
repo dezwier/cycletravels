@@ -47,11 +47,13 @@ class UserRidesLayer {
           ),
         );
       } else {
-        await map.style.setStyleSourceProperty(
-          _sourceId,
-          'tolerance',
-          RideLineStyle.geoJsonTolerance,
-        );
+        try {
+          await map.style.setStyleSourceProperty(
+            _sourceId,
+            'tolerance',
+            RideLineStyle.geoJsonTolerance,
+          );
+        } catch (_) {}
       }
       await _upsertLineLayer(
         map,

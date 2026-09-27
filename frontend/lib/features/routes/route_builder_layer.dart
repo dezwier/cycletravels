@@ -110,11 +110,13 @@ class RouteBuilderLayer {
         ),
       );
     } else if (id == _lineSourceId) {
-      await map.style.setStyleSourceProperty(
-        id,
-        'tolerance',
-        RideLineStyle.geoJsonTolerance,
-      );
+      try {
+        await map.style.setStyleSourceProperty(
+          id,
+          'tolerance',
+          RideLineStyle.geoJsonTolerance,
+        );
+      } catch (_) {}
     }
   }
 
