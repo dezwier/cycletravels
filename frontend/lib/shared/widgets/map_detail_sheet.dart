@@ -292,8 +292,8 @@ class DetailMapChrome extends StatelessWidget {
       children: [
         if (onClose != null)
           Positioned(
-            top: MediaQuery.paddingOf(context).top + 8,
-            right: 12,
+            top: MapChromeInsets.dismissTop(context),
+            right: MapChromeInsets.dismissRight,
             child: ChromeFab(
               heroTag: 'detail_dismiss',
               tooltip: 'Close',
