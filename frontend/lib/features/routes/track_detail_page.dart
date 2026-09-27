@@ -10,6 +10,7 @@ import '../../shared/widgets/pulse_placeholder.dart';
 import '../map/detail_map_view.dart';
 import '../map/ride_line_style.dart';
 import '../rides/ride_list_tile.dart';
+import '../stories/story_catalog_store.dart';
 import '../stories/story_detail_page.dart';
 import '../rides/ride_stat_metric_card.dart';
 import '../stories/story_hero_layout.dart';
@@ -205,14 +206,17 @@ class TrackDetailPageState extends State<TrackDetailPage> {
   }
 
   String? get _storyTitle {
-    if (widget.isRoute || !widget.item.ride.hasCollection) return null;
+    if (!widget.item.ride.hasCollection) return null;
     return widget.item.ride.storyTitle;
   }
 
   void _openStory() {
     final id = widget.item.ride.storyId;
     if (id == null || id.isEmpty) return;
-    StoryDetailRequest.show(id);
+    StoryDetailRequest.show(
+      id,
+      kind: widget.isRoute ? StoryKind.planned : StoryKind.travel,
+    );
   }
 
   String get _subtitle {
@@ -412,6 +416,7 @@ class TrackDetailPageState extends State<TrackDetailPage> {
                     title: _title,
                     subtitle: _subtitle,
                     storyTitle: _storyTitle,
+                    storyColor: widget.item.routeColor,
                     onStoryTap: _openStory,
                   ),
                 ),

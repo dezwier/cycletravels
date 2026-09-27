@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/widgets/app_banner.dart';
+import '../../shared/widgets/detail_screen_style.dart';
 import '../../shell/shell_overlay_panel.dart';
 import '../../theme/map_chrome_decorations.dart';
 import '../../theme/map_chrome_theme.dart';
@@ -269,7 +270,7 @@ class RoutesPageState extends State<RoutesPage> {
 
   Widget _countHeader({required String title, required bool canSelect}) {
     final actionStyle = TextStyle(
-      color: Colors.white.withValues(alpha: 0.62),
+      color: DetailScreenPalette.textSecondaryColor(context),
       fontSize: 13,
       fontWeight: FontWeight.w500,
     );
@@ -281,7 +282,7 @@ class RoutesPageState extends State<RoutesPage> {
             child: Text(
               title,
               style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.86),
+                color: DetailScreenPalette.textColor(context),
                 fontWeight: FontWeight.w600,
               ),
             ),

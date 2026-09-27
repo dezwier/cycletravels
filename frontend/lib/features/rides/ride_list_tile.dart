@@ -247,6 +247,7 @@ class RideListTile extends StatelessWidget {
                               storyTitle: showStory && ride.hasCollection
                                   ? ride.storyTitle
                                   : null,
+                              storyColor: item.routeColor,
                               onStoryTap: showStory && ride.hasCollection
                                   ? onStoryTap
                                   : null,
