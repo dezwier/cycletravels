@@ -78,6 +78,8 @@ class MapScreenState extends State<MapScreen> {
   Position? _followFocus;
   double? _followTarget;
   bool _followBusy = false;
+  RouteCursor? _cursorTarget;
+  bool _cursorBusy = false;
   int _cameraMove = 0;
   final ValueNotifier<RouteCursor?> _builderCursor = ValueNotifier(null);
   final ValueNotifier<Offset?> _builderCursorAnchor = ValueNotifier(null);
@@ -579,7 +581,7 @@ class MapScreenState extends State<MapScreen> {
     final sheetChanged =
         previous == null || (previous.sheetHeight - view.sheetHeight).abs() >= 1;
     if (!contentChanged) {
-      if (cursorChanged) unawaited(_paintDetail(view));
+      if (cursorChanged) unawaited(_moveDetailCursor(view.cursor));
       if (sheetChanged && _followReady && view.sheetHeight > 0) {
         unawaited(_queueFollow(view.sheetHeight));
       }
@@ -683,10 +685,31 @@ class MapScreenState extends State<MapScreen> {
       lineColor: RideLineStyle.parse(view.routeColor).toARGB32(),
     );
     if (paint != _detailPaint || !_detailActive) return;
-    await _builderLayer.paintCursor(view.cursor);
-    if (paint != _detailPaint || !_detailActive) return;
-    _builderCursor.value = view.cursor;
-    unawaited(_syncBuilderCursorAnchor());
+    await _moveDetailCursor(_detailView?.cursor ?? view.cursor);
+  }
+
+  /// Moves the distance dot and its readout. The route line stays as drawn.
+  Future<void> _moveDetailCursor(RouteCursor? cursor) async {
+    _cursorTarget = cursor;
+    _builderCursor.value = cursor;
+    if (_cursorBusy || !_detailActive) return;
+    _cursorBusy = true;
+    try {
+      while (mounted && _detailActive) {
+        final target = _cursorTarget;
+        _cursorTarget = null;
+        await _builderLayer.paintCursor(target);
+        if (!mounted || !_detailActive) return;
+        if (_cursorTarget != null) continue;
+        await _syncBuilderCursorAnchor();
+        if (_cursorTarget == null) break;
+      }
+    } finally {
+      _cursorBusy = false;
+      if (_cursorTarget != null && mounted && _detailActive) {
+        unawaited(_moveDetailCursor(_cursorTarget));
+      }
+    }
   }
 
   void _frameDetail(DetailMapView view) {
