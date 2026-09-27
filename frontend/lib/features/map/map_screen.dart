@@ -1529,7 +1529,7 @@ class MapScreenState extends State<MapScreen> {
               ),
             ),
           ),
-        if (_builderActive && widget.showControls)
+        if (_builderActive)
           RouteBuilderSheet(
             controller: _builder,
             cursor: _builderCursor,
@@ -1541,7 +1541,7 @@ class MapScreenState extends State<MapScreen> {
               _builderSheetHeight.value = height;
             },
           ),
-        if (_builderActive && widget.showControls)
+        if (_builderActive)
           ListenableBuilder(
             listenable: _builderSheetHeight,
             builder: (context, _) {
@@ -1590,7 +1590,7 @@ class MapScreenState extends State<MapScreen> {
               );
             },
           ),
-        if (widget.showControls)
+        if (_builderActive || widget.showControls)
           ListenableBuilder(
             listenable: Listenable.merge([
               _filters,
