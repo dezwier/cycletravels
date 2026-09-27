@@ -10,3 +10,4 @@ class ActivityMediaOut(BaseModel):
     kind: str
     url: str
     captured_at: Optional[datetime] = None
+    source_asset_id: Optional[str] = None

@@ -29,5 +29,6 @@ class ActivityMedia(Base):
     )
     kind = Column(String(16), nullable=False)
     filename = Column(String(255), nullable=False, unique=True)
+    source_asset_id = Column(String(512), nullable=True)
     captured_at = Column(DateTime, nullable=True, index=True)
     created_at = Column(DateTime, default=utcnow, nullable=False)

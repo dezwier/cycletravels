@@ -19,6 +19,7 @@ from app.services.activity_media import (
     MediaRejected,
     add_activity_media,
     content_type_for,
+    delete_activity_media,
     list_activity_media,
     resolve_media_file,
     store_media_upload,
@@ -172,6 +173,29 @@ def test_owner_uploads_and_lists_in_capture_order(tmp_path):
     assert listed[0].kind == "video"
     assert listed[0].url.endswith(media[1].filename)
     assert listed[1].kind == "image"
+
+
+def test_owner_can_delete_media(tmp_path):
+    profile = _profile()
+    activity_id = uuid4()
+    media_id = uuid4()
+    filename = f"{uuid4()}.jpg"
+    (tmp_path / filename).write_bytes(b"\xff\xd8")
+    row = SimpleNamespace(
+        id=media_id,
+        activity_id=activity_id,
+        profile_id=profile.id,
+        filename=filename,
+    )
+    activity = SimpleNamespace(id=activity_id, profile_id=profile.id)
+    db = _db(activity, [row])
+    assert delete_activity_media(db, profile, activity_id, media_id, tmp_path) is True
+    assert not (tmp_path / filename).exists()
+    db.delete.assert_called_once_with(row)
+    assert (
+        delete_activity_media(_db(None, []), profile, activity_id, media_id, tmp_path)
+        is None
+    )
 
 
 def test_file_is_private_to_the_owner(tmp_path):

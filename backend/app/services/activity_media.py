@@ -85,6 +85,7 @@ def to_media_out(row) -> ActivityMediaOut:
         kind=row.kind,
         url=_media_url(row.filename),
         captured_at=row.captured_at,
+        source_asset_id=getattr(row, "source_asset_id", None),
     )
 
 
@@ -158,6 +159,7 @@ def add_activity_media(
     upload: UploadFile,
     captured_at: datetime,
     *,
+    source_asset_id: str | None = None,
     storage_dir: Path,
     max_image_bytes: int,
     max_video_bytes: int,
@@ -176,12 +178,40 @@ def add_activity_media(
         profile_id=profile.id,
         kind=kind,
         filename=filename,
+        source_asset_id=(source_asset_id or "").strip() or None,
         captured_at=captured_at,
         created_at=datetime.now(timezone.utc).replace(tzinfo=None),
     )
     db.add(row)
     db.commit()
     return to_media_out(row)
+
+
+def delete_activity_media(
+    db: Session,
+    profile: Profile,
+    activity_id: UUID,
+    media_id: UUID,
+    storage_dir: Path,
+) -> bool | None:
+    if _owned_activity(db, profile.id, activity_id) is None:
+        return None
+    row = (
+        db.query(ActivityMedia)
+        .filter(
+            ActivityMedia.id == media_id,
+            ActivityMedia.activity_id == activity_id,
+            ActivityMedia.profile_id == profile.id,
+        )
+        .one_or_none()
+    )
+    if row is None:
+        return False
+    path = storage_dir / row.filename
+    db.delete(row)
+    db.commit()
+    path.unlink(missing_ok=True)
+    return True
 
 
 def resolve_media_file(

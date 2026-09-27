@@ -12,6 +12,7 @@ class RideMediaRecord {
     this.localPath,
     this.url,
     this.thumbPath,
+    this.sourceId,
     this.pending = false,
     this.failed = false,
   });
@@ -24,6 +25,7 @@ class RideMediaRecord {
   final String? localPath;
   final String? url;
   final String? thumbPath;
+  final String? sourceId;
   final bool pending;
   final bool failed;
 
@@ -37,6 +39,7 @@ class RideMediaRecord {
     String? localPath,
     String? url,
     String? thumbPath,
+    String? sourceId,
     bool? pending,
     bool? failed,
     bool clearLocalPath = false,
@@ -50,6 +53,7 @@ class RideMediaRecord {
       localPath: clearLocalPath ? null : (localPath ?? this.localPath),
       url: url ?? this.url,
       thumbPath: thumbPath ?? this.thumbPath,
+      sourceId: sourceId ?? this.sourceId,
       pending: pending ?? this.pending,
       failed: failed ?? this.failed,
     );
@@ -69,10 +73,12 @@ class RideMediaDraft {
     required this.kind,
     required this.capturedAt,
     this.thumbnail,
+    this.sourceId,
   });
 
   final File source;
   final String kind;
   final DateTime capturedAt;
   final Uint8List? thumbnail;
+  final String? sourceId;
 }

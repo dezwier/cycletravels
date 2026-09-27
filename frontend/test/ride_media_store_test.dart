@@ -72,6 +72,7 @@ class _Api extends ActivityMediaApi {
     required File file,
     required DateTime capturedAt,
     required String kind,
+    String? sourceAssetId,
     void Function(int sent, int total)? onProgress,
   }) {
     final completer = Completer<RideMediaRecord>();
