@@ -57,6 +57,26 @@ void main() {
     expect(niceAxisTicks(10, 40).last, greaterThanOrEqualTo(40));
   });
 
+  test('distance axis ends on the ride and elevation stays above zero', () {
+    final distance = distanceAxisTicks(0, 47320);
+    expect(distance.first, 0);
+    expect(distance.last, 47320);
+    expect(distance.every((tick) => tick <= 47320), isTrue);
+
+    final elevation = elevationYTicks(-12, 40);
+    expect(elevation.every((tick) => tick >= 0), isTrue);
+    expect(elevation.first, 0);
+  });
+
+  test('a close final distance label hides the tick before it', () {
+    final indexes = visibleAxisLabelIndexes(const [
+      (left: 0, right: 24),
+      (left: 200, right: 250),
+      (left: 248, right: 300),
+    ]);
+    expect(indexes, [0, 2]);
+  });
+
   test('waypoint marks sit on the elevation profile', () {
     final marks = waypointMarksOnProfile(
       waypoints: const [
