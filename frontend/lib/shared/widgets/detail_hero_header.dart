@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../features/rides/ride_title_line.dart';
 import '../../features/stories/story_hero_layout.dart';
 import 'detail_screen_style.dart';
 
@@ -9,6 +10,8 @@ class DetailHeroHeader extends StatefulWidget {
     super.key,
     required this.title,
     this.subtitle = '',
+    this.storyTitle,
+    this.onStoryTap,
     this.imageUrl,
     this.showOwnerActions = false,
     this.isDeleting = false,
@@ -20,6 +23,8 @@ class DetailHeroHeader extends StatefulWidget {
 
   final String title;
   final String subtitle;
+  final String? storyTitle;
+  final VoidCallback? onStoryTap;
   final String? imageUrl;
   final bool showOwnerActions;
   final bool isDeleting;
@@ -86,15 +91,28 @@ class _DetailHeroHeaderState extends State<DetailHeroHeader> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  widget.title,
-                  style: TextStyle(
-                    color: DetailScreenPalette.textColor(context),
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    height: 1.2,
+                if ((widget.storyTitle?.trim() ?? '').isEmpty)
+                  Text(
+                    widget.title,
+                    style: TextStyle(
+                      color: DetailScreenPalette.textColor(context),
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      height: 1.2,
+                    ),
+                  )
+                else
+                  RideTitleLine(
+                    title: widget.title,
+                    storyTitle: widget.storyTitle,
+                    onStoryTap: widget.onStoryTap,
+                    titleStyle: TextStyle(
+                      color: DetailScreenPalette.textColor(context),
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      height: 1.2,
+                    ),
                   ),
-                ),
                 if (widget.subtitle.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(
