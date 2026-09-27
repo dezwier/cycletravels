@@ -100,6 +100,23 @@ void main() {
     if (await root.exists()) await root.delete(recursive: true);
   });
 
+  test('list totals cover the whole catalog and stay out of the cache until known', () {
+    const unknown = RideListSnapshot(total: 30, items: []);
+    expect(unknown.totalsKnown, isFalse);
+    expect(unknown.toJson().containsKey('distance_m'), isFalse);
+
+    final known = RideListSnapshot.fromJson({
+      'items': [],
+      'total': 486,
+      'distance_m': 28420000,
+      'duration_s': 1412 * 3600,
+    });
+    expect(known.totalsKnown, isTrue);
+    expect(known.total, 486);
+    expect(known.distanceM, 28420000);
+    expect(known.toJson()['duration_s'], 1412 * 3600);
+  });
+
   test('rideFilterCacheKey is stable and unique', () {
     expect(rideFilterCacheKey(const RidesFilter()), 'all');
     expect(

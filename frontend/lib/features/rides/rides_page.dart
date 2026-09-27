@@ -330,7 +330,7 @@ class RidesPageState extends State<RidesPage> {
     if (_tab == 1) {
       return !_travels.listFetched && _travelStories.isEmpty;
     }
-    return !_catalog.listFetched && _items.isEmpty && AuthService.isLoggedIn;
+    return !_totalsKnown && AuthService.isLoggedIn;
   }
 
   String get _subtitle {
@@ -347,20 +347,11 @@ class RidesPageState extends State<RidesPage> {
       );
     }
     final syncLine = RideSyncWatcher.instance.chromeMessage;
-    final distance = _totalsKnown
-        ? _distanceM
-        : _items.fold<double>(
-            0,
-            (sum, item) => sum + (item.ride.distanceM ?? 0),
-          );
-    final duration = _totalsKnown
-        ? _durationS
-        : _items.fold<int>(0, (sum, item) => sum + (item.ride.durationS ?? 0));
     final line = catalogSummary(
       count: _total,
-      distanceM: distance,
+      distanceM: _distanceM,
       singular: 'ride',
-      durationS: duration,
+      durationS: _durationS,
     );
     if (syncLine == null) return line;
     return '$line\n$syncLine';

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../../shared/cache/app_cache.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/widgets/app_banner.dart';
@@ -40,6 +41,10 @@ class RoutesPageState extends State<RoutesPage> {
   bool _isLoadingRoutes = true;
   List<ActivityListItem> _routes = [];
   String? _errorMessage;
+  int _routeCount = 0;
+  double _routeDistanceM = 0;
+  int _routeDurationS = 0;
+  bool _routeTotalsKnown = false;
   final RideSelection _selection = RideSelection();
   bool _selecting = false;
   int _tab = 0;
@@ -53,7 +58,46 @@ class RoutesPageState extends State<RoutesPage> {
     super.initState();
     AuthService.loginListenable.addListener(_onAuthChanged);
     _planned.addListener(_onPlanned);
+    unawaited(_restoreRouteTotals());
     _loadRoutes();
+  }
+
+  static String _routeTotalsKey(String userId) => 'users/$userId/routes/totals';
+
+  Future<void> _restoreRouteTotals() async {
+    final userId = AuthService.userId;
+    if (userId == null || userId.isEmpty) return;
+    final json = await AppCache.instance.read(_routeTotalsKey(userId));
+    if (!mounted || json == null) return;
+    setState(() {
+      if (_routeTotalsKnown) return;
+      _routeCount = (json['count'] as num?)?.toInt() ?? 0;
+      _routeDistanceM = (json['distance_m'] as num?)?.toDouble() ?? 0;
+      _routeDurationS = (json['duration_s'] as num?)?.toInt() ?? 0;
+      _routeTotalsKnown = true;
+    });
+  }
+
+  void _rememberRouteTotals(List<ActivityListItem> items) {
+    var distance = 0.0;
+    var duration = 0;
+    for (final item in items) {
+      distance += item.ride.distanceM ?? 0;
+      duration += item.ride.durationS ?? 0;
+    }
+    _routeCount = items.length;
+    _routeDistanceM = distance;
+    _routeDurationS = duration;
+    _routeTotalsKnown = true;
+    final userId = AuthService.userId;
+    if (userId == null || userId.isEmpty) return;
+    unawaited(
+      AppCache.instance.write(_routeTotalsKey(userId), {
+        'count': items.length,
+        'distance_m': distance,
+        'duration_s': duration,
+      }),
+    );
   }
 
   @override
@@ -133,6 +177,10 @@ class RoutesPageState extends State<RoutesPage> {
     if (!AuthService.isLoggedIn) {
       setState(() {
         _routes = [];
+        _routeCount = 0;
+        _routeDistanceM = 0;
+        _routeDurationS = 0;
+        _routeTotalsKnown = false;
         _isLoadingRoutes = false;
         _errorMessage = null;
       });
@@ -150,6 +198,7 @@ class RoutesPageState extends State<RoutesPage> {
       items.sort((a, b) => -ActivityListItem.compareOldestFirst(a, b));
       setState(() {
         _routes = items;
+        _rememberRouteTotals(items);
         _isLoadingRoutes = false;
       });
     } catch (e) {
@@ -212,7 +261,7 @@ class RoutesPageState extends State<RoutesPage> {
     if (_tab == 1) {
       return !_planned.listFetched && _plannedStories.isEmpty;
     }
-    return _isLoadingRoutes && _routes.isEmpty && AuthService.isLoggedIn;
+    return !_routeTotalsKnown && AuthService.isLoggedIn;
   }
 
   String get _subtitle {
@@ -228,19 +277,11 @@ class RoutesPageState extends State<RoutesPage> {
         singular: 'planned travel',
       );
     }
-    final distance = _routes.fold<double>(
-      0,
-      (sum, item) => sum + (item.ride.distanceM ?? 0),
-    );
-    final duration = _routes.fold<int>(
-      0,
-      (sum, item) => sum + (item.ride.durationS ?? 0),
-    );
     return catalogSummary(
-      count: _routes.length,
-      distanceM: distance,
+      count: _routeCount,
+      distanceM: _routeDistanceM,
       singular: 'route',
-      durationS: duration,
+      durationS: _routeDurationS,
     );
   }
 
