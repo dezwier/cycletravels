@@ -157,6 +157,8 @@ class ActivityListResponse(BaseModel):
     items: list[ActivityListItem]
     next_cursor: Optional[str] = None
     total: int = 0
+    distance_m: float = 0
+    duration_s: int = 0
 
 
 class ActivityStoryFacet(BaseModel):

@@ -69,8 +69,8 @@ class RideListSnapshot {
       'items': [for (final item in items) item.toJson()],
       'next_cursor': nextCursor,
       'total': total,
-      'distance_m': distanceM,
-      'duration_s': durationS,
+      if (totalsKnown) 'distance_m': distanceM,
+      if (totalsKnown) 'duration_s': durationS,
     };
   }
 
