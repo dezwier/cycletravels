@@ -1,0 +1,114 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+
+import '../../features/rides/ride_media.dart';
+import 'base_api_service.dart';
+
+class ActivityMediaApi extends BaseApiService {
+  Future<List<RideMediaRecord>> list(String activityId) async {
+    try {
+      final response = await http.get(
+        Uri.parse('${BaseApiService.baseUrl}/activities/$activityId/media'),
+        headers: BaseApiService.jsonHeaders(),
+      );
+      if (response.statusCode == 200) {
+        final body = jsonDecode(response.body);
+        if (body is! List) return const [];
+        return [
+          for (final item in body)
+            if (item is Map<String, dynamic>)
+              rideMediaFromJson(activityId, item)
+            else if (item is Map)
+              rideMediaFromJson(activityId, Map<String, dynamic>.from(item)),
+        ];
+      }
+      throw handleError(response, 'load ride media');
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw handleNetworkError(e);
+    }
+  }
+
+  Future<RideMediaRecord> upload({
+    required String activityId,
+    required File file,
+    required DateTime capturedAt,
+    required String kind,
+    void Function(int sent, int total)? onProgress,
+  }) async {
+    try {
+      final request = http.MultipartRequest(
+        'POST',
+        Uri.parse('${BaseApiService.baseUrl}/activities/$activityId/media'),
+      );
+      request.headers.addAll(BaseApiService.authHeaders());
+      request.fields['captured_at'] = capturedAt.toUtc().toIso8601String();
+      final length = await file.length();
+      final name = _uploadName(file.path.split('/').last, kind);
+      request.files.add(
+        http.MultipartFile(
+          'file',
+          _progressStream(file, length, onProgress),
+          length,
+          filename: name,
+        ),
+      );
+      final streamed = await request.send();
+      final response = await http.Response.fromStream(streamed);
+      if (response.statusCode == 200) {
+        final body = jsonDecode(response.body);
+        if (body is Map<String, dynamic>) {
+          return rideMediaFromJson(activityId, body);
+        }
+        if (body is Map) {
+          return rideMediaFromJson(activityId, Map<String, dynamic>.from(body));
+        }
+        throw Exception('Failed to upload media');
+      }
+      throw handleError(response, 'upload ride media');
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw handleNetworkError(e);
+    }
+  }
+}
+
+RideMediaRecord rideMediaFromJson(
+  String activityId,
+  Map<String, dynamic> json,
+) {
+  final captured = DateTime.tryParse('${json['captured_at'] ?? ''}');
+  return RideMediaRecord(
+    activityId: activityId,
+    serverId: '${json['id']}',
+    kind: '${json['kind'] ?? 'image'}',
+    capturedAt: (captured ?? DateTime.fromMillisecondsSinceEpoch(0)).toLocal(),
+    url: absoluteMediaUrl('${json['url'] ?? ''}'),
+  );
+}
+
+String absoluteMediaUrl(String url) {
+  if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  final host = BaseApiService.baseUrl.replaceAll('/api/v1', '');
+  return '$host$url';
+}
+
+Stream<List<int>> _progressStream(
+  File file,
+  int length,
+  void Function(int sent, int total)? onProgress,
+) async* {
+  var sent = 0;
+  await for (final chunk in file.openRead()) {
+    sent += chunk.length;
+    onProgress?.call(sent, length);
+    yield chunk;
+  }
+}
+
+String _uploadName(String fileName, String kind) {
+  if (fileName.contains('.')) return fileName;
+  return kind == 'video' ? '$fileName.mp4' : '$fileName.jpg';
+}

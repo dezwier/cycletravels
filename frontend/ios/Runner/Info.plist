@@ -52,7 +52,7 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Cycle Travels uses your location to center the map on you.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Cycle Travels uses your photo library so you can add pictures to routes, guides, and travels.</string>
+	<string>Cycle Travels uses your photo library so you can add pictures and videos taken during a ride, and pictures to routes, guides, and travels.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Cycle Travels uses the camera so you can take pictures for routes, guides, and travels.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

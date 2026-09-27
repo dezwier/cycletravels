@@ -8,6 +8,7 @@ import '../features/guides/guides_page.dart';
 import '../features/map/map_screen.dart';
 import '../features/profiles/profile_page.dart';
 import '../features/rides/ride_catalog_store.dart';
+import '../features/rides/ride_media_store.dart';
 import '../features/rides/ride_list_tile.dart';
 import '../features/rides/ride_sync_watcher.dart';
 import '../features/rides/rides_page.dart';
@@ -100,6 +101,8 @@ class _AppShellState extends State<AppShell> {
     TrackDetailRequest.tick.addListener(_onTrackDetailRequest);
     StoryDetailRequest.tick.addListener(_onStoryDetailRequest);
     RideSyncWatcher.instance.start();
+    AuthService.loginListenable.addListener(_resumeRideMedia);
+    _resumeRideMedia();
     unawaited(RideCatalogStore.instance.hydrate());
     unawaited(StoryCatalogStore.instance.hydrate());
     _loadHudProfile();
@@ -115,7 +118,13 @@ class _AppShellState extends State<AppShell> {
     RouteViewRequest.tick.removeListener(_onRouteViewRequest);
     TrackDetailRequest.tick.removeListener(_onTrackDetailRequest);
     StoryDetailRequest.tick.removeListener(_onStoryDetailRequest);
+    AuthService.loginListenable.removeListener(_resumeRideMedia);
     super.dispose();
+  }
+
+  void _resumeRideMedia() {
+    if (!AuthService.isLoggedIn) return;
+    unawaited(RideMediaStore.instance.resume());
   }
 
   void _onRidesChanged() => _loadHudProfile();
