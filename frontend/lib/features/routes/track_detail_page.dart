@@ -10,6 +10,7 @@ import '../../shared/widgets/pulse_placeholder.dart';
 import '../map/detail_map_view.dart';
 import '../map/ride_line_style.dart';
 import '../rides/ride_list_tile.dart';
+import '../stories/story_detail_page.dart';
 import '../rides/ride_stat_metric_card.dart';
 import '../stories/story_hero_layout.dart';
 import 'distance_series_chart.dart';
@@ -201,6 +202,17 @@ class TrackDetailPageState extends State<TrackDetailPage> {
     final name = _detail?.name.trim() ?? '';
     if (name.isNotEmpty) return name;
     return widget.item.ride.title;
+  }
+
+  String? get _storyTitle {
+    if (widget.isRoute || !widget.item.ride.hasCollection) return null;
+    return widget.item.ride.storyTitle;
+  }
+
+  void _openStory() {
+    final id = widget.item.ride.storyId;
+    if (id == null || id.isEmpty) return;
+    StoryDetailRequest.show(id);
   }
 
   String get _subtitle {
@@ -399,6 +411,8 @@ class TrackDetailPageState extends State<TrackDetailPage> {
                     imageUrl: null,
                     title: _title,
                     subtitle: _subtitle,
+                    storyTitle: _storyTitle,
+                    onStoryTap: _openStory,
                   ),
                 ),
                 SliverPadding(

@@ -145,16 +145,17 @@ class _AppShellState extends State<AppShell> {
   void _onStoryDetailRequest() {
     final storyId = StoryDetailRequest.storyId;
     if (storyId == null) return;
+    final fromTrack = _trackOpen;
     final back = _listOrigin();
     setState(() {
-      _detailReturn = back;
+      if (!fromTrack) _detailReturn = back;
       _hideLists();
       _storyDetailId = storyId;
       _storyDetailKind = StoryDetailRequest.kind;
       _storyDetailInitial = StoryDetailRequest.initialStoryData;
       _storyDetailOnDeleted = StoryDetailRequest.onDeleted;
       _storyOpen = true;
-      _trackOpen = false;
+      if (!fromTrack) _trackOpen = false;
     });
   }
 
@@ -183,16 +184,18 @@ class _AppShellState extends State<AppShell> {
 
   void _closeStory() {
     if (!_storyOpen) return;
+    final restoreTrack = _trackOpen;
     final back = _detailReturn;
-    _detailReturn = null;
-    if (!_trackOpen) _mapKey.currentState?.clearDetail();
+    if (!restoreTrack) _detailReturn = null;
+    if (!restoreTrack) _mapKey.currentState?.clearDetail();
     setState(() {
       _storyOpen = false;
       _storyDetailId = null;
       _storyDetailInitial = null;
       _storyDetailOnDeleted = null;
-      _applyList(back);
+      if (!restoreTrack) _applyList(back);
     });
+    if (restoreTrack) _trackKey.currentState?.republishMap();
   }
 
   /// Rides, routes, or travels list that is open behind a detail.
@@ -564,7 +567,7 @@ class _AppShellState extends State<AppShell> {
                 ),
               if (_trackOpen && _trackItem != null)
                 Offstage(
-                  offstage: _builderActive,
+                  offstage: _builderActive || _storyOpen,
                   child: TrackDetailPage(
                     key: _trackKey,
                     item: _trackItem!,
