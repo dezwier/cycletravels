@@ -128,10 +128,16 @@ class StatsCharts(BaseModel):
     heatmaps: list[HeatmapData]
 
 
+class ExplorationStats(BaseModel):
+    country_codes: list[str] = []
+    cells: list[list[int]] = []
+
+
 class ActivityStatsResponse(BaseModel):
     this_year: RidePeriodStats
     all_time: RidePeriodStats
     charts: StatsCharts
+    exploration: ExplorationStats = ExplorationStats()
 
 
 class ActivityListItem(BaseModel):

@@ -1,7 +1,16 @@
 from datetime import datetime
 
+from app.schemas.activity import ActivityStatsResponse
 from app.services.activity_stats import RideRow, build_stats, month_day_index, today_doy
 from app.services.country_lookup import country_code_for
+from app.services.exploration import (
+    cell_center,
+    cell_index,
+    country_code_at,
+    densify,
+    exploration_from_geometries,
+    index_from_features,
+)
 
 
 def _ride(
@@ -107,3 +116,77 @@ def test_heatmap_per_year_and_future_null_only_this_year():
 def test_country_lookup_brussels():
     assert country_code_for(50.85, 4.35) == "BE"
     assert country_code_for(None, 4.35) is None
+
+
+def _square_country():
+    return index_from_features(
+        [
+            {
+                "type": "Feature",
+                "properties": {"iso_a2": "ZZ"},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [
+                        [[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]],
+                        [[1, 1], [2, 1], [2, 2], [1, 2], [1, 1]],
+                    ],
+                },
+            }
+        ]
+    )
+
+
+def test_densify_and_cell_roundtrip():
+    line = densify([(4.0, 50.0), (4.0, 50.03)])
+    assert line[0] == (4.0, 50.0)
+    assert line[-1] == (4.0, 50.03)
+    assert len(line) >= 4
+    lat_index, lng_index = cell_index(50.85, 4.35)
+    lat, lng = cell_center(lat_index, lng_index)
+    assert cell_index(lat, lng) == (lat_index, lng_index)
+
+
+def test_fixture_polygon_assigns_iso_code():
+    index = _square_country()
+    assert country_code_at(0.5, 0.5, index) == "ZZ"
+    assert country_code_at(1.5, 1.5, index) is None
+    assert country_code_at(5, 5, index) is None
+    inside = exploration_from_geometries(
+        [{"type": "LineString", "coordinates": [[0.2, 0.5], [3.0, 0.5]]}],
+        index=index,
+    )
+    assert inside["country_codes"] == ["ZZ"]
+    assert len(inside["cells"]) > 10
+    hole = exploration_from_geometries(
+        [{"type": "LineString", "coordinates": [[1.5, 1.5], [1.5, 1.5]]}],
+        index=index,
+    )
+    assert hole["country_codes"] == []
+    assert len(hole["cells"]) == 1
+
+
+def test_exploration_line_crosses_belgium_and_france():
+    payload = exploration_from_geometries(
+        [
+            {
+                "type": "LineString",
+                "coordinates": [[4.35, 50.85], [2.3522, 48.8566]],
+            }
+        ]
+    )
+    assert "BE" in payload["country_codes"]
+    assert "FR" in payload["country_codes"]
+    assert payload["cells"]
+    assert payload["cells"] == sorted(payload["cells"])
+    response = ActivityStatsResponse.model_validate(
+        {
+            "this_year": {},
+            "all_time": {},
+            "charts": {"today_doy": 1, "years": [], "heatmaps": []},
+            "exploration": payload,
+        }
+    )
+    dumped = response.model_dump()
+    assert "BE" in dumped["exploration"]["country_codes"]
+    assert "FR" in dumped["exploration"]["country_codes"]
+    assert dumped["exploration"]["cells"]
