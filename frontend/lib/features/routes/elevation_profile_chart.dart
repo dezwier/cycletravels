@@ -405,8 +405,8 @@ class _Extents {
       if (sample.distanceM < minDist) minDist = sample.distanceM;
       if (sample.distanceM > maxDist) maxDist = sample.distanceM;
     }
-    final yTicks = niceAxisTicks(minEle, maxEle);
-    final xTicks = niceAxisTicks(minDist, maxDist);
+    final yTicks = elevationYTicks(minEle, maxEle);
+    final xTicks = distanceAxisTicks(minDist, maxDist);
     final lo = yTicks.first;
     final hi = yTicks.last <= lo ? lo + 1 : yTicks.last;
     return _Extents(
@@ -504,6 +504,51 @@ ElevationSample _markForWaypoint({
   return _sampleAtDistance(profile, extents, dist) ?? profile.first;
 }
 
+/// Elevation ticks. The axis never drops below sea level.
+List<double> elevationYTicks(double minEle, double maxEle) {
+  final min = math.max(0.0, minEle);
+  final max = math.max(min, maxEle);
+  final ticks = [
+    for (final tick in niceAxisTicks(min, max))
+      if (tick >= 0) tick,
+  ];
+  if (ticks.isEmpty || ticks.last <= ticks.first) return const [0, 1];
+  return ticks;
+}
+
+/// Distance ticks that start and end on the series itself.
+///
+/// Nice steps stay inside the ride. The last tick is the ride's own distance,
+/// so the axis is not rounded past the end or left short of it.
+List<double> distanceAxisTicks(double minDist, double maxDist) {
+  if (maxDist < minDist) {
+    final swap = minDist;
+    minDist = maxDist;
+    maxDist = swap;
+  }
+  if ((maxDist - minDist).abs() < 1e-3) return [minDist];
+  final interior = [
+    for (final tick in niceAxisTicks(minDist, maxDist))
+      if (tick > minDist + 1e-3 && tick < maxDist - 1e-3) tick,
+  ];
+  return [minDist, ...interior, maxDist];
+}
+
+/// Indexes to draw, walking from the right so the final label always wins.
+List<int> visibleAxisLabelIndexes(
+  List<({double left, double right})> boxes, {
+  double gap = 8,
+}) {
+  if (boxes.isEmpty) return const [];
+  final kept = <int>[boxes.length - 1];
+  for (var i = boxes.length - 2; i >= 0; i--) {
+    final neighbor = boxes[kept.last];
+    if (boxes[i].right + gap > neighbor.left) continue;
+    kept.add(i);
+  }
+  return kept.reversed.toList();
+}
+
 /// Evenly spaced 1/2/5 ticks covering [[min], [max]].
 List<double> niceAxisTicks(double min, double max, {int maxCount = 6}) {
   if (!min.isFinite || !max.isFinite) return const [0, 1];
@@ -556,6 +601,49 @@ String formatDistanceM(double meters) {
   if (meters >= 10000) return '${(meters / 1000).round()} km';
   if (meters >= 1000) return '${(meters / 1000).toStringAsFixed(1)} km';
   return '${meters.round()} m';
+}
+
+void paintDistanceAxisLabels({
+  required Canvas canvas,
+  required Size plot,
+  required List<double> ticks,
+  required double minDist,
+  required double spanDist,
+  required Color color,
+}) {
+  if (ticks.isEmpty || spanDist <= 0) return;
+  const left = ElevationProfileChart.leftAxis;
+  final style = TextStyle(
+    color: color,
+    fontSize: 10,
+    fontWeight: FontWeight.w600,
+  );
+  final boxes = <({double left, double right, TextPainter painter})>[];
+  for (var i = 0; i < ticks.length; i++) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: formatDistanceTick(ticks[i], spanDist),
+        style: style,
+      ),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    final x = left + plot.width * ((ticks[i] - minDist) / spanDist);
+    final dx = i == 0
+        ? x
+        : i == ticks.length - 1
+        ? x - painter.width
+        : x - painter.width / 2;
+    boxes.add((left: dx, right: dx + painter.width, painter: painter));
+  }
+  for (final index in visibleAxisLabelIndexes([
+    for (final box in boxes) (left: box.left, right: box.right),
+  ])) {
+    boxes[index].painter.paint(
+      canvas,
+      Offset(boxes[index].left, plot.height + 4),
+    );
+  }
 }
 
 String formatDistanceTick(double meters, double spanM) {
@@ -950,32 +1038,14 @@ class _ElevationPainter extends CustomPainter {
   }
 
   void _paintXLabels(Canvas canvas, Size plot) {
-    final span = extents.spanDist;
-    for (var i = 0; i < extents.xTicks.length; i++) {
-      final tick = extents.xTicks[i];
-      final x = ElevationProfileChart.leftAxis + _xFor(plot, tick);
-      final align = i == 0
-          ? TextAlign.left
-          : i == extents.xTicks.length - 1
-          ? TextAlign.right
-          : TextAlign.center;
-      final width = 52.0;
-      final left = align == TextAlign.left
-          ? x
-          : align == TextAlign.right
-          ? x - width
-          : x - width / 2;
-      _drawLabel(
-        canvas,
-        formatDistanceTick(tick, span),
-        Offset(
-          left.clamp(ElevationProfileChart.leftAxis, plot.width),
-          plot.height + 4,
-        ),
-        width: width,
-        align: align,
-      );
-    }
+    paintDistanceAxisLabels(
+      canvas: canvas,
+      plot: plot,
+      ticks: extents.xTicks,
+      minDist: extents.minDist,
+      spanDist: extents.spanDist,
+      color: style.axis,
+    );
   }
 
   double _xFor(Size plot, double distance) {

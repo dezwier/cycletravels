@@ -77,7 +77,11 @@ class _DistanceSeriesChartState extends State<DistanceSeriesChart> {
   Widget _chart(DetailChartStyle style) {
     final samples = widget.samples;
     final extents = _SeriesExtents.from(samples);
-    final selected = _sampleAt(samples, extents, widget.cursorDistanceM ?? _cursorDist);
+    final selected = _sampleAt(
+      samples,
+      extents,
+      widget.cursorDistanceM ?? _cursorDist,
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final plotSize = Size(constraints.maxWidth, constraints.maxHeight);
@@ -240,7 +244,7 @@ class _SeriesExtents {
       if (sample.distanceM > maxDist) maxDist = sample.distanceM;
     }
     final yTicks = niceAxisTicks(minVal, maxVal);
-    final xTicks = niceAxisTicks(minDist, maxDist);
+    final xTicks = distanceAxisTicks(minDist, maxDist);
     final lo = yTicks.first;
     final hi = yTicks.last <= lo ? lo + 1 : yTicks.last;
     return _SeriesExtents(
@@ -415,42 +419,14 @@ class _SeriesPainter extends CustomPainter {
   }
 
   void _paintXLabels(Canvas canvas, Size plot) {
-    final span = extents.spanDist;
-    for (var i = 0; i < extents.xTicks.length; i++) {
-      final tick = extents.xTicks[i];
-      final x = ElevationProfileChart.leftAxis + _xFor(plot, tick);
-      final align = i == 0
-          ? TextAlign.left
-          : i == extents.xTicks.length - 1
-          ? TextAlign.right
-          : TextAlign.center;
-      const width = 52.0;
-      final left = align == TextAlign.left
-          ? x
-          : align == TextAlign.right
-          ? x - width
-          : x - width / 2;
-      final painter = TextPainter(
-        text: TextSpan(
-          text: formatDistanceTick(tick, span),
-          style: TextStyle(
-            color: style.axis,
-            fontSize: 10,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        textAlign: align,
-        textDirection: TextDirection.ltr,
-        maxLines: 1,
-      )..layout(maxWidth: width);
-      painter.paint(
-        canvas,
-        Offset(
-          left.clamp(ElevationProfileChart.leftAxis, plot.width),
-          plot.height + 4,
-        ),
-      );
-    }
+    paintDistanceAxisLabels(
+      canvas: canvas,
+      plot: plot,
+      ticks: extents.xTicks,
+      minDist: extents.minDist,
+      spanDist: extents.spanDist,
+      color: style.axis,
+    );
   }
 
   double _xFor(Size plot, double distance) {
@@ -458,7 +434,8 @@ class _SeriesPainter extends CustomPainter {
   }
 
   double _yFor(Size plot, double value) {
-    return plot.height * (1 - ((value - extents.lo) / (extents.hi - extents.lo)));
+    return plot.height *
+        (1 - ((value - extents.lo) / (extents.hi - extents.lo)));
   }
 
   @override
