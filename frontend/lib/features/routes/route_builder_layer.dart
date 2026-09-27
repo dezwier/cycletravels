@@ -5,6 +5,7 @@ import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 import '../map/ride_line_style.dart';
 import 'route_along.dart';
 import 'route_builder_controller.dart';
+import 'waypoint_insert.dart';
 import 'waypoint_map_style.dart';
 
 const _emptyGeoJson = '{"type":"FeatureCollection","features":[]}';
@@ -70,6 +71,28 @@ class RouteBuilderLayer {
     await _setGeoJson(_pointSourceId, _emptyGeoJson);
   }
 
+  Future<void> paintDetail({
+    required List<List<List<double>>> lines,
+    List<RouteWaypoint> waypoints = const [],
+    int? selectedIndex,
+    int? lineColor,
+  }) async {
+    if (!_ready) return;
+    final map = _map;
+    if (map != null && lineColor != null) {
+      await _upsertLine(map, color: lineColor);
+    }
+    await _setGeoJson(_lineSourceId, _linesGeoJson(lines));
+    await _setGeoJson(
+      _pointSourceId,
+      WaypointMapStyle.pointsGeoJson(
+        waypoints,
+        selectedIndex: selectedIndex,
+        endsOnly: true,
+      ),
+    );
+  }
+
   Future<void> clear() async {
     await _setGeoJson(_lineSourceId, _emptyGeoJson);
     await _setGeoJson(_pointSourceId, _emptyGeoJson);
@@ -83,12 +106,12 @@ class RouteBuilderLayer {
     }
   }
 
-  Future<void> _upsertLine(MapboxMap map) async {
+  Future<void> _upsertLine(MapboxMap map, {int? color}) async {
     final layer = LineLayer(
       id: _lineLayerId,
       sourceId: _lineSourceId,
       slot: LayerSlot.TOP,
-      lineColor: RideLineStyle.defaultColor.toARGB32(),
+      lineColor: color ?? RideLineStyle.defaultColor.toARGB32(),
       lineOpacity: RideLineStyle.lineOpacity,
       lineWidth: RideLineStyle.selectedLineWidth,
       lineWidthUnit: LineWidthUnit.PIXELS,
@@ -171,17 +194,21 @@ class RouteBuilderLayer {
   }
 
   static String _lineGeoJson(List<List<double>> coordinates) {
-    if (coordinates.length < 2) return _emptyGeoJson;
-    return jsonEncode({
-      'type': 'FeatureCollection',
-      'features': [
-        {
-          'type': 'Feature',
-          'properties': {},
-          'geometry': {'type': 'LineString', 'coordinates': coordinates},
-        },
-      ],
-    });
+    return _linesGeoJson([coordinates]);
+  }
+
+  static String _linesGeoJson(List<List<List<double>>> lines) {
+    final features = [
+      for (final line in lines)
+        if (line.length >= 2)
+          {
+            'type': 'Feature',
+            'properties': <String, Object>{},
+            'geometry': {'type': 'LineString', 'coordinates': line},
+          },
+    ];
+    if (features.isEmpty) return _emptyGeoJson;
+    return jsonEncode({'type': 'FeatureCollection', 'features': features});
   }
 
   void dispose() {

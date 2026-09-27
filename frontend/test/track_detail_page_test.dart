@@ -248,9 +248,24 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
+    await tester.drag(
+      find.byKey(const ValueKey('map-detail-sheet-handle')),
+      const Offset(0, -1600),
+    );
+    await tester.pumpAndSettle();
     expect(find.textContaining('40 m'), findsOneWidget);
     expect(find.byIcon(Icons.arrow_upward), findsOneWidget);
     expect(find.byIcon(Icons.arrow_downward), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Power'),
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.textContaining('avg 25 km/h · max 28 km/h'), findsOneWidget);
     expect(find.textContaining('avg 148 bpm · max 155 bpm'), findsOneWidget);
     final speedTitle = tester.widget<Text>(find.textContaining('avg 25 km/h'));

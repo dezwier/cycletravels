@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -10,7 +11,8 @@ import '../../shared/services/route_builder_api_service.dart';
 import '../../shared/widgets/app_banner.dart';
 import '../../shared/widgets/detail_hero_header.dart';
 import '../../shared/widgets/detail_screen_style.dart';
-import '../../shell/shell_overlay_panel.dart';
+import '../../shared/widgets/map_detail_sheet.dart';
+import '../map/detail_map_view.dart';
 import '../map/ride_line_style.dart';
 import '../profiles/ride_stats.dart';
 import '../rides/ride_list_tile.dart';
@@ -23,7 +25,6 @@ import '../routes/track_detail_store.dart';
 import 'story_catalog_store.dart';
 import 'story_edit_form.dart';
 import 'story_hero_layout.dart';
-import 'story_route_map.dart';
 
 Map<String, dynamic> mergeStoryPayload(
   Map<String, dynamic>? current,
@@ -76,10 +77,16 @@ class StoryDetailPage extends StatefulWidget {
     this.kind = StoryKind.travel,
     this.initialStoryData,
     this.onDeleted,
+    this.onClose,
+    this.onRecenter,
+    this.onMapChanged,
     this.trackLoader,
   });
 
   final String kind;
+  final VoidCallback? onClose;
+  final VoidCallback? onRecenter;
+  final ValueChanged<DetailMapView>? onMapChanged;
 
   final Future<TrackDetail> Function({
     required String id,
@@ -111,13 +118,14 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
   bool _ridesExpanded = false;
   bool _ridesLoading = false;
   bool _mapInteracting = false;
-  final GlobalKey _mapCardKey = GlobalKey();
-  final GlobalKey<StoryRouteMapState> _mapKey = GlobalKey<StoryRouteMapState>();
+  final _sheetHeight = ValueNotifier<double>(0);
+  final _sheet = MapDetailSheetController();
   List<ElevationSample> _elevation = const [];
   List<SurfaceShare> _surfaceMix = const [];
   CombinedRouteAlong _combined = CombinedRouteAlong.fromTracks(const []);
   String? _focusedRideId;
   Map<String, List<ElevationSample>> _rideWindows = const {};
+  Map<String, List<List<double>>> _trackLines = const {};
   final ValueNotifier<RouteCursor?> _cursor = ValueNotifier(null);
   bool _trackLoading = false;
   String? _trackIdsKey;
@@ -127,14 +135,18 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
   void initState() {
     super.initState();
     _catalog.addListener(_onCatalog);
+    _cursor.addListener(_publishMap);
     _seedFromCatalog();
     unawaited(_catalog.ensureStory(widget.storyId));
     unawaited(_loadTrackOverview());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _publishMap());
   }
 
   @override
   void dispose() {
     _catalog.removeListener(_onCatalog);
+    _cursor.removeListener(_publishMap);
+    _sheetHeight.dispose();
     _cursor.dispose();
     super.dispose();
   }
@@ -163,6 +175,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
   void _onCatalog() {
     if (!mounted) return;
     setState(_seedFromCatalog);
+    _publishMap();
     unawaited(_loadTrackOverview());
   }
 
@@ -298,9 +311,14 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
         for (final detail in loaded) detail.surfaceMix,
       ]);
       _combined = CombinedRouteAlong.fromTracks(loaded);
+      _trackLines = {
+        for (final detail in loaded)
+          if (detail.coordinates.length >= 2) detail.id: detail.coordinates,
+      };
       _trackLoading = false;
     });
     _cursor.value = null;
+    _publishMap();
   }
 
   List<ElevationSample> get _chartElevation {
@@ -312,37 +330,124 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
 
   Future<void> _focusRideOnMap(ActivityListItem item) async {
     setState(() => _focusedRideId = item.ride.id);
-    final target = _mapCardKey.currentContext;
-    if (target != null) {
-      await Scrollable.ensureVisible(
-        target,
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeOutCubic,
-        alignment: 0.02,
-      );
+    _sheet.peek();
+    _publishMap();
+  }
+
+  void _recenter() {
+    setState(() => _focusedRideId = null);
+    _publishMap();
+    widget.onRecenter?.call();
+  }
+
+  void _onSheetHeight(double height) {
+    if ((_sheetHeight.value - height).abs() >= 1) {
+      _sheetHeight.value = height;
     }
-    if (!mounted) return;
-    await _mapKey.currentState?.focusRide(
-      rideId: item.ride.id,
-      minLat: item.minLat,
-      maxLat: item.maxLat,
-      minLng: item.minLng,
-      maxLng: item.maxLng,
-      preview: item.preview,
+    _publishMap();
+  }
+
+  void _publishMap() {
+    final onMapChanged = widget.onMapChanged;
+    if (onMapChanged == null || !mounted) return;
+    final lines = <List<List<double>>>[];
+    List<List<double>>? fitLine;
+    final covered = <String>{};
+    void addLine(String? id, List<List<double>> line) {
+      if (line.length < 2) return;
+      if (id != null && covered.contains(id)) return;
+      lines.add(line);
+      if (id != null && id == _focusedRideId) fitLine = line;
+    }
+
+    for (final entry in _trackLines.entries) {
+      addLine(entry.key, entry.value);
+      covered.add(entry.key);
+    }
+    final geo = _linesFromGeo(_catalog.mapGeoJson(widget.storyId));
+    for (final entry in geo) {
+      addLine(entry.id, entry.line);
+    }
+    for (final entry in geo) {
+      final id = entry.id;
+      if (id != null) covered.add(id);
+    }
+    for (final item in _rides) {
+      addLine(item.ride.id, item.preview);
+    }
+    if (lines.isEmpty) return;
+    onMapChanged(
+      DetailMapView(
+        lines: lines,
+        routeColor: _story?['route_color'] as String?,
+        cursor: _cursor.value,
+        sheetHeight: _sheetHeight.value,
+        fitLine: fitLine,
+      ),
     );
+  }
+
+  List<({String? id, List<List<double>> line})> _linesFromGeo(
+    Map<String, dynamic>? geo,
+  ) {
+    final features = geo?['features'];
+    if (features is! List) return const [];
+    final lines = <({String? id, List<List<double>> line})>[];
+    for (final feature in features) {
+      if (feature is! Map) continue;
+      final id =
+          feature['id']?.toString() ??
+          (feature['properties'] is Map
+              ? (feature['properties'] as Map)['id']?.toString()
+              : null);
+      final geometry = feature['geometry'];
+      if (geometry is String) {
+        try {
+          final decoded = jsonDecode(geometry);
+          if (decoded is Map) {
+            lines.addAll(_linesFromGeometry(decoded, id));
+          }
+        } catch (_) {}
+        continue;
+      }
+      if (geometry is! Map) continue;
+      lines.addAll(_linesFromGeometry(geometry, id));
+    }
+    return lines;
+  }
+
+  List<({String? id, List<List<double>> line})> _linesFromGeometry(
+    Map<dynamic, dynamic> geometry,
+    String? id,
+  ) {
+    final type = geometry['type'];
+    final coords = geometry['coordinates'];
+    if (type == 'LineString') {
+      return [(id: id, line: _lngLatPairs(coords))];
+    }
+    if (type == 'MultiLineString' && coords is List) {
+      return [for (final part in coords) (id: id, line: _lngLatPairs(part))];
+    }
+    final walked = _lngLatPairs(coords);
+    if (walked.length >= 2) return [(id: id, line: walked)];
+    return const [];
+  }
+
+  List<List<double>> _lngLatPairs(Object? coords) {
+    if (coords is! List) return const [];
+    final points = <List<double>>[];
+    for (final point in coords) {
+      if (point is! List || point.length < 2) continue;
+      final lng = point[0];
+      final lat = point[1];
+      if (lng is! num || lat is! num) continue;
+      points.add([lng.toDouble(), lat.toDouble()]);
+    }
+    return points;
   }
 
   void _setCursorFromElevation(double distanceM) {
     final next = _combined.pointAt(distanceM);
-    if (next != null) _cursor.value = next;
-  }
-
-  void _setCursorFromMap({
-    required String rideId,
-    required double lng,
-    required double lat,
-  }) {
-    final next = _combined.cursorForTap(rideId: rideId, lng: lng, lat: lat);
     if (next != null) _cursor.value = next;
   }
 
@@ -491,11 +596,10 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_story != null) return _buildBody();
     return ColoredBox(
       color: Theme.of(context).scaffoldBackgroundColor,
-      child: _story != null
-          ? _buildBody()
-          : _errorMessage != null
+      child: _errorMessage != null
           ? _buildError()
           : _catalog.storyFetched(widget.storyId)
           ? const Center(child: Text('Travel not found'))
@@ -549,173 +653,160 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
     final canShowMore =
         !_ridesExpanded &&
         (_rides.length > _previewRideCount || _ridesTotal > _previewRideCount);
-    final bottom = ShellOverlayPanel.contentBottomInset(context);
+    final bottom = MediaQuery.paddingOf(context).bottom + 24;
 
-    return RefreshIndicator(
-      onRefresh: () async {
-        await _catalog.ensureStory(widget.storyId);
-      },
-      child: CustomScrollView(
-        physics: _mapInteracting
-            ? const NeverScrollableScrollPhysics()
-            : const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          if (_errorMessage != null && _story != null)
-            SliverToBoxAdapter(child: _refreshWarning()),
-          SliverToBoxAdapter(
-            child: DetailHeroHeader(
-              imageUrl: imageUrl,
-              title: _headerTitle,
-              subtitle: _bannerSubtitle,
-              showOwnerActions: _isCurrentUserAuthor(),
-              isDeleting: _isDeleting,
-              onEdit: _showEditStoryDialog,
-              onDelete: _deleteStory,
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-              StoryHeroLayout.cardEdgeInset,
-              16,
-              StoryHeroLayout.cardEdgeInset,
-              0,
-            ),
-            sliver: SliverToBoxAdapter(
-              child: RidePeriodStatsGrid(
-                period: _stats,
-                loading: !_statsReady,
-                cardColor: cardColor,
-                textColor: textColor,
-                textSecondaryColor: textSecondaryColor,
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              key: _mapCardKey,
-              padding: const EdgeInsets.fromLTRB(
-                StoryHeroLayout.cardEdgeInset,
-                DetailSectionCard.gap,
-                StoryHeroLayout.cardEdgeInset,
-                DetailSectionCard.gap,
-              ),
-              child: DetailMapCard(
-                child: ValueListenableBuilder<RouteCursor?>(
-                  valueListenable: _cursor,
-                  builder: (context, cursor, _) {
-                    return StoryRouteMap(
-                      key: _mapKey,
-                      storyId: widget.storyId,
-                      routeColor: _story!['route_color'] as String?,
-                      borderRadius: 0,
-                      cursor: cursor,
-                      onRouteTap: _setCursorFromMap,
-                      onSelectionCleared: () {
-                        if (_focusedRideId == null) return;
-                        setState(() => _focusedRideId = null);
-                      },
-                      onInteracting: (active) {
-                        if (_mapInteracting == active) return;
-                        setState(() => _mapInteracting = active);
-                      },
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-              StoryHeroLayout.cardEdgeInset,
-              0,
-              StoryHeroLayout.cardEdgeInset,
-              DetailSectionCard.gap,
-            ),
-            sliver: SliverToBoxAdapter(
-              child: DetailSectionCard(
-                title: 'Elevation profile',
-                child: ValueListenableBuilder<RouteCursor?>(
-                  valueListenable: _cursor,
-                  builder: (context, cursor, _) {
-                    return ElevationProfileChart(
-                      samples: _chartElevation,
-                      loading: _trackLoading,
-                      style: DetailChartStyle.theme(context),
-                      framed: false,
-                      showTitle: false,
-                      lineColor: RideLineStyle.parse(
-                        _story!['route_color'] as String?,
+    return Stack(
+      children: [
+        MapDetailSheet(
+          controller: _sheet,
+          onHeightChanged: _onSheetHeight,
+          builder: (context, scrollController) {
+            return RefreshIndicator(
+              onRefresh: () async {
+                await _catalog.ensureStory(widget.storyId);
+              },
+              child: CustomScrollView(
+                controller: scrollController,
+                physics: _mapInteracting
+                    ? const NeverScrollableScrollPhysics()
+                    : const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  if (_errorMessage != null && _story != null)
+                    SliverToBoxAdapter(child: _refreshWarning()),
+                  SliverToBoxAdapter(
+                    child: DetailHeroHeader(
+                      imageUrl: imageUrl,
+                      title: _headerTitle,
+                      subtitle: _bannerSubtitle,
+                      showOwnerActions: _isCurrentUserAuthor(),
+                      isDeleting: _isDeleting,
+                      onEdit: _showEditStoryDialog,
+                      onDelete: _deleteStory,
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      StoryHeroLayout.cardEdgeInset,
+                      16,
+                      StoryHeroLayout.cardEdgeInset,
+                      DetailSectionCard.gap,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: RidePeriodStatsGrid(
+                        period: _stats,
+                        loading: !_statsReady,
+                        cardColor: cardColor,
+                        textColor: textColor,
+                        textSecondaryColor: textSecondaryColor,
                       ),
-                      cursorDistanceM: cursor?.distanceM,
-                      onCursor: _setCursorFromElevation,
-                      onInteracting: (active) {
-                        if (_mapInteracting == active) return;
-                        setState(() => _mapInteracting = active);
-                      },
-                      emptyLabel: _membersAreRoutes
-                          ? 'Elevation profile appears when routes have GPS data'
-                          : 'Elevation profile appears when rides have GPS data',
-                    );
-                  },
-                ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      StoryHeroLayout.cardEdgeInset,
+                      0,
+                      StoryHeroLayout.cardEdgeInset,
+                      DetailSectionCard.gap,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: DetailSectionCard(
+                        title: 'Elevation profile',
+                        child: ValueListenableBuilder<RouteCursor?>(
+                          valueListenable: _cursor,
+                          builder: (context, cursor, _) {
+                            return ElevationProfileChart(
+                              samples: _chartElevation,
+                              loading: _trackLoading,
+                              style: DetailChartStyle.theme(context),
+                              framed: false,
+                              showTitle: false,
+                              lineColor: RideLineStyle.parse(
+                                _story!['route_color'] as String?,
+                              ),
+                              cursorDistanceM: cursor?.distanceM,
+                              onCursor: _setCursorFromElevation,
+                              onInteracting: (active) {
+                                if (_mapInteracting == active) return;
+                                setState(() => _mapInteracting = active);
+                              },
+                              emptyLabel: _membersAreRoutes
+                                  ? 'Elevation profile appears when routes have GPS data'
+                                  : 'Elevation profile appears when rides have GPS data',
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      StoryHeroLayout.cardEdgeInset,
+                      0,
+                      StoryHeroLayout.cardEdgeInset,
+                      DetailSectionCard.gap,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: DetailSectionCard(
+                        title: 'Surface',
+                        child: SurfaceMixChart(
+                          shares: _surfaceMix,
+                          loading: _trackLoading,
+                          style: DetailChartStyle.theme(context),
+                          framed: false,
+                          emptyLabel: _membersAreRoutes
+                              ? 'Surface mix appears when routes have GPS data'
+                              : 'Surface mix appears when rides have GPS data',
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (visibleRides.isNotEmpty)
+                    SliverList(
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final item = visibleRides[index];
+                        return RideListTile(
+                          item: item,
+                          index: index + 1,
+                          showStory: false,
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                          cardColor: cardColor,
+                          textColor: textColor,
+                          textSecondaryColor: textSecondaryColor,
+                          onView: () => _focusRideOnMap(item),
+                        );
+                      }, childCount: visibleRides.length),
+                    ),
+                  if (canShowMore)
+                    SliverToBoxAdapter(
+                      child: Center(
+                        child: TextButton(
+                          onPressed: _ridesLoading ? null : _showMoreRides,
+                          child: Text(_ridesLoading ? 'Loading…' : 'Show more'),
+                        ),
+                      ),
+                    ),
+                  if (_hasStoryText)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(22, 8, 22, 0),
+                      sliver: SliverToBoxAdapter(child: _buildText()),
+                    ),
+                  SliverToBoxAdapter(child: SizedBox(height: bottom)),
+                ],
               ),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-              StoryHeroLayout.cardEdgeInset,
-              0,
-              StoryHeroLayout.cardEdgeInset,
-              DetailSectionCard.gap,
-            ),
-            sliver: SliverToBoxAdapter(
-              child: DetailSectionCard(
-                title: 'Surface',
-                child: SurfaceMixChart(
-                  shares: _surfaceMix,
-                  loading: _trackLoading,
-                  style: DetailChartStyle.theme(context),
-                  framed: false,
-                  emptyLabel: _membersAreRoutes
-                      ? 'Surface mix appears when routes have GPS data'
-                      : 'Surface mix appears when rides have GPS data',
-                ),
-              ),
-            ),
-          ),
-          if (visibleRides.isNotEmpty)
-            SliverList(
-              delegate: SliverChildBuilderDelegate((context, index) {
-                final item = visibleRides[index];
-                return RideListTile(
-                  item: item,
-                  index: index + 1,
-                  showStory: false,
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  cardColor: cardColor,
-                  textColor: textColor,
-                  textSecondaryColor: textSecondaryColor,
-                  onView: () => _focusRideOnMap(item),
-                );
-              }, childCount: visibleRides.length),
-            ),
-          if (canShowMore)
-            SliverToBoxAdapter(
-              child: Center(
-                child: TextButton(
-                  onPressed: _ridesLoading ? null : _showMoreRides,
-                  child: Text(_ridesLoading ? 'Loading…' : 'Show more'),
-                ),
-              ),
-            ),
-          if (_hasStoryText)
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(22, 8, 22, 0),
-              sliver: SliverToBoxAdapter(child: _buildText()),
-            ),
-          SliverToBoxAdapter(child: SizedBox(height: bottom)),
-        ],
-      ),
+            );
+          },
+        ),
+        ValueListenableBuilder<double>(
+          valueListenable: _sheetHeight,
+          builder: (context, height, _) {
+            return DetailMapChrome(
+              sheetHeight: height,
+              onClose: widget.onClose,
+              onRecenter: _recenter,
+            );
+          },
+        ),
+      ],
     );
   }
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../shared/widgets/detail_screen_style.dart';
+import '../../shared/widgets/map_detail_sheet.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
 import '../../theme/map_chrome_decorations.dart';
 import '../../theme/map_chrome_theme.dart';
@@ -32,167 +33,50 @@ class RouteBuilderSheet extends StatefulWidget {
   final int? selectedWaypoint;
   final ValueChanged<int>? onWaypointSelected;
 
-  static const double maxFraction = 0.95;
-  static const double _handleHeight = 20;
-  static const EdgeInsets _overviewPadding = EdgeInsets.fromLTRB(
-    16,
-    12,
-    16,
-    16,
-  );
-  static const double _overviewGap = DetailSectionCard.gap;
-  static const double fitGap = 16;
-  static const Duration _extentAnimation = Duration(milliseconds: 280);
+  static const double maxFraction = MapDetailSheet.maxFraction;
+  static const double fitGap = MapDetailSheet.fitGap;
 
-  static const double _statsSlack = 16;
+  static double minFractionFor(MediaQueryData media) =>
+      MapDetailSheet.minFractionFor(media);
 
-  static double _statsHeight(MediaQueryData media) {
-    return TrackStatsGrid.heightForWidth(
-      media.size.width - _overviewPadding.horizontal,
-    );
-  }
+  static double peekFractionFor(MediaQueryData media) =>
+      MapDetailSheet.peekFractionFor(media);
 
-  static double _elevationCardHeight() {
-    return DetailSectionCard.chromeHeight() + ElevationProfileChart.height;
-  }
+  static double minHeight(BuildContext context) =>
+      MapDetailSheet.minHeight(context);
 
-  /// Handle, stats cards, and space above the home indicator.
-  static double _statsMinHeight(MediaQueryData media) {
-    return _handleHeight +
-        _overviewPadding.top +
-        _statsHeight(media) +
-        _statsSlack +
-        media.viewPadding.bottom;
-  }
+  static double peekHeight(BuildContext context) =>
+      MapDetailSheet.peekHeight(context);
 
-  static double minFractionFor(MediaQueryData media) {
-    final height = media.size.height;
-    if (height <= 0) return 0.08;
-    return (_statsMinHeight(media) / height).clamp(0.08, maxFraction);
-  }
-
-  static double peekFractionFor(MediaQueryData media) {
-    final height = media.size.height;
-    if (height <= 0) return 0.4;
-    final min = minFractionFor(media);
-    final content =
-        _handleHeight +
-        _overviewPadding.vertical +
-        _statsHeight(media) +
-        _overviewGap +
-        _elevationCardHeight() +
-        media.viewPadding.bottom;
-    return (content / height).clamp(min, maxFraction);
-  }
-
-  static double minHeight(BuildContext context) {
-    final media = MediaQuery.of(context);
-    return minFractionFor(media) * media.size.height;
-  }
-
-  static double peekHeight(BuildContext context) {
-    final media = MediaQuery.of(context);
-    return peekFractionFor(media) * media.size.height;
-  }
-
-  /// Bottom camera padding so a route sits in the map above the open drawer.
   static double fitBottomInsetFor(MediaQueryData media) =>
-      peekFractionFor(media) * media.size.height + fitGap;
+      MapDetailSheet.fitBottomInsetFor(media);
 
   @override
   State<RouteBuilderSheet> createState() => _RouteBuilderSheetState();
 }
 
 class _RouteBuilderSheetState extends State<RouteBuilderSheet> {
-  final DraggableScrollableController _sheet = DraggableScrollableController();
-  bool _didAutoExpand = false;
+  final MapDetailSheetController _sheet = MapDetailSheetController();
+  ScrollController? _overviewScroll;
 
   @override
   void initState() {
     super.initState();
-    _didAutoExpand = widget.controller.canPreview;
     widget.controller.addListener(_onController);
-    _sheet.addListener(_emitHeight);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _emitHeight();
-      _syncExtent();
-    });
   }
 
   @override
   void dispose() {
     widget.controller.removeListener(_onController);
-    _sheet.removeListener(_emitHeight);
-    _sheet.dispose();
     super.dispose();
   }
 
   void _onController() {
     if (!mounted) return;
-    if (!widget.controller.canPreview) {
-      _didAutoExpand = false;
-    }
     setState(() {});
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (!widget.controller.canPreview) {
-        widget.onHeightChanged?.call(0);
-        return;
-      }
-      _syncExtent();
-      _emitHeight();
-    });
-  }
-
-  void _emitHeight() {
-    if (!mounted) return;
     if (!widget.controller.canPreview) {
       widget.onHeightChanged?.call(0);
-      return;
     }
-    if (!_sheet.isAttached) return;
-    final height = MediaQuery.sizeOf(context).height;
-    if (height <= 0) return;
-    widget.onHeightChanged?.call(_sheet.size * height);
-  }
-
-  double _minFraction([MediaQueryData? media]) {
-    return RouteBuilderSheet.minFractionFor(media ?? MediaQuery.of(context));
-  }
-
-  void _syncExtent() {
-    if (!_sheet.isAttached || !widget.controller.canPreview) return;
-    if (_didAutoExpand) return;
-    _didAutoExpand = true;
-    _animateTo(RouteBuilderSheet.peekFractionFor(MediaQuery.of(context)));
-  }
-
-  void _animateTo(double fraction) {
-    if (!_sheet.isAttached) return;
-    final next = fraction.clamp(_minFraction(), RouteBuilderSheet.maxFraction);
-    unawaited(() async {
-      try {
-        await _sheet.animateTo(
-          next,
-          duration: RouteBuilderSheet._extentAnimation,
-          curve: Curves.easeOutCubic,
-        );
-      } catch (_) {}
-    }());
-  }
-
-  void _nudgeSheet(double deltaDy) {
-    if (!_sheet.isAttached) return;
-    final media = MediaQuery.of(context);
-    final height = media.size.height;
-    if (height <= 0) return;
-    final min = _minFraction(media);
-    final next = (_sheet.size - deltaDy / height).clamp(
-      min,
-      RouteBuilderSheet.maxFraction,
-    );
-    _sheet.jumpTo(next);
   }
 
   void _revealWaypoint(int index) {
@@ -201,35 +85,13 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet> {
       unawaited(
         scroll.animateTo(
           0,
-          duration: RouteBuilderSheet._extentAnimation,
+          duration: MapDetailSheet.extentAnimation,
           curve: Curves.easeOutCubic,
         ),
       );
     }
-    _animateTo(RouteBuilderSheet.peekFractionFor(MediaQuery.of(context)));
+    _sheet.peek();
     widget.onWaypointSelected?.call(index);
-  }
-
-  ScrollController? _overviewScroll;
-
-  void _snapSheet() {
-    if (!_sheet.isAttached) return;
-    final media = MediaQuery.of(context);
-    final min = _minFraction(media);
-    final peek = RouteBuilderSheet.peekFractionFor(media);
-    const max = RouteBuilderSheet.maxFraction;
-    final size = _sheet.size;
-    final targets = <double>[min, if ((peek - min).abs() > 0.02) peek, max];
-    var best = targets.first;
-    var bestDist = (size - best).abs();
-    for (final target in targets.skip(1)) {
-      final dist = (size - target).abs();
-      if (dist < bestDist) {
-        best = target;
-        bestDist = dist;
-      }
-    }
-    _animateTo(best);
   }
 
   @override
@@ -237,79 +99,27 @@ class _RouteBuilderSheetState extends State<RouteBuilderSheet> {
     if (!widget.controller.canPreview) {
       return const SizedBox.shrink();
     }
-    final media = MediaQuery.of(context);
-    final min = _minFraction(media);
-    final peek = RouteBuilderSheet.peekFractionFor(media);
-    final snapSizes = [
-      if ((peek - min).abs() > 0.02 && peek < RouteBuilderSheet.maxFraction)
-        peek,
-    ];
-    return DraggableScrollableSheet(
+    return MapDetailSheet(
       controller: _sheet,
-      minChildSize: min,
-      initialChildSize: peek,
-      maxChildSize: RouteBuilderSheet.maxFraction,
-      snap: snapSizes.isNotEmpty,
-      snapSizes: snapSizes.isEmpty ? null : snapSizes,
-      shouldCloseOnMinExtent: false,
+      onHeightChanged: widget.onHeightChanged,
+      panelKey: const ValueKey('route-builder-sheet-panel'),
+      handleKey: const ValueKey('route-builder-sheet-handle'),
       builder: (context, scrollController) {
         _overviewScroll = scrollController;
-        return Material(
-          key: const ValueKey('route-builder-sheet-panel'),
-          color: Theme.of(context).scaffoldBackgroundColor,
-          elevation: 8,
-          shadowColor: Colors.black26,
-          surfaceTintColor: Colors.transparent,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              Listener(
-                behavior: HitTestBehavior.opaque,
-                onPointerMove: (event) {
-                  if (event.delta.dy.abs() < event.delta.dx.abs()) return;
-                  _nudgeSheet(event.delta.dy);
-                },
-                onPointerUp: (_) => _snapSheet(),
-                child: SizedBox(
-                  key: const ValueKey('route-builder-sheet-handle'),
-                  width: double.infinity,
-                  height: RouteBuilderSheet._handleHeight,
-                  child: Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.28),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: ListenableBuilder(
-                  listenable: widget.controller,
-                  builder: (context, _) {
-                    return _OverviewBody(
-                      controller: widget.controller,
-                      scrollController: scrollController,
-                      cursor: widget.cursor,
-                      onCursor: widget.onCursor,
-                      selectedWaypoint: widget.selectedWaypoint,
-                      onWaypointSelected: widget.onWaypointSelected == null
-                          ? null
-                          : _revealWaypoint,
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
+        return ListenableBuilder(
+          listenable: widget.controller,
+          builder: (context, _) {
+            return _OverviewBody(
+              controller: widget.controller,
+              scrollController: scrollController,
+              cursor: widget.cursor,
+              onCursor: widget.onCursor,
+              selectedWaypoint: widget.selectedWaypoint,
+              onWaypointSelected: widget.onWaypointSelected == null
+                  ? null
+                  : _revealWaypoint,
+            );
+          },
         );
       },
     );
@@ -337,10 +147,10 @@ class _OverviewBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       controller: scrollController,
-      padding: RouteBuilderSheet._overviewPadding,
+      padding: MapDetailSheet.overviewPadding,
       children: [
         _StatsBlock(controller: controller),
-        const SizedBox(height: RouteBuilderSheet._overviewGap),
+        const SizedBox(height: MapDetailSheet.overviewGap),
         _ElevationCard(
           controller: controller,
           cursor: cursor,
@@ -389,7 +199,7 @@ class _StatsBlock extends StatelessWidget {
     if (controller.loading && controller.distanceM == null) {
       final height = TrackStatsGrid.heightForWidth(
         MediaQuery.sizeOf(context).width -
-            RouteBuilderSheet._overviewPadding.horizontal,
+            MapDetailSheet.overviewPadding.horizontal,
       );
       return SizedBox(
         height: height,
@@ -459,7 +269,7 @@ class _ElevationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     if (controller.loading && controller.elevationProfile.length < 2) {
       return SizedBox(
-        height: RouteBuilderSheet._elevationCardHeight(),
+        height: MapDetailSheet.elevationCardHeight(),
         width: double.infinity,
         child: const PulsePlaceholder.image(
           borderRadius: BorderRadius.all(Radius.circular(8)),

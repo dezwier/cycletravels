@@ -53,6 +53,7 @@ class _AppShellState extends State<AppShell> {
   bool _storiesMounted = false;
   String _storiesKind = StoryKind.travel;
   String? _storiesReturn;
+  String? _detailReturn;
   bool _guidesOpen = false;
   bool _guidesMounted = false;
   bool _ridesOpen = false;
@@ -81,15 +82,17 @@ class _AppShellState extends State<AppShell> {
   final GlobalKey<RidesPageState> _ridesKey = GlobalKey<RidesPageState>();
   final GlobalKey<MapScreenState> _mapKey = GlobalKey<MapScreenState>();
 
-  bool get _anyOverlayOpen =>
+  bool get _pageOverlayOpen =>
       _profileOpen ||
       _communityOpen ||
       _routesOpen ||
       _storiesOpen ||
       _guidesOpen ||
-      _ridesOpen ||
-      _trackOpen ||
-      _storyOpen;
+      _ridesOpen;
+
+  bool get _detailOpen => _trackOpen || _storyOpen;
+
+  bool get _anyOverlayOpen => _pageOverlayOpen || _detailOpen;
 
   @override
   void initState() {
@@ -142,42 +145,88 @@ class _AppShellState extends State<AppShell> {
   void _onStoryDetailRequest() {
     final storyId = StoryDetailRequest.storyId;
     if (storyId == null) return;
+    final back = _listOrigin();
     setState(() {
+      _detailReturn = back;
+      _hideLists();
       _storyDetailId = storyId;
       _storyDetailKind = StoryDetailRequest.kind;
       _storyDetailInitial = StoryDetailRequest.initialStoryData;
       _storyDetailOnDeleted = StoryDetailRequest.onDeleted;
       _storyOpen = true;
+      _trackOpen = false;
     });
   }
 
   void _openTrack(ActivityListItem item, {required bool isRoute}) {
+    final back = _listOrigin();
     setState(() {
+      _detailReturn = back;
+      _hideLists();
       _trackItem = item;
       _trackIsRoute = isRoute;
       _trackOpen = true;
+      _storyOpen = false;
     });
   }
 
   void _closeTrack() {
     if (!_trackOpen) return;
-    setState(() => _trackOpen = false);
+    final back = _detailReturn;
+    _detailReturn = null;
+    if (!_storyOpen) _mapKey.currentState?.clearDetail();
+    setState(() {
+      _trackOpen = false;
+      _applyList(back);
+    });
   }
 
   void _closeStory() {
     if (!_storyOpen) return;
+    final back = _detailReturn;
+    _detailReturn = null;
+    if (!_trackOpen) _mapKey.currentState?.clearDetail();
     setState(() {
       _storyOpen = false;
       _storyDetailId = null;
       _storyDetailInitial = null;
       _storyDetailOnDeleted = null;
+      _applyList(back);
     });
+  }
+
+  /// Rides, routes, or travels list that is open behind a detail.
+  String? _listOrigin() {
+    if (_ridesOpen) return 'rides';
+    if (_routesOpen) return 'routes';
+    if (_storiesOpen) return 'stories';
+    return null;
+  }
+
+  void _hideLists() {
+    _profileOpen = false;
+    _communityOpen = false;
+    _routesOpen = false;
+    _storiesOpen = false;
+    _guidesOpen = false;
+    _ridesOpen = false;
+  }
+
+  void _applyList(String? origin) {
+    if (origin == 'rides') {
+      _ridesOpen = true;
+      _ridesMounted = true;
+    } else if (origin == 'routes') {
+      _routesOpen = true;
+      _routesMounted = true;
+    } else if (origin == 'stories') {
+      _storiesOpen = true;
+      _storiesMounted = true;
+    }
   }
 
   void _editTrack(TrackBuilderSeed seed) {
     _restoreRoutesAfterBuilder = false;
-    _closeTrack();
-    _closeOverlays();
     _mapKey.currentState?.startBuilder(seed: seed);
   }
 
@@ -289,6 +338,10 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _onBuilderStopped(bool saved) {
+    if (_trackOpen) {
+      _trackKey.currentState?.republishMap();
+      return;
+    }
     if (!_restoreRoutesAfterBuilder) return;
     _restoreRoutesAfterBuilder = false;
     _openOnly(routes: true);
@@ -302,6 +355,10 @@ class _AppShellState extends State<AppShell> {
       canPop: !_anyOverlayOpen && !_builderActive,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
+        if (_builderActive) {
+          _mapKey.currentState?.stopBuilder();
+          return;
+        }
         if (_storyOpen) {
           _closeStory();
           return;
@@ -318,13 +375,10 @@ class _AppShellState extends State<AppShell> {
           _closeOverlays();
           return;
         }
-        if (_builderActive) {
-          _mapKey.currentState?.stopBuilder();
-        }
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value:
-            _anyOverlayOpen && Theme.of(context).brightness == Brightness.light
+            _pageOverlayOpen && Theme.of(context).brightness == Brightness.light
             ? SystemUiOverlayStyle.dark
             : SystemUiOverlayStyle.light,
         child: Scaffold(
@@ -335,8 +389,8 @@ class _AppShellState extends State<AppShell> {
             children: [
               MapScreen(
                 key: _mapKey,
-                showControls: !_anyOverlayOpen,
-                freezeGestures: _anyOverlayOpen,
+                showControls: !_pageOverlayOpen && !_detailOpen,
+                freezeGestures: _pageOverlayOpen,
                 onBuilderActiveChanged: _onBuilderActiveChanged,
                 onBuilderStopped: _onBuilderStopped,
               ),
@@ -408,10 +462,8 @@ class _AppShellState extends State<AppShell> {
                       child: RoutesPage(
                         key: _routesKey,
                         onStartBuilder: _startRouteBuilder,
-                        onOpenTravels: () => _openTravelsFrom(
-                          'routes',
-                          kind: StoryKind.planned,
-                        ),
+                        onOpenTravels: () =>
+                            _openTravelsFrom('routes', kind: StoryKind.planned),
                         onSelectionCountChanged: (count) {
                           if (_routesSelectedCount == count) return;
                           setState(() => _routesSelectedCount = count);
@@ -504,54 +556,40 @@ class _AppShellState extends State<AppShell> {
                         key: _ridesKey,
                         onViewRide: _viewRide,
                         onSelectionCountChanged: _onRideSelectionCountChanged,
-                        onOpenTravels: () => _openTravelsFrom(
-                          'rides',
-                          kind: StoryKind.travel,
-                        ),
+                        onOpenTravels: () =>
+                            _openTravelsFrom('rides', kind: StoryKind.travel),
                       ),
                     ),
                   ),
                 ),
               if (_trackOpen && _trackItem != null)
-                ShellOverlayPanel(
-                  opaque: true,
-                  onClose: _closeTrack,
-                  actions: [
-                    OverlayChromeButton(
-                      onPressed: () => _trackKey.currentState?.edit(),
-                      icon: _trackIsRoute
-                          ? Icons.edit_rounded
-                          : Icons.alt_route_rounded,
-                      label: _trackIsRoute ? 'Edit' : 'Route',
-                      tooltip: _trackIsRoute ? 'Edit' : 'Make route',
-                    ),
-                    OverlayChromeButton(
-                      onPressed: _closeTrack,
-                      icon: Icons.close_rounded,
-                      label: 'Close',
-                    ),
-                  ],
+                Offstage(
+                  offstage: _builderActive,
                   child: TrackDetailPage(
                     key: _trackKey,
                     item: _trackItem!,
                     isRoute: _trackIsRoute,
                     onEdit: _editTrack,
+                    onClose: _closeTrack,
+                    onRecenter: () => _mapKey.currentState?.recenterDetail(),
+                    onMapChanged: (view) =>
+                        _mapKey.currentState?.showDetail(view),
                   ),
                 ),
               if (_storyOpen && _storyDetailId != null)
-                ShellOverlayPanel(
-                  opaque: true,
+                StoryDetailPage(
+                  key: ValueKey('$_storyDetailKind:$_storyDetailId'),
+                  storyId: _storyDetailId!,
+                  kind: _storyDetailKind,
+                  initialStoryData: _storyDetailInitial,
                   onClose: _closeStory,
-                  child: StoryDetailPage(
-                    key: ValueKey('$_storyDetailKind:$_storyDetailId'),
-                    storyId: _storyDetailId!,
-                    kind: _storyDetailKind,
-                    initialStoryData: _storyDetailInitial,
-                    onDeleted: () {
-                      _storyDetailOnDeleted?.call();
-                      _closeStory();
-                    },
-                  ),
+                  onRecenter: () => _mapKey.currentState?.recenterDetail(),
+                  onMapChanged: (view) =>
+                      _mapKey.currentState?.showDetail(view),
+                  onDeleted: () {
+                    _storyDetailOnDeleted?.call();
+                    _closeStory();
+                  },
                 ),
               if (!_anyOverlayOpen && !_builderActive) ...[
                 const MapTopFade(),
