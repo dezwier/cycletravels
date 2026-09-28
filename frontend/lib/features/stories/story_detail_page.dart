@@ -81,12 +81,16 @@ class StoryDetailPage extends StatefulWidget {
     this.onRecenter,
     this.onMapChanged,
     this.trackLoader,
+    this.shown = true,
   });
 
   final String kind;
   final VoidCallback? onClose;
   final VoidCallback? onRecenter;
   final ValueChanged<DetailMapView>? onMapChanged;
+
+  /// When false the travel stays mounted but does not draw on the map.
+  final bool shown;
 
   final Future<TrackDetail> Function({
     required String id,
@@ -140,6 +144,12 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
     unawaited(_catalog.ensureStory(widget.storyId));
     unawaited(_loadTrackOverview());
     WidgetsBinding.instance.addPostFrameCallback((_) => _publishMap());
+  }
+
+  @override
+  void didUpdateWidget(covariant StoryDetailPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.shown && !oldWidget.shown) _publishMap();
   }
 
   @override
@@ -328,12 +338,6 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
     return window;
   }
 
-  Future<void> _focusRideOnMap(ActivityListItem item) async {
-    setState(() => _focusedRideId = item.ride.id);
-    _sheet.peek();
-    _publishMap();
-  }
-
   void _recenter() {
     setState(() => _focusedRideId = null);
     _publishMap();
@@ -349,7 +353,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
 
   void _publishMap() {
     final onMapChanged = widget.onMapChanged;
-    if (onMapChanged == null || !mounted) return;
+    if (!widget.shown || onMapChanged == null || !mounted) return;
     final lines = <List<List<double>>>[];
     List<List<double>>? fitLine;
     final covered = <String>{};
@@ -824,7 +828,10 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
                           cardColor: cardColor,
                           textColor: textColor,
                           textSecondaryColor: textSecondaryColor,
-                          onView: () => _focusRideOnMap(item),
+                          onView: () => TrackDetailRequest.show(
+                            item,
+                            isRoute: _membersAreRoutes,
+                          ),
                         );
                       }, childCount: visibleRides.length),
                     ),

@@ -64,6 +64,10 @@ class _AppShellState extends State<AppShell> {
   final GlobalKey<TrackDetailPageState> _trackKey =
       GlobalKey<TrackDetailPageState>();
   bool _storyOpen = false;
+  String? _returnStoryId;
+  String? _returnStoryKind;
+  Map<String, dynamic>? _returnStoryInitial;
+  VoidCallback? _returnStoryOnDeleted;
   String? _storyDetailId;
   String _storyDetailKind = StoryKind.travel;
   Map<String, dynamic>? _storyDetailInitial;
@@ -166,9 +170,17 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _openTrack(ActivityListItem item, {required bool isRoute}) {
-    final back = _listOrigin();
+    final fromStory = _storyOpen && _storyDetailId != null;
     setState(() {
-      _detailReturn = back;
+      if (fromStory) {
+        _returnStoryId = _storyDetailId;
+        _returnStoryKind = _storyDetailKind;
+        _returnStoryInitial = _storyDetailInitial;
+        _returnStoryOnDeleted = _storyDetailOnDeleted;
+      } else {
+        _detailReturn = _listOrigin();
+        _returnStoryId = null;
+      }
       _hideLists();
       _trackItem = item;
       _trackIsRoute = isRoute;
@@ -179,6 +191,22 @@ class _AppShellState extends State<AppShell> {
 
   void _closeTrack() {
     if (!_trackOpen) return;
+    final storyId = _returnStoryId;
+    if (storyId != null) {
+      setState(() {
+        _trackOpen = false;
+        _storyDetailId = storyId;
+        _storyDetailKind = _returnStoryKind ?? StoryKind.travel;
+        _storyDetailInitial = _returnStoryInitial;
+        _storyDetailOnDeleted = _returnStoryOnDeleted;
+        _storyOpen = true;
+        _returnStoryId = null;
+        _returnStoryKind = null;
+        _returnStoryInitial = null;
+        _returnStoryOnDeleted = null;
+      });
+      return;
+    }
     final back = _detailReturn;
     _detailReturn = null;
     if (!_storyOpen) _mapKey.currentState?.clearDetail();
@@ -536,20 +564,28 @@ class _AppShellState extends State<AppShell> {
                         _mapKey.currentState?.showDetail(view),
                   ),
                 ),
-              if (_storyOpen && _storyDetailId != null)
-                StoryDetailPage(
-                  key: ValueKey('$_storyDetailKind:$_storyDetailId'),
-                  storyId: _storyDetailId!,
-                  kind: _storyDetailKind,
-                  initialStoryData: _storyDetailInitial,
-                  onClose: _closeStory,
-                  onRecenter: () => _mapKey.currentState?.recenterDetail(),
-                  onMapChanged: (view) =>
-                      _mapKey.currentState?.showDetail(view),
-                  onDeleted: () {
-                    _storyDetailOnDeleted?.call();
-                    _closeStory();
-                  },
+              if ((_storyOpen || _returnStoryId != null) &&
+                  _storyDetailId != null)
+                Offstage(
+                  offstage: !_storyOpen,
+                  child: TickerMode(
+                    enabled: _storyOpen,
+                    child: StoryDetailPage(
+                      key: ValueKey('$_storyDetailKind:$_storyDetailId'),
+                      storyId: _storyDetailId!,
+                      kind: _storyDetailKind,
+                      shown: _storyOpen,
+                      initialStoryData: _storyDetailInitial,
+                      onClose: _closeStory,
+                      onRecenter: () => _mapKey.currentState?.recenterDetail(),
+                      onMapChanged: (view) =>
+                          _mapKey.currentState?.showDetail(view),
+                      onDeleted: () {
+                        _storyDetailOnDeleted?.call();
+                        _closeStory();
+                      },
+                    ),
+                  ),
                 ),
               if (!_anyOverlayOpen && !_builderActive) ...[
                 const MapTopFade(),
