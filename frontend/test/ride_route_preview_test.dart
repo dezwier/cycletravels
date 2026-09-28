@@ -100,6 +100,13 @@ void main() {
     expect(expanded.maxLng, closeTo(25, 1e-9));
   });
 
+  test('hidden label query targets a single symbol layer', () {
+    final query = hiddenLabelQuery('road-label-simple');
+    expect(query, contains('layer_id=road-label-simple'));
+    expect(query, contains(Uri.encodeQueryComponent('["==",1,0]')));
+    expect(RegExp('setfilter').allMatches(query), hasLength(1));
+  });
+
   testWidgets('legacy points still render a preview', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(

@@ -142,25 +142,29 @@ void main() {
     expect(card.elevation, 0);
   });
 
-  testWidgets('media sits in the right half of the map strip and overlaps it', (
+  testWidgets('map and portrait media share the right half of the card', (
     tester,
   ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: RideListTile(
-            item: ActivityListItem(
-              ride: const MapRideInfo(
-                id: 'ride-1',
-                name: 'Canal ride along the river toward the coast',
+          body: ListView(
+            children: [
+              RideListTile(
+                item: ActivityListItem(
+                  ride: const MapRideInfo(
+                    id: 'ride-1',
+                    name: 'Canal ride along the river toward the coast',
+                  ),
+                  preview: const [
+                    [4.0, 51.0],
+                    [4.1, 51.1],
+                  ],
+                  mediaKind: 'video',
+                ),
+                onView: () {},
               ),
-              preview: const [
-                [4.0, 51.0],
-                [4.1, 51.1],
-              ],
-              mediaKind: 'video',
-            ),
-            onView: () {},
+            ],
           ),
         ),
       ),
@@ -168,31 +172,76 @@ void main() {
 
     final tileRect = tester.getRect(find.byType(RideListTile));
     final cardWidth = tileRect.width - 32;
-    final side = cardWidth * RideListTile.sideWidthFraction;
-    final mediaWidth = side * RideListTile.mediaSplit;
+    final strip = cardWidth * RideListTile.bothWidthFraction;
     final mediaRect = tester.getRect(find.byKey(RideListTile.mediaKey));
     final mapRect = tester.getRect(find.byType(RideRouteMiniMap));
 
-    expect(mediaRect.width, closeTo(mediaWidth, 1.5));
+    expect(RideListTile.bothWidthFraction, 1 / 2);
+    expect(RideListTile.mediaAspect, 3 / 4);
+    expect(
+      mediaRect.width,
+      closeTo(mediaRect.height * RideListTile.mediaAspect, 1.5),
+    );
     expect(mediaRect.right, closeTo(tileRect.right - 16, 1.5));
     expect(mediaRect.top, closeTo(tileRect.top + 6, 1.5));
     expect(mediaRect.bottom, closeTo(tileRect.bottom - 6, 1.5));
-    expect(
-      mapRect.width,
-      closeTo(mediaWidth * (1 + RidePreviewFade.opaqueStop), 1.5),
-    );
-    expect(mapRect.left, closeTo(mediaRect.right - side, 1.5));
+    expect(mapRect.width, greaterThan(mediaRect.width));
+    expect(mapRect.left, closeTo(mediaRect.right - strip, 1.5));
     expect(
       mapRect.right,
-      closeTo(mediaRect.left + mediaWidth * RidePreviewFade.opaqueStop, 1.5),
+      closeTo(
+        mediaRect.left + mediaRect.width * RidePreviewFade.opaqueStop,
+        1.5,
+      ),
     );
-    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
-
-    final title = tester.getRect(
+    expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
+    expect(find.text('Canal ride along the…'), findsOneWidget);
+    expect(
       find.text('Canal ride along the river toward the coast'),
+      findsNothing,
     );
-    final solidPhotoLeft =
-        mediaRect.left + mediaWidth * RidePreviewFade.opaqueStop;
-    expect(title.right, lessThan(solidPhotoLeft + 1));
+  });
+
+  testWidgets('title and travel label cross the map; stats stay beside it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [
+              RideListTile(
+                item: ActivityListItem(
+                  ride: const MapRideInfo(
+                    id: 'ride-1',
+                    name: 'Canal ride along the river toward the coast',
+                    storyId: 'story-1',
+                    storyTitle: 'North Sea coast and the high Alps',
+                    distanceM: 32000,
+                  ),
+                  preview: const [
+                    [4.0, 51.0],
+                    [4.1, 51.1],
+                  ],
+                  mediaKind: 'video',
+                ),
+                onView: () {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final mapRect = tester.getRect(find.byType(RideRouteMiniMap));
+    final title = tester.getRect(find.text('Canal ride along the…'));
+    final label = tester.getRect(
+      find.text('North Sea coast and the high Alps'),
+    );
+    final distance = tester.getRect(find.text('32 km'));
+
+    expect(title.left, lessThan(mapRect.left));
+    expect(label.right, greaterThan(mapRect.left));
+    expect(distance.right, lessThan(mapRect.left));
   });
 }
