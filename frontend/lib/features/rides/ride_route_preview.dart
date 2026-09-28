@@ -183,6 +183,30 @@ class RoutePreviewPlacement {
         originY + (maxY - projectY(point[1], mercator: mercator)) * scale;
     return Offset(dx, dy);
   }
+
+  static double unprojectX(double x, {required bool mercator}) {
+    return mercator ? x * 180.0 / math.pi : x;
+  }
+
+  static double unprojectY(double y, {required bool mercator}) {
+    if (!mercator) return y;
+    return (2 * math.atan(math.exp(y)) - math.pi / 2) * 180.0 / math.pi;
+  }
+
+  /// Geographic window that fills [pane] at this scale. Extra map is shown
+  /// west (and north/south) so the left edge of every card lines up.
+  RoutePreviewBounds paneViewport(Size pane, {required bool mercator}) {
+    final minXv = minX - originX / scale;
+    final maxXv = minXv + pane.width / scale;
+    final maxYv = maxY + originY / scale;
+    final minYv = maxYv - pane.height / scale;
+    return RoutePreviewBounds(
+      minLng: unprojectX(minXv, mercator: mercator).clamp(-180.0, 180.0),
+      minLat: unprojectY(minYv, mercator: mercator).clamp(-85.0, 85.0),
+      maxLng: unprojectX(maxXv, mercator: mercator).clamp(-180.0, 180.0),
+      maxLat: unprojectY(maxYv, mercator: mercator).clamp(-85.0, 85.0),
+    );
+  }
 }
 
 /// Symbol layers in Mapbox light-v11 and dark-v11. The static image API can
@@ -664,47 +688,33 @@ class RideRouteMiniMap extends StatelessWidget {
           polylines,
           padFraction: 0.28,
         );
-        final bounds = fitted == null ? null : stablePreviewBounds(fitted);
         final reserved = _rightReserve(paneHeight);
         final pane = Size(paneWidth, paneHeight);
-        final place = bounds == null
+        final place = fitted == null
             ? null
             : RoutePreviewPlacement.fit(
-                bounds,
+                fitted,
                 pane,
                 mercator: true,
                 rightReserve: reserved,
               );
-        RoutePreviewBounds? mapBounds = bounds;
-        if (bounds != null && place != null && place.drawnWidth > 1) {
-          final cover = paneWidth - place.originX;
-          if (cover > place.drawnWidth + 1) {
-            mapBounds = stablePreviewBounds(
-              bounds.expandEast(cover / place.drawnWidth - 1),
-            );
-          }
-        }
+        final bounds = place == null
+            ? null
+            : stablePreviewBounds(place.paneViewport(pane, mercator: true));
         final brightness = Theme.of(context).brightness;
         return RidePreviewFade(
           child: Stack(
+            fit: StackFit.expand,
             children: [
-              if (mapBounds != null &&
-                  place != null &&
-                  MapConfig.mapboxAccessToken.isNotEmpty)
-                Positioned(
-                  left: place.originX,
-                  top: place.originY,
-                  width: paneWidth - place.originX,
-                  height: place.drawnHeight,
-                  child: _LabelFreeMap(
-                    cacheKey: ridePreviewCacheKey(
-                      activityId: activityId,
-                      bounds: mapBounds,
-                      brightness: brightness,
-                    ),
-                    bounds: mapBounds,
+              if (bounds != null && MapConfig.mapboxAccessToken.isNotEmpty)
+                _LabelFreeMap(
+                  cacheKey: ridePreviewCacheKey(
+                    activityId: activityId,
+                    bounds: bounds,
                     brightness: brightness,
                   ),
+                  bounds: bounds,
+                  brightness: brightness,
                 ),
               RideRoutePreview(
                 points: points,
@@ -712,7 +722,6 @@ class RideRouteMiniMap extends StatelessWidget {
                 paintWidth: paneWidth,
                 paintHeight: paneHeight,
                 mercator: true,
-                rightReserve: reserved,
                 bounds: bounds,
               ),
             ],
