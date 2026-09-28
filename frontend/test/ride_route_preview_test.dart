@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cycle_travels/features/rides/ride_route_preview.dart';
+import 'package:cycle_travels/shared/cache/app_cache.dart';
 
 void main() {
   test('painter keeps disjoint rides as separate paths', () {
@@ -98,6 +101,54 @@ void main() {
     expect(expanded.minLat, 40);
     expect(expanded.maxLat, 50);
     expect(expanded.maxLng, closeTo(25, 1e-9));
+  });
+
+  test('a ride preview is composed once and kept until deleted', () async {
+    final previous = AppCache.instance;
+    AppCache.instance = AppCache.memory();
+    addTearDown(() => AppCache.instance = previous);
+
+    const bounds = RoutePreviewBounds(
+      minLng: 4.000001,
+      minLat: 51,
+      maxLng: 4.1,
+      maxLat: 51.1,
+    );
+    final stable = stablePreviewBounds(bounds);
+    final key = ridePreviewCacheKey(
+      activityId: 'ride-1',
+      bounds: stable,
+      brightness: Brightness.light,
+    );
+    expect(
+      key,
+      ridePreviewCacheKey(
+        activityId: 'ride-1',
+        bounds: stablePreviewBounds(bounds),
+        brightness: Brightness.light,
+      ),
+    );
+
+    var composed = 0;
+    Future<Uint8List?> compose() async {
+      composed++;
+      return Uint8List.fromList([9, 9, 9]);
+    }
+
+    final first = await loadRidePreview(key: key, compose: compose);
+    final second = await loadRidePreview(key: key, compose: compose);
+    expect(first, orderedEquals([9, 9, 9]));
+    expect(second, orderedEquals(first!));
+    expect(composed, 1);
+    expect(AppCache.instance.peekPreview(key), orderedEquals(first));
+
+    await AppCache.instance.deletePreviewPrefix('ride-1/still');
+    expect(AppCache.instance.peekPreview(key), orderedEquals(first));
+
+    await AppCache.instance.deletePreviewPrefix('ride-1/map');
+    expect(AppCache.instance.peekPreview(key), isNull);
+    await loadRidePreview(key: key, compose: compose);
+    expect(composed, 2);
   });
 
   test('hidden label query targets a single symbol layer', () {

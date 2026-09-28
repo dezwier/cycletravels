@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import '../../core/config/map_config.dart';
 import '../../shared/cache/app_cache.dart';
@@ -154,9 +155,68 @@ String hiddenLabelQuery(String layer) {
       '&layer_id=$layer';
 }
 
-const _labelFreeCacheLimit = 40;
-final _labelFreeCache = <String, Uint8List>{};
-final _labelFreeInflight = <String, Future<Uint8List?>>{};
+/// Static-map size for a card preview. The pane scales this image, so a
+/// one-pixel layout change does not become a new download.
+const ridePreviewMapWidth = 320;
+const ridePreviewMapHeight = 180;
+
+final _previewInflight = <String, Future<Uint8List?>>{};
+
+/// Round a fitted bbox so the same route keeps one cache entry.
+RoutePreviewBounds stablePreviewBounds(RoutePreviewBounds bounds) {
+  double round(double value) => double.parse(value.toStringAsFixed(5));
+  return RoutePreviewBounds(
+    minLng: round(bounds.minLng),
+    minLat: round(bounds.minLat),
+    maxLng: round(bounds.maxLng),
+    maxLat: round(bounds.maxLat),
+  );
+}
+
+String ridePreviewCacheKey({
+  required String activityId,
+  required RoutePreviewBounds bounds,
+  required Brightness brightness,
+}) {
+  final id = activityId.trim().isEmpty ? 'route' : activityId.trim();
+  String q(double value) => value.toStringAsFixed(5);
+  return '$id/map/${brightness.name}/'
+      '${q(bounds.minLng)}_${q(bounds.minLat)}_${q(bounds.maxLng)}_${q(bounds.maxLat)}';
+}
+
+String rideStillCacheKey(String activityId, String source) {
+  final safe = source.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+  return '$activityId/still/$safe';
+}
+
+/// Reads a finished preview from [AppCache]. [compose] runs only when that
+/// entry is missing.
+Future<Uint8List?> loadRidePreview({
+  required String key,
+  required Future<Uint8List?> Function() compose,
+}) {
+  final pending = _previewInflight[key];
+  if (pending != null) return pending;
+  final future = _readOrComposePreview(key, compose);
+  _previewInflight[key] = future;
+  return future.whenComplete(() {
+    if (identical(_previewInflight[key], future)) {
+      _previewInflight.remove(key);
+    }
+  });
+}
+
+Future<Uint8List?> _readOrComposePreview(
+  String key,
+  Future<Uint8List?> Function() compose,
+) async {
+  final cached = await AppCache.instance.readPreview(key);
+  if (cached != null) return cached;
+  final bytes = await compose();
+  if (bytes == null) return null;
+  await AppCache.instance.writePreview(key, bytes);
+  return bytes;
+}
 
 class _MapFetchGate {
   static const _limit = 6;
@@ -179,56 +239,14 @@ class _MapFetchGate {
   }
 }
 
-String _labelFreeKey({
-  required RoutePreviewBounds bounds,
-  required int width,
-  required int height,
-  required Brightness brightness,
-}) {
-  return '${brightness.name}|$width|$height|${bounds.mapboxBbox}';
-}
-
-Future<Uint8List?> _labelFreeBytes({
-  required RoutePreviewBounds bounds,
-  required int width,
-  required int height,
-  required Brightness brightness,
-}) {
-  final key = _labelFreeKey(
-    bounds: bounds,
-    width: width,
-    height: height,
-    brightness: brightness,
-  );
-  final cached = _labelFreeCache[key];
-  if (cached != null) return Future.value(cached);
-  return _labelFreeInflight.putIfAbsent(key, () async {
-    try {
-      final bytes = await _composeLabelFreeMap(
-        bounds: bounds,
-        width: width,
-        height: height,
-        brightness: brightness,
-      );
-      if (bytes != null) {
-        _labelFreeCache.remove(key);
-        _labelFreeCache[key] = bytes;
-        while (_labelFreeCache.length > _labelFreeCacheLimit) {
-          _labelFreeCache.remove(_labelFreeCache.keys.first);
-        }
-      }
-      return bytes;
-    } finally {
-      _labelFreeInflight.remove(key);
-    }
-  });
-}
-
 Future<Uint8List?> _fetchMapPng(String url) {
   return _MapFetchGate.run(() async {
     try {
-      final file = await AppCache.instance.images.getSingleFile(url);
-      return await file.readAsBytes();
+      final response = await http.get(Uri.parse(url));
+      if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
+        return null;
+      }
+      return response.bodyBytes;
     } catch (_) {
       return null;
     }
@@ -372,15 +390,13 @@ Future<Uint8List?> _composeLabelFreeMap({
 
 class _LabelFreeMap extends StatefulWidget {
   const _LabelFreeMap({
+    required this.cacheKey,
     required this.bounds,
-    required this.width,
-    required this.height,
     required this.brightness,
   });
 
+  final String cacheKey;
   final RoutePreviewBounds bounds;
-  final int width;
-  final int height;
   final Brightness brightness;
 
   @override
@@ -394,39 +410,30 @@ class _LabelFreeMapState extends State<_LabelFreeMap> {
   @override
   void initState() {
     super.initState();
-    _bytes = _labelFreeCache[_cacheKey];
+    _bytes = AppCache.instance.peekPreview(widget.cacheKey);
     if (_bytes == null) _load();
   }
 
   @override
   void didUpdateWidget(covariant _LabelFreeMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.bounds == widget.bounds &&
-        oldWidget.width == widget.width &&
-        oldWidget.height == widget.height &&
-        oldWidget.brightness == widget.brightness) {
-      return;
-    }
-    _bytes = _labelFreeCache[_cacheKey];
+    if (oldWidget.cacheKey == widget.cacheKey) return;
+    _bytes = AppCache.instance.peekPreview(widget.cacheKey);
     if (_bytes == null) _load();
   }
-
-  String get _cacheKey => _labelFreeKey(
-    bounds: widget.bounds,
-    width: widget.width,
-    height: widget.height,
-    brightness: widget.brightness,
-  );
 
   void _load() {
     final ticket = Object();
     _ticket = ticket;
     unawaited(
-      _labelFreeBytes(
-        bounds: widget.bounds,
-        width: widget.width,
-        height: widget.height,
-        brightness: widget.brightness,
+      loadRidePreview(
+        key: widget.cacheKey,
+        compose: () => _composeLabelFreeMap(
+          bounds: widget.bounds,
+          width: ridePreviewMapWidth,
+          height: ridePreviewMapHeight,
+          brightness: widget.brightness,
+        ),
       ).then((bytes) {
         if (!mounted || ticket != _ticket || bytes == null) return;
         setState(() => _bytes = bytes);
@@ -533,11 +540,13 @@ class RideRouteMiniMap extends StatelessWidget {
     super.key,
     this.points = const [],
     this.colorHex,
+    this.activityId = '',
     this.eastPadFraction = 0,
   });
 
   final List<List<double>> points;
   final String? colorHex;
+  final String activityId;
 
   /// Extra map on the east, as a fraction of the fitted span, so the route
   /// stays in the left of this pane while tiles run under a photo fade.
@@ -560,21 +569,25 @@ class RideRouteMiniMap extends StatelessWidget {
             ? constraints.maxHeight
             : height;
         final polylines = [points];
-        final bounds = RoutePreviewBounds.fromPolylines(
+        final fitted = RoutePreviewBounds.fromPolylines(
           polylines,
           padFraction: 0.28,
         )?.expandEast(eastPadFraction);
-        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final bounds = fitted == null ? null : stablePreviewBounds(fitted);
+        final brightness = Theme.of(context).brightness;
         return RidePreviewFade(
           child: Stack(
             fit: StackFit.expand,
             children: [
               if (bounds != null && MapConfig.mapboxAccessToken.isNotEmpty)
                 _LabelFreeMap(
+                  cacheKey: ridePreviewCacheKey(
+                    activityId: activityId,
+                    bounds: bounds,
+                    brightness: brightness,
+                  ),
                   bounds: bounds,
-                  width: paneWidth.round().clamp(1, 1280).toInt(),
-                  height: paneHeight.round().clamp(1, 1280).toInt(),
-                  brightness: isDark ? Brightness.dark : Brightness.light,
+                  brightness: brightness,
                 ),
               RideRoutePreview(
                 points: points,

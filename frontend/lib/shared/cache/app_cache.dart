@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -26,6 +29,7 @@ class AppCache {
 
   final JsonDiskCache json;
   CacheManager? _images;
+  final Map<String, Uint8List> _previewMemory = {};
 
   CacheManager get images {
     return _images ??= CacheManager(
@@ -45,6 +49,40 @@ class AppCache {
   Future<void> delete(String key) => json.delete(key);
 
   Future<void> deletePrefix(String prefix) => json.deletePrefix(prefix);
+
+  /// Finished ride-card preview, if it is already in memory for this session.
+  Uint8List? peekPreview(String key) => _previewMemory[key];
+
+  /// Disk-backed preview bytes. A hit is kept in memory so scrolling a card
+  /// back into view does not read the file again.
+  Future<Uint8List?> readPreview(String key) async {
+    final memory = _previewMemory[key];
+    if (memory != null) return memory;
+    final stored = await read('ride-previews/$key');
+    final png = stored?['png'];
+    if (png is! String || png.isEmpty) return null;
+    try {
+      final bytes = base64Decode(png);
+      _previewMemory[key] = bytes;
+      return bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> writePreview(String key, Uint8List bytes) {
+    _previewMemory[key] = Uint8List.fromList(bytes);
+    return write('ride-previews/$key', {'png': base64Encode(bytes)});
+  }
+
+  /// Drops every preview stored under [keyPrefix]. Used when a ride's images
+  /// change or are deleted; other previews stay put.
+  Future<void> deletePreviewPrefix(String keyPrefix) {
+    _previewMemory.removeWhere(
+      (key, _) => key == keyPrefix || key.startsWith('$keyPrefix/'),
+    );
+    return deletePrefix('ride-previews/$keyPrefix');
+  }
 }
 
 class AppCachedImage extends StatelessWidget {

@@ -4,9 +4,11 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../shared/cache/app_cache.dart';
 import '../../shared/services/activity_media_api_service.dart';
 import 'ride_media.dart';
 
@@ -166,6 +168,7 @@ class RideMediaStore extends ChangeNotifier {
     }
     await _persist();
     notifyListeners();
+    _dropCoverCache(activityId);
     unawaited(_pump());
   }
 
@@ -208,6 +211,27 @@ class RideMediaStore extends ChangeNotifier {
     }
     await _persist();
     notifyListeners();
+    _dropCoverCache(record.activityId);
+    unawaited(_forgetRemoteImage(record.url));
+    _evictLocalImage(record.localPath);
+    _evictLocalImage(record.thumbPath);
+  }
+
+  void _dropCoverCache(String activityId) {
+    unawaited(AppCache.instance.deletePreviewPrefix('$activityId/still'));
+  }
+
+  Future<void> _forgetRemoteImage(String? url) async {
+    final value = url?.trim();
+    if (value == null || value.isEmpty) return;
+    try {
+      await AppCache.instance.images.removeFile(absoluteMediaUrl(value));
+    } catch (_) {}
+  }
+
+  void _evictLocalImage(String? path) {
+    if (path == null || path.isEmpty) return;
+    PaintingBinding.instance.imageCache.evict(FileImage(File(path)));
   }
 
   Future<void> _ensureReady() async {
@@ -361,6 +385,7 @@ class RideMediaStore extends ChangeNotifier {
       await _persist();
       if (file.existsSync()) await file.delete();
       notifyListeners();
+      _dropCoverCache(item.activityId);
     } catch (_) {
       if (item.cancelled) return;
       item.failed = true;

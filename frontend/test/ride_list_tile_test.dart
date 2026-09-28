@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cycle_travels/core/themes/app_theme.dart';
 import 'package:cycle_travels/features/map/map_ride_info.dart';
 import 'package:cycle_travels/features/rides/ride_list_tile.dart';
+import 'package:cycle_travels/features/rides/ride_media_stage.dart';
 import 'package:cycle_travels/features/rides/ride_route_preview.dart';
 
 void main() {
@@ -106,7 +107,13 @@ void main() {
     expect(mapRect.right, closeTo(tileRect.right - 16, 1.5));
     expect(mapRect.top, closeTo(tileRect.top + 6, 1.5));
     expect(mapRect.bottom, closeTo(tileRect.bottom - 6, 1.5));
-    expect(RideListTile.sideWidthFraction, 1 / 3);
+    expect(RideListTile.sideWidthFraction, 1 / 2);
+    expect(
+      tester
+          .widget<RideRouteMiniMap>(find.byType(RideRouteMiniMap))
+          .eastPadFraction,
+      RideListTile.routeEastPad,
+    );
     expect(
       mapRect.width,
       closeTo((tileRect.width - 32) * RideListTile.sideWidthFraction, 1.5),
@@ -142,7 +149,7 @@ void main() {
     expect(card.elevation, 0);
   });
 
-  testWidgets('map and portrait media share the right half of the card', (
+  testWidgets('map fills the right third and media is a square cutout', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -172,27 +179,30 @@ void main() {
 
     final tileRect = tester.getRect(find.byType(RideListTile));
     final cardWidth = tileRect.width - 32;
-    final strip = cardWidth * RideListTile.bothWidthFraction;
     final mediaRect = tester.getRect(find.byKey(RideListTile.mediaKey));
     final mapRect = tester.getRect(find.byType(RideRouteMiniMap));
+    final frame = tester.widget<Container>(find.byKey(RideListTile.mediaKey));
+    final decoration = frame.decoration! as BoxDecoration;
 
-    expect(RideListTile.bothWidthFraction, 1 / 2);
-    expect(RideListTile.mediaAspect, 3 / 4);
+    expect(RideListTile.sideWidthFraction, 1 / 2);
+    expect(RideListTile.routeEastPad, 0.25);
     expect(
-      mediaRect.width,
-      closeTo(mediaRect.height * RideListTile.mediaAspect, 1.5),
+      mapRect.width,
+      closeTo(cardWidth * RideListTile.sideWidthFraction, 1.5),
     );
-    expect(mediaRect.right, closeTo(tileRect.right - 16, 1.5));
-    expect(mediaRect.top, closeTo(tileRect.top + 6, 1.5));
-    expect(mediaRect.bottom, closeTo(tileRect.bottom - 6, 1.5));
-    expect(mapRect.width, greaterThan(mediaRect.width));
-    expect(mapRect.left, closeTo(mediaRect.right - strip, 1.5));
+    expect(mapRect.right, closeTo(tileRect.right - 16, 1.5));
+    expect(mediaRect.width, closeTo(mediaRect.height, 1.5));
+    expect(mediaRect.width, lessThanOrEqualTo(RideMediaStage.squareSize + 0.5));
+    expect(mediaRect.right, closeTo(mapRect.right - 8, 1.5));
+    expect(mediaRect.left, greaterThan(mapRect.left));
+    expect(mediaRect.center.dy, closeTo(mapRect.center.dy, 2));
     expect(
-      mapRect.right,
-      closeTo(
-        mediaRect.left + mediaRect.width * RidePreviewFade.opaqueStop,
-        1.5,
-      ),
+      decoration.borderRadius,
+      BorderRadius.circular(RideMediaStage.squareRadius),
+    );
+    expect(
+      decoration.border,
+      Border.all(color: Colors.white, width: RideMediaStage.squareBorder),
     );
     expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
     expect(find.text('Canal ride along the…'), findsOneWidget);
@@ -202,7 +212,7 @@ void main() {
     );
   });
 
-  testWidgets('title and travel label cross the map; stats stay beside it', (
+  testWidgets('travel badge sits under the title; stats stay beside the map', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -241,7 +251,9 @@ void main() {
     final distance = tester.getRect(find.text('32 km'));
 
     expect(title.left, lessThan(mapRect.left));
-    expect(label.right, greaterThan(mapRect.left));
+    expect(label.top, greaterThan(title.bottom - 1));
+    expect(label.left, greaterThanOrEqualTo(title.left));
+    expect(label.left, lessThan(title.left + 12));
     expect(distance.right, lessThan(mapRect.left));
   });
 }
