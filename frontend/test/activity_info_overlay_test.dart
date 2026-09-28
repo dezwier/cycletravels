@@ -5,6 +5,7 @@ import 'package:cycle_travels/core/themes/app_theme.dart';
 import 'package:cycle_travels/features/map/activity_info_overlay.dart';
 import 'package:cycle_travels/features/map/map_ride_info.dart';
 import 'package:cycle_travels/features/rides/ride_list_tile.dart';
+import 'package:cycle_travels/features/rides/ride_media_stage.dart';
 import 'package:cycle_travels/features/rides/ride_route_preview.dart';
 import 'package:cycle_travels/shared/widgets/detail_screen_style.dart';
 
@@ -64,6 +65,44 @@ void main() {
     final screen = tester.getSize(find.byType(Scaffold));
     expect(tile.left, 16);
     expect(tile.right, screen.width - 76);
+  });
+
+  testWidgets('map selection shows the same media cutout as ride cards', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Stack(
+            children: [
+              ActivityInfoOverlay(
+                ride: MapRideInfo.fromProperties({
+                  ...ride,
+                  'media_kind': 'video',
+                }),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final mediaRect = tester.getRect(find.byKey(RideListTile.mediaKey));
+    final tileRect = tester.getRect(find.byType(RideListTile));
+    final frame = tester.widget<Container>(find.byKey(RideListTile.mediaKey));
+    final decoration = frame.decoration! as BoxDecoration;
+    expect(find.byType(RideRouteMiniMap), findsNothing);
+    expect(mediaRect.width, closeTo(mediaRect.height, 1.5));
+    expect(mediaRect.width, lessThanOrEqualTo(RideMediaStage.squareSize + 0.5));
+    expect(mediaRect.right, closeTo(tileRect.right - 8, 1.5));
+    expect(
+      decoration.borderRadius,
+      BorderRadius.circular(RideMediaStage.squareRadius),
+    );
+    expect(
+      decoration.border,
+      Border.all(color: Colors.white, width: RideMediaStage.squareBorder),
+    );
   });
 
   testWidgets('map selection card matches ride card colors in the dark theme', (

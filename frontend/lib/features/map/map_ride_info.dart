@@ -14,6 +14,8 @@ class MapRideInfo {
     this.elevationM,
     this.storyId,
     this.storyTitle,
+    this.mediaKind,
+    this.mediaUrl,
   });
 
   final String id;
@@ -27,6 +29,8 @@ class MapRideInfo {
   final double? elevationM;
   final String? storyId;
   final String? storyTitle;
+  final String? mediaKind;
+  final String? mediaUrl;
 
   factory MapRideInfo.fromProperties(Map<String, Object?> properties) {
     return MapRideInfo(
@@ -41,6 +45,12 @@ class MapRideInfo {
       elevationM: _asDouble(properties['elevation_m']),
       storyId: _asString(properties['story_id']),
       storyTitle: _asString(properties['story_title']),
+      mediaKind:
+          _asString(properties['media_kind']) ??
+          _mediaField(properties['media'], 'kind'),
+      mediaUrl:
+          _asString(properties['media_url']) ??
+          _mediaField(properties['media'], 'url'),
     );
   }
 
@@ -121,6 +131,11 @@ class MapRideInfo {
       if (durationLabel != null) durationLabel!,
       if (elevationLabel != null) elevationLabel!,
     ];
+  }
+
+  static String? _mediaField(Object? raw, String key) {
+    if (raw is! Map) return null;
+    return _asString(raw[key]);
   }
 
   static String? _asString(Object? value) {
