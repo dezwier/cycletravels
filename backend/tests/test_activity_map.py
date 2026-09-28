@@ -83,3 +83,13 @@ def test_feature_collection_includes_all_rows():
     assert geo["type"] == "FeatureCollection"
     assert len(geo["features"]) == 2
     assert geo["features"][1]["properties"]["name"] == "Hill repeat"
+
+
+def test_map_feature_includes_cover_media():
+    row = _row()
+    cover = SimpleNamespace(kind="image", url="/api/v1/activities/media/files/canal.jpg")
+    feature = activity_to_map_feature(row, cover=cover)
+    assert feature["properties"]["media_kind"] == "image"
+    assert feature["properties"]["media_url"].endswith("/activities/media/files/canal.jpg")
+    geo = feature_collection([row], covers={row.id: cover})
+    assert geo["features"][0]["properties"]["media_kind"] == "image"

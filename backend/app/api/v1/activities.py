@@ -40,6 +40,7 @@ from app.services.activity_list import (
     MAX_LIMIT,
     ActivityListFilters,
     activity_facets,
+    cover_media_by_activity,
     list_activities,
     map_activity_rows,
 )
@@ -214,7 +215,8 @@ def map_activities(
     db: Session = Depends(get_db),
 ):
     rows = map_activity_rows(db, profile.id, filters, after=after)
-    return feature_collection(rows)
+    covers = cover_media_by_activity(db, [row.id for row in rows])
+    return feature_collection(rows, covers)
 
 
 @router.get("/activities/{activity_id}/detail", response_model=TrackDetail)

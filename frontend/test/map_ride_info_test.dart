@@ -23,8 +23,10 @@ void main() {
     expect(ride.dateTimeLabel, '19 Sep 2026 · 07:30');
     expect(ride.sportLabel, 'Mtb');
     expect(
-      MapRideInfo.fromProperties({'id': 'e', 'sport_type': 'EMountainBikeRide'})
-          .sportLabel,
+      MapRideInfo.fromProperties({
+        'id': 'e',
+        'sport_type': 'EMountainBikeRide',
+      }).sportLabel,
       'E-Mtb',
     );
     expect(ride.distanceLabel, '42 km');
@@ -44,6 +46,25 @@ void main() {
     expect(ride.storyId, 'story-1');
     expect(ride.storyTitle, 'Alps By Bike');
     expect(ride.hasCollection, isTrue);
+  });
+
+  test('parses cover media from map properties', () {
+    final nested = MapRideInfo.fromProperties({
+      'id': 'abc',
+      'media': {
+        'kind': 'image',
+        'url': '/api/v1/activities/media/files/canal.jpg',
+      },
+    });
+    final flat = MapRideInfo.fromProperties({
+      'id': 'abc',
+      'media_kind': 'video',
+      'media_url': '/api/v1/activities/media/files/clip.mp4',
+    });
+    expect(nested.mediaKind, 'image');
+    expect(nested.mediaUrl, '/api/v1/activities/media/files/canal.jpg');
+    expect(flat.mediaKind, 'video');
+    expect(flat.mediaUrl, '/api/v1/activities/media/files/clip.mp4');
   });
 
   test('falls back when fields are missing', () {

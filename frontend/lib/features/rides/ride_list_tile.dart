@@ -467,7 +467,6 @@ RideCardMedia? rideCardMediaFor(ActivityListItem item) {
       final media = RideCardMedia.fromRecord(record);
       if (media != null) return media;
     }
-    return null;
   }
   return RideCardMedia.fromListItem(item);
 }
