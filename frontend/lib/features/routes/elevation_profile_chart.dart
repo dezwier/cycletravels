@@ -650,6 +650,7 @@ String formatDistanceTick(double meters, double spanM) {
   if (spanM >= 1000) {
     final km = meters / 1000;
     if (km.abs() < 0.05) return '0';
+    if (km.abs() >= 10) return '${km.round()} km';
     if ((km * 10).round() % 10 == 0) return '${km.round()} km';
     return '${km.toStringAsFixed(1)} km';
   }

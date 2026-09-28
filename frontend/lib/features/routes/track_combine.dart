@@ -3,6 +3,32 @@ import 'dart:math' as math;
 import '../../shared/services/route_builder_api_service.dart';
 import 'surface_style.dart';
 
+/// Fit a profile onto the ride's recorded distance.
+///
+/// Profile samples measure GPS haversine. Stat cards use the recorded
+/// distance, which is what the axis should end on.
+List<ElevationSample> alignElevationToDistance(
+  List<ElevationSample> samples,
+  double? recordedM,
+) {
+  if (samples.length < 2 || recordedM == null || recordedM <= 0) {
+    return samples;
+  }
+  final origin = samples.first.distanceM;
+  final span = samples.last.distanceM - origin;
+  if (span < 1) return samples;
+  final scale = recordedM / span;
+  if ((scale - 1).abs() < 0.0005) return samples;
+  return [
+    for (final sample in samples)
+      ElevationSample(
+        distanceM: (sample.distanceM - origin) * scale,
+        elevationM: sample.elevationM,
+        surface: sample.surface,
+      ),
+  ];
+}
+
 /// Concatenate ride profiles along one distance axis.
 List<ElevationSample> combineElevationProfiles(
   Iterable<List<ElevationSample>> profiles, {

@@ -81,6 +81,7 @@ class StoryDetailPage extends StatefulWidget {
     this.onRecenter,
     this.onMapChanged,
     this.trackLoader,
+    this.activitiesLoader,
     this.shown = true,
   });
 
@@ -97,6 +98,14 @@ class StoryDetailPage extends StatefulWidget {
     required bool isRoute,
   })?
   trackLoader;
+
+  /// Pages of rides beyond the catalog snapshot. Tests supply this.
+  final Future<Map<String, dynamic>> Function({
+    required String storyId,
+    int limit,
+    String? cursor,
+  })?
+  activitiesLoader;
 
   @override
   State<StoryDetailPage> createState() => _StoryDetailPageState();
@@ -121,6 +130,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
   int _ridesTotal = 0;
   bool _ridesExpanded = false;
   bool _ridesLoading = false;
+  bool _loadingAllRides = false;
   bool _mapInteracting = false;
   final _sheetHeight = ValueNotifier<double>(0);
   final _sheet = MapDetailSheetController();
@@ -172,12 +182,14 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
       _statsReady = true;
     }
     final rides = _catalog.rides(widget.storyId);
-    if (!_ridesExpanded && rides.items.isNotEmpty) {
+    if (!_ridesExpanded &&
+        rides.items.isNotEmpty &&
+        _rides.length <= rides.items.length) {
       _rides
         ..clear()
         ..addAll(rides.items);
       _rides.sort(ActivityListItem.compareOldestFirst);
-      _ridesCursor = rides.nextCursor;
+      _ridesCursor = _cursorOrNull(rides.nextCursor);
       _ridesTotal = rides.total;
     }
   }
@@ -187,6 +199,7 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
     setState(_seedFromCatalog);
     _publishMap();
     unawaited(_loadTrackOverview());
+    unawaited(_loadAllRides());
   }
 
   Future<void> _loadStory() => _catalog.ensureStory(widget.storyId);
@@ -208,13 +221,31 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
     });
   }
 
-  Future<void> _loadRides({bool reset = true}) async {
+  String? _cursorOrNull(String? cursor) {
+    if (cursor == null || cursor.isEmpty) return null;
+    return cursor;
+  }
+
+  Future<Map<String, dynamic>> _fetchActivityPage({String? cursor}) {
+    final loader = widget.activitiesLoader;
+    if (loader != null) {
+      return loader(storyId: widget.storyId, limit: 100, cursor: cursor);
+    }
+    return _apiService.listStoryActivities(
+      storyId: widget.storyId,
+      limit: 100,
+      cursor: cursor,
+    );
+  }
+
+  Future<void> _loadRides({
+    bool reset = true,
+    bool refreshTracks = true,
+  }) async {
     if (_ridesLoading) return;
     setState(() => _ridesLoading = true);
     try {
-      final page = await _apiService.listStoryActivities(
-        storyId: widget.storyId,
-        limit: 30,
+      final page = await _fetchActivityPage(
         cursor: reset ? null : _ridesCursor,
       );
       if (!mounted) return;
@@ -231,24 +262,44 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
           _rides.addAll(items);
         }
         _rides.sort(ActivityListItem.compareOldestFirst);
-        _ridesCursor = page['next_cursor'] as String?;
+        _ridesCursor = _cursorOrNull(page['next_cursor'] as String?);
         _ridesTotal = (page['total'] as num?)?.toInt() ?? _rides.length;
         _ridesLoading = false;
       });
       if (_stats.trips == 0) _applyStatsFromRides();
-      unawaited(_loadTrackOverview());
+      _publishMap();
+      if (refreshTracks) unawaited(_loadTrackOverview());
     } catch (_) {
       if (mounted) setState(() => _ridesLoading = false);
     }
   }
 
+  /// Elevation and map framing use every ride, including ones still hidden
+  /// behind the short card preview.
+  Future<void> _loadAllRides() async {
+    if (_loadingAllRides || _ridesCursor == null) return;
+    _loadingAllRides = true;
+    var grew = false;
+    try {
+      while (mounted && _ridesCursor != null) {
+        final before = _ridesCursor;
+        final count = _rides.length;
+        await _loadRides(reset: false, refreshTracks: false);
+        if (!mounted || _ridesCursor == before) break;
+        if (_rides.length > count) grew = true;
+      }
+    } finally {
+      _loadingAllRides = false;
+    }
+    if (grew && mounted) {
+      _publishMap();
+      unawaited(_loadTrackOverview());
+    }
+  }
+
   Future<void> _showMoreRides() async {
     setState(() => _ridesExpanded = true);
-    while (_ridesCursor != null && mounted) {
-      final before = _ridesCursor;
-      await _loadRides(reset: false);
-      if (_ridesCursor == before) break;
-    }
+    await _loadAllRides();
   }
 
   Future<void> _loadTrackOverview() async {
@@ -309,13 +360,15 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
       for (final detail in details)
         if (detail != null) detail,
     ];
+    final profiles = [
+      for (final detail in loaded)
+        alignElevationToDistance(detail.elevationProfile, detail.distanceM),
+    ];
     setState(() {
-      _elevation = combineElevationProfiles([
-        for (final detail in loaded) detail.elevationProfile,
-      ]);
+      _elevation = combineElevationProfiles(profiles);
       _rideWindows = rideElevationWindows([
-        for (final detail in loaded)
-          (id: detail.id, samples: detail.elevationProfile),
+        for (var i = 0; i < loaded.length; i++)
+          (id: loaded[i].id, samples: profiles[i]),
       ]);
       _surfaceMix = combineSurfaceMixes([
         for (final detail in loaded) detail.surfaceMix,
@@ -424,6 +477,12 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
       } else {
         growLine(item.preview);
       }
+    }
+    for (final line in _trackLines.values) {
+      growLine(line);
+    }
+    for (final entry in _linesFromGeo(_catalog.mapGeoJson(widget.storyId))) {
+      growLine(entry.line);
     }
     final minLng = west;
     final maxLng = east;

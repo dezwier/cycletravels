@@ -61,6 +61,8 @@ void main() {
     final distance = distanceAxisTicks(0, 47320);
     expect(distance.first, 0);
     expect(distance.last, 47320);
+    expect(formatDistanceTick(47320, 47320), '47 km');
+    expect(formatDistanceTick(3200, 3200), '3.2 km');
     expect(distance.every((tick) => tick <= 47320), isTrue);
 
     final elevation = elevationYTicks(-12, 40);

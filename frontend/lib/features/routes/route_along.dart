@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../shared/services/route_builder_api_service.dart';
+import 'track_combine.dart';
 import 'waypoint_insert.dart';
 
 class RouteCursor {
@@ -175,19 +176,21 @@ class CombinedRouteAlong {
     final segments = <_RouteSegment>[];
     var offset = 0.0;
     for (final detail in details) {
-      if (detail.elevationProfile.length < 2) continue;
+      final profile = alignElevationToDistance(
+        detail.elevationProfile,
+        detail.distanceM,
+      );
+      if (profile.length < 2) continue;
       final route = RouteAlong.fromLngLats(detail.coordinates);
       if (route == null) continue;
-      final profileLengthM =
-          detail.elevationProfile.last.distanceM -
-          detail.elevationProfile.first.distanceM;
+      final profileLengthM = profile.last.distanceM - profile.first.distanceM;
       segments.add(
         _RouteSegment(
           id: detail.id,
           route: route,
           offset: offset,
           profileLengthM: profileLengthM,
-          profile: detail.elevationProfile,
+          profile: profile,
         ),
       );
       offset += profileLengthM;
