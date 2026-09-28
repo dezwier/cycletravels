@@ -106,10 +106,17 @@ def activity_list(
 
 @router.get("/activities/stats", response_model=ActivityStatsResponse)
 def activity_stats(
+    charts: bool = Query(False),
+    exploration: bool = Query(False),
     profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db),
 ):
-    return get_activity_stats(db, profile.id)
+    return get_activity_stats(
+        db,
+        profile.id,
+        include_charts=charts,
+        include_exploration=exploration,
+    )
 
 
 @router.get("/activities/sync")

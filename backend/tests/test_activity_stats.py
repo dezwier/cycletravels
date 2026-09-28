@@ -46,6 +46,16 @@ def test_empty_stats():
     assert payload["charts"]["heatmaps"] == []
 
 
+def test_summary_omits_chart_series():
+    today = datetime(2026, 9, 19).date()
+    rides = [_ride(datetime(2026, 6, 1))]
+    payload = build_stats(rides, today=today, include_charts=False)
+    assert payload["all_time"]["trips"] == 1
+    assert payload["charts"]["years"] == []
+    assert payload["charts"]["heatmaps"] == []
+    assert payload["charts"]["today_doy"] == 262
+
+
 def test_year_split_and_all_time_includes_undated():
     today = datetime(2026, 9, 19).date()
     rides = [
