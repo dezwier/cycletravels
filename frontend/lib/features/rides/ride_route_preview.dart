@@ -73,6 +73,20 @@ class RoutePreviewBounds {
     );
   }
 
+  /// Grow the eastern edge so the original bbox stays in the left part of a
+  /// wider pane. [widthFraction] is the extra width relative to the current span.
+  RoutePreviewBounds expandEast(double widthFraction) {
+    if (widthFraction <= 0) return this;
+    final span = (maxLng - minLng).abs();
+    if (span < 1e-12) return this;
+    return RoutePreviewBounds(
+      minLng: minLng,
+      minLat: minLat,
+      maxLng: (maxLng + span * widthFraction).clamp(-180.0, 180.0),
+      maxLat: maxLat,
+    );
+  }
+
   String get mapboxBbox => '[$minLng,$minLat,$maxLng,$maxLat]';
 
   @override
@@ -154,12 +168,51 @@ class RideRoutePreview extends StatelessWidget {
   }
 }
 
+/// Left-edge fade shared by the route map and ride-card media.
+class RidePreviewFade extends StatelessWidget {
+  const RidePreviewFade({super.key, required this.child});
+
+  final Widget child;
+
+  static const opaqueStop = 0.42;
+
+  static const gradient = LinearGradient(
+    begin: Alignment.centerLeft,
+    end: Alignment.centerRight,
+    colors: [
+      Color(0x00FFFFFF),
+      Color(0x88FFFFFF),
+      Color(0xFFFFFFFF),
+      Color(0xFFFFFFFF),
+    ],
+    stops: [0.0, 0.18, opaqueStop, 1.0],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (rect) => gradient.createShader(rect),
+      child: child,
+    );
+  }
+}
+
 /// Static map plus contour for ride list rows, faded into the card on the left.
 class RideRouteMiniMap extends StatelessWidget {
-  const RideRouteMiniMap({super.key, this.points = const [], this.colorHex});
+  const RideRouteMiniMap({
+    super.key,
+    this.points = const [],
+    this.colorHex,
+    this.eastPadFraction = 0,
+  });
 
   final List<List<double>> points;
   final String? colorHex;
+
+  /// Extra map on the east, as a fraction of the fitted span, so the route
+  /// stays in the left of this pane while tiles run under a photo fade.
+  final double eastPadFraction;
 
   static const double width = 92;
   static const double height = 62;
@@ -181,7 +234,7 @@ class RideRouteMiniMap extends StatelessWidget {
         final bounds = RoutePreviewBounds.fromPolylines(
           polylines,
           padFraction: 0.28,
-        );
+        )?.expandEast(eastPadFraction);
         final isDark = Theme.of(context).brightness == Brightness.dark;
         final url = bounds == null
             ? null
@@ -191,21 +244,7 @@ class RideRouteMiniMap extends StatelessWidget {
                 height: paneHeight.round().clamp(1, 1280),
                 brightness: isDark ? Brightness.dark : Brightness.light,
               );
-        return ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: (rect) {
-            return const LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [
-                Color(0x00FFFFFF),
-                Color(0x88FFFFFF),
-                Color(0xFFFFFFFF),
-                Color(0xFFFFFFFF),
-              ],
-              stops: [0.0, 0.18, 0.42, 1.0],
-            ).createShader(rect);
-          },
+        return RidePreviewFade(
           child: Stack(
             fit: StackFit.expand,
             children: [

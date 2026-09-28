@@ -303,6 +303,38 @@ def test_list_item_includes_preview_and_story_color():
     assert item["route_color"] == "#E53935"
     assert item["story_id"] == str(story_id)
     assert item["story_title"] == "Alps By Bike"
+    assert item["media"] is None
+
+
+def test_list_item_uses_earliest_cover_media():
+    later = SimpleNamespace(
+        id=uuid4(),
+        kind="image",
+        filename="later.jpg",
+        captured_at=datetime(2026, 9, 19, 12, 0),
+        created_at=datetime(2026, 9, 19, 12, 1),
+    )
+    earlier = SimpleNamespace(
+        id=uuid4(),
+        kind="image",
+        filename="earlier.jpg",
+        captured_at=datetime(2026, 9, 19, 8, 0),
+        created_at=datetime(2026, 9, 19, 8, 1),
+    )
+    video = SimpleNamespace(
+        id=uuid4(),
+        kind="video",
+        filename="clip.mp4",
+        captured_at=datetime(2026, 9, 19, 7, 0),
+        created_at=datetime(2026, 9, 19, 7, 1),
+    )
+    assert activity_list.card_cover([later, earlier, video]).filename == "earlier.jpg"
+    assert activity_list.card_cover([video]).filename == "clip.mp4"
+    row = _row()
+    row.cover_media = earlier
+    item = activity_list.activity_to_list_item(row)
+    assert item["media"]["kind"] == "image"
+    assert item["media"]["url"].endswith("/activities/media/files/earlier.jpg")
 
 
 def test_story_filter_and_facets():
