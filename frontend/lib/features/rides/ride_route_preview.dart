@@ -106,6 +106,85 @@ class RoutePreviewBounds {
   int get hashCode => Object.hash(minLng, minLat, maxLng, maxLat);
 }
 
+/// Uniform-scale placement of a bbox in a pane, optionally leaving a right
+/// slot (the ride-card photo) empty. Aspect ratio is preserved. The route
+/// sits against that slot, not centered in the leftover map.
+class RoutePreviewPlacement {
+  const RoutePreviewPlacement({
+    required this.originX,
+    required this.originY,
+    required this.scale,
+    required this.drawnWidth,
+    required this.drawnHeight,
+    required this.minX,
+    required this.maxY,
+  });
+
+  final double originX;
+  final double originY;
+  final double scale;
+  final double drawnWidth;
+  final double drawnHeight;
+  final double minX;
+  final double maxY;
+
+  static double mercatorY(double lat) {
+    final latRad = (lat.clamp(-85.0, 85.0)) * math.pi / 180.0;
+    return math.log(math.tan(math.pi / 4 + latRad / 2));
+  }
+
+  static double projectX(double lng, {required bool mercator}) {
+    return mercator ? lng * math.pi / 180.0 : lng;
+  }
+
+  static double projectY(double lat, {required bool mercator}) {
+    return mercator ? mercatorY(lat) : lat;
+  }
+
+  static RoutePreviewPlacement? fit(
+    RoutePreviewBounds bounds,
+    Size pane, {
+    bool mercator = false,
+    double rightReserve = 0,
+  }) {
+    final minX = projectX(bounds.minLng, mercator: mercator);
+    final maxX = projectX(bounds.maxLng, mercator: mercator);
+    final minY = projectY(bounds.minLat, mercator: mercator);
+    final maxY = projectY(bounds.maxLat, mercator: mercator);
+    final spanX = (maxX - minX).abs();
+    final spanY = (maxY - minY).abs();
+    final boxW = (pane.width - rightReserve).clamp(0.0, pane.width);
+    if (boxW <= 0 || pane.height <= 0) return null;
+    final scaleX = spanX < 1e-12 ? 0.0 : boxW / spanX;
+    final scaleY = spanY < 1e-12 ? 0.0 : pane.height / spanY;
+    final scale = scaleX == 0
+        ? scaleY
+        : scaleY == 0
+        ? scaleX
+        : math.min(scaleX, scaleY);
+    if (scale <= 0) return null;
+    final drawnWidth = spanX * scale;
+    final drawnHeight = spanY * scale;
+    return RoutePreviewPlacement(
+      originX: rightReserve > 0 ? boxW - drawnWidth : (boxW - drawnWidth) / 2,
+      originY: (pane.height - drawnHeight) / 2,
+      scale: scale,
+      drawnWidth: drawnWidth,
+      drawnHeight: drawnHeight,
+      minX: minX,
+      maxY: maxY,
+    );
+  }
+
+  Offset toOffset(List<double> point, {required bool mercator}) {
+    final dx =
+        originX + (projectX(point[0], mercator: mercator) - minX) * scale;
+    final dy =
+        originY + (maxY - projectY(point[1], mercator: mercator)) * scale;
+    return Offset(dx, dy);
+  }
+}
+
 /// Symbol layers in Mapbox light-v11 and dark-v11. The static image API can
 /// hide only one layer per request, so a ride card composites one image per
 /// layer. A label glyph or halo differs in the single image where its layer
@@ -464,6 +543,7 @@ class RideRoutePreview extends StatelessWidget {
     this.paintWidth,
     this.paintHeight,
     this.mercator = false,
+    this.rightReserve = 0,
     this.bounds,
   });
 
@@ -473,6 +553,7 @@ class RideRoutePreview extends StatelessWidget {
   final double? paintWidth;
   final double? paintHeight;
   final bool mercator;
+  final double rightReserve;
   final RoutePreviewBounds? bounds;
 
   static const double width = 76;
@@ -497,6 +578,7 @@ class RideRoutePreview extends StatelessWidget {
           polylines: resolvedPolylines,
           color: color,
           mercator: mercator,
+          rightReserve: rightReserve,
           bounds: bounds,
         ),
       ),
@@ -541,19 +623,28 @@ class RideRouteMiniMap extends StatelessWidget {
     this.points = const [],
     this.colorHex,
     this.activityId = '',
-    this.eastPadFraction = 0,
+    this.rightSlot = 0,
+    this.rightSlotPadding = 8,
   });
 
   final List<List<double>> points;
   final String? colorHex;
   final String activityId;
 
-  /// Extra map on the east, as a fraction of the fitted span, so the route
-  /// stays in the left of this pane while tiles run under a photo fade.
-  final double eastPadFraction;
+  /// Square cutout reserved on the right (same size as the ride-card photo).
+  /// The route keeps its aspect ratio and sits in the map left of that slot,
+  /// even when no photo is shown. Zero keeps the fitted bounds as they are.
+  final double rightSlot;
+  final double rightSlotPadding;
 
   static const double width = 92;
   static const double height = 62;
+
+  double _rightReserve(double paneHeight) {
+    if (rightSlot <= 0) return 0;
+    final square = (paneHeight - 2 * rightSlotPadding).clamp(0.0, rightSlot);
+    return 2 * rightSlotPadding + square;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -572,22 +663,48 @@ class RideRouteMiniMap extends StatelessWidget {
         final fitted = RoutePreviewBounds.fromPolylines(
           polylines,
           padFraction: 0.28,
-        )?.expandEast(eastPadFraction);
+        );
         final bounds = fitted == null ? null : stablePreviewBounds(fitted);
+        final reserved = _rightReserve(paneHeight);
+        final pane = Size(paneWidth, paneHeight);
+        final place = bounds == null
+            ? null
+            : RoutePreviewPlacement.fit(
+                bounds,
+                pane,
+                mercator: true,
+                rightReserve: reserved,
+              );
+        RoutePreviewBounds? mapBounds = bounds;
+        if (bounds != null && place != null && place.drawnWidth > 1) {
+          final cover = paneWidth - place.originX;
+          if (cover > place.drawnWidth + 1) {
+            mapBounds = stablePreviewBounds(
+              bounds.expandEast(cover / place.drawnWidth - 1),
+            );
+          }
+        }
         final brightness = Theme.of(context).brightness;
         return RidePreviewFade(
           child: Stack(
-            fit: StackFit.expand,
             children: [
-              if (bounds != null && MapConfig.mapboxAccessToken.isNotEmpty)
-                _LabelFreeMap(
-                  cacheKey: ridePreviewCacheKey(
-                    activityId: activityId,
-                    bounds: bounds,
+              if (mapBounds != null &&
+                  place != null &&
+                  MapConfig.mapboxAccessToken.isNotEmpty)
+                Positioned(
+                  left: place.originX,
+                  top: place.originY,
+                  width: paneWidth - place.originX,
+                  height: place.drawnHeight,
+                  child: _LabelFreeMap(
+                    cacheKey: ridePreviewCacheKey(
+                      activityId: activityId,
+                      bounds: mapBounds,
+                      brightness: brightness,
+                    ),
+                    bounds: mapBounds,
                     brightness: brightness,
                   ),
-                  bounds: bounds,
-                  brightness: brightness,
                 ),
               RideRoutePreview(
                 points: points,
@@ -595,6 +712,7 @@ class RideRouteMiniMap extends StatelessWidget {
                 paintWidth: paneWidth,
                 paintHeight: paneHeight,
                 mercator: true,
+                rightReserve: reserved,
                 bounds: bounds,
               ),
             ],
@@ -610,23 +728,23 @@ class RideRoutePainter extends CustomPainter {
     required this.polylines,
     required this.color,
     this.mercator = false,
+    this.rightReserve = 0,
     this.bounds,
   });
 
   final List<List<List<double>>> polylines;
   final Color color;
   final bool mercator;
+  final double rightReserve;
   final RoutePreviewBounds? bounds;
 
-  static double mercatorY(double lat) {
-    final latRad = (lat.clamp(-85.0, 85.0)) * math.pi / 180.0;
-    return math.log(math.tan(math.pi / 4 + latRad / 2));
-  }
+  static double mercatorY(double lat) => RoutePreviewPlacement.mercatorY(lat);
 
   static List<Path> pathsFor(
     List<List<List<double>>> polylines,
     Size size, {
     bool mercator = false,
+    double rightReserve = 0,
     RoutePreviewBounds? bounds,
   }) {
     final lines = [
@@ -638,47 +756,20 @@ class RideRoutePainter extends CustomPainter {
     final view =
         bounds ?? RoutePreviewBounds.fromPolylines(polylines, padFraction: 0);
     if (view == null) return const [];
-
-    double projectX(double lng) => mercator ? lng * math.pi / 180.0 : lng;
-    double projectY(double lat) => mercator ? mercatorY(lat) : lat;
-
-    final minX = projectX(view.minLng);
-    final maxX = projectX(view.maxLng);
-    final minY = projectY(view.minLat);
-    final maxY = projectY(view.maxLat);
-
-    const pad = 0.0;
-    final inner = Size(size.width - pad * 2, size.height - pad * 2);
-    if (inner.width <= 0 || inner.height <= 0) return const [];
-
-    final spanX = (maxX - minX).abs();
-    final spanY = (maxY - minY).abs();
-    final scaleX = spanX < 1e-12 ? 0.0 : inner.width / spanX;
-    final scaleY = spanY < 1e-12 ? 0.0 : inner.height / spanY;
-    final scale = scaleX == 0
-        ? scaleY
-        : scaleY == 0
-        ? scaleX
-        : (scaleX < scaleY ? scaleX : scaleY);
-    if (scale <= 0) return const [];
-
-    final drawnWidth = spanX * scale;
-    final drawnHeight = spanY * scale;
-    final originX = pad + (inner.width - drawnWidth) / 2;
-    final originY = pad + (inner.height - drawnHeight) / 2;
-
-    Offset toOffset(List<double> point) {
-      final dx = originX + (projectX(point[0]) - minX) * scale;
-      final dy = originY + (maxY - projectY(point[1])) * scale;
-      return Offset(dx, dy);
-    }
+    final place = RoutePreviewPlacement.fit(
+      view,
+      size,
+      mercator: mercator,
+      rightReserve: rightReserve,
+    );
+    if (place == null) return const [];
 
     Path pathFor(List<List<double>> line) {
       final path = Path();
-      final first = toOffset(line.first);
+      final first = place.toOffset(line.first, mercator: mercator);
       path.moveTo(first.dx, first.dy);
       for (var i = 1; i < line.length; i++) {
-        final offset = toOffset(line[i]);
+        final offset = place.toOffset(line[i], mercator: mercator);
         path.lineTo(offset.dx, offset.dy);
       }
       return path;
@@ -700,6 +791,7 @@ class RideRoutePainter extends CustomPainter {
       polylines,
       size,
       mercator: mercator,
+      rightReserve: rightReserve,
       bounds: bounds,
     )) {
       canvas.drawPath(path, paint);
@@ -711,6 +803,7 @@ class RideRoutePainter extends CustomPainter {
     return oldDelegate.color != color ||
         oldDelegate.polylines != polylines ||
         oldDelegate.mercator != mercator ||
+        oldDelegate.rightReserve != rightReserve ||
         oldDelegate.bounds != bounds;
   }
 }

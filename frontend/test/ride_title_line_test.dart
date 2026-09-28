@@ -62,25 +62,4 @@ void main() {
       lessThan(tester.getTopLeft(find.text('Morning ride')).dx),
     );
   });
-
-  testWidgets('can place the travel badge under the title', (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: RideTitleLine(
-            badgeBelow: true,
-            title: 'Canal ride',
-            storyTitle: 'Alps By Bike',
-            titleStyle: TextStyle(fontSize: 16, color: Colors.black),
-          ),
-        ),
-      ),
-    );
-
-    final title = tester.getRect(find.text('Canal ride'));
-    final badge = tester.getRect(find.text('Alps By Bike'));
-    expect(badge.top, greaterThan(title.bottom - 1));
-    expect(badge.left, greaterThanOrEqualTo(title.left));
-    expect(badge.left, lessThan(title.left + 12));
-  });
 }

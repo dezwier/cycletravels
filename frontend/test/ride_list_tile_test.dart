@@ -107,12 +107,10 @@ void main() {
     expect(mapRect.right, closeTo(tileRect.right - 16, 1.5));
     expect(mapRect.top, closeTo(tileRect.top + 6, 1.5));
     expect(mapRect.bottom, closeTo(tileRect.bottom - 6, 1.5));
-    expect(RideListTile.sideWidthFraction, 1 / 2);
+    expect(RideListTile.sideWidthFraction, 2 / 3);
     expect(
-      tester
-          .widget<RideRouteMiniMap>(find.byType(RideRouteMiniMap))
-          .eastPadFraction,
-      RideListTile.routeEastPad,
+      tester.widget<RideRouteMiniMap>(find.byType(RideRouteMiniMap)).rightSlot,
+      RideMediaStage.squareSize,
     );
     expect(
       mapRect.width,
@@ -149,7 +147,7 @@ void main() {
     expect(card.elevation, 0);
   });
 
-  testWidgets('map fills the right third and media is a square cutout', (
+  testWidgets('map fills the right two thirds and media is a square cutout', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -184,8 +182,11 @@ void main() {
     final frame = tester.widget<Container>(find.byKey(RideListTile.mediaKey));
     final decoration = frame.decoration! as BoxDecoration;
 
-    expect(RideListTile.sideWidthFraction, 1 / 2);
-    expect(RideListTile.routeEastPad, 0.25);
+    expect(RideListTile.sideWidthFraction, 2 / 3);
+    expect(
+      tester.widget<RideRouteMiniMap>(find.byType(RideRouteMiniMap)).rightSlot,
+      RideMediaStage.squareSize,
+    );
     expect(
       mapRect.width,
       closeTo(cardWidth * RideListTile.sideWidthFraction, 1.5),
@@ -212,7 +213,7 @@ void main() {
     );
   });
 
-  testWidgets('travel badge sits under the title; stats stay beside the map', (
+  testWidgets('travel badge shares the title line; stats stay on one line', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -222,12 +223,16 @@ void main() {
             children: [
               RideListTile(
                 item: ActivityListItem(
-                  ride: const MapRideInfo(
+                  ride: MapRideInfo(
                     id: 'ride-1',
                     name: 'Canal ride along the river toward the coast',
                     storyId: 'story-1',
                     storyTitle: 'North Sea coast and the high Alps',
+                    startedAt: DateTime(2026, 9, 19, 7, 30),
+                    sportType: 'Gran Fondo along the coast',
                     distanceM: 32000,
+                    durationS: 5400,
+                    elevationM: 420,
                   ),
                   preview: const [
                     [4.0, 51.0],
@@ -248,12 +253,27 @@ void main() {
     final label = tester.getRect(
       find.text('North Sea coast and the high Alps'),
     );
+    final date = tester.getRect(
+      find.text('19 Sep 2026 · 07:30 · Gran Fondo along the coast'),
+    );
+    final dateText = tester.widget<Text>(
+      find.text('19 Sep 2026 · 07:30 · Gran Fondo along the coast'),
+    );
     final distance = tester.getRect(find.text('32 km'));
+    final duration = tester.getRect(find.text('1h 30m'));
+    final elevation = tester.getRect(find.text('420 m'));
+    final statsRow = tester.getRect(
+      find.ancestor(of: find.text('32 km'), matching: find.byType(Row)).first,
+    );
 
     expect(title.left, lessThan(mapRect.left));
-    expect(label.top, greaterThan(title.bottom - 1));
-    expect(label.left, greaterThanOrEqualTo(title.left));
-    expect(label.left, lessThan(title.left + 12));
-    expect(distance.right, lessThan(mapRect.left));
+    expect(label.left, greaterThan(title.right));
+    expect(label.center.dy, closeTo(title.center.dy, 2));
+    expect(dateText.overflow, isNot(TextOverflow.ellipsis));
+    expect(date.right, greaterThan(mapRect.left));
+    expect(statsRow.right, greaterThan(mapRect.left + 40));
+    expect(duration.center.dy, closeTo(distance.center.dy, 1.5));
+    expect(elevation.center.dy, closeTo(distance.center.dy, 1.5));
+    expect(elevation.left, greaterThan(duration.right));
   });
 }

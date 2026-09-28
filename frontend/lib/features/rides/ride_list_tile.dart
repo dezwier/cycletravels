@@ -179,10 +179,7 @@ class RideListTile extends StatelessWidget {
   });
 
   /// Map width, flush with the right edge of the card.
-  static const sideWidthFraction = 1 / 2;
-
-  /// Extra map to the east, so the route sits a little left of center.
-  static const routeEastPad = 0.25;
+  static const sideWidthFraction = 2 / 3;
 
   static const mediaKey = ValueKey('ride-card-media');
 
@@ -230,13 +227,7 @@ class RideListTile extends StatelessWidget {
                 final media = rideCardMediaFor(item);
                 final showMap = item.preview.length >= 2;
                 final showMedia = media != null;
-                final strip = showMap
-                    ? cardWidth * RideListTile.sideWidthFraction
-                    : showMedia
-                    ? RideMediaStage.squareSize + 8
-                    : 0.0;
                 const textEdge = 12.0;
-                final detailRight = strip > textEdge ? strip - textEdge : 0.0;
                 return Stack(
                   children: [
                     if (showMap)
@@ -249,7 +240,7 @@ class RideListTile extends StatelessWidget {
                           points: item.preview,
                           colorHex: item.routeColor,
                           activityId: item.ride.id,
-                          eastPadFraction: RideListTile.routeEastPad,
+                          rightSlot: RideMediaStage.squareSize,
                         ),
                       ),
                     Padding(
@@ -302,7 +293,6 @@ class RideListTile extends StatelessWidget {
                                   title: ride.title,
                                   index: index,
                                   ellipsisAfter: 20,
-                                  badgeBelow: true,
                                   storyTitle: showStory && ride.hasCollection
                                       ? ride.storyTitle
                                       : null,
@@ -317,36 +307,29 @@ class RideListTile extends StatelessWidget {
                                     height: 1.2,
                                   ),
                                 ),
-                                if (meta.isNotEmpty || stats.isNotEmpty)
+                                if (meta.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Text(
+                                      meta.join(' · '),
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      overflow: TextOverflow.clip,
+                                      style: TextStyle(
+                                        color: metaColor,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                if (stats.isNotEmpty)
                                   Padding(
                                     padding: EdgeInsets.only(
-                                      top: 4,
-                                      right: detailRight,
+                                      top: meta.isNotEmpty ? 6 : 4,
                                     ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        if (meta.isNotEmpty)
-                                          Text(
-                                            meta.join(' · '),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: metaColor,
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                        if (stats.isNotEmpty) ...[
-                                          if (meta.isNotEmpty)
-                                            const SizedBox(height: 6),
-                                          _StatRow(
-                                            stats: stats,
-                                            color: statsColor,
-                                          ),
-                                        ],
-                                      ],
+                                    child: _StatRow(
+                                      stats: stats,
+                                      color: statsColor,
                                     ),
                                   ),
                               ],
@@ -398,28 +381,27 @@ class _StatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 10,
-      runSpacing: 4,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    return Row(
       children: [
-        for (final stat in stats)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(stat.$1, size: 13, color: color),
-              const SizedBox(width: 3),
-              Text(
-                stat.$2,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  height: 1.1,
-                ),
+        for (var i = 0; i < stats.length; i++) ...[
+          if (i > 0) const SizedBox(width: 10),
+          Icon(stats[i].$1, size: 13, color: color),
+          const SizedBox(width: 3),
+          Flexible(
+            child: Text(
+              stats[i].$2,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                height: 1.1,
               ),
-            ],
+            ),
           ),
+        ],
       ],
     );
   }

@@ -103,6 +103,44 @@ void main() {
     expect(expanded.maxLng, closeTo(25, 1e-9));
   });
 
+  test('keeps aspect ratio and sits left of a right slot', () {
+    const original = RoutePreviewBounds(
+      minLng: 0,
+      minLat: 0,
+      maxLng: 10,
+      maxLat: 10,
+    );
+    const pane = Size(500, 100);
+    const reserved = 100.0;
+    final leftover = pane.width - reserved;
+    final paths = RideRoutePainter.pathsFor(
+      const [
+        [
+          [0.0, 0.0],
+          [10.0, 0.0],
+          [10.0, 10.0],
+        ],
+      ],
+      pane,
+      rightReserve: reserved,
+      bounds: original,
+    );
+    expect(paths, hasLength(1));
+    final metrics = paths.first.computeMetrics().toList();
+    expect(metrics, isNotEmpty);
+    Offset at(double fraction) {
+      final metric = metrics.first;
+      return metric.getTangentForOffset(metric.length * fraction)!.position;
+    }
+
+    final west = at(0);
+    final east = at(0.5);
+    final north = at(1);
+    expect((east.dx - west.dx).abs(), closeTo((west.dy - north.dy).abs(), 1.5));
+    expect(east.dx, closeTo(leftover, 1.5));
+    expect(west.dx, greaterThan(0));
+  });
+
   test('a ride preview is composed once and kept until deleted', () async {
     final previous = AppCache.instance;
     AppCache.instance = AppCache.memory();
