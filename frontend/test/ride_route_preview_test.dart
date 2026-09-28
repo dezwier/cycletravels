@@ -141,6 +141,43 @@ void main() {
     expect(west.dx, greaterThan(0));
   });
 
+  test('pane viewport keeps a fixed left edge and the route by the slot', () {
+    const pane = Size(500, 100);
+    const reserved = 100.0;
+    const leftover = 400.0;
+    const narrow = RoutePreviewBounds(
+      minLng: 0,
+      minLat: 0,
+      maxLng: 5,
+      maxLat: 10,
+    );
+    const square = RoutePreviewBounds(
+      minLng: 0,
+      minLat: 0,
+      maxLng: 10,
+      maxLat: 10,
+    );
+    for (final fitted in [narrow, square]) {
+      final place = RoutePreviewPlacement.fit(
+        fitted,
+        pane,
+        rightReserve: reserved,
+      )!;
+      final view = place.paneViewport(pane, mercator: false);
+      expect(
+        (view.maxLng - view.minLng) / (view.maxLat - view.minLat),
+        closeTo(pane.width / pane.height, 0.02),
+      );
+      final east = place.toOffset([
+        fitted.maxLng,
+        fitted.minLat,
+      ], mercator: false);
+      expect(east.dx, closeTo(leftover, 1.5));
+      expect(view.minLng, lessThan(fitted.minLng + 1e-9));
+      expect(view.maxLng, greaterThan(fitted.maxLng - 1e-9));
+    }
+  });
+
   test('a ride preview is composed once and kept until deleted', () async {
     final previous = AppCache.instance;
     AppCache.instance = AppCache.memory();
