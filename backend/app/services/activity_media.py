@@ -79,13 +79,27 @@ def _media_url(filename: str) -> str:
     return f"{settings.API_V1_STR}/activities/media/files/{filename}"
 
 
+def media_sort_key(row) -> tuple:
+    order = getattr(row, "sort_order", None)
+    if order is None:
+        order = 0
+    return (
+        order,
+        getattr(row, "captured_at", None) or datetime.min,
+        getattr(row, "created_at", None) or datetime.min,
+        str(getattr(row, "id", "")),
+    )
+
+
 def to_media_out(row) -> ActivityMediaOut:
+    order = getattr(row, "sort_order", None)
     return ActivityMediaOut(
         id=row.id,
         kind=row.kind,
         url=_media_url(row.filename),
         captured_at=row.captured_at,
         source_asset_id=getattr(row, "source_asset_id", None),
+        sort_order=0 if order is None else int(order),
     )
 
 
@@ -100,16 +114,15 @@ def list_activity_media(
             ActivityMedia.activity_id == activity_id,
             ActivityMedia.profile_id == profile.id,
         )
-        .order_by(ActivityMedia.captured_at.asc(), ActivityMedia.created_at.asc())
+        .order_by(
+            ActivityMedia.sort_order.asc(),
+            ActivityMedia.captured_at.asc(),
+            ActivityMedia.created_at.asc(),
+        )
         .all()
     )
     rows = list(rows)
-    rows.sort(
-        key=lambda row: (
-            row.captured_at or datetime.min,
-            row.created_at or datetime.min,
-        )
-    )
+    rows.sort(key=media_sort_key)
     return [to_media_out(row) for row in rows]
 
 
@@ -179,12 +192,46 @@ def add_activity_media(
         kind=kind,
         filename=filename,
         source_asset_id=(source_asset_id or "").strip() or None,
+        sort_order=0,
         captured_at=captured_at,
         created_at=datetime.now(timezone.utc).replace(tzinfo=None),
     )
     db.add(row)
     db.commit()
     return to_media_out(row)
+
+
+def reorder_activity_media(
+    db: Session,
+    profile: Profile,
+    activity_id: UUID,
+    ids: list[UUID],
+) -> bool | None:
+    if _owned_activity(db, profile.id, activity_id) is None:
+        return None
+    rows = (
+        db.query(ActivityMedia)
+        .filter(
+            ActivityMedia.activity_id == activity_id,
+            ActivityMedia.profile_id == profile.id,
+        )
+        .all()
+    )
+    by_id = {row.id: row for row in rows}
+    ranked: list[ActivityMedia] = []
+    seen: set[UUID] = set()
+    for media_id in ids:
+        row = by_id.get(media_id)
+        if row is None or row.id in seen:
+            continue
+        ranked.append(row)
+        seen.add(row.id)
+    leftover = [row for row in rows if row.id not in seen]
+    leftover.sort(key=media_sort_key)
+    for index, row in enumerate(ranked + leftover):
+        row.sort_order = index
+    db.commit()
+    return True
 
 
 def delete_activity_media(

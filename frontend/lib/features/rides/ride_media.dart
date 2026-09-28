@@ -13,6 +13,7 @@ class RideMediaRecord {
     this.url,
     this.thumbPath,
     this.sourceId,
+    this.sortOrder = 0,
     this.pending = false,
     this.failed = false,
   });
@@ -26,6 +27,7 @@ class RideMediaRecord {
   final String? url;
   final String? thumbPath;
   final String? sourceId;
+  final int sortOrder;
   final bool pending;
   final bool failed;
 
@@ -40,6 +42,7 @@ class RideMediaRecord {
     String? url,
     String? thumbPath,
     String? sourceId,
+    int? sortOrder,
     bool? pending,
     bool? failed,
     bool clearLocalPath = false,
@@ -54,6 +57,7 @@ class RideMediaRecord {
       url: url ?? this.url,
       thumbPath: thumbPath ?? this.thumbPath,
       sourceId: sourceId ?? this.sourceId,
+      sortOrder: sortOrder ?? this.sortOrder,
       pending: pending ?? this.pending,
       failed: failed ?? this.failed,
     );
@@ -61,9 +65,20 @@ class RideMediaRecord {
 }
 
 int compareRideMedia(RideMediaRecord a, RideMediaRecord b) {
+  final byOrder = a.sortOrder.compareTo(b.sortOrder);
+  if (byOrder != 0) return byOrder;
   final byTime = a.capturedAt.compareTo(b.capturedAt);
   if (byTime != 0) return byTime;
   return a.id.compareTo(b.id);
+}
+
+List<T> reorderRideMedia<T>(List<T> items, int oldIndex, int newIndex) {
+  final next = List<T>.from(items);
+  var dest = newIndex;
+  if (dest > oldIndex) dest -= 1;
+  final item = next.removeAt(oldIndex);
+  next.insert(dest, item);
+  return next;
 }
 
 /// A library file the user chose to attach to a ride.
@@ -74,6 +89,7 @@ class RideMediaDraft {
     required this.capturedAt,
     this.thumbnail,
     this.sourceId,
+    this.sortOrder = 0,
   });
 
   final File source;
@@ -81,4 +97,5 @@ class RideMediaDraft {
   final DateTime capturedAt;
   final Uint8List? thumbnail;
   final String? sourceId;
+  final int sortOrder;
 }

@@ -58,13 +58,64 @@ void main() {
     await _drain([api, restoredApi]);
     await done;
   });
+
+  test('reorder puts the chosen item first', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final dir = await Directory.systemTemp.createTemp('ride-media-order');
+    addTearDown(() async {
+      if (dir.existsSync()) await dir.delete(recursive: true);
+    });
+    final start = DateTime(2024, 6, 1, 8);
+    final api = _Api([
+      RideMediaRecord(
+        activityId: 'ride-1',
+        kind: 'image',
+        capturedAt: start,
+        serverId: 'first',
+        sourceId: 'a',
+        url: 'https://example.test/a.jpg',
+      ),
+      RideMediaRecord(
+        activityId: 'ride-1',
+        kind: 'image',
+        capturedAt: start.add(const Duration(hours: 1)),
+        serverId: 'second',
+        sourceId: 'b',
+        url: 'https://example.test/b.jpg',
+      ),
+    ]);
+    final store = RideMediaStore(api: api, prefs: prefs, directory: dir);
+    await store.refresh('ride-1');
+    expect(store.forActivity('ride-1').first.serverId, 'first');
+
+    await store.reorder('ride-1', ['second', 'first']);
+
+    expect(store.forActivity('ride-1').map((item) => item.serverId).toList(), [
+      'second',
+      'first',
+    ]);
+    expect(api.lastOrder, ['second', 'first']);
+  });
 }
 
 class _Api extends ActivityMediaApi {
+  _Api([this.remote = const []]);
+
+  final List<RideMediaRecord> remote;
   final uploads = <Completer<RideMediaRecord>>[];
+  List<String>? lastOrder;
 
   @override
-  Future<List<RideMediaRecord>> list(String activityId) async => const [];
+  Future<List<RideMediaRecord>> list(String activityId) async => remote;
+
+  @override
+  Future<void> reorder({
+    required String activityId,
+    required List<String> ids,
+  }) async {
+    lastOrder = ids;
+  }
 
   @override
   Future<RideMediaRecord> upload({

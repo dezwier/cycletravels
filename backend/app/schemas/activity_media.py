@@ -11,3 +11,8 @@ class ActivityMediaOut(BaseModel):
     url: str
     captured_at: Optional[datetime] = None
     source_asset_id: Optional[str] = None
+    sort_order: int = 0
+
+
+class ActivityMediaOrderUpdate(BaseModel):
+    ids: list[UUID]

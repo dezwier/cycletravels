@@ -11,7 +11,11 @@ void main() {
 
   test('marks library items that are already on the ride', () {
     final photo = _asset('photo-1', start);
-    final video = _asset('clip-1', start.add(const Duration(minutes: 20)), video: true);
+    final video = _asset(
+      'clip-1',
+      start.add(const Duration(minutes: 20)),
+      video: true,
+    );
     final other = _asset('photo-2', start.add(const Duration(hours: 1)));
     final attached = attachedLibraryMedia(
       [photo, video, other],
@@ -48,6 +52,54 @@ void main() {
     final attached = attachedLibraryMedia([photo], [saved]);
     expect(attached['old-photo']?.serverId, 'saved-old');
     expect(attached['old-photo']?.sourceId, isNull);
+  });
+
+  test('gallery order follows sort_order then capture time', () {
+    final start = DateTime.utc(2024, 6, 1, 8);
+    final later = RideMediaRecord(
+      activityId: 'ride',
+      kind: 'image',
+      capturedAt: start.add(const Duration(hours: 1)),
+      serverId: 'later',
+      sortOrder: 0,
+    );
+    final earlier = RideMediaRecord(
+      activityId: 'ride',
+      kind: 'image',
+      capturedAt: start,
+      serverId: 'earlier',
+      sortOrder: 1,
+    );
+    final items = [earlier, later]..sort(compareRideMedia);
+    expect(items.map((item) => item.serverId).toList(), ['later', 'earlier']);
+    expect(reorderRideMedia(['a', 'b', 'c'], 0, 3), ['b', 'c', 'a']);
+  });
+
+  test('ordered library ids follow saved gallery order', () {
+    final start = DateTime.utc(2024, 6, 1, 8);
+    final first = RideMediaRecord(
+      activityId: 'ride',
+      kind: 'image',
+      capturedAt: start.add(const Duration(hours: 1)),
+      serverId: 'saved-2',
+      sourceId: 'photo-2',
+      sortOrder: 0,
+    );
+    final second = RideMediaRecord(
+      activityId: 'ride',
+      kind: 'image',
+      capturedAt: start,
+      serverId: 'saved-1',
+      sourceId: 'photo-1',
+      sortOrder: 1,
+    );
+    final photo1 = _asset('photo-1', start);
+    final photo2 = _asset('photo-2', start.add(const Duration(hours: 1)));
+    final attached = attachedLibraryMedia([photo1, photo2], [first, second]);
+    expect(orderedLibraryIds([first, second], attached), [
+      'photo-2',
+      'photo-1',
+    ]);
   });
 }
 

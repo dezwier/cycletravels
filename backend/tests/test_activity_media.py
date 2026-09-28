@@ -21,6 +21,7 @@ from app.services.activity_media import (
     content_type_for,
     delete_activity_media,
     list_activity_media,
+    reorder_activity_media,
     resolve_media_file,
     store_media_upload,
 )
@@ -173,6 +174,38 @@ def test_owner_uploads_and_lists_in_capture_order(tmp_path):
     assert listed[0].kind == "video"
     assert listed[0].url.endswith(media[1].filename)
     assert listed[1].kind == "image"
+
+
+def test_owner_can_reorder_media(tmp_path):
+    profile = _profile()
+    activity_id = uuid4()
+    activity = SimpleNamespace(id=activity_id, profile_id=profile.id)
+    media = []
+    db = _db(activity, media)
+    later = add_activity_media(
+        db,
+        profile,
+        activity_id,
+        _upload("later.jpg", b"\xff\xd8"),
+        datetime(2024, 6, 1, 9, 0),
+        storage_dir=tmp_path,
+        max_image_bytes=1024,
+        max_video_bytes=1024,
+    )
+    earlier = add_activity_media(
+        db,
+        profile,
+        activity_id,
+        _upload("earlier.mp4", b"\x00\x00"),
+        datetime(2024, 6, 1, 8, 0),
+        storage_dir=tmp_path,
+        max_image_bytes=1024,
+        max_video_bytes=1024,
+    )
+    assert reorder_activity_media(db, profile, activity_id, [later.id, earlier.id])
+    listed = list_activity_media(db, profile, activity_id)
+    assert [item.id for item in listed] == [later.id, earlier.id]
+    assert [item.sort_order for item in listed] == [0, 1]
 
 
 def test_owner_can_delete_media(tmp_path):

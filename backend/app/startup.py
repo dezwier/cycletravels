@@ -191,6 +191,30 @@ def _ensure_media_source_asset_id():
     logger.info("Added activity_media.source_asset_id")
 
 
+def _ensure_media_sort_order():
+    inspector = inspect(engine)
+    if "activity_media" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("activity_media")}
+    if "sort_order" in columns:
+        return
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "ALTER TABLE activity_media "
+                "ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0"
+            )
+        )
+        if engine.dialect.name == "postgresql":
+            connection.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_activity_media_sort_order "
+                    "ON activity_media (sort_order)"
+                )
+            )
+    logger.info("Added activity_media.sort_order")
+
+
 def init_db():
     """Create all database tables if they don't exist"""
     try:
@@ -204,6 +228,7 @@ def init_db():
         _ensure_speed_profile()
         _ensure_elapsed_s()
         _ensure_media_source_asset_id()
+        _ensure_media_sort_order()
         logger.info("Database tables created successfully!")
     except Exception as e:
         logger.error(f"Error creating database tables: {e}")
