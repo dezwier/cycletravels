@@ -227,21 +227,15 @@ class RoutePreviewPlacement {
 /// layer. A label glyph or halo differs in the single image where its layer
 /// was hidden, and that pixel is the land color. Roads match in every image,
 /// so the card keeps the outlier.
+/// Layers that actually draw names on light-v11 / dark-v11 at card zoom.
+/// Fewer fetches keeps the first paint fast; outlier compositing still
+/// removes those labels.
 const ridePreviewLabelLayers = [
   'road-label-simple',
-  'waterway-label',
-  'natural-line-label',
-  'natural-point-label',
-  'water-line-label',
-  'water-point-label',
   'poi-label',
-  'airport-label',
   'settlement-subdivision-label',
   'settlement-minor-label',
   'settlement-major-label',
-  'state-label',
-  'country-label',
-  'continent-label',
 ];
 
 String? routePreviewStaticMapUrl({
@@ -271,10 +265,19 @@ String hiddenLabelQuery(String layer) {
       '&layer_id=$layer';
 }
 
-/// Static-map size for a card preview. The pane scales this image, so a
-/// one-pixel layout change does not become a new download.
+/// Static-map size for a card preview. Width is fixed so the cache stays
+/// stable; height follows the pane so the image is not stretched.
 const ridePreviewMapWidth = 320;
 const ridePreviewMapHeight = 180;
+
+({int width, int height}) ridePreviewRenderSize(Size pane) {
+  const width = ridePreviewMapWidth;
+  if (!(pane.width > 0) || !(pane.height > 0)) {
+    return (width: width, height: ridePreviewMapHeight);
+  }
+  final height = (width * pane.height / pane.width).round().clamp(32, 256);
+  return (width: width, height: height);
+}
 
 final _previewInflight = <String, Future<Uint8List?>>{};
 
@@ -293,10 +296,12 @@ String ridePreviewCacheKey({
   required String activityId,
   required RoutePreviewBounds bounds,
   required Brightness brightness,
+  int width = ridePreviewMapWidth,
+  int height = ridePreviewMapHeight,
 }) {
   final id = activityId.trim().isEmpty ? 'route' : activityId.trim();
   String q(double value) => value.toStringAsFixed(5);
-  return '$id/map/${brightness.name}/'
+  return '$id/map/${brightness.name}/${width}x$height/'
       '${q(bounds.minLng)}_${q(bounds.minLat)}_${q(bounds.maxLng)}_${q(bounds.maxLat)}';
 }
 
@@ -335,7 +340,7 @@ Future<Uint8List?> _readOrComposePreview(
 }
 
 class _MapFetchGate {
-  static const _limit = 6;
+  static const _limit = 8;
   static int _active = 0;
   static final _waiting = <Completer<void>>[];
 
@@ -461,6 +466,7 @@ Future<Uint8List?> _composeLabelFreeMap({
   required int width,
   required int height,
   required Brightness brightness,
+  void Function(Uint8List bytes)? onPreview,
 }) async {
   final urls = <String>[
     for (final layer in ridePreviewLabelLayers)
@@ -476,7 +482,17 @@ Future<Uint8List?> _composeLabelFreeMap({
         url,
   ];
   if (urls.isEmpty) return null;
-  final fetched = await Future.wait(urls.map(_fetchMapPng));
+  var previewSent = false;
+  final fetched = await Future.wait(
+    urls.map((url) async {
+      final bytes = await _fetchMapPng(url);
+      if (bytes != null && !previewSent) {
+        previewSent = true;
+        onPreview?.call(bytes);
+      }
+      return bytes;
+    }),
+  );
   final pngs = <Uint8List>[];
   final raws = <Uint8List>[];
   int? imageWidth;
@@ -509,11 +525,13 @@ class _LabelFreeMap extends StatefulWidget {
     required this.cacheKey,
     required this.bounds,
     required this.brightness,
+    required this.pane,
   });
 
   final String cacheKey;
   final RoutePreviewBounds bounds;
   final Brightness brightness;
+  final Size pane;
 
   @override
   State<_LabelFreeMap> createState() => _LabelFreeMapState();
@@ -541,14 +559,19 @@ class _LabelFreeMapState extends State<_LabelFreeMap> {
   void _load() {
     final ticket = Object();
     _ticket = ticket;
+    final size = ridePreviewRenderSize(widget.pane);
     unawaited(
       loadRidePreview(
         key: widget.cacheKey,
         compose: () => _composeLabelFreeMap(
           bounds: widget.bounds,
-          width: ridePreviewMapWidth,
-          height: ridePreviewMapHeight,
+          width: size.width,
+          height: size.height,
           brightness: widget.brightness,
+          onPreview: (bytes) {
+            if (!mounted || ticket != _ticket || _bytes != null) return;
+            setState(() => _bytes = bytes);
+          },
         ),
       ).then((bytes) {
         if (!mounted || ticket != _ticket || bytes == null) return;
@@ -677,6 +700,23 @@ class RideRouteMiniMap extends StatelessWidget {
   static const double width = 92;
   static const double height = 62;
 
+  /// How far into the empty space left of the route square the map tiles
+  /// begin. The contour stays put; more of the card text sits on the card.
+  static const mapStartInLeftover = 0.7;
+
+  static const mapKey = ValueKey('ride-card-map');
+
+  static double mapLeftInset({
+    required double paneWidth,
+    required double slotSize,
+    double slotPadding = 8,
+  }) {
+    if (slotSize <= 0) return 0;
+    final squareLeft = paneWidth - slotPadding - 2 * slotSize;
+    if (squareLeft <= 0) return 0;
+    return squareLeft * mapStartInLeftover;
+  }
+
   double _slotSize(double paneHeight) {
     if (rightSlot <= 0) return 0;
     return (paneHeight - 2 * rightSlotPadding).clamp(0.0, rightSlot);
@@ -711,34 +751,60 @@ class RideRouteMiniMap extends StatelessWidget {
                 slotSize: slot,
                 slotPadding: rightSlotPadding,
               );
+        final render = ridePreviewRenderSize(pane);
         final bounds = place == null
             ? null
             : stablePreviewBounds(place.paneViewport(pane, mercator: true));
+        final mapLeft = RideRouteMiniMap.mapLeftInset(
+          paneWidth: paneWidth,
+          slotSize: slot,
+          slotPadding: rightSlotPadding,
+        );
         final brightness = Theme.of(context).brightness;
-        return RidePreviewFade(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (bounds != null && MapConfig.mapboxAccessToken.isNotEmpty)
-                _LabelFreeMap(
-                  cacheKey: ridePreviewCacheKey(
-                    activityId: activityId,
-                    bounds: bounds,
-                    brightness: brightness,
+        return Stack(
+          fit: StackFit.expand,
+          clipBehavior: Clip.hardEdge,
+          children: [
+            if (bounds != null && MapConfig.mapboxAccessToken.isNotEmpty)
+              Positioned(
+                key: RideRouteMiniMap.mapKey,
+                left: mapLeft,
+                top: 0,
+                right: 0,
+                bottom: 0,
+                child: RidePreviewFade(
+                  child: ClipRect(
+                    child: OverflowBox(
+                      alignment: Alignment.centerRight,
+                      minWidth: paneWidth,
+                      maxWidth: paneWidth,
+                      minHeight: paneHeight,
+                      maxHeight: paneHeight,
+                      child: _LabelFreeMap(
+                        cacheKey: ridePreviewCacheKey(
+                          activityId: activityId,
+                          bounds: bounds,
+                          brightness: brightness,
+                          width: render.width,
+                          height: render.height,
+                        ),
+                        bounds: bounds,
+                        brightness: brightness,
+                        pane: pane,
+                      ),
+                    ),
                   ),
-                  bounds: bounds,
-                  brightness: brightness,
                 ),
-              RideRoutePreview(
-                points: points,
-                colorHex: colorHex,
-                paintWidth: paneWidth,
-                paintHeight: paneHeight,
-                mercator: true,
-                bounds: bounds,
               ),
-            ],
-          ),
+            RideRoutePreview(
+              points: points,
+              colorHex: colorHex,
+              paintWidth: paneWidth,
+              paintHeight: paneHeight,
+              mercator: true,
+              bounds: bounds,
+            ),
+          ],
         );
       },
     );
