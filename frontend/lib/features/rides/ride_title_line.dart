@@ -31,8 +31,9 @@ class RideTitleLine extends StatelessWidget {
 
   static String clip(String title, int limit) {
     final text = title.trim();
-    if (text.length <= limit) return text;
-    return '${text.substring(0, limit)}…';
+    final graphemes = text.characters;
+    if (graphemes.length <= limit) return text;
+    return '${graphemes.take(limit)}…';
   }
 
   @override

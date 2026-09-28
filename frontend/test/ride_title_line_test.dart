@@ -10,6 +10,14 @@ void main() {
       RideTitleLine.clip('Canal ride along the river toward the coast', 20),
       'Canal ride along the…',
     );
+    expect(
+      RideTitleLine.clip('Canal ride 🚲 along the river toward the coast', 12),
+      'Canal ride 🚲…',
+    );
+    expect(
+      RideTitleLine.clip('Canal ride 🚲 along the river toward the coast', 12),
+      isNot(contains('\uFFFD')),
+    );
   });
 
   testWidgets('shows collection in a badge and tapping it is independent', (

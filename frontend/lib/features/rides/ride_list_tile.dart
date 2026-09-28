@@ -302,7 +302,7 @@ class RideListTile extends StatelessWidget {
                                       : null,
                                   titleStyle: TextStyle(
                                     color: titleColor,
-                                    fontSize: 16,
+                                    fontSize: 14,
                                     fontWeight: FontWeight.w700,
                                     height: 1.2,
                                   ),
@@ -317,7 +317,7 @@ class RideListTile extends StatelessWidget {
                                       overflow: TextOverflow.clip,
                                       style: TextStyle(
                                         color: metaColor,
-                                        fontSize: 12,
+                                        fontSize: 11,
                                         fontWeight: FontWeight.w500,
                                       ),
                                     ),
@@ -385,7 +385,7 @@ class _StatRow extends StatelessWidget {
       children: [
         for (var i = 0; i < stats.length; i++) ...[
           if (i > 0) const SizedBox(width: 10),
-          Icon(stats[i].$1, size: 13, color: color),
+          Icon(stats[i].$1, size: 12, color: color),
           const SizedBox(width: 3),
           Flexible(
             child: Text(
@@ -395,7 +395,7 @@ class _StatRow extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: color,
-                fontSize: 12,
+                fontSize: 11,
                 fontWeight: FontWeight.w600,
                 height: 1.1,
               ),

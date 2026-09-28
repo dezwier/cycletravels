@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -103,80 +104,100 @@ void main() {
     expect(expanded.maxLng, closeTo(25, 1e-9));
   });
 
-  test('keeps aspect ratio and sits left of a right slot', () {
-    const original = RoutePreviewBounds(
+  test('fits the route in a square left of the photo slot', () {
+    const pane = Size(500, 100);
+    const slot = 80.0;
+    const pad = 8.0;
+    final squareLeft = pane.width - pad - 2 * slot;
+    final squareRight = squareLeft + slot;
+    const wide = RoutePreviewBounds(
       minLng: 0,
       minLat: 0,
-      maxLng: 10,
-      maxLat: 10,
+      maxLng: 20,
+      maxLat: 5,
     );
-    const pane = Size(500, 100);
-    const reserved = 100.0;
-    final leftover = pane.width - reserved;
-    final paths = RideRoutePainter.pathsFor(
-      const [
-        [
-          [0.0, 0.0],
-          [10.0, 0.0],
-          [10.0, 10.0],
-        ],
-      ],
-      pane,
-      rightReserve: reserved,
-      bounds: original,
-    );
-    expect(paths, hasLength(1));
-    final metrics = paths.first.computeMetrics().toList();
-    expect(metrics, isNotEmpty);
-    Offset at(double fraction) {
-      final metric = metrics.first;
-      return metric.getTangentForOffset(metric.length * fraction)!.position;
-    }
-
-    final west = at(0);
-    final east = at(0.5);
-    final north = at(1);
-    expect((east.dx - west.dx).abs(), closeTo((west.dy - north.dy).abs(), 1.5));
-    expect(east.dx, closeTo(leftover, 1.5));
-    expect(west.dx, greaterThan(0));
-  });
-
-  test('pane viewport keeps a fixed left edge and the route by the slot', () {
-    const pane = Size(500, 100);
-    const reserved = 100.0;
-    const leftover = 400.0;
-    const narrow = RoutePreviewBounds(
+    const tall = RoutePreviewBounds(
       minLng: 0,
       minLat: 0,
       maxLng: 5,
-      maxLat: 10,
+      maxLat: 20,
     );
-    const square = RoutePreviewBounds(
-      minLng: 0,
-      minLat: 0,
-      maxLng: 10,
-      maxLat: 10,
-    );
-    for (final fitted in [narrow, square]) {
+    for (final fitted in [wide, tall]) {
       final place = RoutePreviewPlacement.fit(
         fitted,
         pane,
-        rightReserve: reserved,
+        slotSize: slot,
+        slotPadding: pad,
       )!;
-      final view = place.paneViewport(pane, mercator: false);
+      expect(place.originX, greaterThanOrEqualTo(squareLeft - 0.5));
       expect(
-        (view.maxLng - view.minLng) / (view.maxLat - view.minLat),
-        closeTo(pane.width / pane.height, 0.02),
+        place.originX + place.drawnWidth,
+        lessThanOrEqualTo(squareRight + 0.5),
       );
-      final east = place.toOffset([
-        fitted.maxLng,
-        fitted.minLat,
-      ], mercator: false);
-      expect(east.dx, closeTo(leftover, 1.5));
-      expect(view.minLng, lessThan(fitted.minLng + 1e-9));
-      expect(view.maxLng, greaterThan(fitted.maxLng - 1e-9));
+      expect(math.max(place.drawnWidth, place.drawnHeight), closeTo(slot, 1.5));
     }
+    final widePlace = RoutePreviewPlacement.fit(
+      wide,
+      pane,
+      slotSize: slot,
+      slotPadding: pad,
+    )!;
+    final tallPlace = RoutePreviewPlacement.fit(
+      tall,
+      pane,
+      slotSize: slot,
+      slotPadding: pad,
+    )!;
+    expect(widePlace.originX, closeTo(squareLeft, 1.5));
+    expect(widePlace.originX + widePlace.drawnWidth, closeTo(squareRight, 1.5));
+    expect(tallPlace.originX, greaterThan(widePlace.originX));
+    expect(
+      tallPlace.originX + tallPlace.drawnWidth,
+      lessThan(widePlace.originX + widePlace.drawnWidth),
+    );
   });
+
+  test(
+    'pane viewport keeps a fixed left edge and the route in the slot square',
+    () {
+      const pane = Size(500, 100);
+      const slot = 80.0;
+      const pad = 8.0;
+      final squareRight = pane.width - pad - slot;
+      const wide = RoutePreviewBounds(
+        minLng: 0,
+        minLat: 0,
+        maxLng: 20,
+        maxLat: 5,
+      );
+      const tall = RoutePreviewBounds(
+        minLng: 0,
+        minLat: 0,
+        maxLng: 5,
+        maxLat: 20,
+      );
+      for (final fitted in [wide, tall]) {
+        final place = RoutePreviewPlacement.fit(
+          fitted,
+          pane,
+          slotSize: slot,
+          slotPadding: pad,
+        )!;
+        final view = place.paneViewport(pane, mercator: false);
+        expect(
+          (view.maxLng - view.minLng) / (view.maxLat - view.minLat),
+          closeTo(pane.width / pane.height, 0.02),
+        );
+        final east = place.toOffset([
+          fitted.maxLng,
+          fitted.minLat,
+        ], mercator: false);
+        expect(east.dx, lessThanOrEqualTo(squareRight + 1.5));
+        expect(view.minLng, lessThan(fitted.minLng + 1e-9));
+        expect(view.maxLng, greaterThan(fitted.maxLng - 1e-9));
+      }
+    },
+  );
 
   test('a ride preview is composed once and kept until deleted', () async {
     final previous = AppCache.instance;
