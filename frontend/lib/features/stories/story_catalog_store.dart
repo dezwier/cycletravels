@@ -349,6 +349,19 @@ class StoryCatalogStore extends ChangeNotifier {
     ];
   }
 
+  static bool _hasRoutePreview(Object? raw) {
+    if (raw is! List) return false;
+    for (final line in raw) {
+      if (line is! List) continue;
+      var points = 0;
+      for (final item in line) {
+        if (item is List && item.length >= 2) points++;
+      }
+      if (points >= 2) return true;
+    }
+    return false;
+  }
+
   static Map<String, dynamic> _mergeStory(
     Map<String, dynamic>? current,
     Map<String, dynamic> incoming,
@@ -359,12 +372,17 @@ class StoryCatalogStore extends ChangeNotifier {
       'first_activity_at',
       'last_activity_at',
     ];
-    return {
+    final merged = {
       ...current,
       ...incoming,
       for (final key in keepIfIncomingNull)
         if (incoming[key] == null && current[key] != null) key: current[key],
     };
+    if (!_hasRoutePreview(merged['preview']) &&
+        _hasRoutePreview(current['preview'])) {
+      merged['preview'] = current['preview'];
+    }
+    return merged;
   }
 
   String get _listKey =>
