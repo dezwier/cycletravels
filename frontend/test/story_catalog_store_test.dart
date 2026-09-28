@@ -23,6 +23,7 @@ class _FakeStorySource implements StoryCatalogSource {
   Map<String, Map<String, dynamic>> maps;
   int listCalls = 0;
   final List<String> ensured = [];
+  List<Map<String, dynamic>>? activityPages;
   Future<void>? mapDelay;
 
   @override
@@ -48,7 +49,12 @@ class _FakeStorySource implements StoryCatalogSource {
     int limit = 30,
     String? cursor,
   }) async {
-    return rides[storyId] ?? {'items': [], 'total': 0};
+    final pages = activityPages;
+    if (pages == null) {
+      return rides[storyId] ?? {'items': [], 'total': 0};
+    }
+    final index = cursor == null ? 0 : int.tryParse(cursor) ?? 0;
+    return pages[index];
   }
 
   @override
@@ -155,6 +161,30 @@ void main() {
       expect(seen, ['cached', 'r1']);
     },
   );
+
+  test('ensureStory loads every activity page', () async {
+    source.activityPages = [
+      {
+        'items': [
+          {'id': 'r1', 'name': 'Day 1', 'distance_m': 1000},
+        ],
+        'next_cursor': '1',
+        'total': 2,
+        'distance_m': 4692000,
+      },
+      {
+        'items': [
+          {'id': 'r2', 'name': 'Day 2', 'distance_m': 2000},
+        ],
+        'total': 2,
+        'distance_m': 4692000,
+      },
+    ];
+    await store.ensureStory('s1');
+    expect(store.rides('s1').items.map((item) => item.ride.id), ['r1', 'r2']);
+    expect(store.rides('s1').nextCursor, isNull);
+    expect(store.rides('s1').total, 2);
+  });
 
   test('opening a travel keeps the list route preview', () async {
     const preview = [

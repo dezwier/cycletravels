@@ -360,16 +360,26 @@ class _StoryDetailPageState extends State<StoryDetailPage> {
       for (final detail in details)
         if (detail != null) detail,
     ];
-    final profiles = [
-      for (final detail in loaded)
-        alignElevationToDistance(detail.elevationProfile, detail.distanceM),
-    ];
+    final byId = <String, TrackDetail>{
+      for (final detail in loaded) detail.id: detail,
+    };
+    final built = buildTravelElevation([
+      for (final item in _rides)
+        (
+          id: item.ride.id,
+          distanceM: item.ride.distanceM ?? byId[item.ride.id]?.distanceM,
+          profile:
+              byId[item.ride.id]?.elevationProfile ?? const <ElevationSample>[],
+        ),
+    ]);
+    final fitted = fitTravelElevationToTotal(
+      built.series,
+      built.windows,
+      _statsReady ? _stats.km * 1000 : null,
+    );
     setState(() {
-      _elevation = combineElevationProfiles(profiles);
-      _rideWindows = rideElevationWindows([
-        for (var i = 0; i < loaded.length; i++)
-          (id: loaded[i].id, samples: profiles[i]),
-      ]);
+      _elevation = fitted.series;
+      _rideWindows = fitted.windows;
       _surfaceMix = combineSurfaceMixes([
         for (final detail in loaded) detail.surfaceMix,
       ]);

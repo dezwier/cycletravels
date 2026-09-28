@@ -410,6 +410,25 @@ class _PagedRideSource implements StoryCatalogSource {
     int limit = 30,
     String? cursor,
   }) async {
+    if (cursor == 'page-2') {
+      return {
+        'items': [
+          {
+            'id': 'r6',
+            'name': 'Day 6',
+            'min_lng': 20,
+            'max_lng': 21,
+            'min_lat': 40,
+            'max_lat': 41,
+            'preview': [
+              [20.0, 40.0],
+              [21.0, 41.0],
+            ],
+          },
+        ],
+        'total': 6,
+      };
+    }
     return {
       'items': [
         for (var day = 1; day <= 5; day++)
