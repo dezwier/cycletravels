@@ -180,7 +180,13 @@ def backfill_country_codes(db: Session, profile_id: UUID) -> None:
 
 def fetch_canonical_rides(db: Session, profile_id: UUID) -> list[RideRow]:
     rows = (
-        db.query(UserActivity)
+        db.query(
+            UserActivity.started_at,
+            UserActivity.duration_s,
+            UserActivity.distance_m,
+            UserActivity.elevation_m,
+            UserActivity.country_code,
+        )
         .filter(
             UserActivity.profile_id == profile_id,
             UserActivity.duplicate_of_id.is_(None),
@@ -212,12 +218,51 @@ def fetch_canonical_geometries(db: Session, profile_id: UUID) -> list:
     return [row[0] for row in rows]
 
 
+# One entry per profile. The map walk is the slow part of the profile screen.
+_exploration_cache: dict[tuple, dict] = {}
+
+
+def _exploration_key(db: Session, profile_id: UUID) -> tuple:
+    from sqlalchemy import func
+
+    count, latest, distance = (
+        db.query(
+            func.count(UserActivity.id),
+            func.max(UserActivity.created_at),
+            func.coalesce(func.sum(UserActivity.distance_m), 0),
+        )
+        .filter(
+            UserActivity.profile_id == profile_id,
+            UserActivity.duplicate_of_id.is_(None),
+        )
+        .one()
+    )
+    return (
+        str(profile_id),
+        int(count or 0),
+        None if latest is None else latest.isoformat(),
+        round(float(distance or 0), 1),
+    )
+
+
+def exploration_for_profile(db: Session, profile_id: UUID) -> dict:
+    key = _exploration_key(db, profile_id)
+    cached = _exploration_cache.get(key)
+    if cached is not None:
+        return cached
+    payload = exploration_from_geometries(fetch_canonical_geometries(db, profile_id))
+    _exploration_cache[key] = payload
+    if len(_exploration_cache) > 8:
+        oldest = next(iter(_exploration_cache))
+        if oldest != key:
+            _exploration_cache.pop(oldest, None)
+    return payload
+
+
 def get_activity_stats(db: Session, profile_id: UUID, today: Optional[date] = None) -> dict:
     backfill_country_codes(db, profile_id)
     payload = build_stats(fetch_canonical_rides(db, profile_id), today=today)
-    payload["exploration"] = exploration_from_geometries(
-        fetch_canonical_geometries(db, profile_id)
-    )
+    payload["exploration"] = exploration_for_profile(db, profile_id)
     return payload
 
 

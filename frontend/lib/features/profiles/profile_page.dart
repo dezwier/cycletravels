@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/themes/app_theme.dart';
+import '../../shared/cache/app_cache.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/services/theme_service.dart';
 import '../../shared/services/api_service.dart';
@@ -112,8 +113,31 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  String? get _statsCacheKey {
+    final userId = AuthService.userId;
+    if (userId == null || userId.isEmpty) return null;
+    return 'profile/$userId/ride-stats';
+  }
+
+  String? get _storiesCacheKey {
+    final userId = AuthService.userId;
+    if (userId == null || userId.isEmpty) return null;
+    return 'profile/$userId/stories';
+  }
+
   Future<void> _loadRideStats() async {
     if (!AuthService.isLoggedIn) return;
+    final key = _statsCacheKey;
+    if (!_rideStatsReady && key != null) {
+      final cached = await AppCache.instance.read(key);
+      if (!mounted) return;
+      if (cached != null && !_rideStatsReady) {
+        setState(() {
+          _rideStats = RideStatsPayload.fromJson(cached);
+          _rideStatsReady = true;
+        });
+      }
+    }
     try {
       final raw = await _activityApi.getStats();
       if (!mounted) return;
@@ -121,34 +145,57 @@ class _ProfilePageState extends State<ProfilePage> {
         _rideStats = RideStatsPayload.fromJson(raw);
         _rideStatsReady = true;
       });
+      if (key != null) await AppCache.instance.write(key, raw);
     } catch (e) {
       debugPrint('Error loading ride stats: $e');
     }
+  }
+
+  List<Map<String, dynamic>> _storyList(Object? raw) {
+    if (raw is! List) return const [];
+    return [
+      for (final item in raw)
+        if (item is Map) Map<String, dynamic>.from(item),
+    ];
   }
 
   Future<void> _loadUserStories() async {
     if (!AuthService.isLoggedIn || AuthService.userId == null) {
       return;
     }
-
-    setState(() {
-      _isLoadingStories = true;
-    });
+    final key = _storiesCacheKey;
+    if (_userStories.isEmpty && key != null) {
+      final cached = await AppCache.instance.read(key);
+      if (!mounted) return;
+      final stories = _storyList(cached?['items']);
+      if (stories.isNotEmpty && _userStories.isEmpty) {
+        setState(() {
+          _userStories = stories;
+          _isLoadingStories = false;
+        });
+      }
+    }
+    if (_userStories.isEmpty && mounted) {
+      setState(() => _isLoadingStories = true);
+    }
 
     try {
       final userStories = await _apiService.getAllStories(
         profileId: AuthService.userId,
       );
-
+      if (!mounted) return;
       setState(() {
         _userStories = userStories;
         _isLoadingStories = false;
       });
+      if (key != null) {
+        await AppCache.instance.write(key, {'items': userStories});
+      }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoadingStories = false;
       });
-      // Silently fail - don't show error for stories
     }
   }
 
