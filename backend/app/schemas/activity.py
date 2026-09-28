@@ -140,6 +140,11 @@ class ActivityStatsResponse(BaseModel):
     exploration: ExplorationStats = ExplorationStats()
 
 
+class ActivityCoverMedia(BaseModel):
+    kind: str
+    url: str
+
+
 class ActivityListItem(BaseModel):
     id: UUID
     name: Optional[str] = None
@@ -158,6 +163,7 @@ class ActivityListItem(BaseModel):
     story_title: Optional[str] = None
     route_color: Optional[str] = None
     preview: Optional[list[list[float]]] = None
+    media: Optional[ActivityCoverMedia] = None
 
 
 class ActivityListResponse(BaseModel):

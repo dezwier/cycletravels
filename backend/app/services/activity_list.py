@@ -281,9 +281,85 @@ def preview_polylines(
     return result
 
 
-def activity_to_list_item(row: Any) -> dict:
+def _media_time(value: Optional[datetime]) -> datetime:
+    if value is None:
+        return datetime.min
+    return naive_utc(value)
+
+
+def earliest_media(rows: Iterable[Any]) -> Optional[Any]:
+    """First photo or video, in the same order as the ride gallery."""
+    chosen = None
+    chosen_key = None
+    for row in rows:
+        key = (
+            _media_time(getattr(row, "captured_at", None)),
+            _media_time(getattr(row, "created_at", None)),
+            str(getattr(row, "id", "")),
+        )
+        if chosen_key is None or key < chosen_key:
+            chosen = row
+            chosen_key = key
+    return chosen
+
+
+def card_cover(rows: Iterable[Any]) -> Optional[Any]:
+    """Earliest photo, or the earliest video when the ride has no photos."""
+    rows = list(rows)
+    images = [row for row in rows if getattr(row, "kind", None) == "image"]
+    return earliest_media(images or rows)
+
+
+def media_cover(cover: Any) -> Optional[dict]:
+    if cover is None:
+        return None
+    if isinstance(cover, dict):
+        kind = cover.get("kind")
+        url = cover.get("url")
+        filename = cover.get("filename")
+    else:
+        kind = getattr(cover, "kind", None)
+        url = getattr(cover, "url", None)
+        filename = getattr(cover, "filename", None)
+    if isinstance(kind, str) and kind and isinstance(url, str) and url:
+        return {"kind": kind, "url": url}
+    if not isinstance(kind, str) or not kind:
+        return None
+    if not isinstance(filename, str) or not filename:
+        return None
+    from app.core.config import settings
+
+    return {
+        "kind": kind,
+        "url": f"{settings.API_V1_STR}/activities/media/files/{filename}",
+    }
+
+
+def cover_media_by_activity(session: Any, activity_ids: Iterable[Any]) -> dict:
+    ids = [activity_id for activity_id in activity_ids if activity_id is not None]
+    if not ids or session is None:
+        return {}
+    from app.models.activity_media import ActivityMedia
+
+    rows = (
+        session.query(ActivityMedia)
+        .filter(ActivityMedia.activity_id.in_(ids))
+        .all()
+    )
+    grouped: dict = {}
+    for row in rows:
+        grouped.setdefault(row.activity_id, []).append(row)
+    return {
+        activity_id: card_cover(items)
+        for activity_id, items in grouped.items()
+        if items
+    }
+
+
+def activity_to_list_item(row: Any, cover: Any = None) -> dict:
     story = getattr(row, "story", None)
     route_color = getattr(story, "route_color", None) if story is not None else None
+    resolved_cover = cover if cover is not None else getattr(row, "cover_media", None)
     return {
         "id": str(row.id),
         "name": row.name,
@@ -302,6 +378,7 @@ def activity_to_list_item(row: Any) -> dict:
         "story_title": _story_title(story),
         "route_color": route_color,
         "preview": preview_coordinates(getattr(row, "geometry_simplified", None)),
+        "media": media_cover(resolved_cover),
     }
 
 
@@ -507,8 +584,14 @@ def _paginated_activity_items(
         last = rows[limit - 1]
         next_cursor = encode_cursor(last.started_at, last.id)
         rows = rows[:limit]
+    covers = cover_media_by_activity(
+        getattr(page_query, "session", None),
+        [row.id for row in rows],
+    )
     return {
-        "items": [activity_to_list_item(row) for row in rows],
+        "items": [
+            activity_to_list_item(row, cover=covers.get(row.id)) for row in rows
+        ],
         "next_cursor": next_cursor,
         "total": int(total),
         "distance_m": distance_m,

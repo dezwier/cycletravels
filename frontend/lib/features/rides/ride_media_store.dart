@@ -100,6 +100,9 @@ class RideMediaStore extends ChangeNotifier {
     return items;
   }
 
+  /// True once this ride's media has been loaded or a local upload exists.
+  bool hasSnapshot(String activityId) => _visible.containsKey(activityId);
+
   double progressFor(String? localId) {
     if (localId == null) return 0;
     return _progress[localId] ?? 0;
