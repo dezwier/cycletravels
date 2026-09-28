@@ -183,6 +183,7 @@ class RidesPageState extends State<RidesPage> {
   }
 
   Future<void> sync() async {
+    if (RideSyncWatcher.instance.hasActiveJob) return;
     if (!AuthService.isLoggedIn) {
       _toast('Sign in to sync rides');
       return;
@@ -209,9 +210,7 @@ class RidesPageState extends State<RidesPage> {
       }
       if (started.isEmpty) {
         _toast('Connect Strava, Komoot, or Apple Health in Settings first');
-        return;
       }
-      _toast('Sync started for ${started.join(' & ')}');
     } catch (e) {
       _toast(e.toString());
     }
@@ -346,15 +345,12 @@ class RidesPageState extends State<RidesPage> {
         singular: 'travel',
       );
     }
-    final syncLine = RideSyncWatcher.instance.chromeMessage;
-    final line = catalogSummary(
+    return catalogSummary(
       count: _total,
       distanceM: _distanceM,
       singular: 'ride',
       durationS: _durationS,
     );
-    if (syncLine == null) return line;
-    return '$line\n$syncLine';
   }
 
   List<CatalogHeaderAction> _headerActions() {
@@ -399,6 +395,7 @@ class RidesPageState extends State<RidesPage> {
       CatalogHeaderAction(
         icon: Icons.sync_rounded,
         tooltip: 'Sync',
+        busy: RideSyncWatcher.instance.hasActiveJob,
         onPressed: () => unawaited(sync()),
       ),
       filter,

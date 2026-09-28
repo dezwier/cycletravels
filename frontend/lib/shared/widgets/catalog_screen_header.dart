@@ -29,12 +29,14 @@ class CatalogHeaderAction {
     required this.onPressed,
     this.tooltip,
     this.color,
+    this.busy = false,
   });
 
   final IconData icon;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final String? tooltip;
   final Color? color;
+  final bool busy;
 }
 
 /// Title, round actions, totals line, and a two-way tab for rides and routes.
@@ -120,13 +122,14 @@ class CatalogScreenHeader extends StatelessWidget {
                         subtitle,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: muted, fontSize: 14, height: 1.2),
+                        style: TextStyle(
+                          color: muted,
+                          fontSize: 14,
+                          height: 1.2,
+                        ),
                       ),
               ),
-              if (trailing != null) ...[
-                const SizedBox(width: 12),
-                trailing!,
-              ],
+              if (trailing != null) ...[const SizedBox(width: 12), trailing!],
             ],
           ),
           const SizedBox(height: 14),
@@ -177,11 +180,19 @@ class _Dial extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         customBorder: const CircleBorder(),
-        onTap: action.onPressed,
+        onTap: action.busy ? null : action.onPressed,
         child: SizedBox(
           width: 36,
           height: 36,
-          child: Icon(action.icon, size: 18, color: iconColor),
+          child: action.busy
+              ? Padding(
+                  padding: const EdgeInsets.all(9),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: iconColor,
+                  ),
+                )
+              : Icon(action.icon, size: 18, color: iconColor),
         ),
       ),
     );
