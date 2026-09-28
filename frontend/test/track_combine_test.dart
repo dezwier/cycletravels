@@ -4,6 +4,22 @@ import 'package:cycle_travels/features/routes/track_combine.dart';
 import 'package:cycle_travels/shared/services/route_builder_api_service.dart';
 
 void main() {
+  test('recorded distance sets the combined axis length', () {
+    final combined = combineElevationProfiles([
+      alignElevationToDistance(const [
+        ElevationSample(distanceM: 0, elevationM: 10),
+        ElevationSample(distanceM: 1000, elevationM: 40),
+      ], 800),
+      alignElevationToDistance(const [
+        ElevationSample(distanceM: 0, elevationM: 40),
+        ElevationSample(distanceM: 500, elevationM: 12),
+      ], 400),
+    ]);
+    expect(combined.last.distanceM, 1200);
+    expect(combined.last.elevationM, 12);
+    expect(combined[1].distanceM, 800);
+  });
+
   test('combines ride profiles end to end', () {
     final combined = combineElevationProfiles([
       const [

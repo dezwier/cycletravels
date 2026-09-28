@@ -64,4 +64,43 @@ void main() {
     expect(tap.lng, closeTo(5.1, 1e-3));
     expect(tap.elevationM, closeTo(8, 0.1));
   });
+
+  test('combined distance follows each ride\'s recorded length', () {
+    final combined = CombinedRouteAlong.fromTracks(const [
+      TrackDetail(
+        id: 'a',
+        kind: 'ride',
+        name: 'A',
+        distanceM: 80,
+        coordinates: [
+          [4.0, 51.0],
+          [4.1, 51.0],
+        ],
+        elevationProfile: [
+          ElevationSample(distanceM: 0, elevationM: 10),
+          ElevationSample(distanceM: 100, elevationM: 20),
+        ],
+      ),
+      TrackDetail(
+        id: 'b',
+        kind: 'ride',
+        name: 'B',
+        distanceM: 40,
+        coordinates: [
+          [5.0, 52.0],
+          [5.1, 52.0],
+        ],
+        elevationProfile: [
+          ElevationSample(distanceM: 0, elevationM: 5),
+          ElevationSample(distanceM: 50, elevationM: 8),
+        ],
+      ),
+    ]);
+    final startB = combined.pointAt(80)!;
+    expect(startB.lng, closeTo(5.0, 1e-3));
+    expect(startB.elevationM, closeTo(5, 0.1));
+    final end = combined.pointAt(120)!;
+    expect(end.lng, closeTo(5.1, 1e-3));
+    expect(end.distanceM, 120);
+  });
 }

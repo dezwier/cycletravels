@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:cycle_travels/features/map/detail_map_view.dart';
+import 'package:cycle_travels/features/rides/ride_list_tile.dart';
 import 'package:cycle_travels/features/routes/elevation_profile_chart.dart';
 import 'package:cycle_travels/features/routes/surface_mix_chart.dart';
 import 'package:cycle_travels/features/stories/story_catalog_store.dart';
@@ -126,7 +128,7 @@ void main() {
     );
   });
 
-  testWidgets('tapping a ride zooms the elevation profile to that ride', (
+  testWidgets('tapping a ride opens that ride and keeps the full elevation', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(800, 2000);
@@ -206,6 +208,9 @@ void main() {
     );
     await tester.tap(find.text('Day 2'));
     await tester.pumpAndSettle();
+
+    expect(TrackDetailRequest.item?.ride.id, 'r2');
+    expect(TrackDetailRequest.isRoute, isFalse);
     await tester.scrollUntilVisible(
       find.byType(ElevationProfileChart),
       400,
@@ -220,9 +225,134 @@ void main() {
     final after = tester
         .widget<ElevationProfileChart>(find.byType(ElevationProfileChart))
         .samples;
-    expect(after.first.distanceM, 1000);
-    expect(after.last.distanceM, 1400);
-    expect(after.every((sample) => sample.elevationM >= 80), isTrue);
+    expect(after.last.distanceM, before.last.distanceM);
+    expect(after.any((sample) => sample.elevationM < 80), isTrue);
+  });
+
+  testWidgets('elevation and map include rides hidden from the card list', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final previous = StoryCatalogStore.instance;
+    final store = StoryCatalogStore.forTest(
+      cache: AppCache.memory(),
+      source: _PagedRideSource(),
+    );
+    StoryCatalogStore.instance = store;
+    addTearDown(() => StoryCatalogStore.instance = previous);
+    await store.ensureStory('s1');
+
+    DetailMapView? map;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StoryDetailPage(
+            storyId: 's1',
+            initialStoryData: const {'id': 's1', 'title': 'Alps'},
+            onMapChanged: (view) => map = view,
+            activitiesLoader:
+                ({required storyId, int limit = 100, String? cursor}) async {
+                  expect(cursor, 'page-2');
+                  return {
+                    'items': [
+                      {
+                        'id': 'r6',
+                        'name': 'Day 6',
+                    'min_lng': 20,
+                    'max_lng': 21,
+                    'min_lat': 40,
+                    'max_lat': 41,
+                    'preview': [
+                      [20.0, 40.0],
+                      [21.0, 41.0],
+                    ],
+                  },
+                    ],
+                    'total': 6,
+                  };
+                },
+            trackLoader: ({required id, required isRoute}) async {
+              final start = id == 'r6' ? 200.0 : 10.0;
+              return TrackDetail(
+                id: id,
+                kind: 'ride',
+                name: id,
+                elevationProfile: [
+                  ElevationSample(distanceM: 0, elevationM: start),
+                  ElevationSample(distanceM: 1000, elevationM: start + 30),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Day 1'),
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+
+    expect(find.text('Day 1'), findsOneWidget);
+    expect(find.text('Day 6'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.byType(ElevationProfileChart),
+      400,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    final samples = tester
+        .widget<ElevationProfileChart>(find.byType(ElevationProfileChart))
+        .samples;
+    expect(samples.last.distanceM, greaterThan(5000));
+    expect(samples.any((sample) => sample.elevationM >= 200), isTrue);
+    expect(map?.fitBounds?.maxLng, greaterThanOrEqualTo(20));
+  });
+
+  testWidgets('map frames every activity line, including ones off the list', (
+    tester,
+  ) async {
+    final previous = StoryCatalogStore.instance;
+    final store = StoryCatalogStore.forTest(
+      cache: AppCache.memory(),
+      source: _FarLineSource(),
+    );
+    StoryCatalogStore.instance = store;
+    addTearDown(() => StoryCatalogStore.instance = previous);
+    await store.ensureStory('s1');
+
+    DetailMapView? map;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StoryDetailPage(
+            storyId: 's1',
+            initialStoryData: const {'id': 's1', 'title': 'Alps'},
+            onMapChanged: (view) => map = view,
+            trackLoader: ({required id, required isRoute}) async {
+              return const TrackDetail(id: 'r1', kind: 'ride', name: 'Day 1');
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(map?.fitBounds?.maxLng, greaterThanOrEqualTo(31));
+    expect(map?.fitBounds?.minLng, lessThanOrEqualTo(4));
   });
 }
 
@@ -258,5 +388,105 @@ class _TwoRideSource implements StoryCatalogSource {
   Future<Map<String, dynamic>> storyMapGeoJson(String storyId) async => {
     'type': 'FeatureCollection',
     'features': [],
+  };
+}
+
+class _PagedRideSource implements StoryCatalogSource {
+  @override
+  Future<List<Map<String, dynamic>>> getAllStories() async => const [];
+
+  @override
+  Future<Map<String, dynamic>> getStory(String storyId) async => {
+    'id': storyId,
+    'title': 'Alps',
+  };
+
+  @override
+  Future<Map<String, dynamic>> storyStats(String storyId) async => {'trips': 6};
+
+  @override
+  Future<Map<String, dynamic>> listStoryActivities({
+    required String storyId,
+    int limit = 30,
+    String? cursor,
+  }) async {
+    return {
+      'items': [
+        for (var day = 1; day <= 5; day++)
+          {
+            'id': 'r$day',
+            'name': 'Day $day',
+            'min_lng': 4,
+            'max_lng': 4.2,
+            'min_lat': 51,
+            'max_lat': 51.2,
+            'preview': [
+              [4.0, 51.0],
+              [4.2, 51.2],
+            ],
+          },
+      ],
+      'next_cursor': 'page-2',
+      'total': 6,
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> storyMapGeoJson(String storyId) async => {
+    'type': 'FeatureCollection',
+    'features': [],
+  };
+}
+
+class _FarLineSource implements StoryCatalogSource {
+  @override
+  Future<List<Map<String, dynamic>>> getAllStories() async => const [];
+
+  @override
+  Future<Map<String, dynamic>> getStory(String storyId) async => {
+    'id': storyId,
+    'title': 'Alps',
+  };
+
+  @override
+  Future<Map<String, dynamic>> storyStats(String storyId) async => {'trips': 2};
+
+  @override
+  Future<Map<String, dynamic>> listStoryActivities({
+    required String storyId,
+    int limit = 30,
+    String? cursor,
+  }) async {
+    return {
+      'items': [
+        {
+          'id': 'r1',
+          'name': 'Day 1',
+          'min_lng': 4,
+          'max_lng': 4.2,
+          'min_lat': 51,
+          'max_lat': 51.2,
+        },
+      ],
+      'total': 1,
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> storyMapGeoJson(String storyId) async => {
+    'type': 'FeatureCollection',
+    'features': [
+      {
+        'type': 'Feature',
+        'id': 'far',
+        'geometry': {
+          'type': 'LineString',
+          'coordinates': [
+            [30.0, 10.0],
+            [31.0, 10.5],
+          ],
+        },
+      },
+    ],
   };
 }
