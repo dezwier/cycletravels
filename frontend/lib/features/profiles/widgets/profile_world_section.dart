@@ -6,36 +6,39 @@ import 'world_overview_map.dart';
 
 /// Countries and explorations maps shown on the ride stats sheet.
 class ProfileWorldSections extends StatelessWidget {
-  const ProfileWorldSections({super.key, required this.exploration});
+  const ProfileWorldSections({super.key, required this.exploration, this.only});
 
   final ExplorationStats exploration;
+
+  /// Builds one map card. Null keeps both, countries first.
+  final WorldMapMode? only;
 
   @override
   Widget build(BuildContext context) {
     final count = exploration.countryCodes.length;
     final cells = exploration.cells.length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _WorldMapCard(
-          title: 'Countries',
-          info: [TextSpan(text: '$count')],
-          mode: WorldMapMode.countries,
-          exploration: exploration,
-        ),
-        const SizedBox(height: 22),
-        _WorldMapCard(
-          title: 'Explorations',
-          info: [
-            TextSpan(
-              text:
-                  '${formatGroupedInt(cells)} km² · ${formatExplorationPercent(cells)}',
-            ),
-          ],
-          mode: WorldMapMode.cells,
-          exploration: exploration,
+    final countries = _WorldMapCard(
+      title: 'Countries',
+      info: [TextSpan(text: '$count')],
+      mode: WorldMapMode.countries,
+      exploration: exploration,
+    );
+    final explored = _WorldMapCard(
+      title: 'Explorations',
+      info: [
+        TextSpan(
+          text:
+              '${formatGroupedInt(cells)} km² · ${formatExplorationPercent(cells)}',
         ),
       ],
+      mode: WorldMapMode.cells,
+      exploration: exploration,
+    );
+    if (only == WorldMapMode.countries) return countries;
+    if (only == WorldMapMode.cells) return explored;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [countries, const SizedBox(height: 22), explored],
     );
   }
 }

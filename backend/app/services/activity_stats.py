@@ -138,19 +138,27 @@ def _heatmap_for_year(rides: list[RideRow], year: int, today: date) -> dict:
     return {"year": year, "start": start.isoformat(), "cells": cells}
 
 
-def build_stats(rides: list[RideRow], today: Optional[date] = None) -> dict:
+def build_stats(
+    rides: list[RideRow],
+    today: Optional[date] = None,
+    *,
+    include_charts: bool = True,
+) -> dict:
     today = today or datetime.now(timezone.utc).date()
     dated = [ride for ride in rides if ride.started_at is not None]
     this_year_rides = [ride for ride in dated if _as_utc_date(ride.started_at).year == today.year]
-    years = sorted({_as_utc_date(ride.started_at).year for ride in dated}, reverse=True)
-    return {
-        "this_year": _period_stats(this_year_rides) if this_year_rides else _empty_period(),
-        "all_time": _period_stats(rides) if rides else _empty_period(),
-        "charts": {
+    charts: dict = {"today_doy": today_doy(today), "years": [], "heatmaps": []}
+    if include_charts:
+        years = sorted({_as_utc_date(ride.started_at).year for ride in dated}, reverse=True)
+        charts = {
             "today_doy": today_doy(today),
             "years": [_cumulative_for_year(dated, year, today) for year in years],
             "heatmaps": [_heatmap_for_year(dated, year, today) for year in years],
-        },
+        }
+    return {
+        "this_year": _period_stats(this_year_rides) if this_year_rides else _empty_period(),
+        "all_time": _period_stats(rides) if rides else _empty_period(),
+        "charts": charts,
     }
 
 
@@ -259,10 +267,25 @@ def exploration_for_profile(db: Session, profile_id: UUID) -> dict:
     return payload
 
 
-def get_activity_stats(db: Session, profile_id: UUID, today: Optional[date] = None) -> dict:
+def get_activity_stats(
+    db: Session,
+    profile_id: UUID,
+    today: Optional[date] = None,
+    *,
+    include_charts: bool = False,
+    include_exploration: bool = False,
+) -> dict:
     backfill_country_codes(db, profile_id)
-    payload = build_stats(fetch_canonical_rides(db, profile_id), today=today)
-    payload["exploration"] = exploration_for_profile(db, profile_id)
+    payload = build_stats(
+        fetch_canonical_rides(db, profile_id),
+        today=today,
+        include_charts=include_charts,
+    )
+    payload["exploration"] = (
+        exploration_for_profile(db, profile_id)
+        if include_exploration
+        else {"country_codes": [], "cells": []}
+    )
     return payload
 
 

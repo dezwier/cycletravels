@@ -87,8 +87,7 @@ class _ProfileStatsSectionState extends State<ProfileStatsSection> {
               ),
             ),
             TextButton(
-              onPressed: () =>
-                  MoreStatsSheet.show(context, stats: widget.stats),
+              onPressed: () => MoreStatsSheet.show(context),
               style: TextButton.styleFrom(
                 foregroundColor: AppTheme.darkGreen,
                 backgroundColor: AppTheme.darkGreen.withValues(alpha: 0.12),

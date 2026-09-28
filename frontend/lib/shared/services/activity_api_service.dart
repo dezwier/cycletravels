@@ -6,10 +6,19 @@ import 'package:http/http.dart' as http;
 import 'base_api_service.dart';
 
 class ActivityApiService extends BaseApiService {
-  Future<Map<String, dynamic>> getStats() async {
+  Future<Map<String, dynamic>> getStats({
+    bool charts = false,
+    bool exploration = false,
+  }) async {
     try {
+      final params = <String, String>{
+        if (charts) 'charts': 'true',
+        if (exploration) 'exploration': 'true',
+      };
       final response = await http.get(
-        Uri.parse('${BaseApiService.baseUrl}/activities/stats'),
+        Uri.parse(
+          '${BaseApiService.baseUrl}/activities/stats',
+        ).replace(queryParameters: params.isEmpty ? null : params),
         headers: BaseApiService.jsonHeaders(),
       );
       if (response.statusCode == 200) {
