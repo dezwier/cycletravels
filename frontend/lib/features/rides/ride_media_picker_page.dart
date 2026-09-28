@@ -162,11 +162,21 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  String _dayRange(RideMediaWindow window) {
+    final day = DateFormat('d MMM y');
+    final start = DateTime(
+      window.start.year,
+      window.start.month,
+      window.start.day,
+    );
+    final end = DateTime(window.end.year, window.end.month, window.end.day);
+    if (start == end) return day.format(start);
+    return '${day.format(start)} – ${day.format(end)}';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final format = DateFormat('d MMM y, HH:mm');
-    final range =
-        '${format.format(widget.window.start)} – ${format.format(widget.window.end)}';
+    final range = _dayRange(widget.window);
     return Scaffold(
       appBar: AppBar(title: const Text('Add media')),
       body: Column(
@@ -317,16 +327,16 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
                 FutureBuilder<Uint8List?>(
                   future: _thumb(asset),
                   builder: (context, snapshot) {
-                  final bytes = snapshot.data;
-                  if (asset.isVideo && selected && _previewId == asset.id) {
-                    return _LibraryVideoPreview(
-                      key: ValueKey(asset.id),
-                      asset: asset,
-                      poster: bytes,
-                    );
-                  }
-                  if (bytes == null) return const PulsePlaceholder.image();
-                  return Image.memory(bytes, fit: BoxFit.contain);
+                    final bytes = snapshot.data;
+                    if (asset.isVideo && selected && _previewId == asset.id) {
+                      return _LibraryVideoPreview(
+                        key: ValueKey(asset.id),
+                        asset: asset,
+                        poster: bytes,
+                      );
+                    }
+                    if (bytes == null) return const PulsePlaceholder.image();
+                    return Image.memory(bytes, fit: BoxFit.contain);
                   },
                 ),
                 if (asset.isVideo)
