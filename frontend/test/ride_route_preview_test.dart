@@ -199,6 +199,29 @@ void main() {
     },
   );
 
+  test('preview render size matches the pane so the map is not stretched', () {
+    final size = ridePreviewRenderSize(const Size(500, 100));
+    expect(size.width / size.height, closeTo(5, 0.15));
+  });
+
+  test('map tiles start later than the pane without moving the route slot', () {
+    const paneWidth = 500.0;
+    const slot = 80.0;
+    const pad = 8.0;
+    final squareLeft = paneWidth - pad - 2 * slot;
+    final inset = RideRouteMiniMap.mapLeftInset(
+      paneWidth: paneWidth,
+      slotSize: slot,
+      slotPadding: pad,
+    );
+    expect(inset, greaterThan(0));
+    expect(inset, lessThan(squareLeft));
+    expect(
+      inset,
+      closeTo(squareLeft * RideRouteMiniMap.mapStartInLeftover, 0.5),
+    );
+  });
+
   test('a ride preview is composed once and kept until deleted', () async {
     final previous = AppCache.instance;
     AppCache.instance = AppCache.memory();
