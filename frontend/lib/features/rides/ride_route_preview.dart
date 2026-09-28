@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -102,20 +105,346 @@ class RoutePreviewBounds {
   int get hashCode => Object.hash(minLng, minLat, maxLng, maxLat);
 }
 
+/// Symbol layers in Mapbox light-v11 and dark-v11. The static image API can
+/// hide only one layer per request, so a ride card composites one image per
+/// layer. A label glyph or halo differs in the single image where its layer
+/// was hidden, and that pixel is the land color. Roads match in every image,
+/// so the card keeps the outlier.
+const ridePreviewLabelLayers = [
+  'road-label-simple',
+  'waterway-label',
+  'natural-line-label',
+  'natural-point-label',
+  'water-line-label',
+  'water-point-label',
+  'poi-label',
+  'airport-label',
+  'settlement-subdivision-label',
+  'settlement-minor-label',
+  'settlement-major-label',
+  'state-label',
+  'country-label',
+  'continent-label',
+];
+
 String? routePreviewStaticMapUrl({
   required RoutePreviewBounds bounds,
   required int width,
   required int height,
   required Brightness brightness,
+  bool showLabels = true,
+  String? hiddenLabelLayer,
 }) {
   final token = MapConfig.mapboxAccessToken;
   if (token.isEmpty) return null;
   final w = width.clamp(1, 1280);
   final h = height.clamp(1, 1280);
   final style = brightness == Brightness.dark ? 'dark-v11' : 'light-v11';
+  final filter = showLabels || hiddenLabelLayer == null
+      ? ''
+      : hiddenLabelQuery(hiddenLabelLayer);
   return 'https://api.mapbox.com/styles/v1/mapbox/$style/static/'
       '${bounds.mapboxBbox}/${w}x$h@2x'
-      '?access_token=$token&attribution=false&logo=false';
+      '?access_token=$token&attribution=false&logo=false$filter';
+}
+
+/// One always-false filter. Mapbox allows a single `setfilter` per request.
+String hiddenLabelQuery(String layer) {
+  return '&setfilter=${Uri.encodeQueryComponent('["==",1,0]')}'
+      '&layer_id=$layer';
+}
+
+const _labelFreeCacheLimit = 40;
+final _labelFreeCache = <String, Uint8List>{};
+final _labelFreeInflight = <String, Future<Uint8List?>>{};
+
+class _MapFetchGate {
+  static const _limit = 6;
+  static int _active = 0;
+  static final _waiting = <Completer<void>>[];
+
+  static Future<T> run<T>(Future<T> Function() job) async {
+    if (_active >= _limit) {
+      final slot = Completer<void>();
+      _waiting.add(slot);
+      await slot.future;
+    }
+    _active++;
+    try {
+      return await job();
+    } finally {
+      _active--;
+      if (_waiting.isNotEmpty) _waiting.removeAt(0).complete();
+    }
+  }
+}
+
+String _labelFreeKey({
+  required RoutePreviewBounds bounds,
+  required int width,
+  required int height,
+  required Brightness brightness,
+}) {
+  return '${brightness.name}|$width|$height|${bounds.mapboxBbox}';
+}
+
+Future<Uint8List?> _labelFreeBytes({
+  required RoutePreviewBounds bounds,
+  required int width,
+  required int height,
+  required Brightness brightness,
+}) {
+  final key = _labelFreeKey(
+    bounds: bounds,
+    width: width,
+    height: height,
+    brightness: brightness,
+  );
+  final cached = _labelFreeCache[key];
+  if (cached != null) return Future.value(cached);
+  return _labelFreeInflight.putIfAbsent(key, () async {
+    try {
+      final bytes = await _composeLabelFreeMap(
+        bounds: bounds,
+        width: width,
+        height: height,
+        brightness: brightness,
+      );
+      if (bytes != null) {
+        _labelFreeCache.remove(key);
+        _labelFreeCache[key] = bytes;
+        while (_labelFreeCache.length > _labelFreeCacheLimit) {
+          _labelFreeCache.remove(_labelFreeCache.keys.first);
+        }
+      }
+      return bytes;
+    } finally {
+      _labelFreeInflight.remove(key);
+    }
+  });
+}
+
+Future<Uint8List?> _fetchMapPng(String url) {
+  return _MapFetchGate.run(() async {
+    try {
+      final file = await AppCache.instance.images.getSingleFile(url);
+      return await file.readAsBytes();
+    } catch (_) {
+      return null;
+    }
+  });
+}
+
+Future<ui.Image?> _decodeMapPng(Uint8List bytes) async {
+  try {
+    final codec = await ui.instantiateImageCodec(bytes);
+    final frame = await codec.getNextFrame();
+    codec.dispose();
+    return frame.image;
+  } catch (_) {
+    return null;
+  }
+}
+
+int _median(List<int> values, List<int> scratch) {
+  final n = values.length;
+  for (var i = 0; i < n; i++) {
+    scratch[i] = values[i];
+  }
+  scratch.sort();
+  return scratch[n ~/ 2];
+}
+
+/// Keeps the pixel that disagrees with the others. That is the land color
+/// under a label; identical pixels (roads, water, parks) stay as they are.
+Future<Uint8List> _outlierRgba(
+  List<Uint8List> layers,
+  int width,
+  int height,
+) async {
+  final n = layers.length;
+  final out = Uint8List(width * height * 4);
+  final rs = List<int>.filled(n, 0);
+  final gs = List<int>.filled(n, 0);
+  final bs = List<int>.filled(n, 0);
+  final scratch = List<int>.filled(n, 0);
+  for (var y = 0; y < height; y++) {
+    if (y % 32 == 0) await Future<void>.delayed(Duration.zero);
+    for (var x = 0; x < width; x++) {
+      final o = (y * width + x) * 4;
+      for (var k = 0; k < n; k++) {
+        final src = layers[k];
+        rs[k] = src[o];
+        gs[k] = src[o + 1];
+        bs[k] = src[o + 2];
+      }
+      final mr = _median(rs, scratch);
+      final mg = _median(gs, scratch);
+      final mb = _median(bs, scratch);
+      var best = 0;
+      var bestDist = -1;
+      for (var k = 0; k < n; k++) {
+        final dr = rs[k] - mr;
+        final dg = gs[k] - mg;
+        final db = bs[k] - mb;
+        final dist = dr * dr + dg * dg + db * db;
+        if (dist > bestDist) {
+          bestDist = dist;
+          best = k;
+        }
+      }
+      final src = layers[best];
+      out[o] = src[o];
+      out[o + 1] = src[o + 1];
+      out[o + 2] = src[o + 2];
+      out[o + 3] = 255;
+    }
+  }
+  return out;
+}
+
+Future<Uint8List?> _pngFromRgba(Uint8List rgba, int width, int height) async {
+  final completer = Completer<ui.Image>();
+  ui.decodeImageFromPixels(
+    rgba,
+    width,
+    height,
+    ui.PixelFormat.rgba8888,
+    completer.complete,
+  );
+  final image = await completer.future;
+  try {
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    if (data == null) return null;
+    return data.buffer.asUint8List();
+  } finally {
+    image.dispose();
+  }
+}
+
+Future<Uint8List?> _composeLabelFreeMap({
+  required RoutePreviewBounds bounds,
+  required int width,
+  required int height,
+  required Brightness brightness,
+}) async {
+  final urls = <String>[
+    for (final layer in ridePreviewLabelLayers)
+      if (routePreviewStaticMapUrl(
+            bounds: bounds,
+            width: width,
+            height: height,
+            brightness: brightness,
+            showLabels: false,
+            hiddenLabelLayer: layer,
+          )
+          case final url?)
+        url,
+  ];
+  if (urls.isEmpty) return null;
+  final fetched = await Future.wait(urls.map(_fetchMapPng));
+  final pngs = <Uint8List>[];
+  final raws = <Uint8List>[];
+  int? imageWidth;
+  int? imageHeight;
+  for (final bytes in fetched) {
+    if (bytes == null) continue;
+    final image = await _decodeMapPng(bytes);
+    if (image == null) continue;
+    if (imageWidth == null) {
+      imageWidth = image.width;
+      imageHeight = image.height;
+    } else if (image.width != imageWidth || image.height != imageHeight) {
+      image.dispose();
+      continue;
+    }
+    final raw = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    image.dispose();
+    if (raw == null) continue;
+    pngs.add(bytes);
+    raws.add(raw.buffer.asUint8List());
+  }
+  if (raws.isEmpty || imageWidth == null || imageHeight == null) return null;
+  if (raws.length == 1) return pngs.first;
+  final rgba = await _outlierRgba(raws, imageWidth, imageHeight);
+  return _pngFromRgba(rgba, imageWidth, imageHeight);
+}
+
+class _LabelFreeMap extends StatefulWidget {
+  const _LabelFreeMap({
+    required this.bounds,
+    required this.width,
+    required this.height,
+    required this.brightness,
+  });
+
+  final RoutePreviewBounds bounds;
+  final int width;
+  final int height;
+  final Brightness brightness;
+
+  @override
+  State<_LabelFreeMap> createState() => _LabelFreeMapState();
+}
+
+class _LabelFreeMapState extends State<_LabelFreeMap> {
+  Uint8List? _bytes;
+  Object? _ticket;
+
+  @override
+  void initState() {
+    super.initState();
+    _bytes = _labelFreeCache[_cacheKey];
+    if (_bytes == null) _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _LabelFreeMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.bounds == widget.bounds &&
+        oldWidget.width == widget.width &&
+        oldWidget.height == widget.height &&
+        oldWidget.brightness == widget.brightness) {
+      return;
+    }
+    _bytes = _labelFreeCache[_cacheKey];
+    if (_bytes == null) _load();
+  }
+
+  String get _cacheKey => _labelFreeKey(
+    bounds: widget.bounds,
+    width: widget.width,
+    height: widget.height,
+    brightness: widget.brightness,
+  );
+
+  void _load() {
+    final ticket = Object();
+    _ticket = ticket;
+    unawaited(
+      _labelFreeBytes(
+        bounds: widget.bounds,
+        width: widget.width,
+        height: widget.height,
+        brightness: widget.brightness,
+      ).then((bytes) {
+        if (!mounted || ticket != _ticket || bytes == null) return;
+        setState(() => _bytes = bytes);
+      }),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = _bytes;
+    if (bytes == null) return const SizedBox.shrink();
+    return Image.memory(
+      bytes,
+      fit: BoxFit.fill,
+      gaplessPlayback: true,
+      errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+    );
+  }
 }
 
 /// Bare polyline sketch for ride list rows and story cards — no map tiles.
@@ -236,25 +565,16 @@ class RideRouteMiniMap extends StatelessWidget {
           padFraction: 0.28,
         )?.expandEast(eastPadFraction);
         final isDark = Theme.of(context).brightness == Brightness.dark;
-        final url = bounds == null
-            ? null
-            : routePreviewStaticMapUrl(
-                bounds: bounds,
-                width: paneWidth.round().clamp(1, 1280),
-                height: paneHeight.round().clamp(1, 1280),
-                brightness: isDark ? Brightness.dark : Brightness.light,
-              );
         return RidePreviewFade(
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (url != null)
-                AppCachedImage(
-                  imageUrl: url,
-                  fit: BoxFit.fill,
-                  fadeInDuration: Duration.zero,
-                  errorWidget: (context, url, error) => const SizedBox.shrink(),
-                  placeholder: (context, url) => const SizedBox.shrink(),
+              if (bounds != null && MapConfig.mapboxAccessToken.isNotEmpty)
+                _LabelFreeMap(
+                  bounds: bounds,
+                  width: paneWidth.round().clamp(1, 1280).toInt(),
+                  height: paneHeight.round().clamp(1, 1280).toInt(),
+                  brightness: isDark ? Brightness.dark : Brightness.light,
                 ),
               RideRoutePreview(
                 points: points,

@@ -13,6 +13,7 @@ class RideTitleLine extends StatelessWidget {
     this.storyTitle,
     this.storyColor,
     this.onStoryTap,
+    this.ellipsisAfter,
     required this.titleStyle,
   });
 
@@ -21,7 +22,17 @@ class RideTitleLine extends StatelessWidget {
   final String? storyTitle;
   final String? storyColor;
   final VoidCallback? onStoryTap;
+
+  /// When set, the title is shown in full until this many characters, then
+  /// ellipsized. Shorter titles are not ellipsized to fit the row.
+  final int? ellipsisAfter;
   final TextStyle titleStyle;
+
+  static String clip(String title, int limit) {
+    final text = title.trim();
+    if (text.length <= limit) return text;
+    return '${text.substring(0, limit)}…';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,20 +44,22 @@ class RideTitleLine extends StatelessWidget {
       ),
     );
     final titleSize = titleStyle.fontSize ?? 16;
+    final limit = ellipsisAfter;
+    final shown = limit == null ? title : RideTitleLine.clip(title, limit);
+    final titleText = Text(
+      shown,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      style: titleStyle,
+    );
     return Row(
       children: [
         if (index != null) ...[
           Text('$index.', style: subtle),
           const SizedBox(width: 6),
         ],
-        Flexible(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: titleStyle,
-          ),
-        ),
+        if (limit == null) Flexible(child: titleText) else titleText,
         if (collection.isNotEmpty) ...[
           const SizedBox(width: 8),
           Flexible(

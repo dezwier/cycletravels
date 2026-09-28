@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../core/themes/app_theme.dart';
 import '../../shared/cache/app_cache.dart';
@@ -170,11 +172,14 @@ class RideListTile extends StatelessWidget {
     this.textSecondaryColor,
   });
 
-  /// Width of the map, or of the map plus media, as a fraction of the card.
+  /// Map width when the ride has no media.
   static const sideWidthFraction = 1 / 3;
 
-  /// Share of [sideWidthFraction] given to media when a map is also shown.
-  static const mediaSplit = 0.5;
+  /// Map plus media, as a fraction of the card.
+  static const bothWidthFraction = 1 / 2;
+
+  /// Media width divided by the card height. Portrait, on the far right.
+  static const mediaAspect = 3 / 4;
 
   static const mediaKey = ValueKey('ride-card-media');
 
@@ -222,63 +227,50 @@ class RideListTile extends StatelessWidget {
                 final media = rideCardMediaFor(item);
                 final showMap = item.preview.length >= 2;
                 final showMedia = media != null;
-                final sideWidth = cardWidth * RideListTile.sideWidthFraction;
-                final mediaWidth = !showMedia
-                    ? 0.0
-                    : showMap
-                    ? sideWidth * RideListTile.mediaSplit
-                    : sideWidth;
-                final mapWidth = !showMap
-                    ? 0.0
-                    : showMedia
-                    ? mediaWidth * (1 + RidePreviewFade.opaqueStop)
-                    : sideWidth;
-                final textRight = showMedia
-                    ? 12.0 + mediaWidth * (1 - RidePreviewFade.opaqueStop)
-                    : 12.0;
+                final strip = showMap
+                    ? cardWidth *
+                          (showMedia
+                              ? RideListTile.bothWidthFraction
+                              : RideListTile.sideWidthFraction)
+                    : 0.0;
+                const textEdge = 12.0;
+                final detailRight = strip > textEdge ? strip - textEdge : 0.0;
                 return Stack(
                   children: [
-                    if (showMap || showMedia)
+                    if (showMap)
                       Positioned(
                         top: 0,
                         right: 0,
                         bottom: 0,
-                        width: sideWidth,
-                        child: Stack(
-                          children: [
-                            if (showMap)
-                              Positioned(
-                                left: 0,
-                                top: 0,
-                                bottom: 0,
-                                width: mapWidth,
-                                child: RideRouteMiniMap(
-                                  points: item.preview,
-                                  colorHex: item.routeColor,
-                                  eastPadFraction: showMedia
-                                      ? RidePreviewFade.opaqueStop
-                                      : 0,
-                                ),
-                              ),
-                            if (media != null)
-                              Positioned(
-                                right: 0,
-                                top: 0,
-                                bottom: 0,
-                                width: mediaWidth,
-                                child: RideCardMediaPane(
-                                  key: RideListTile.mediaKey,
-                                  media: media,
-                                ),
-                              ),
-                          ],
+                        width:
+                            cardWidth *
+                            (showMedia
+                                ? RideListTile.bothWidthFraction
+                                : RideListTile.sideWidthFraction),
+                        child: _RideCardArt(
+                          points: item.preview,
+                          colorHex: item.routeColor,
+                          media: media,
+                        ),
+                      )
+                    else if (media != null)
+                      Positioned(
+                        top: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: AspectRatio(
+                          aspectRatio: RideListTile.mediaAspect,
+                          child: RideCardMediaPane(
+                            key: RideListTile.mediaKey,
+                            media: media,
+                          ),
                         ),
                       ),
                     Padding(
                       padding: EdgeInsets.fromLTRB(
                         onToggleSelect != null ? 10 : 16,
                         12,
-                        textRight,
+                        textEdge,
                         10,
                       ),
                       child: Row(
@@ -323,6 +315,7 @@ class RideListTile extends StatelessWidget {
                                 RideTitleLine(
                                   title: ride.title,
                                   index: index,
+                                  ellipsisAfter: 20,
                                   storyTitle: showStory && ride.hasCollection
                                       ? ride.storyTitle
                                       : null,
@@ -339,7 +332,10 @@ class RideListTile extends StatelessWidget {
                                 ),
                                 if (meta.isNotEmpty || stats.isNotEmpty)
                                   Padding(
-                                    padding: const EdgeInsets.only(top: 4),
+                                    padding: EdgeInsets.only(
+                                      top: 4,
+                                      right: detailRight,
+                                    ),
                                     child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
@@ -426,17 +422,24 @@ class _StatRow extends StatelessWidget {
   }
 }
 
-/// Cover still for a ride card: a local file, a network image, or a video mark.
+/// Cover still for a ride card: a photo, or a paused frame from a video.
 class RideCardMedia {
-  const RideCardMedia.file(this.filePath, {this.video = false}) : url = null;
+  const RideCardMedia.file(this.filePath) : url = null, video = false;
 
   const RideCardMedia.network(this.url) : filePath = null, video = false;
 
-  const RideCardMedia.video() : url = null, filePath = null, video = true;
+  const RideCardMedia.video({this.url, this.filePath}) : video = true;
 
   final String? filePath;
   final String? url;
   final bool video;
+
+  bool get hasFrameSource {
+    final path = filePath;
+    if (path != null && path.isNotEmpty) return true;
+    final remote = url;
+    return remote != null && remote.isNotEmpty;
+  }
 
   static RideCardMedia? fromRecord(RideMediaRecord record) {
     final local = record.isVideo ? null : record.localPath;
@@ -445,20 +448,28 @@ class RideCardMedia {
     }
     final thumb = record.thumbPath;
     if (thumb != null && File(thumb).existsSync()) {
-      return RideCardMedia.file(thumb, video: record.isVideo);
+      return RideCardMedia.file(thumb);
     }
     final url = record.url;
     if (!record.isVideo && url != null && url.isNotEmpty) {
       return RideCardMedia.network(url);
     }
-    if (record.isVideo) return const RideCardMedia.video();
+    if (!record.isVideo) return null;
+    final videoPath = record.localPath;
+    if (videoPath != null && File(videoPath).existsSync()) {
+      return RideCardMedia.video(filePath: videoPath);
+    }
+    if (url != null && url.isNotEmpty) return RideCardMedia.video(url: url);
     return null;
   }
 
   static RideCardMedia? fromListItem(ActivityListItem item) {
     final url = item.mediaUrl?.trim();
     final hasUrl = url != null && url.isNotEmpty;
-    if (item.mediaKind == 'video') return const RideCardMedia.video();
+    if (item.mediaKind == 'video') {
+      if (!hasUrl) return const RideCardMedia.video();
+      return RideCardMedia.video(url: url);
+    }
     if (hasUrl) return RideCardMedia.network(url);
     return null;
   }
@@ -479,6 +490,62 @@ RideCardMedia? rideCardMediaFor(ActivityListItem item) {
   return RideCardMedia.fromListItem(item);
 }
 
+class _RideCardArt extends StatelessWidget {
+  const _RideCardArt({
+    required this.points,
+    required this.colorHex,
+    required this.media,
+  });
+
+  final List<List<double>> points;
+  final String? colorHex;
+  final RideCardMedia? media;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final strip = constraints.maxWidth;
+        final height = constraints.maxHeight;
+        final imageWidth = media == null
+            ? 0.0
+            : (height * RideListTile.mediaAspect).clamp(0.0, strip);
+        final overlap = imageWidth * RidePreviewFade.opaqueStop;
+        final routeWidth = (strip - imageWidth).clamp(0.0, strip);
+        final mapWidth = routeWidth + overlap;
+        final eastPad = routeWidth <= 1 ? 0.0 : overlap / routeWidth;
+        return Stack(
+          children: [
+            if (points.length >= 2)
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: mapWidth,
+                child: RideRouteMiniMap(
+                  points: points,
+                  colorHex: colorHex,
+                  eastPadFraction: eastPad,
+                ),
+              ),
+            if (media != null && imageWidth > 0)
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: imageWidth,
+                child: RideCardMediaPane(
+                  key: RideListTile.mediaKey,
+                  media: media!,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class RideCardMediaPane extends StatelessWidget {
   const RideCardMediaPane({super.key, required this.media});
 
@@ -490,6 +557,12 @@ class RideCardMediaPane extends StatelessWidget {
   }
 
   Widget _still() {
+    if (media.video) {
+      if (!media.hasFrameSource) {
+        return const ColoredBox(color: Color(0xFF2A2A2A));
+      }
+      return _VideoStill(url: media.url, filePath: media.filePath);
+    }
     final path = media.filePath;
     if (path != null) {
       return Image.file(
@@ -510,10 +583,116 @@ class RideCardMediaPane extends StatelessWidget {
         errorWidget: (_, _, _) => const SizedBox.shrink(),
       );
     }
-    return const ColoredBox(
-      color: Color(0xFF1C1C1C),
-      child: Center(
-        child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 28),
+    return const SizedBox.shrink();
+  }
+}
+
+/// Paused frame from a ride video, used as the card cover.
+class _VideoStill extends StatefulWidget {
+  const _VideoStill({this.url, this.filePath});
+
+  final String? url;
+  final String? filePath;
+
+  @override
+  State<_VideoStill> createState() => _VideoStillState();
+}
+
+class _VideoStillState extends State<_VideoStill> {
+  VideoPlayerController? _controller;
+  var _ready = false;
+  var _token = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  @override
+  void didUpdateWidget(covariant _VideoStill oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url || oldWidget.filePath != widget.filePath) {
+      unawaited(_load());
+    }
+  }
+
+  @override
+  void dispose() {
+    _token++;
+    final controller = _controller;
+    _controller = null;
+    controller?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final token = ++_token;
+    final previous = _controller;
+    _controller = null;
+    _ready = false;
+    await previous?.dispose();
+    if (!mounted || token != _token) return;
+    final controller = _open();
+    if (controller == null) return;
+    _controller = controller;
+    try {
+      await controller.initialize();
+      await controller.setVolume(0);
+      await controller.pause();
+      final duration = controller.value.duration;
+      if (duration > const Duration(milliseconds: 500)) {
+        await controller.seekTo(const Duration(milliseconds: 400));
+        await controller.pause();
+      }
+      if (!mounted || token != _token) {
+        await _drop(controller);
+        return;
+      }
+      setState(() => _ready = true);
+    } catch (_) {
+      await _drop(controller);
+      if (!mounted || token != _token) return;
+      setState(() => _ready = false);
+    }
+  }
+
+  Future<void> _drop(VideoPlayerController controller) async {
+    if (_controller != controller) return;
+    _controller = null;
+    await controller.dispose();
+  }
+
+  VideoPlayerController? _open() {
+    final path = widget.filePath;
+    if (path != null && path.isNotEmpty && File(path).existsSync()) {
+      return VideoPlayerController.file(File(path));
+    }
+    final url = widget.url;
+    if (url == null || url.isEmpty) return null;
+    return VideoPlayerController.networkUrl(
+      Uri.parse(absoluteMediaUrl(url)),
+      httpHeaders: BaseApiService.authHeaders(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (!_ready || controller == null || !controller.value.isInitialized) {
+      return const PulsePlaceholder.image();
+    }
+    final size = controller.value.size;
+    if (size.width <= 0 || size.height <= 0) {
+      return const PulsePlaceholder.image();
+    }
+    return FittedBox(
+      fit: BoxFit.cover,
+      clipBehavior: Clip.hardEdge,
+      child: SizedBox(
+        width: size.width,
+        height: size.height,
+        child: VideoPlayer(controller),
       ),
     );
   }

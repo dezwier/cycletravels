@@ -4,8 +4,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cycle_travels/features/rides/ride_title_line.dart';
 
 void main() {
-  testWidgets('shows collection in a badge and tapping it is independent',
-      (tester) async {
+  test('clips a title only past the character limit', () {
+    expect(RideTitleLine.clip('Canal ride', 20), 'Canal ride');
+    expect(
+      RideTitleLine.clip('Canal ride along the river toward the coast', 20),
+      'Canal ride along the…',
+    );
+  });
+
+  testWidgets('shows collection in a badge and tapping it is independent', (
+    tester,
+  ) async {
     var storyTapped = false;
     var parentTapped = false;
     await tester.pumpWidget(
