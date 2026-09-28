@@ -14,7 +14,6 @@ class RideTitleLine extends StatelessWidget {
     this.storyColor,
     this.onStoryTap,
     this.ellipsisAfter,
-    this.badgeBelow = false,
     required this.titleStyle,
   });
 
@@ -28,8 +27,6 @@ class RideTitleLine extends StatelessWidget {
   /// ellipsized. Shorter titles are not ellipsized to fit the row.
   final int? ellipsisAfter;
 
-  /// Places the travel badge on the line under the title.
-  final bool badgeBelow;
   final TextStyle titleStyle;
 
   static String clip(String title, int limit) {
@@ -66,34 +63,17 @@ class RideTitleLine extends StatelessWidget {
             onTap: onStoryTap,
           );
     final titleSlot = limit == null ? Flexible(child: titleText) : titleText;
-    if (!badgeBelow || badge == null) {
-      return Row(
-        children: [
-          if (index != null) ...[
-            Text('$index.', style: subtle),
-            const SizedBox(width: 6),
-          ],
-          titleSlot,
-          if (badge != null) ...[
-            const SizedBox(width: 8),
-            Flexible(child: badge),
-          ],
-        ],
-      );
-    }
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (index != null) ...[
           Text('$index.', style: subtle),
           const SizedBox(width: 6),
         ],
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [titleText, const SizedBox(height: 4), badge],
-          ),
-        ),
+        titleSlot,
+        if (badge != null) ...[
+          const SizedBox(width: 8),
+          Flexible(child: badge),
+        ],
       ],
     );
   }
