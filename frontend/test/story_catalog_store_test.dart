@@ -156,6 +156,27 @@ void main() {
     },
   );
 
+  test('opening a travel keeps the list route preview', () async {
+    const preview = [
+      [
+        [4.0, 51.0],
+        [4.2, 51.1],
+      ],
+    ];
+    store.setList([
+      {'id': 's1', 'title': 'Alps', 'preview': preview},
+    ]);
+    source.details['s1'] = {
+      'id': 's1',
+      'title': 'Alps',
+      'text': 'Hello',
+      'preview': [],
+    };
+    await store.ensureStory('s1');
+    expect(store.stories.single['preview'], preview);
+    expect(store.story('s1')?['preview'], preview);
+  });
+
   test('ensureStory hydrates detail stats rides and map', () async {
     await store.ensureStory('s1');
     expect(store.story('s1')?['text'], 'Hello');
