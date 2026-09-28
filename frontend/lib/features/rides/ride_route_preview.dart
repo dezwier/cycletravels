@@ -106,9 +106,8 @@ class RoutePreviewBounds {
   int get hashCode => Object.hash(minLng, minLat, maxLng, maxLat);
 }
 
-/// Uniform-scale placement of a bbox in a pane, optionally leaving a right
-/// slot (the ride-card photo) empty. Aspect ratio is preserved. The route
-/// sits against that slot, not centered in the leftover map.
+/// Uniform-scale placement of a bbox. With [slotSize], the route fills a
+/// square the same size as the ride-card photo, immediately left of it.
 class RoutePreviewPlacement {
   const RoutePreviewPlacement({
     required this.originX,
@@ -146,6 +145,8 @@ class RoutePreviewPlacement {
     Size pane, {
     bool mercator = false,
     double rightReserve = 0,
+    double slotSize = 0,
+    double slotPadding = 8,
   }) {
     final minX = projectX(bounds.minLng, mercator: mercator);
     final maxX = projectX(bounds.maxLng, mercator: mercator);
@@ -153,10 +154,20 @@ class RoutePreviewPlacement {
     final maxY = projectY(bounds.maxLat, mercator: mercator);
     final spanX = (maxX - minX).abs();
     final spanY = (maxY - minY).abs();
-    final boxW = (pane.width - rightReserve).clamp(0.0, pane.width);
-    if (boxW <= 0 || pane.height <= 0) return null;
+    if (pane.width <= 0 || pane.height <= 0) return null;
+
+    final boxLeft = slotSize > 0
+        ? pane.width - slotPadding - 2 * slotSize
+        : 0.0;
+    final boxTop = slotSize > 0 ? (pane.height - slotSize) / 2 : 0.0;
+    final boxW = slotSize > 0
+        ? slotSize
+        : (pane.width - rightReserve).clamp(0.0, pane.width);
+    final boxH = slotSize > 0 ? slotSize : pane.height;
+    if (boxW <= 0 || boxH <= 0) return null;
+
     final scaleX = spanX < 1e-12 ? 0.0 : boxW / spanX;
-    final scaleY = spanY < 1e-12 ? 0.0 : pane.height / spanY;
+    final scaleY = spanY < 1e-12 ? 0.0 : boxH / spanY;
     final scale = scaleX == 0
         ? scaleY
         : scaleY == 0
@@ -165,9 +176,11 @@ class RoutePreviewPlacement {
     if (scale <= 0) return null;
     final drawnWidth = spanX * scale;
     final drawnHeight = spanY * scale;
+    final alignEnd = slotSize <= 0 && rightReserve > 0;
     return RoutePreviewPlacement(
-      originX: rightReserve > 0 ? boxW - drawnWidth : (boxW - drawnWidth) / 2,
-      originY: (pane.height - drawnHeight) / 2,
+      originX:
+          boxLeft + (alignEnd ? boxW - drawnWidth : (boxW - drawnWidth) / 2),
+      originY: boxTop + (boxH - drawnHeight) / 2,
       scale: scale,
       drawnWidth: drawnWidth,
       drawnHeight: drawnHeight,
@@ -664,10 +677,9 @@ class RideRouteMiniMap extends StatelessWidget {
   static const double width = 92;
   static const double height = 62;
 
-  double _rightReserve(double paneHeight) {
+  double _slotSize(double paneHeight) {
     if (rightSlot <= 0) return 0;
-    final square = (paneHeight - 2 * rightSlotPadding).clamp(0.0, rightSlot);
-    return 2 * rightSlotPadding + square;
+    return (paneHeight - 2 * rightSlotPadding).clamp(0.0, rightSlot);
   }
 
   @override
@@ -686,9 +698,9 @@ class RideRouteMiniMap extends StatelessWidget {
         final polylines = [points];
         final fitted = RoutePreviewBounds.fromPolylines(
           polylines,
-          padFraction: 0.28,
+          padFraction: 0.12,
         );
-        final reserved = _rightReserve(paneHeight);
+        final slot = _slotSize(paneHeight);
         final pane = Size(paneWidth, paneHeight);
         final place = fitted == null
             ? null
@@ -696,7 +708,8 @@ class RideRouteMiniMap extends StatelessWidget {
                 fitted,
                 pane,
                 mercator: true,
-                rightReserve: reserved,
+                slotSize: slot,
+                slotPadding: rightSlotPadding,
               );
         final bounds = place == null
             ? null
