@@ -77,6 +77,26 @@ class ActivityMediaApi extends BaseApiService {
     }
   }
 
+  Future<void> reorder({
+    required String activityId,
+    required List<String> ids,
+  }) async {
+    try {
+      final response = await http.put(
+        Uri.parse(
+          '${BaseApiService.baseUrl}/activities/$activityId/media/order',
+        ),
+        headers: BaseApiService.jsonHeaders(),
+        body: jsonEncode({'ids': ids}),
+      );
+      if (response.statusCode == 204 || response.statusCode == 200) return;
+      throw handleError(response, 'save ride media order');
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw handleNetworkError(e);
+    }
+  }
+
   Future<void> delete({
     required String activityId,
     required String mediaId,
@@ -110,6 +130,7 @@ RideMediaRecord rideMediaFromJson(
         DateTime.fromMillisecondsSinceEpoch(0),
     url: absoluteMediaUrl('${json['url'] ?? ''}'),
     sourceId: _sourceId(json['source_asset_id']),
+    sortOrder: _sortOrder(json['sort_order']),
   );
 }
 
@@ -138,6 +159,12 @@ String? _sourceId(Object? value) {
   final text = '$value'.trim();
   if (text.isEmpty || text == 'null') return null;
   return text;
+}
+
+int _sortOrder(Object? value) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  return int.tryParse('$value'.trim()) ?? 0;
 }
 
 String absoluteMediaUrl(String url) {

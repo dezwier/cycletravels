@@ -287,16 +287,24 @@ def _media_time(value: Optional[datetime]) -> datetime:
     return naive_utc(value)
 
 
+def media_sort_key(row: Any) -> tuple:
+    order = getattr(row, "sort_order", None)
+    if order is None:
+        order = 0
+    return (
+        order,
+        _media_time(getattr(row, "captured_at", None)),
+        _media_time(getattr(row, "created_at", None)),
+        str(getattr(row, "id", "")),
+    )
+
+
 def earliest_media(rows: Iterable[Any]) -> Optional[Any]:
     """First photo or video, in the same order as the ride gallery."""
     chosen = None
     chosen_key = None
     for row in rows:
-        key = (
-            _media_time(getattr(row, "captured_at", None)),
-            _media_time(getattr(row, "created_at", None)),
-            str(getattr(row, "id", "")),
-        )
+        key = media_sort_key(row)
         if chosen_key is None or key < chosen_key:
             chosen = row
             chosen_key = key
@@ -304,10 +312,8 @@ def earliest_media(rows: Iterable[Any]) -> Optional[Any]:
 
 
 def card_cover(rows: Iterable[Any]) -> Optional[Any]:
-    """Earliest photo, or the earliest video when the ride has no photos."""
-    rows = list(rows)
-    images = [row for row in rows if getattr(row, "kind", None) == "image"]
-    return earliest_media(images or rows)
+    """First item in the ride gallery, including videos."""
+    return earliest_media(rows)
 
 
 def media_cover(cover: Any) -> Optional[dict]:

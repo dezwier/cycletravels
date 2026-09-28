@@ -21,6 +21,7 @@ class _PendingUpload {
     required this.fileName,
     this.thumbName,
     this.sourceId,
+    this.sortOrder = 0,
     this.failed = false,
   });
 
@@ -31,6 +32,7 @@ class _PendingUpload {
   final String fileName;
   final String? thumbName;
   final String? sourceId;
+  int sortOrder;
   bool failed;
   bool cancelled = false;
 
@@ -43,6 +45,7 @@ class _PendingUpload {
       'fileName': fileName,
       if (thumbName != null) 'thumbName': thumbName,
       if (sourceId != null) 'sourceId': sourceId,
+      'sortOrder': sortOrder,
       'failed': failed,
     };
   }
@@ -62,6 +65,7 @@ class _PendingUpload {
       fileName: fileName,
       thumbName: json['thumbName'] as String?,
       sourceId: RideMediaStore._optionalText(json['sourceId']),
+      sortOrder: RideMediaStore._sortOrder(json['sortOrder']),
       failed: json['failed'] == true,
     );
   }
@@ -172,6 +176,39 @@ class RideMediaStore extends ChangeNotifier {
     unawaited(_pump());
   }
 
+  Future<void> reorder(String activityId, List<String> orderedIds) async {
+    if (orderedIds.isEmpty) return;
+    await _ensureReady();
+    final list = _visible[activityId];
+    if (list == null || list.isEmpty) return;
+    final byId = {for (final item in list) item.id: item};
+    final next = <RideMediaRecord>[];
+    for (var index = 0; index < orderedIds.length; index++) {
+      final item = byId.remove(orderedIds[index]);
+      if (item == null) continue;
+      next.add(item.copyWith(sortOrder: index));
+    }
+    var index = next.length;
+    for (final item in list) {
+      if (!byId.containsKey(item.id)) continue;
+      next.add(item.copyWith(sortOrder: index));
+      index += 1;
+    }
+    _visible[activityId] = next;
+    for (final pending in _pending) {
+      if (pending.activityId != activityId) continue;
+      for (final item in next) {
+        if (item.localId != pending.localId) continue;
+        pending.sortOrder = item.sortOrder;
+        break;
+      }
+    }
+    await _persist();
+    notifyListeners();
+    _dropCoverCache(activityId);
+    await _pushOrder(activityId);
+  }
+
   Future<void> remove(RideMediaRecord record) async {
     await _ensureReady();
     if (!_loaded) {
@@ -219,6 +256,19 @@ class RideMediaStore extends ChangeNotifier {
 
   void _dropCoverCache(String activityId) {
     unawaited(AppCache.instance.deletePreviewPrefix('$activityId/still'));
+  }
+
+  Future<void> _pushOrder(String activityId) async {
+    final items = forActivity(activityId);
+    if (items.any((item) => item.pending)) return;
+    final ids = [
+      for (final item in items)
+        if (item.serverId != null && item.serverId!.isNotEmpty) item.serverId!,
+    ];
+    if (ids.length < 2) return;
+    try {
+      await _api.reorder(activityId: activityId, ids: ids);
+    } catch (_) {}
   }
 
   Future<void> _forgetRemoteImage(String? url) async {
@@ -288,6 +338,7 @@ class RideMediaStore extends ChangeNotifier {
           ? null
           : '${dir.path}/${pending.thumbName}',
       sourceId: pending.sourceId,
+      sortOrder: pending.sortOrder,
       pending: true,
       failed: pending.failed,
     );
@@ -321,6 +372,7 @@ class RideMediaStore extends ChangeNotifier {
       fileName: fileName,
       thumbName: thumbName,
       sourceId: draft.sourceId,
+      sortOrder: draft.sortOrder,
     );
   }
 
@@ -377,8 +429,16 @@ class RideMediaStore extends ChangeNotifier {
       if (item.thumbName != null && remote.serverId != null) {
         _thumbs[remote.serverId!] = item.thumbName!;
       }
-      final shown = _withStoredThumb(remote);
       final list = _visible.putIfAbsent(item.activityId, () => []);
+      RideMediaRecord? previous;
+      for (final row in list) {
+        if (row.localId != item.localId) continue;
+        previous = row;
+        break;
+      }
+      final shown = _withStoredThumb(
+        remote,
+      ).copyWith(sortOrder: previous?.sortOrder ?? item.sortOrder);
       list.removeWhere((row) => row.localId == item.localId);
       list.add(shown);
       list.sort(compareRideMedia);
@@ -386,6 +446,7 @@ class RideMediaStore extends ChangeNotifier {
       if (file.existsSync()) await file.delete();
       notifyListeners();
       _dropCoverCache(item.activityId);
+      await _pushOrder(item.activityId);
     } catch (_) {
       if (item.cancelled) return;
       item.failed = true;
@@ -473,6 +534,12 @@ class RideMediaStore extends ChangeNotifier {
     final text = '$value'.trim();
     if (text.isEmpty || text == 'null') return null;
     return text;
+  }
+
+  static int _sortOrder(Object? value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse('$value'.trim()) ?? 0;
   }
 
   String _id() {

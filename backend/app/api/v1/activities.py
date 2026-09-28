@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.dependencies import get_current_profile, get_db
 from app.models.profile import Profile
-from app.schemas.activity_media import ActivityMediaOut
+from app.schemas.activity_media import ActivityMediaOrderUpdate, ActivityMediaOut
 from app.schemas.activity import (
     ActivityFacetsResponse,
     ActivityListResponse,
@@ -31,6 +31,7 @@ from app.services.activity_media import (
     delete_activity_media,
     list_activity_media,
     parse_captured_at,
+    reorder_activity_media,
     resolve_media_file,
 )
 from app.services.track_detail import activity_detail
@@ -282,6 +283,19 @@ def post_activity_media(
     if created is None:
         raise HTTPException(status_code=404, detail="Ride not found")
     return created
+
+
+@router.put("/activities/{activity_id}/media/order", status_code=204)
+def reorder_activity_media_route(
+    activity_id: UUID,
+    payload: ActivityMediaOrderUpdate,
+    profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
+):
+    updated = reorder_activity_media(db, profile, activity_id, payload.ids)
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Ride not found")
+    return None
 
 
 @router.delete("/activities/{activity_id}/media/{media_id}", status_code=204)

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -36,6 +37,7 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
   final Map<String, Future<Uint8List?>> _thumbs = {};
   List<RideLibraryAsset> _assets = const [];
   final Set<String> _selected = {};
+  final List<String> _order = [];
   final Map<String, RideMediaRecord> _saved = {};
   String? _previewId;
   bool _loading = true;
@@ -63,10 +65,8 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
     try {
       await store.refresh(widget.activityId);
     } catch (_) {}
-    final attached = attachedLibraryMedia(
-      assets,
-      store.forActivity(widget.activityId),
-    );
+    final records = store.forActivity(widget.activityId);
+    final attached = attachedLibraryMedia(assets, records);
     if (!mounted) return;
     setState(() {
       _assets = assets;
@@ -76,6 +76,9 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
       _selected
         ..clear()
         ..addAll(attached.keys);
+      _order
+        ..clear()
+        ..addAll(orderedLibraryIds(records, attached));
       _loading = false;
     });
   }
@@ -94,14 +97,17 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
     if (!_selected.contains(asset.id)) {
       setState(() {
         _selected.add(asset.id);
+        if (!_order.contains(asset.id)) _order.add(asset.id);
         if (asset.isVideo) _previewId = asset.id;
       });
       return;
     }
     final saved = _saved[asset.id];
     final wasPreview = _previewId == asset.id;
+    final orderIndex = _order.indexOf(asset.id);
     setState(() {
       _selected.remove(asset.id);
+      _order.remove(asset.id);
       if (wasPreview) _previewId = null;
     });
     if (saved == null) return;
@@ -112,6 +118,13 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
       if (!mounted) return;
       setState(() {
         _selected.add(asset.id);
+        if (!_order.contains(asset.id)) {
+          if (orderIndex < 0 || orderIndex > _order.length) {
+            _order.add(asset.id);
+          } else {
+            _order.insert(orderIndex, asset.id);
+          }
+        }
         if (wasPreview && asset.isVideo) _previewId = asset.id;
       });
     }
@@ -127,18 +140,26 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
 
   Future<void> _confirm() async {
     if (_saving) return;
+    final byId = {for (final asset in _assets) asset.id: asset};
     final fresh = [
-      for (final asset in _assets)
-        if (_selected.contains(asset.id) && !_saved.containsKey(asset.id))
-          asset,
+      for (final id in _order)
+        if (_selected.contains(id) &&
+            !_saved.containsKey(id) &&
+            byId.containsKey(id))
+          byId[id]!,
     ];
     if (fresh.isEmpty) {
+      await _persistSelectedOrder();
       if (_selected.isNotEmpty && mounted) Navigator.of(context).pop();
       return;
     }
     setState(() => _saving = true);
     final drafts = <RideMediaDraft>[];
-    for (final asset in fresh) {
+    for (var index = 0; index < _order.length; index++) {
+      final id = _order[index];
+      if (!_selected.contains(id) || _saved.containsKey(id)) continue;
+      final asset = byId[id];
+      if (asset == null) continue;
       final file = await asset.loadFile();
       if (file == null) continue;
       drafts.add(
@@ -148,6 +169,7 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
           capturedAt: asset.capturedAt,
           thumbnail: asset.thumbnail,
           sourceId: asset.id,
+          sortOrder: index,
         ),
       );
     }
@@ -155,11 +177,39 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
       if (mounted) setState(() => _saving = false);
       return;
     }
-    await (widget.store ?? RideMediaStore.instance).enqueue(
-      widget.activityId,
-      drafts,
-    );
+    final store = widget.store ?? RideMediaStore.instance;
+    await store.enqueue(widget.activityId, drafts);
+    await _persistSelectedOrder();
     if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _persistSelectedOrder() async {
+    final store = widget.store ?? RideMediaStore.instance;
+    final records = store.forActivity(widget.activityId);
+    final bySource = {
+      for (final record in records)
+        if (record.sourceId != null && record.sourceId!.isNotEmpty)
+          record.sourceId!: record,
+    };
+    final ids = <String>[];
+    for (final assetId in _order) {
+      if (!_selected.contains(assetId)) continue;
+      final record = _saved[assetId] ?? bySource[assetId];
+      if (record == null || record.id.isEmpty) continue;
+      ids.add(record.id);
+    }
+    if (ids.isEmpty) return;
+    await store.reorder(widget.activityId, ids);
+  }
+
+  void _onReorder(int oldIndex, int newIndex) {
+    setState(() {
+      final next = reorderRideMedia(_order, oldIndex, newIndex);
+      _order
+        ..clear()
+        ..addAll(next);
+    });
+    unawaited(_persistSelectedOrder());
   }
 
   String _dayRange(RideMediaWindow window) {
@@ -282,26 +332,51 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
 
   Widget _selectedStrip() {
     final chosen = [
-      for (final asset in _assets)
-        if (_selected.contains(asset.id)) asset,
-    ];
+      for (final id in _order)
+        if (_selected.contains(id)) _assetById(id),
+    ].whereType<RideLibraryAsset>().toList();
     return SizedBox(
       height: 76,
-      child: ListView.separated(
+      child: ReorderableListView.builder(
         scrollDirection: Axis.horizontal,
+        buildDefaultDragHandles: false,
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
         itemCount: chosen.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        onReorder: _onReorder,
+        proxyDecorator: (child, index, animation) {
+          return Material(
+            elevation: 6,
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            child: child,
+          );
+        },
         itemBuilder: (context, index) {
           final asset = chosen[index];
-          return _SelectedThumb(
-            asset: asset,
-            preview: _thumb(asset),
-            onRemove: () => _toggle(asset),
+          return ReorderableDelayedDragStartListener(
+            key: ValueKey(asset.id),
+            index: index,
+            child: Padding(
+              padding: EdgeInsets.only(
+                right: index == chosen.length - 1 ? 0 : 8,
+              ),
+              child: _SelectedThumb(
+                asset: asset,
+                preview: _thumb(asset),
+                onRemove: () => _toggle(asset),
+              ),
+            ),
           );
         },
       ),
     );
+  }
+
+  RideLibraryAsset? _assetById(String id) {
+    for (final asset in _assets) {
+      if (asset.id == id) return asset;
+    }
+    return null;
   }
 
   Widget _tile(RideLibraryAsset asset) {
@@ -562,6 +637,19 @@ Map<String, RideMediaRecord> attachedLibraryMedia(
     attached[asset.id] = match;
   }
   return attached;
+}
+
+List<String> orderedLibraryIds(
+  List<RideMediaRecord> saved,
+  Map<String, RideMediaRecord> attached,
+) {
+  final assetByRecord = {
+    for (final entry in attached.entries) entry.value.id: entry.key,
+  };
+  return [
+    for (final record in saved)
+      if (assetByRecord[record.id] != null) assetByRecord[record.id]!,
+  ];
 }
 
 bool _belongsToAsset(RideMediaRecord item, RideLibraryAsset asset) {

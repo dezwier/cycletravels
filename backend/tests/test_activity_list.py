@@ -306,13 +306,14 @@ def test_list_item_includes_preview_and_story_color():
     assert item["media"] is None
 
 
-def test_list_item_uses_earliest_cover_media():
+def test_list_item_uses_first_cover_media():
     later = SimpleNamespace(
         id=uuid4(),
         kind="image",
         filename="later.jpg",
         captured_at=datetime(2026, 9, 19, 12, 0),
         created_at=datetime(2026, 9, 19, 12, 1),
+        sort_order=0,
     )
     earlier = SimpleNamespace(
         id=uuid4(),
@@ -320,6 +321,7 @@ def test_list_item_uses_earliest_cover_media():
         filename="earlier.jpg",
         captured_at=datetime(2026, 9, 19, 8, 0),
         created_at=datetime(2026, 9, 19, 8, 1),
+        sort_order=0,
     )
     video = SimpleNamespace(
         id=uuid4(),
@@ -327,8 +329,13 @@ def test_list_item_uses_earliest_cover_media():
         filename="clip.mp4",
         captured_at=datetime(2026, 9, 19, 7, 0),
         created_at=datetime(2026, 9, 19, 7, 1),
+        sort_order=0,
     )
-    assert activity_list.card_cover([later, earlier, video]).filename == "earlier.jpg"
+    assert activity_list.card_cover([later, earlier, video]).filename == "clip.mp4"
+    later.sort_order = 0
+    earlier.sort_order = 1
+    video.sort_order = 2
+    assert activity_list.card_cover([later, earlier, video]).filename == "later.jpg"
     assert activity_list.card_cover([video]).filename == "clip.mp4"
     row = _row()
     row.cover_media = earlier

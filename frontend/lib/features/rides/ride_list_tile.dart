@@ -463,14 +463,11 @@ class RideCardMedia {
 RideCardMedia? rideCardMediaFor(ActivityListItem item) {
   final store = RideMediaStore.instance;
   if (store.hasSnapshot(item.ride.id)) {
-    RideCardMedia? video;
     for (final record in store.forActivity(item.ride.id)) {
       final media = RideCardMedia.fromRecord(record);
-      if (media == null) continue;
-      if (!media.video) return media;
-      video ??= media;
+      if (media != null) return media;
     }
-    return video;
+    return null;
   }
   return RideCardMedia.fromListItem(item);
 }
