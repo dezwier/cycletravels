@@ -192,12 +192,55 @@ class StoryCatalogStore extends ChangeNotifier {
     }
   }
 
+  Future<Map<String, dynamic>> _allStoryActivities(String id) async {
+    final items = <Object?>[];
+    final seen = <String>{};
+    String? cursor;
+    var total = 0;
+    var distanceM = 0.0;
+    var durationS = 0;
+    while (true) {
+      final page = await _source.listStoryActivities(
+        storyId: id,
+        limit: 100,
+        cursor: cursor,
+      );
+      final pageItems = page['items'] as List? ?? const [];
+      var added = 0;
+      for (final raw in pageItems) {
+        if (raw is! Map) continue;
+        final itemId = '${raw['id'] ?? ''}';
+        if (itemId.isNotEmpty && !seen.add(itemId)) continue;
+        items.add(raw);
+        added++;
+      }
+      total = (page['total'] as num?)?.toInt() ?? items.length;
+      distanceM = (page['distance_m'] as num?)?.toDouble() ?? distanceM;
+      durationS = (page['duration_s'] as num?)?.toInt() ?? durationS;
+      final next = page['next_cursor'] as String?;
+      if (added == 0 ||
+          next == null ||
+          next.isEmpty ||
+          next == cursor ||
+          items.length >= total) {
+        return {
+          'items': items,
+          'next_cursor': null,
+          'total': total,
+          'distance_m': distanceM,
+          'duration_s': durationS,
+        };
+      }
+      cursor = next;
+    }
+  }
+
   Future<void> _loadStory(String id) async {
     await _hydrateStoryFromDisk(id);
     try {
       final detail = await _source.getStory(id);
       final stats = await _source.storyStats(id);
-      final rides = await _source.listStoryActivities(storyId: id);
+      final rides = await _allStoryActivities(id);
       final map = await _source.storyMapGeoJson(id);
       _details[id] = Map<String, dynamic>.from(
         _mergeStory(_details[id], detail),

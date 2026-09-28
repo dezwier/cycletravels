@@ -4,6 +4,33 @@ import 'package:cycle_travels/features/routes/track_combine.dart';
 import 'package:cycle_travels/shared/services/route_builder_api_service.dart';
 
 void main() {
+  test('rides without an elevation profile still add their distance', () {
+    final built = buildTravelElevation([
+      (
+        id: 'a',
+        distanceM: 800000.0,
+        profile: const [
+          ElevationSample(distanceM: 0, elevationM: 10),
+          ElevationSample(distanceM: 500000, elevationM: 40),
+        ],
+      ),
+      (id: 'b', distanceM: 1615000.0, profile: const <ElevationSample>[]),
+    ]);
+    expect(built.series.last.distanceM, 2415000);
+    expect(built.windows['b']!.first.distanceM, 800000);
+    expect(built.windows['b']!.last.distanceM, 2415000);
+  });
+
+  test('a short profile stretches to the recorded travel total', () {
+    const series = [
+      ElevationSample(distanceM: 0, elevationM: 10),
+      ElevationSample(distanceM: 3077000, elevationM: 40),
+    ];
+    final fitted = fitTravelElevationToTotal(series, const {}, 4692000);
+    expect(fitted.series.last.distanceM, 4692000);
+    expect(fitted.series.last.elevationM, 40);
+  });
+
   test('recorded distance sets the combined axis length', () {
     final combined = combineElevationProfiles([
       alignElevationToDistance(const [

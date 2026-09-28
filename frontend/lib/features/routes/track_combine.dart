@@ -29,6 +29,71 @@ List<ElevationSample> alignElevationToDistance(
   ];
 }
 
+/// One distance axis for a whole travel.
+///
+/// Every ride keeps its recorded length. A ride with no elevation samples
+/// still occupies that length, so the axis matches the distance stat.
+({List<ElevationSample> series, Map<String, List<ElevationSample>> windows})
+buildTravelElevation(
+  Iterable<({String id, double? distanceM, List<ElevationSample> profile})>
+  rides,
+) {
+  final spans = <({String id, List<ElevationSample> samples})>[];
+  var hold = 0.0;
+  for (final ride in rides) {
+    final aligned = alignElevationToDistance(ride.profile, ride.distanceM);
+    final List<ElevationSample> span;
+    if (aligned.length >= 2) {
+      span = aligned;
+      hold = aligned.last.elevationM;
+    } else {
+      final meters = ride.distanceM ?? 0;
+      if (meters <= 0) continue;
+      span = [
+        ElevationSample(distanceM: 0, elevationM: hold),
+        ElevationSample(distanceM: meters, elevationM: hold),
+      ];
+    }
+    spans.add((id: ride.id, samples: span));
+  }
+  return (
+    series: combineElevationProfiles([for (final span in spans) span.samples]),
+    windows: rideElevationWindows(spans),
+  );
+}
+
+/// Stretch a finished travel profile when it is short of the recorded total.
+({List<ElevationSample> series, Map<String, List<ElevationSample>> windows})
+fitTravelElevationToTotal(
+  List<ElevationSample> series,
+  Map<String, List<ElevationSample>> windows,
+  double? totalM,
+) {
+  if (series.length < 2 || totalM == null || totalM <= 0) {
+    return (series: series, windows: windows);
+  }
+  final end = series.last.distanceM;
+  if (end < 1 || totalM <= end + 1000) {
+    return (series: series, windows: windows);
+  }
+  final scale = totalM / end;
+  ElevationSample stretch(ElevationSample sample) {
+    return ElevationSample(
+      distanceM: sample.distanceM * scale,
+      elevationM: sample.elevationM,
+      surface: sample.surface,
+    );
+  }
+
+  return (
+    series: [for (final sample in series) stretch(sample)],
+    windows: {
+      for (final entry in windows.entries)
+        entry.key: [for (final sample in entry.value) stretch(sample)],
+    },
+  );
+}
+
 /// Concatenate ride profiles along one distance axis.
 List<ElevationSample> combineElevationProfiles(
   Iterable<List<ElevationSample>> profiles, {
