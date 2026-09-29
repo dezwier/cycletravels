@@ -53,37 +53,45 @@ void main() {
     expect(find.byType(RideMediaDot), findsNothing);
   });
 
-  testWidgets('a ride with a time window shows the add media button', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: TrackDetailPage(
-          item: ActivityListItem(
-            ride: MapRideInfo(
-              id: 'ride-1',
-              name: 'Morning',
-              startedAt: DateTime(2024, 6, 1, 8),
-              durationS: 3600,
+  testWidgets(
+    'a ride with a time window shows add media in the overflow menu',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TrackDetailPage(
+            item: ActivityListItem(
+              ride: MapRideInfo(
+                id: 'ride-1',
+                name: 'Morning',
+                startedAt: DateTime(2024, 6, 1, 8),
+                durationS: 3600,
+              ),
             ),
+            isRoute: false,
+            onEdit: (_) {},
+            loader: ({required id, required isRoute}) async {
+              return const TrackDetail(
+                id: 'ride-1',
+                kind: 'ride',
+                name: 'Morning',
+              );
+            },
           ),
-          isRoute: false,
-          onEdit: (_) {},
-          loader: ({required id, required isRoute}) async {
-            return const TrackDetail(
-              id: 'ride-1',
-              kind: 'ride',
-              name: 'Morning',
-            );
-          },
         ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump();
+      );
+      await tester.pump();
+      await tester.pump();
 
-    expect(find.byIcon(Icons.add_a_photo_rounded), findsOneWidget);
-  });
+      expect(find.byIcon(Icons.more_horiz_rounded), findsOneWidget);
+      expect(find.text('Add media'), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('detail-overflow-fab')));
+      await tester.pump();
+
+      expect(find.text('Add media'), findsOneWidget);
+      expect(find.byIcon(Icons.add_a_photo_rounded), findsOneWidget);
+    },
+  );
 }
 
 Widget _host(List<RideMediaRecord> items) {
