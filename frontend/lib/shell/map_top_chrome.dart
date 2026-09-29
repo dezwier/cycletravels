@@ -1,8 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../shell/map_chrome_insets.dart';
 import '../widgets/chrome_fab.dart';
 import 'map_user_hud.dart';
+
+/// Status bar over the main map. The top fade is dark even in light theme,
+/// so those icons stay white until a light overlay covers the map.
+SystemUiOverlayStyle mapShellSystemUi({
+  required bool darkTheme,
+  required bool mapChromeVisible,
+}) {
+  final lightStatusIcons = darkTheme || mapChromeVisible;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: lightStatusIcons
+        ? Brightness.light
+        : Brightness.dark,
+    statusBarBrightness: lightStatusIcons ? Brightness.dark : Brightness.light,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarIconBrightness: darkTheme
+        ? Brightness.light
+        : Brightness.dark,
+  );
+}
 
 /// Top map scrim under the profile HUD.
 class MapTopFade extends StatelessWidget {

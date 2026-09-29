@@ -382,16 +382,10 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _applyStatusBar(Brightness brightness) {
-    final darkTheme = brightness == Brightness.dark;
     SystemChrome.setSystemUIOverlayStyle(
-      SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: darkTheme ? Brightness.light : Brightness.dark,
-        statusBarBrightness: darkTheme ? Brightness.dark : Brightness.light,
-        systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarIconBrightness: darkTheme
-            ? Brightness.light
-            : Brightness.dark,
+      mapShellSystemUi(
+        darkTheme: brightness == Brightness.dark,
+        mapChromeVisible: !_anyOverlayOpen && !_builderActive,
       ),
     );
   }
@@ -400,6 +394,7 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     AppBanner.bind(context);
     final darkTheme = Theme.of(context).brightness == Brightness.dark;
+    _applyStatusBar(Theme.of(context).brightness);
     return PopScope(
       canPop: !_anyOverlayOpen && !_builderActive,
       onPopInvokedWithResult: (didPop, _) {
@@ -426,16 +421,9 @@ class _AppShellState extends State<AppShell> {
         }
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: darkTheme
-              ? Brightness.light
-              : Brightness.dark,
-          statusBarBrightness: darkTheme ? Brightness.dark : Brightness.light,
-          systemNavigationBarColor: Colors.transparent,
-          systemNavigationBarIconBrightness: darkTheme
-              ? Brightness.light
-              : Brightness.dark,
+        value: mapShellSystemUi(
+          darkTheme: darkTheme,
+          mapChromeVisible: !_anyOverlayOpen && !_builderActive,
         ),
         child: Scaffold(
           backgroundColor: Colors.black,
