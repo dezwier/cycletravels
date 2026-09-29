@@ -16,6 +16,7 @@ class RideTitleLine extends StatelessWidget {
     this.storyColor,
     this.onStoryTap,
     this.ellipsisAfter,
+    this.badgeFontSize,
     required this.titleStyle,
   });
 
@@ -28,6 +29,9 @@ class RideTitleLine extends StatelessWidget {
   /// When set, the title is shown in full until this many characters, then
   /// ellipsized. Shorter titles are not ellipsized to fit the row.
   final int? ellipsisAfter;
+
+  /// Travel badge size. Defaults to a step below [titleStyle].
+  final double? badgeFontSize;
 
   final TextStyle titleStyle;
 
@@ -63,7 +67,7 @@ class RideTitleLine extends StatelessWidget {
         : _TravelBadge(
             label: collection,
             color: RideLineStyle.parse(storyColor),
-            fontSize: (titleSize - 3).clamp(11, 16),
+            fontSize: badgeFontSize ?? (titleSize - 3).clamp(11, 16),
             onTap: onStoryTap,
           );
     final titleSlot = wrap ? Flexible(child: titleText) : titleText;
