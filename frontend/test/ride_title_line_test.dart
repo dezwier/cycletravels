@@ -70,4 +70,29 @@ void main() {
       lessThan(tester.getTopLeft(find.text('Morning ride')).dx),
     );
   });
+
+  testWidgets('ride screen titles wrap instead of ellipsizing', (tester) async {
+    const title = 'Canal ride along the river toward the coast';
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 220,
+            child: RideTitleLine(
+              title: title,
+              storyTitle: 'Alps By Bike',
+              titleStyle: TextStyle(fontSize: 22, color: Colors.black),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final text = tester.widget<Text>(find.text(title));
+    expect(text.maxLines, isNull);
+    expect(text.softWrap, isTrue);
+    expect(text.overflow, TextOverflow.visible);
+    expect(find.text(title), findsOneWidget);
+    expect(find.textContaining('…'), findsNothing);
+  });
 }
