@@ -302,10 +302,11 @@ class RideListTile extends StatelessWidget {
                                       : null,
                                   titleStyle: TextStyle(
                                     color: titleColor,
-                                    fontSize: 14,
+                                    fontSize: 16,
                                     fontWeight: FontWeight.w700,
                                     height: 1.2,
                                   ),
+                                  badgeFontSize: 11,
                                 ),
                                 if (meta.isNotEmpty)
                                   Padding(
@@ -385,7 +386,7 @@ class _StatRow extends StatelessWidget {
       children: [
         for (var i = 0; i < stats.length; i++) ...[
           if (i > 0) const SizedBox(width: 10),
-          Icon(stats[i].$1, size: 12, color: color),
+          Icon(stats[i].$1, size: 13, color: color),
           const SizedBox(width: 3),
           Flexible(
             child: Text(
@@ -395,7 +396,7 @@ class _StatRow extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: color,
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
                 height: 1.1,
               ),
