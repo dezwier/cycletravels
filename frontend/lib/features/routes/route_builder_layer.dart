@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
@@ -21,10 +22,15 @@ const _cursorLayerId = 'route-builder-cursor-layer';
 class RouteBuilderLayer {
   MapboxMap? _map;
   bool _ready = false;
+  int _writeGen = 0;
+  int _cursorGen = 0;
+
+  bool get isReady => _ready;
 
   Future<void> attach(MapboxMap map) async {
     _map = map;
     try {
+      await _awaitStyle(map);
       await _ensureSource(map, _lineSourceId);
       await _ensureSource(map, _pointSourceId);
       await _ensureSource(map, _cursorSourceId);
@@ -40,7 +46,22 @@ class RouteBuilderLayer {
       await _upsertCursor(map);
       _ready = true;
     } catch (_) {
-      _ready = false;
+      try {
+        _ready =
+            await map.style.styleSourceExists(_lineSourceId) &&
+            await map.style.styleLayerExists(_lineLayerId);
+      } catch (_) {
+        _ready = false;
+      }
+    }
+  }
+
+  static Future<void> _awaitStyle(MapboxMap map) async {
+    for (var i = 0; i < 6; i++) {
+      try {
+        if (await map.style.isStyleLoaded()) return;
+      } catch (_) {}
+      await Future<void>.delayed(Duration(milliseconds: 32 * (i + 1)));
     }
   }
 
@@ -49,7 +70,14 @@ class RouteBuilderLayer {
     int? selectedIndex,
   }) async {
     if (!_ready) return;
-    await _setGeoJson(_lineSourceId, _lineGeoJson(controller.coordinates));
+    final gen = ++_writeGen;
+    await _setGeoJson(
+      _lineSourceId,
+      _lineGeoJson(controller.coordinates),
+      gen: gen,
+      current: () => _writeGen,
+    );
+    if (gen != _writeGen) return;
     await _setGeoJson(
       _pointSourceId,
       WaypointMapStyle.pointsGeoJson(
@@ -57,18 +85,38 @@ class RouteBuilderLayer {
         selectedIndex: selectedIndex,
         endsOnly: true,
       ),
+      gen: gen,
+      current: () => _writeGen,
     );
   }
 
   Future<void> paintCursor(RouteCursor? cursor) async {
     if (!_ready) return;
-    await _setGeoJson(_cursorSourceId, RouteAlong.pointGeoJson(cursor?.lngLat));
+    final gen = ++_cursorGen;
+    await _setGeoJson(
+      _cursorSourceId,
+      RouteAlong.pointGeoJson(cursor?.lngLat),
+      gen: gen,
+      current: () => _cursorGen,
+    );
   }
 
   Future<void> paintLine(List<List<double>> coordinates) async {
     if (!_ready) return;
-    await _setGeoJson(_lineSourceId, _lineGeoJson(coordinates));
-    await _setGeoJson(_pointSourceId, _emptyGeoJson);
+    final gen = ++_writeGen;
+    await _setGeoJson(
+      _lineSourceId,
+      _lineGeoJson(coordinates),
+      gen: gen,
+      current: () => _writeGen,
+    );
+    if (gen != _writeGen) return;
+    await _setGeoJson(
+      _pointSourceId,
+      _emptyGeoJson,
+      gen: gen,
+      current: () => _writeGen,
+    );
   }
 
   Future<void> paintDetail({
@@ -78,11 +126,19 @@ class RouteBuilderLayer {
     int? lineColor,
   }) async {
     if (!_ready) return;
+    final gen = ++_writeGen;
     final map = _map;
     if (map != null && lineColor != null) {
       await _upsertLine(map, color: lineColor);
     }
-    await _setGeoJson(_lineSourceId, _linesGeoJson(lines));
+    if (gen != _writeGen) return;
+    await _setGeoJson(
+      _lineSourceId,
+      _linesGeoJson(lines),
+      gen: gen,
+      current: () => _writeGen,
+    );
+    if (gen != _writeGen) return;
     await _setGeoJson(
       _pointSourceId,
       WaypointMapStyle.pointsGeoJson(
@@ -90,13 +146,34 @@ class RouteBuilderLayer {
         selectedIndex: selectedIndex,
         endsOnly: true,
       ),
+      gen: gen,
+      current: () => _writeGen,
     );
   }
 
   Future<void> clear() async {
-    await _setGeoJson(_lineSourceId, _emptyGeoJson);
-    await _setGeoJson(_pointSourceId, _emptyGeoJson);
-    await _setGeoJson(_cursorSourceId, _emptyGeoJson);
+    final gen = ++_writeGen;
+    final cursor = ++_cursorGen;
+    await _setGeoJson(
+      _lineSourceId,
+      _emptyGeoJson,
+      gen: gen,
+      current: () => _writeGen,
+    );
+    if (gen != _writeGen) return;
+    await _setGeoJson(
+      _pointSourceId,
+      _emptyGeoJson,
+      gen: gen,
+      current: () => _writeGen,
+    );
+    if (cursor != _cursorGen) return;
+    await _setGeoJson(
+      _cursorSourceId,
+      _emptyGeoJson,
+      gen: cursor,
+      current: () => _cursorGen,
+    );
   }
 
   Future<void> _ensureSource(MapboxMap map, String id) async {
@@ -196,11 +273,17 @@ class RouteBuilderLayer {
     }
   }
 
-  Future<void> _setGeoJson(String sourceId, String data) async {
+  Future<void> _setGeoJson(
+    String sourceId,
+    String data, {
+    required int gen,
+    required int Function() current,
+  }) async {
     final map = _map;
-    if (map == null) return;
+    if (map == null || gen != current()) return;
     try {
       final source = await map.style.getSource(sourceId);
+      if (gen != current()) return;
       if (source is GeoJsonSource) {
         await source.updateGeoJSON(data);
       }
