@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../../features/rides/ride_stat_metric_card.dart';
 import '../../features/routes/elevation_profile_chart.dart';
 import '../../shell/map_chrome_insets.dart';
+import '../../theme/map_chrome_decorations.dart';
+import '../../theme/map_chrome_theme.dart';
 import '../../widgets/chrome_fab.dart';
 import 'detail_screen_style.dart';
 
@@ -269,39 +271,87 @@ class _MapDetailSheetState extends State<MapDetailSheet> {
   }
 }
 
+/// One row in the ride overflow menu (add media, make route).
+class DetailOverflowAction {
+  const DetailOverflowAction({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.actionKey,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+  final Key? actionKey;
+}
+
 /// Close sits at the top right. Recenter and an optional edit action sit above the drawer.
-class DetailMapChrome extends StatelessWidget {
+class DetailMapChrome extends StatefulWidget {
   const DetailMapChrome({
     super.key,
     required this.sheetHeight,
     required this.onRecenter,
     this.onClose,
-    this.onAddMedia,
     this.onEdit,
     this.editTooltip = 'Edit',
     this.editIcon = Icons.edit_rounded,
+    this.overflowActions = const [],
   });
 
   final double sheetHeight;
   final VoidCallback onRecenter;
   final VoidCallback? onClose;
-  final VoidCallback? onAddMedia;
   final VoidCallback? onEdit;
   final String editTooltip;
   final IconData editIcon;
+  final List<DetailOverflowAction> overflowActions;
+
+  @override
+  State<DetailMapChrome> createState() => _DetailMapChromeState();
+}
+
+class _DetailMapChromeState extends State<DetailMapChrome> {
+  bool _overflowOpen = false;
+
+  void _setOverflowOpen(bool open) {
+    if (_overflowOpen == open) return;
+    setState(() => _overflowOpen = open);
+  }
+
+  void _runOverflow(DetailOverflowAction action) {
+    _setOverflowOpen(false);
+    action.onTap();
+  }
+
+  @override
+  void didUpdateWidget(covariant DetailMapChrome oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.overflowActions.isEmpty && _overflowOpen) {
+      _overflowOpen = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final overflow = widget.overflowActions;
     return Stack(
       children: [
-        if (onClose != null)
+        if (_overflowOpen)
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _setOverflowOpen(false),
+            ),
+          ),
+        if (widget.onClose != null)
           Positioned(
             top: MapChromeInsets.dismissTop(context),
             right: MapChromeInsets.dismissRight,
             child: ChromeFab(
               heroTag: 'detail_dismiss',
               tooltip: 'Close',
-              onPressed: onClose,
+              onPressed: widget.onClose,
               child: const Icon(Icons.close_rounded),
             ),
           ),
@@ -309,42 +359,118 @@ class DetailMapChrome extends StatelessWidget {
           right: 12,
           bottom: MapChromeInsets.builderFabBottom(
             context,
-            sheetHeight: sheetHeight,
+            sheetHeight: widget.sheetHeight,
           ),
-          child: Column(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              if (onAddMedia != null) ...[
-                ChromeFab(
-                  heroTag: 'detail_add_media',
-                  tooltip: 'Add media',
-                  tone: ChromeFabTone.warm,
-                  onPressed: onAddMedia,
-                  child: const Icon(Icons.add_a_photo_rounded),
-                ),
-                const SizedBox(height: 8),
+              if (_overflowOpen && overflow.isNotEmpty) ...[
+                _OverflowMenu(actions: overflow, onSelect: _runOverflow),
+                const SizedBox(width: 8),
               ],
-              ChromeFab(
-                heroTag: 'detail_recenter',
-                tooltip: 'Center route',
-                tone: ChromeFabTone.warm,
-                onPressed: onRecenter,
-                child: const Icon(Icons.visibility_rounded),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ChromeFab(
+                    heroTag: 'detail_recenter',
+                    tooltip: 'Center route',
+                    tone: ChromeFabTone.warm,
+                    onPressed: widget.onRecenter,
+                    child: const Icon(Icons.visibility_rounded),
+                  ),
+                  if (overflow.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    ChromeFab(
+                      key: const ValueKey('detail-overflow-fab'),
+                      heroTag: 'detail_overflow',
+                      tooltip: 'More',
+                      tone: ChromeFabTone.warm,
+                      active: _overflowOpen,
+                      onPressed: () => _setOverflowOpen(!_overflowOpen),
+                      child: const Icon(Icons.more_horiz_rounded),
+                    ),
+                  ] else if (widget.onEdit != null) ...[
+                    const SizedBox(height: 8),
+                    ChromeFab(
+                      heroTag: 'detail_edit',
+                      tooltip: widget.editTooltip,
+                      tone: ChromeFabTone.warm,
+                      onPressed: widget.onEdit,
+                      child: Icon(widget.editIcon),
+                    ),
+                  ],
+                ],
               ),
-              if (onEdit != null) ...[
-                const SizedBox(height: 8),
-                ChromeFab(
-                  heroTag: 'detail_edit',
-                  tooltip: editTooltip,
-                  tone: ChromeFabTone.warm,
-                  onPressed: onEdit,
-                  child: Icon(editIcon),
-                ),
-              ],
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _OverflowMenu extends StatelessWidget {
+  const _OverflowMenu({required this.actions, required this.onSelect});
+
+  final List<DetailOverflowAction> actions;
+  final ValueChanged<DetailOverflowAction> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: DecoratedBox(
+        decoration: MapChromeDecorations.parchmentPanel(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: IntrinsicWidth(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final action in actions)
+                  _OverflowRow(action: action, onTap: () => onSelect(action)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OverflowRow extends StatelessWidget {
+  const _OverflowRow({required this.action, required this.onTap});
+
+  final DetailOverflowAction action;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      key: action.actionKey,
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            Icon(action.icon, size: 18, color: MapChromeTheme.brownText),
+            const SizedBox(width: 10),
+            Text(
+              action.label,
+              style: const TextStyle(
+                color: MapChromeTheme.brownText,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

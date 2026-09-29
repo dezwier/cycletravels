@@ -753,12 +753,23 @@ class TrackDetailPageState extends State<TrackDetailPage> {
               sheetHeight: height,
               onClose: widget.onClose,
               onRecenter: _recenter,
-              onAddMedia: _canAddMedia ? () => unawaited(_openMediaPicker()) : null,
-              onEdit: edit,
-              editTooltip: widget.isRoute ? 'Edit' : 'Make route',
-              editIcon: widget.isRoute
-                  ? Icons.edit_rounded
-                  : Icons.alt_route_rounded,
+              onEdit: widget.isRoute ? edit : null,
+              overflowActions: [
+                if (_canAddMedia)
+                  DetailOverflowAction(
+                    label: 'Add media',
+                    icon: Icons.add_a_photo_rounded,
+                    onTap: () => unawaited(_openMediaPicker()),
+                    actionKey: const ValueKey('detail-overflow-add-media'),
+                  ),
+                if (!widget.isRoute)
+                  DetailOverflowAction(
+                    label: 'Make route',
+                    icon: Icons.alt_route_rounded,
+                    onTap: edit,
+                    actionKey: const ValueKey('detail-overflow-make-route'),
+                  ),
+              ],
             );
           },
         ),

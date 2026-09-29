@@ -378,6 +378,82 @@ void main() {
     );
     expect(find.text('25%'), findsOneWidget);
   });
+
+  testWidgets('ride more button opens add media and make route', (
+    tester,
+  ) async {
+    var edited = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TrackDetailPage(
+          item: ActivityListItem(
+            ride: MapRideInfo(
+              id: 'ride-1',
+              name: 'Morning loop',
+              startedAt: DateTime(2024, 6, 1, 8),
+              durationS: 3600,
+            ),
+            preview: const [
+              [4.0, 51.0],
+              [4.2, 51.1],
+            ],
+          ),
+          isRoute: false,
+          onEdit: (_) => edited = true,
+          loader: ({required id, required isRoute}) async {
+            return const TrackDetail(
+              id: 'ride-1',
+              kind: 'ride',
+              name: 'Morning loop',
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byIcon(Icons.more_horiz_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.edit_rounded), findsNothing);
+    expect(find.text('Make route'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('detail-overflow-fab')));
+    await tester.pump();
+
+    expect(find.text('Add media'), findsOneWidget);
+    expect(find.text('Make route'), findsOneWidget);
+
+    await tester.tap(find.text('Make route'));
+    await tester.pump();
+    expect(edited, isTrue);
+    expect(find.text('Make route'), findsNothing);
+  });
+
+  testWidgets('route view keeps a dedicated edit button', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TrackDetailPage(
+          item: const ActivityListItem(
+            ride: MapRideInfo(id: 'route-1', name: 'Loop', provider: 'route'),
+          ),
+          isRoute: true,
+          onEdit: (_) {},
+          loader: ({required id, required isRoute}) async {
+            return const TrackDetail(
+              id: 'route-1',
+              kind: 'route',
+              name: 'Loop',
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byIcon(Icons.more_horiz_rounded), findsNothing);
+    expect(find.byIcon(Icons.edit_rounded), findsOneWidget);
+  });
 }
 
 class _PendingTrackSource implements TrackDetailSource {
