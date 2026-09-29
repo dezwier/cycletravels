@@ -103,9 +103,9 @@ class UserRidesLayer {
       lineElevationReference: LineElevationReference.NONE,
       lineCap: LineCap.ROUND,
       lineJoin: LineJoin.ROUND,
-      lineBorderWidthExpression: RideLineStyle.scaledWidth(
-        id == _selectedLayerId ? 1.2 : 0.7,
-      ),
+      lineBorderWidth: id == _selectedLayerId
+          ? RideLineStyle.selectedLineBorderWidth
+          : RideLineStyle.lineBorderWidth,
       lineBorderColor: RideLineStyle.borderColor.toARGB32(),
     );
     final hasLayer = await map.style.styleLayerExists(id);
