@@ -31,6 +31,7 @@ class UserRidesLayer {
   bool _selectionEnabled = true;
   bool _visible = true;
   String? _selectedId;
+  int _paintSeq = 0;
 
   RideGeoJsonCache get _cache => _catalog.mapCache;
 
@@ -203,12 +204,7 @@ class UserRidesLayer {
   Future<void> setVisible(bool visible) async {
     _visible = visible;
     if (!_ready) return;
-    if (visible) {
-      await _paint();
-      return;
-    }
-    await _setGeoJson(_emptyGeoJson);
-    await _applySelectedFilter();
+    await _paint();
   }
 
   Future<void> clearSelection() async {
@@ -249,26 +245,29 @@ class UserRidesLayer {
   void _onCatalog() => unawaited(_paint());
 
   Future<void> _paint() async {
+    final seq = ++_paintSeq;
     if (!_ready) return;
-    if (!_visible || _cache.isEmpty) {
-      await _setGeoJson(_emptyGeoJson);
-      await _applySelectedFilter();
-      return;
-    }
-    await _setGeoJson(jsonEncode(_cache.toGeoJson()));
+    final data = (!_visible || _cache.isEmpty)
+        ? _emptyGeoJson
+        : jsonEncode(_cache.toGeoJson());
+    if (seq != _paintSeq) return;
+    await _setGeoJson(data, seq: seq);
+    if (seq != _paintSeq) return;
     await _applySelectedFilter();
   }
 
   Future<void> clear() async {
     await clearSelection();
-    await _setGeoJson(_emptyGeoJson);
+    final seq = ++_paintSeq;
+    await _setGeoJson(_emptyGeoJson, seq: seq);
   }
 
-  Future<void> _setGeoJson(String data) async {
+  Future<void> _setGeoJson(String data, {required int seq}) async {
     final map = _map;
-    if (map == null) return;
+    if (map == null || seq != _paintSeq) return;
     try {
       final source = await map.style.getSource(_sourceId);
+      if (seq != _paintSeq) return;
       if (source is GeoJsonSource) {
         await source.updateGeoJSON(data);
       }

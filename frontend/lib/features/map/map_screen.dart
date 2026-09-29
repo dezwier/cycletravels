@@ -67,8 +67,10 @@ class MapScreenState extends State<MapScreen> {
   bool _builderActive = false;
   bool _detailActive = false;
   DetailMapView? _detailView;
+  bool _detailDrawn = false;
   int _detailEpoch = 0;
   int _detailPaint = 0;
+  int _stylePass = 0;
   final ValueNotifier<double> _builderSheetHeight = ValueNotifier(0);
   Timer? _sheetFitTimer;
   int _fitGeneration = 0;
@@ -573,15 +575,18 @@ class MapScreenState extends State<MapScreen> {
     if (!mounted || _builderActive) return;
     final previous = _detailView;
     final opening = !_detailActive;
-    final first = opening || previous == null;
     _detailActive = true;
     _detailView = view;
-    if (opening) unawaited(_refreshBasemap());
-    final contentChanged = first || _detailContentChanged(previous, view);
-    final cursorChanged = first || _detailCursorChanged(previous, view);
+    final needsPaint = detailMapNeedsPaint(
+      previous: previous,
+      next: view,
+      drawn: _detailDrawn,
+    );
+    final cursorChanged = opening || _detailCursorChanged(previous, view);
     final sheetChanged =
-        previous == null || (previous.sheetHeight - view.sheetHeight).abs() >= 1;
-    if (!contentChanged) {
+        previous == null ||
+        (previous.sheetHeight - view.sheetHeight).abs() >= 1;
+    if (!needsPaint) {
       if (cursorChanged) unawaited(_moveDetailCursor(view.cursor));
       if (sheetChanged && _followReady && view.sheetHeight > 0) {
         unawaited(_queueFollow(view.sheetHeight));
@@ -589,7 +594,13 @@ class MapScreenState extends State<MapScreen> {
       return;
     }
     _detailEpoch++;
-    unawaited(_paintDetail(view));
+    // Apply labels/projection first, then paint. Doing both unawaited used
+    // to drop the GeoJSON when the style update won the race.
+    if (opening) {
+      unawaited(_refreshBasemap());
+    } else {
+      unawaited(_paintDetail(view));
+    }
     _frameDetail(view);
   }
 
@@ -603,6 +614,7 @@ class MapScreenState extends State<MapScreen> {
     if (!_detailActive && _detailView == null) return;
     _detailActive = false;
     _detailView = null;
+    _detailDrawn = false;
     _cancelFollow();
     _clearBuilderCursor();
     final epoch = ++_detailEpoch;
@@ -627,48 +639,11 @@ class MapScreenState extends State<MapScreen> {
     await _rides.setSelectionEnabled(true);
   }
 
-  bool _detailContentChanged(DetailMapView? previous, DetailMapView next) {
-    if (previous == null) return true;
-    if (previous.routeColor != next.routeColor) return true;
-    if (previous.selectedWaypoint != next.selectedWaypoint) return true;
-    if (previous.waypoints.length != next.waypoints.length) return true;
-    if (_focusKey(previous.focus) != _focusKey(next.focus)) return true;
-    if (_lineKey(previous.fitLine) != _lineKey(next.fitLine)) return true;
-    if (_boundsKey(previous.fitBounds) != _boundsKey(next.fitBounds)) {
-      return true;
-    }
-    return _linesSignature(previous.lines) != _linesSignature(next.lines);
-  }
-
   bool _detailCursorChanged(DetailMapView? previous, DetailMapView next) {
     final before = previous?.cursor;
     final after = next.cursor;
     if (before == null || after == null) return before != after;
     return before.lng != after.lng || before.lat != after.lat;
-  }
-
-  String _linesSignature(List<List<List<double>>> lines) {
-    final parts = <String>[];
-    for (final line in lines) {
-      if (line.length < 2) continue;
-      parts.add('${line.length}:${line.first[0]}:${line.last[1]}');
-    }
-    return parts.join('|');
-  }
-
-  String _boundsKey(DetailMapBounds? bounds) {
-    if (bounds == null) return '';
-    return '${bounds.minLng}:${bounds.minLat}:${bounds.maxLng}:${bounds.maxLat}';
-  }
-
-  String _lineKey(List<List<double>>? line) {
-    if (line == null || line.length < 2) return '';
-    return '${line.length}:${line.first[0]}:${line.last[1]}';
-  }
-
-  String _focusKey(List<double>? focus) {
-    if (focus == null || focus.length < 2) return '';
-    return '${focus[0].toStringAsFixed(5)},${focus[1].toStringAsFixed(5)}';
   }
 
   Future<void> _paintDetail(DetailMapView view) async {
@@ -677,7 +652,8 @@ class MapScreenState extends State<MapScreen> {
     if (map == null || !_detailActive) return;
     await _rides.setSelectionEnabled(false);
     await _rides.setVisible(false);
-    await _builderLayer.attach(map);
+    if (paint != _detailPaint || !_detailActive) return;
+    if (!await _ensureBuilderLayer(map)) return;
     if (paint != _detailPaint || !_detailActive) return;
     await _builderLayer.paintDetail(
       lines: view.lines,
@@ -686,7 +662,18 @@ class MapScreenState extends State<MapScreen> {
       lineColor: RideLineStyle.parse(view.routeColor).toARGB32(),
     );
     if (paint != _detailPaint || !_detailActive) return;
+    _detailDrawn = true;
     await _moveDetailCursor(_detailView?.cursor ?? view.cursor);
+  }
+
+  Future<bool> _ensureBuilderLayer(MapboxMap map) async {
+    for (var attempt = 0; attempt < 4; attempt++) {
+      await _builderLayer.attach(map);
+      if (_builderLayer.isReady) return true;
+      await Future<void>.delayed(Duration(milliseconds: 40 * (attempt + 1)));
+      if (!mounted || !_detailActive) return false;
+    }
+    return _builderLayer.isReady;
   }
 
   /// Moves the distance dot and its readout. The route line stays as drawn.
@@ -720,9 +707,7 @@ class MapScreenState extends State<MapScreen> {
         ? view.sheetHeight
         : RouteBuilderSheet.peekHeight(context);
     if (focus != null && focus.length >= 2) {
-      unawaited(
-        _showFrame(sheet: sheet, focus: Position(focus[0], focus[1])),
-      );
+      unawaited(_showFrame(sheet: sheet, focus: Position(focus[0], focus[1])));
       return;
     }
     final travel = view.fitBounds;
@@ -1306,14 +1291,21 @@ class MapScreenState extends State<MapScreen> {
       // Ornaments are best-effort.
     }
     await _syncScaleBar();
+    try {
+      if (await map.style.isStyleLoaded()) {
+        await _handleStyleLoaded();
+      }
+    } catch (_) {}
   }
 
   @override
   void didUpdateWidget(covariant MapScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.freezeGestures != widget.freezeGestures) {
-      _applyGestureMode();
-    }
+    if (oldWidget.freezeGestures == widget.freezeGestures) return;
+    unawaited(_applyGestureMode());
+    if (!oldWidget.freezeGestures || widget.freezeGestures) return;
+    final view = _detailView;
+    if (_detailActive && view != null) unawaited(_paintDetail(view));
   }
 
   Future<void> _applyGestureMode() async {
@@ -1344,29 +1336,34 @@ class MapScreenState extends State<MapScreen> {
     super.didChangeDependencies();
     final brightness = Theme.of(context).brightness;
     if (_styleReady && _appliedBrightness != brightness) {
-      _applyBasemapConfig(brightness);
+      unawaited(_refreshBasemap());
     }
     unawaited(_syncScaleBar());
   }
 
-  Future<void> _onStyleLoaded(StyleLoadedEventData _) async {
+  Future<void> _onStyleLoaded(StyleLoadedEventData _) => _handleStyleLoaded();
+
+  Future<void> _handleStyleLoaded() async {
     if (!mounted) return;
+    final pass = ++_stylePass;
     await _applyBasemapConfig(Theme.of(context).brightness);
+    if (!mounted || pass != _stylePass) return;
     await _rides.attach(_map!);
+    if (!mounted || pass != _stylePass) return;
     if (_builderActive) {
       await _enableBuilderOnMap();
     } else if (_detailActive && _detailView != null) {
       await _paintDetail(_detailView!);
       _frameDetail(_detailView!);
     }
-    if (mounted) {
+    if (mounted && pass == _stylePass) {
       setState(() => _styleReady = true);
     }
   }
 
   void _onMapSettingsChanged() {
     if (!_styleReady || !mounted) return;
-    unawaited(_applyBasemapConfig(Theme.of(context).brightness));
+    unawaited(_refreshBasemap());
   }
 
   Future<void> _refreshBasemap() async {
@@ -1374,7 +1371,10 @@ class MapScreenState extends State<MapScreen> {
     await _applyBasemapConfig(Theme.of(context).brightness);
     if (!mounted || _builderActive) return;
     final view = _detailView;
-    if (_detailActive && view != null) _frameDetail(view);
+    if (_detailActive && view != null) {
+      await _paintDetail(view);
+      _frameDetail(view);
+    }
   }
 
   Future<void> _applyBasemapConfig(Brightness brightness) async {
