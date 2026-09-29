@@ -532,7 +532,7 @@ class _TrackDetailMapState extends State<TrackDetailMap> {
       lineEmissiveStrength: 1,
       lineCap: LineCap.ROUND,
       lineJoin: LineJoin.ROUND,
-      lineBorderWidth: 1.2,
+      lineBorderWidth: RideLineStyle.selectedLineBorderWidth,
       lineBorderColor: RideLineStyle.borderColor.toARGB32(),
     );
     if (await map.style.styleLayerExists(_lineLayer)) {

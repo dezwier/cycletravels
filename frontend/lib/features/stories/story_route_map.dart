@@ -817,14 +817,14 @@ class StoryRouteMapState extends State<StoryRouteMap> {
       id: _layerId,
       width: RideLineStyle.lineWidth,
       opacity: _baseLineOpacity,
-      borderWidth: 0.8,
+      borderWidth: RideLineStyle.lineBorderWidth,
     );
     await _upsertLineLayer(
       map,
       id: _selectedLayerId,
       width: RideLineStyle.selectedLineWidth,
       opacity: 1,
-      borderWidth: 1.4,
+      borderWidth: RideLineStyle.selectedLineBorderWidth,
       filter: _idFilter(_selectedId),
     );
     if (!await map.style.styleSourceExists(_cursorSourceId)) {
@@ -871,7 +871,7 @@ class StoryRouteMapState extends State<StoryRouteMap> {
       lineElevationReference: LineElevationReference.NONE,
       lineCap: LineCap.ROUND,
       lineJoin: LineJoin.ROUND,
-      lineBorderWidthExpression: RideLineStyle.scaledWidth(borderWidth),
+      lineBorderWidth: borderWidth,
       lineBorderColor: RideLineStyle.borderColor.toARGB32(),
     );
     final hasLayer = await map.style.styleLayerExists(id);

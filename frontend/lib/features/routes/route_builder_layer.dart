@@ -210,7 +210,7 @@ class RouteBuilderLayer {
       lineElevationReference: LineElevationReference.NONE,
       lineCap: LineCap.ROUND,
       lineJoin: LineJoin.ROUND,
-      lineBorderWidth: 1.0,
+      lineBorderWidth: RideLineStyle.selectedLineBorderWidth,
       lineBorderColor: RideLineStyle.borderColor.toARGB32(),
     );
     if (await map.style.styleLayerExists(_lineLayerId)) {

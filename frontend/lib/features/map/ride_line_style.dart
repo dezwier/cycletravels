@@ -13,6 +13,11 @@ class RideLineStyle {
   static const double lineWidth = 3.5;
   static const double selectedLineWidth = 7.0;
 
+  /// Hairline around the stroke. Not latitude-scaled — a scaled border
+  /// blooms into a thick white halo when the globe is zoomed out.
+  static const double lineBorderWidth = 0.35;
+  static const double selectedLineBorderWidth = 0.5;
+
   /// Douglas-Peucker tolerance in tile pixels. The SDK default (0.375) chops
   /// tight bends. Exactly 0 skips tiling on this Mapbox build, so the line
   /// never appears.
