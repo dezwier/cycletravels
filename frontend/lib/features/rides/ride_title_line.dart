@@ -4,7 +4,9 @@ import '../../theme/map_chrome_theme.dart';
 import '../map/ride_line_style.dart';
 
 /// Ride name with an optional tappable travel badge.
-/// Long titles and travel names ellipsize.
+///
+/// List cards pass [ellipsisAfter] to clip on one line. The ride screen omits
+/// it so the title wraps.
 class RideTitleLine extends StatelessWidget {
   const RideTitleLine({
     super.key,
@@ -47,12 +49,13 @@ class RideTitleLine extends StatelessWidget {
     );
     final titleSize = titleStyle.fontSize ?? 16;
     final limit = ellipsisAfter;
-    final shown = limit == null ? title : RideTitleLine.clip(title, limit);
+    final wrap = limit == null;
+    final shown = wrap ? title : RideTitleLine.clip(title, limit);
     final titleText = Text(
       shown,
-      maxLines: 1,
-      softWrap: false,
-      overflow: TextOverflow.ellipsis,
+      maxLines: wrap ? null : 1,
+      softWrap: wrap,
+      overflow: wrap ? TextOverflow.visible : TextOverflow.ellipsis,
       style: titleStyle,
     );
     final badge = collection.isEmpty
@@ -63,8 +66,9 @@ class RideTitleLine extends StatelessWidget {
             fontSize: (titleSize - 3).clamp(11, 16),
             onTap: onStoryTap,
           );
-    final titleSlot = limit == null ? Flexible(child: titleText) : titleText;
+    final titleSlot = wrap ? Flexible(child: titleText) : titleText;
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (index != null) ...[
           Text('$index.', style: subtle),
