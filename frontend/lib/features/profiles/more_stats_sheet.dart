@@ -16,7 +16,9 @@ import 'widgets/world_overview_map.dart';
 /// Extra ride charts. Data starts loading when the sheet opens, and each
 /// card replaces its placeholder only after the card above it is on screen.
 class MoreStatsSheet extends StatefulWidget {
-  const MoreStatsSheet({super.key});
+  const MoreStatsSheet({super.key, this.onClose});
+
+  final VoidCallback? onClose;
 
   static Future<void> show(BuildContext context) {
     return showModalBottomSheet<void>(
@@ -139,8 +141,9 @@ class _MoreStatsSheetState extends State<MoreStatsSheet> {
         elevationM: elevationM,
       ),
     );
-    Navigator.of(context).pop();
-    TrackDetailRequest.show(item, isRoute: false);
+    final embedded = widget.onClose != null;
+    if (!embedded) Navigator.of(context).pop();
+    TrackDetailRequest.show(item, isRoute: false, returnToProfile: embedded);
   }
 
   @override
@@ -177,7 +180,8 @@ class _MoreStatsSheetState extends State<MoreStatsSheet> {
                     ),
                   ),
                   IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed:
+                        widget.onClose ?? () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close),
                   ),
                 ],

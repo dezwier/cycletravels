@@ -16,6 +16,7 @@ class ProfileStatsSection extends StatefulWidget {
     required this.textColor,
     required this.textSecondaryColor,
     this.loading = false,
+    this.onMore,
   });
 
   final RideStatsPayload stats;
@@ -23,6 +24,7 @@ class ProfileStatsSection extends StatefulWidget {
   final Color textColor;
   final Color textSecondaryColor;
   final bool loading;
+  final VoidCallback? onMore;
 
   @override
   State<ProfileStatsSection> createState() => _ProfileStatsSectionState();
@@ -87,7 +89,7 @@ class _ProfileStatsSectionState extends State<ProfileStatsSection> {
               ),
             ),
             TextButton(
-              onPressed: () => MoreStatsSheet.show(context),
+              onPressed: widget.onMore ?? () => MoreStatsSheet.show(context),
               style: TextButton.styleFrom(
                 foregroundColor: AppTheme.darkGreen,
                 backgroundColor: AppTheme.darkGreen.withValues(alpha: 0.12),

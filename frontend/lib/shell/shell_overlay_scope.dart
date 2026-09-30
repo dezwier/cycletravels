@@ -6,11 +6,16 @@ class ShellOverlayScope extends InheritedWidget {
     super.key,
     required this.onClose,
     required this.opaque,
+    required this.coverChrome,
     required super.child,
   });
 
   final VoidCallback onClose;
   final bool opaque;
+
+  /// When true, the panel hides its bottom Close strip so a sheet can use
+  /// that space.
+  final ValueNotifier<bool> coverChrome;
 
   static ShellOverlayScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ShellOverlayScope>();
@@ -23,5 +28,7 @@ class ShellOverlayScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(ShellOverlayScope oldWidget) =>
-      onClose != oldWidget.onClose || opaque != oldWidget.opaque;
+      onClose != oldWidget.onClose ||
+      opaque != oldWidget.opaque ||
+      coverChrome != oldWidget.coverChrome;
 }

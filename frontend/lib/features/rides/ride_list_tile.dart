@@ -154,10 +154,16 @@ class TrackDetailRequest {
   static final ValueNotifier<int> tick = ValueNotifier(0);
   static ActivityListItem? item;
   static bool isRoute = false;
+  static bool returnToProfile = false;
 
-  static void show(ActivityListItem value, {required bool isRoute}) {
+  static void show(
+    ActivityListItem value, {
+    required bool isRoute,
+    bool returnToProfile = false,
+  }) {
     item = value;
     TrackDetailRequest.isRoute = isRoute;
+    TrackDetailRequest.returnToProfile = returnToProfile;
     tick.value++;
   }
 }
