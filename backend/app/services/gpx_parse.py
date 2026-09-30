@@ -22,6 +22,7 @@ class TrackPoint:
     time: Optional[datetime] = None
     hr: Optional[float] = None
     power: Optional[float] = None
+    speed: Optional[float] = None
 
     @property
     def has_gps(self) -> bool:
@@ -62,7 +63,7 @@ def parse_gpx_bytes(data: bytes) -> ParsedTrack:
         name = name or track.name
         for segment in track.segments:
             for p in segment.points:
-                hr, power = extension_sensors(p)
+                hr, power, speed = extension_sensors(p)
                 points.append(
                     TrackPoint(
                         lat=p.latitude,
@@ -71,13 +72,14 @@ def parse_gpx_bytes(data: bytes) -> ParsedTrack:
                         time=p.time,
                         hr=hr,
                         power=power,
+                        speed=speed,
                     )
                 )
     if not points:
         for route in gpx.routes:
             name = name or route.name
             for p in route.points:
-                hr, power = extension_sensors(p)
+                hr, power, speed = extension_sensors(p)
                 points.append(
                     TrackPoint(
                         lat=p.latitude,
@@ -86,6 +88,7 @@ def parse_gpx_bytes(data: bytes) -> ParsedTrack:
                         time=p.time,
                         hr=hr,
                         power=power,
+                        speed=speed,
                     )
                 )
     if not points:
@@ -213,14 +216,21 @@ def geometry_geojson(points: list[TrackPoint]) -> Optional[dict]:
     }
 
 
-def extension_sensors(point) -> tuple[Optional[float], Optional[float]]:
-    hr = power = None
+def extension_sensors(point) -> tuple[Optional[float], Optional[float], Optional[float]]:
+    hr = power = speed = None
+    native_speed = getattr(point, "speed", None)
+    if native_speed is not None:
+        parsed = _as_float(str(native_speed))
+        if parsed is not None:
+            speed = parsed
     for ext in getattr(point, "extensions", None) or []:
-        hr, power = _scan_extension(ext, hr, power)
-    return hr, power
+        hr, power, speed = _scan_extension(ext, hr, power, speed)
+    return hr, power, speed
 
 
-def _scan_extension(el, hr: Optional[float], power: Optional[float]):
+def _scan_extension(
+    el, hr: Optional[float], power: Optional[float], speed: Optional[float]
+):
     tag = _local_name(getattr(el, "tag", ""))
     text = (getattr(el, "text", None) or "").strip()
     if text:
@@ -232,9 +242,13 @@ def _scan_extension(el, hr: Optional[float], power: Optional[float]):
             parsed = _as_float(text)
             if parsed is not None:
                 power = parsed
+        elif tag in {"speed", "velocity"}:
+            parsed = _as_float(text)
+            if parsed is not None:
+                speed = parsed
     for child in list(el):
-        hr, power = _scan_extension(child, hr, power)
-    return hr, power
+        hr, power, speed = _scan_extension(child, hr, power, speed)
+    return hr, power, speed
 
 
 def _local_name(tag: str) -> str:
@@ -254,7 +268,11 @@ def _as_float(text: str) -> Optional[float]:
         return None
 
 
-def _sensor_extensions(hr: Optional[float], power: Optional[float]) -> list:
+def _sensor_extensions(
+    hr: Optional[float],
+    power: Optional[float],
+    speed: Optional[float] = None,
+) -> list:
     from xml.etree.ElementTree import Element
 
     nodes = []
@@ -266,6 +284,10 @@ def _sensor_extensions(hr: Optional[float], power: Optional[float]) -> list:
         power_el = Element("power")
         power_el.text = str(int(round(float(power))))
         nodes.append(power_el)
+    if speed is not None:
+        speed_el = Element("speed")
+        speed_el.text = f"{float(speed):.3f}"
+        nodes.append(speed_el)
     return nodes
 
 
@@ -278,6 +300,7 @@ def gpx_from_streams(
     started_at: Optional[datetime] = None,
     heartrate: Optional[list] = None,
     watts: Optional[list] = None,
+    velocity: Optional[list] = None,
 ) -> bytes:
     gpx = gpxpy.gpx.GPX()
     gpx.creator = "CycleTravels"
@@ -305,7 +328,10 @@ def gpx_from_streams(
         watts_value = None
         if watts and i < len(watts) and watts[i] is not None:
             watts_value = float(watts[i])
-        for ext in _sensor_extensions(hr, watts_value):
+        speed_ms = None
+        if velocity and i < len(velocity) and velocity[i] is not None:
+            speed_ms = float(velocity[i])
+        for ext in _sensor_extensions(hr, watts_value, speed_ms):
             point.extensions.append(ext)
         segment.points.append(point)
     xml = gpx.to_xml()

@@ -23,6 +23,8 @@ from app.services.sensor_profile import (
     merge_contributions,
     realign_profile_to_points,
     samples_from_points,
+    speed_profile_is_current,
+    stamp_speed_profile,
 )
 from app.services.track_detail import _profile_from_points
 
@@ -113,7 +115,7 @@ def merge_into_canonical(
                 distance_m=distance_m or parsed.distance_m or canonical.distance_m,
             )
             if remapped:
-                canonical.speed_profile = remapped
+                canonical.speed_profile = stamp_speed_profile(remapped)
         changed = True
 
     target_points = parsed.points if take_gps or incoming_gps >= 2 else _canonical_points(canonical)
@@ -162,8 +164,10 @@ def merge_into_canonical(
             distance_m=target_distance,
         )
         if remapped:
-            incoming_speed = remapped
-    if _prefer_series(canonical.speed_profile, incoming_speed):
+            incoming_speed = stamp_speed_profile(remapped)
+    if _prefer_series(canonical.speed_profile, incoming_speed) or (
+        has_series(incoming_speed) and not speed_profile_is_current(canonical.speed_profile)
+    ):
         canonical.speed_profile = incoming_speed
         changed = True
 

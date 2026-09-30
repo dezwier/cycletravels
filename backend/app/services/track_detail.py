@@ -22,6 +22,7 @@ from app.services.sensor_profile import (
     hr_profile_from_points,
     power_profile_from_points,
     speed_profile_from_points,
+    speed_profile_is_current,
 )
 from app.services.route_gpx import owned_gpx_route
 from app.services.surface import surface_mix_from_samples
@@ -278,7 +279,7 @@ def _resolve_sensors(row, points_hint) -> tuple[list, list, list]:
     stored_speed = getattr(row, "speed_profile", None)
     hr_ready = isinstance(stored_hr, list)
     power_ready = isinstance(stored_power, list)
-    speed_ready = isinstance(stored_speed, list)
+    speed_ready = isinstance(stored_speed, list) and speed_profile_is_current(stored_speed)
     if hr_ready and power_ready and speed_ready:
         return stored_hr, stored_power, stored_speed
     points = points_hint if points_hint is not None else _gpx_points(getattr(row, "gpx_storage_key", None))
@@ -288,7 +289,12 @@ def _resolve_sensors(row, points_hint) -> tuple[list, list, list]:
     power = stored_power if power_ready else power_profile_from_points(
         points, distance_m=getattr(row, "distance_m", None)
     )
-    speed = stored_speed if speed_ready else speed_profile_from_points(points)
+    if speed_ready:
+        speed = stored_speed
+    elif points:
+        speed = speed_profile_from_points(points)
+    else:
+        speed = stored_speed if isinstance(stored_speed, list) else []
     return hr, power, speed
 
 
@@ -300,7 +306,10 @@ def _commit_sensor_cache(db: Session, row, hr_profile, power_profile, speed_prof
     if has_series(power_profile) and not has_series(getattr(row, "power_profile", None)):
         row.power_profile = power_profile
         dirty = True
-    if has_series(speed_profile) and not has_series(getattr(row, "speed_profile", None)):
+    if has_series(speed_profile) and (
+        not has_series(getattr(row, "speed_profile", None))
+        or not speed_profile_is_current(getattr(row, "speed_profile", None))
+    ):
         row.speed_profile = speed_profile
         dirty = True
     if dirty:

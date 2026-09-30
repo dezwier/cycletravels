@@ -17,7 +17,9 @@ FIELD_SPEED = "speed"
 
 _MIN_SPEED_DT_S = 1.0
 _MAX_SPEED_GAP_S = 90.0
-_MAX_SPEED_KMH = 120.0
+_MAX_SPEED_KMH = 90.0
+_SPEED_WINDOW_S = 5.0
+_SPEED_PROFILE_VERSION = 2
 
 
 def downsample_series(
@@ -113,8 +115,50 @@ def power_profile_from_points(
     return series_from_points(points, "power", "w", distance_m=distance_m)
 
 
+def speed_profile_is_current(profile) -> bool:
+    """True when the cached series was built with the windowed/device algorithm."""
+    if not isinstance(profile, list):
+        return False
+    if len(profile) < 2:
+        return True
+    first = profile[0]
+    return isinstance(first, dict) and first.get("v") == _SPEED_PROFILE_VERSION
+
+
 def speed_profile_from_points(points: list[TrackPoint]) -> list[dict]:
-    """km/h between consecutive GPS points. Gaps and GPS spikes are omitted."""
+    """Ride speed along the GPS distance axis.
+
+    Prefer device/stream speed (m/s) when the file has it — Strava's
+    velocity_smooth and Garmin Doppler readings are already filtered.
+    Otherwise use distance over a ~5s window, not consecutive-point
+    Δd/Δt, so 1Hz GPS jitter cannot draw 100 km/h spikes.
+    """
+    samples = _device_speed_samples(points)
+    if len(samples) < 2:
+        samples = _windowed_gps_speed_samples(points)
+    return _finish_speed_profile(samples)
+
+
+def _finish_speed_profile(samples: list[dict]) -> list[dict]:
+    if len(samples) < 2:
+        return []
+    return stamp_speed_profile(downsample_series(samples, "kmh"))
+
+
+def stamp_speed_profile(samples: list[dict]) -> list[dict]:
+    if samples:
+        samples[0]["v"] = _SPEED_PROFILE_VERSION
+    return samples
+
+
+def _speed_sample(distance: float, kmh: float, t_s: Optional[float]) -> dict:
+    sample = {"d_m": round(distance, 1), "kmh": round(kmh, 1)}
+    if t_s is not None:
+        sample["t_s"] = t_s
+    return sample
+
+
+def _device_speed_samples(points: list[TrackPoint]) -> list[dict]:
     samples: list[dict] = []
     distance = 0.0
     previous = None
@@ -122,24 +166,64 @@ def speed_profile_from_points(points: list[TrackPoint]) -> list[dict]:
     start = times[0] if times else None
     for point in points:
         if previous is not None and previous.has_gps and point.has_gps:
-            delta_m = haversine_m(previous.lat, previous.lng, point.lat, point.lng)
-            distance += delta_m
-            if previous.time is not None and point.time is not None:
-                current = _as_naive_utc(point.time)
-                prior = _as_naive_utc(previous.time)
-                dt = (current - prior).total_seconds() if current and prior else 0.0
-                if _MIN_SPEED_DT_S <= dt <= _MAX_SPEED_GAP_S:
-                    kmh = (delta_m / dt) * 3.6
-                    if 0 <= kmh <= _MAX_SPEED_KMH:
-                        sample = {"d_m": round(distance, 1), "kmh": round(kmh, 1)}
-                        t_s = _elapsed_seconds(point.time, start)
-                        if t_s is not None:
-                            sample["t_s"] = t_s
-                        samples.append(sample)
+            distance += haversine_m(previous.lat, previous.lng, point.lat, point.lng)
+        speed_ms = getattr(point, "speed", None)
         previous = point
-    if len(samples) < 2:
+        if speed_ms is None:
+            continue
+        kmh = float(speed_ms) * 3.6
+        if not 0 <= kmh <= _MAX_SPEED_KMH:
+            continue
+        samples.append(_speed_sample(distance, kmh, _elapsed_seconds(point.time, start)))
+    return samples
+
+
+def _windowed_gps_speed_samples(points: list[TrackPoint]) -> list[dict]:
+    timed: list[tuple[float, float, Optional[float]]] = []
+    distance = 0.0
+    previous = None
+    origin = None
+    for point in points:
+        if not point.has_gps or point.time is None:
+            if point.has_gps:
+                previous = point
+            continue
+        current = _as_naive_utc(point.time)
+        if current is None:
+            previous = point
+            continue
+        if previous is not None and previous.has_gps:
+            distance += haversine_m(previous.lat, previous.lng, point.lat, point.lng)
+        if origin is None:
+            origin = current
+        elapsed = (current - origin).total_seconds()
+        timed.append((distance, elapsed, round(elapsed, 1)))
+        previous = point
+    if len(timed) < 2:
         return []
-    return downsample_series(samples, "kmh")
+
+    samples: list[dict] = []
+    for index in range(len(timed)):
+        left = _speed_window_left(timed, index)
+        dt = timed[index][1] - timed[left][1]
+        if not (_MIN_SPEED_DT_S <= dt <= _MAX_SPEED_GAP_S):
+            continue
+        kmh = ((timed[index][0] - timed[left][0]) / dt) * 3.6
+        if not 0 <= kmh <= _MAX_SPEED_KMH:
+            continue
+        samples.append(_speed_sample(timed[index][0], kmh, timed[index][2]))
+    return samples
+
+
+def _speed_window_left(timed: list[tuple[float, float, Optional[float]]], index: int) -> int:
+    """Oldest point still inside the trailing window, without spanning a GPS gap."""
+    elapsed = timed[index][1]
+    left = index
+    while left > 0 and elapsed - timed[left][1] < _SPEED_WINDOW_S:
+        if elapsed - timed[left - 1][1] > _MAX_SPEED_GAP_S:
+            break
+        left -= 1
+    return left
 
 
 def incoming_fields(parsed, hr_profile, power_profile, speed_profile=None) -> list[str]:
