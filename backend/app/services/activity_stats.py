@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 from uuid import UUID
 
@@ -23,6 +23,28 @@ class RideRow:
     distance_m: Optional[float]
     elevation_m: Optional[float]
     country_code: Optional[str]
+
+
+@dataclass(frozen=True)
+class HighlightRide:
+    activity_id: UUID
+    name: Optional[str]
+    started_at: Optional[datetime]
+    duration_s: Optional[int]
+    elapsed_s: Optional[int]
+    distance_m: Optional[float]
+    elevation_m: Optional[float]
+    speed_profile: Optional[list] = None
+    hr_profile: Optional[list] = None
+    power_profile: Optional[list] = None
+
+
+_FASTEST_TARGETS_M = (
+    ("fastest_20k", 20_000),
+    ("fastest_50k", 50_000),
+    ("fastest_100k", 100_000),
+)
+_ROLLING_WINDOWS = (("km_7d", 7), ("km_30d", 30))
 
 
 def month_day_index(month: int, day: int) -> int:
@@ -162,6 +184,285 @@ def build_stats(
     }
 
 
+def empty_best_efforts() -> dict:
+    return {
+        "longest": None,
+        "biggest": None,
+        "fastest_20k": None,
+        "fastest_50k": None,
+        "fastest_100k": None,
+        "km_7d": None,
+        "km_30d": None,
+    }
+
+
+def _effort_ref(ride: HighlightRide) -> dict:
+    return {
+        "activity_id": ride.activity_id,
+        "started_at": ride.started_at,
+        "name": ride.name,
+    }
+
+
+def _started_before(candidate: HighlightRide, incumbent: HighlightRide) -> bool:
+    if candidate.started_at is None:
+        return False
+    if incumbent.started_at is None:
+        return True
+    return candidate.started_at < incumbent.started_at
+
+
+def _pick_extreme(
+    rides: list[HighlightRide],
+    value_of,
+    *,
+    larger: bool,
+) -> Optional[HighlightRide]:
+    chosen: Optional[HighlightRide] = None
+    chosen_value: Optional[float] = None
+    for ride in rides:
+        value = value_of(ride)
+        if value is None or value <= 0:
+            continue
+        if chosen is None or chosen_value is None:
+            chosen = ride
+            chosen_value = value
+            continue
+        if value != chosen_value:
+            if (value > chosen_value) if larger else (value < chosen_value):
+                chosen = ride
+                chosen_value = value
+            continue
+        if _started_before(ride, chosen):
+            chosen = ride
+            chosen_value = value
+    return chosen
+
+
+def _monotonic_timed_distances(profile) -> list[tuple[float, float]]:
+    """Distance/elapsed samples, dropping backward GPS noise."""
+    if not isinstance(profile, list):
+        return []
+    raw: list[tuple[float, float]] = []
+    for sample in profile:
+        if not isinstance(sample, dict):
+            continue
+        distance = sample.get("d_m")
+        elapsed = sample.get("t_s")
+        if distance is None or elapsed is None:
+            continue
+        raw.append((float(distance), float(elapsed)))
+    raw.sort(key=lambda item: (item[0], item[1]))
+    points: list[tuple[float, float]] = []
+    for distance, elapsed in raw:
+        if not points or distance > points[-1][0]:
+            points.append((distance, elapsed))
+            continue
+        if distance == points[-1][0] and elapsed >= points[-1][1]:
+            points[-1] = (distance, elapsed)
+    return points
+
+
+def fastest_elapsed_s(profile, target_m: float) -> Optional[float]:
+    """Shortest elapsed seconds to cover exactly target_m along a ride.
+
+    The start of the window is interpolated between samples so the distance
+    is exact. t_s is elapsed from the ride start, so the difference includes
+    stops.
+    """
+    points = _monotonic_timed_distances(profile)
+    if len(points) < 2 or target_m <= 0:
+        return None
+    best: Optional[float] = None
+    left = 0
+    for right in range(len(points)):
+        right_d, right_t = points[right]
+        while left + 1 <= right and right_d - points[left + 1][0] >= target_m:
+            left += 1
+        if right_d - points[left][0] < target_m or left >= right:
+            continue
+        left_d, left_t = points[left]
+        nxt_d, nxt_t = points[left + 1]
+        span_d = nxt_d - left_d
+        if span_d <= 0:
+            continue
+        start_d = right_d - target_m
+        frac = min(1.0, max(0.0, (start_d - left_d) / span_d))
+        start_t = left_t + (nxt_t - left_t) * frac
+        elapsed = right_t - start_t
+        if elapsed <= 0:
+            continue
+        if best is None or elapsed < best:
+            best = elapsed
+    if best is None:
+        return None
+    return round(best, 1)
+
+
+def _best_fastest(rides: list[HighlightRide], target_m: float) -> Optional[dict]:
+    chosen: Optional[HighlightRide] = None
+    chosen_s: Optional[float] = None
+    for ride in rides:
+        if float(ride.distance_m or 0) < target_m:
+            continue
+        elapsed = fastest_elapsed_s(ride.speed_profile, target_m)
+        if elapsed is None:
+            continue
+        if chosen is None or chosen_s is None or elapsed < chosen_s:
+            chosen = ride
+            chosen_s = elapsed
+            continue
+        if elapsed == chosen_s and _started_before(ride, chosen):
+            chosen = ride
+    if chosen is None or chosen_s is None:
+        return None
+    return {
+        **_effort_ref(chosen),
+        "distance_m": target_m,
+        "elapsed_s": chosen_s,
+    }
+
+
+def _outranks_distance(candidate: HighlightRide, incumbent: HighlightRide) -> bool:
+    candidate_m = float(candidate.distance_m or 0)
+    incumbent_m = float(incumbent.distance_m or 0)
+    if candidate_m != incumbent_m:
+        return candidate_m > incumbent_m
+    if candidate.started_at is None:
+        return False
+    if incumbent.started_at is None:
+        return True
+    return candidate.started_at > incumbent.started_at
+
+
+def _best_rolling(rides: list[HighlightRide], days: int) -> Optional[dict]:
+    by_day: dict[date, list[HighlightRide]] = {}
+    for ride in rides:
+        if ride.started_at is None or float(ride.distance_m or 0) <= 0:
+            continue
+        by_day.setdefault(_as_utc_date(ride.started_at), []).append(ride)
+    if not by_day:
+        return None
+    dates = sorted(by_day)
+    best_m = 0.0
+    best_end: Optional[date] = None
+    best_ride: Optional[HighlightRide] = None
+    for end in dates:
+        start = end - timedelta(days=days - 1)
+        total = 0.0
+        longest: Optional[HighlightRide] = None
+        for day in dates:
+            if day < start or day > end:
+                continue
+            for ride in by_day[day]:
+                total += float(ride.distance_m or 0)
+                if longest is None or _outranks_distance(ride, longest):
+                    longest = ride
+        if longest is None:
+            continue
+        if total > best_m or (
+            total == best_m and best_end is not None and end > best_end
+        ):
+            best_m = total
+            best_end = end
+            best_ride = longest
+    if best_ride is None or best_end is None or best_m <= 0:
+        return None
+    return {
+        **_effort_ref(best_ride),
+        "days": days,
+        "km": round(best_m / 1000.0, 1),
+        "ended_on": best_end,
+    }
+
+
+def _series_average(profile, value_key: str) -> Optional[float]:
+    if not isinstance(profile, list):
+        return None
+    samples: list[tuple[Optional[float], float]] = []
+    for sample in profile:
+        if not isinstance(sample, dict):
+            continue
+        raw = sample.get(value_key)
+        if raw is None:
+            continue
+        value = float(raw)
+        if value <= 0:
+            continue
+        elapsed = sample.get("t_s")
+        samples.append((None if elapsed is None else float(elapsed), value))
+    if not samples:
+        return None
+    timed = sorted((t, value) for t, value in samples if t is not None)
+    if len(timed) >= 2:
+        weighted = 0.0
+        weight = 0.0
+        for index in range(1, len(timed)):
+            dt = timed[index][0] - timed[index - 1][0]
+            if dt <= 0:
+                continue
+            weighted += dt * (timed[index - 1][1] + timed[index][1]) / 2.0
+            weight += dt
+        if weight > 0:
+            return round(weighted / weight, 1)
+    return round(sum(value for _, value in samples) / len(samples), 1)
+
+
+def _avg_kmh(ride: HighlightRide) -> Optional[float]:
+    meters = float(ride.distance_m or 0)
+    if meters <= 0:
+        return None
+    seconds = ride.elapsed_s if ride.elapsed_s and ride.elapsed_s > 0 else ride.duration_s
+    if not seconds or seconds <= 0:
+        return None
+    return round((meters / 1000.0) / (seconds / 3600.0), 1)
+
+
+def _evolution_point(ride: HighlightRide) -> Optional[dict]:
+    if ride.started_at is None:
+        return None
+    return {
+        "id": ride.activity_id,
+        "started_at": ride.started_at,
+        "distance_m": ride.distance_m,
+        "elevation_m": ride.elevation_m,
+        "avg_kmh": _avg_kmh(ride),
+        "avg_hr": _series_average(ride.hr_profile, "bpm"),
+        "avg_power": _series_average(ride.power_profile, "w"),
+    }
+
+
+def build_highlights(rides: list[HighlightRide]) -> dict:
+    efforts = empty_best_efforts()
+    longest = _pick_extreme(
+        rides, lambda ride: float(ride.distance_m or 0), larger=True
+    )
+    if longest is not None:
+        efforts["longest"] = {
+            **_effort_ref(longest),
+            "distance_m": float(longest.distance_m or 0),
+        }
+    biggest = _pick_extreme(
+        rides, lambda ride: float(ride.elevation_m or 0), larger=True
+    )
+    if biggest is not None:
+        efforts["biggest"] = {
+            **_effort_ref(biggest),
+            "elevation_m": float(biggest.elevation_m or 0),
+        }
+    for key, target_m in _FASTEST_TARGETS_M:
+        efforts[key] = _best_fastest(rides, target_m)
+    for key, days in _ROLLING_WINDOWS:
+        efforts[key] = _best_rolling(rides, days)
+    evolution = []
+    for ride in rides:
+        point = _evolution_point(ride)
+        if point is not None:
+            evolution.append(point)
+    evolution.sort(key=lambda point: (point["started_at"], str(point["id"])))
+    return {"best_efforts": efforts, "evolution": evolution}
+
+
 def backfill_country_codes(db: Session, profile_id: UUID) -> None:
     pending = (
         db.query(UserActivity)
@@ -267,6 +568,51 @@ def exploration_for_profile(db: Session, profile_id: UUID) -> dict:
     return payload
 
 
+def fetch_highlight_rides(db: Session, profile_id: UUID) -> list[HighlightRide]:
+    rows = (
+        db.query(
+            UserActivity.id,
+            UserActivity.name,
+            UserActivity.started_at,
+            UserActivity.duration_s,
+            UserActivity.elapsed_s,
+            UserActivity.distance_m,
+            UserActivity.elevation_m,
+            UserActivity.hr_profile,
+            UserActivity.power_profile,
+        )
+        .filter(
+            UserActivity.profile_id == profile_id,
+            UserActivity.duplicate_of_id.is_(None),
+        )
+        .all()
+    )
+    long_ids = [row.id for row in rows if float(row.distance_m or 0) >= 20_000]
+    speeds = {}
+    if long_ids:
+        speed_rows = (
+            db.query(UserActivity.id, UserActivity.speed_profile)
+            .filter(UserActivity.id.in_(long_ids))
+            .all()
+        )
+        speeds = {row.id: row.speed_profile for row in speed_rows}
+    return [
+        HighlightRide(
+            activity_id=row.id,
+            name=row.name,
+            started_at=row.started_at,
+            duration_s=row.duration_s,
+            elapsed_s=row.elapsed_s,
+            distance_m=row.distance_m,
+            elevation_m=row.elevation_m,
+            speed_profile=speeds.get(row.id),
+            hr_profile=row.hr_profile,
+            power_profile=row.power_profile,
+        )
+        for row in rows
+    ]
+
+
 def get_activity_stats(
     db: Session,
     profile_id: UUID,
@@ -274,6 +620,7 @@ def get_activity_stats(
     *,
     include_charts: bool = False,
     include_exploration: bool = False,
+    include_highlights: bool = False,
 ) -> dict:
     backfill_country_codes(db, profile_id)
     payload = build_stats(
@@ -286,6 +633,13 @@ def get_activity_stats(
         if include_exploration
         else {"country_codes": [], "cells": []}
     )
+    if include_highlights:
+        highlights = build_highlights(fetch_highlight_rides(db, profile_id))
+        payload["best_efforts"] = highlights["best_efforts"]
+        payload["evolution"] = highlights["evolution"]
+    else:
+        payload["best_efforts"] = empty_best_efforts()
+        payload["evolution"] = []
     return payload
 
 

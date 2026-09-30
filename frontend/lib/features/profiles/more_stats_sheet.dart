@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../shared/services/activity_api_service.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
+import '../map/map_ride_info.dart';
+import '../rides/ride_list_tile.dart';
 import 'exploration_stats.dart';
 import 'ride_stats.dart';
+import 'widgets/best_effort_cards.dart';
 import 'widgets/cumulative_km_chart.dart';
 import 'widgets/profile_world_section.dart';
+import 'widgets/ride_evolution_chart.dart';
 import 'widgets/ride_heatmap.dart';
 import 'widgets/world_overview_map.dart';
 
@@ -32,9 +36,12 @@ class _MoreStatsSheetState extends State<MoreStatsSheet> {
   static const _heatmapSlot = 220.0;
 
   final _api = ActivityApiService();
+  BestEfforts? _efforts;
+  List<EvolutionPoint> _evolution = const [];
   RideCharts? _charts;
   ExplorationStats? _exploration;
   var _shown = 0;
+  var _highlightsFailed = false;
   var _chartsFailed = false;
   var _explorationFailed = false;
 
@@ -45,10 +52,34 @@ class _MoreStatsSheetState extends State<MoreStatsSheet> {
   }
 
   Future<void> _load() async {
+    final highlightsFuture = _api.getStats(highlights: true);
     final chartsFuture = _api.getStats(charts: true);
     final explorationFuture = _api.getStats(exploration: true);
+    await _loadHighlights(highlightsFuture);
     await _loadCharts(chartsFuture);
     await _loadExploration(explorationFuture);
+  }
+
+  Future<void> _loadHighlights(Future<Map<String, dynamic>> pending) async {
+    try {
+      final raw = await pending;
+      if (!mounted) return;
+      final payload = RideStatsPayload.fromJson(raw);
+      setState(() {
+        _efforts = payload.bestEfforts;
+        _evolution = payload.evolution;
+        _shown = 1;
+      });
+      await Future<void>.delayed(_cardGap);
+      if (!mounted) return;
+      setState(() => _shown = 2);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _highlightsFailed = true;
+        _shown = 2;
+      });
+    }
   }
 
   Future<void> _loadCharts(Future<Map<String, dynamic>> pending) async {
@@ -57,11 +88,11 @@ class _MoreStatsSheetState extends State<MoreStatsSheet> {
       if (!mounted) return;
       setState(() {
         _charts = RideStatsPayload.fromJson(raw).charts;
-        _shown = 1;
+        _shown = 3;
       });
       await Future<void>.delayed(_cardGap);
       if (!mounted) return;
-      setState(() => _shown = 2);
+      setState(() => _shown = 4);
     } catch (_) {
       if (!mounted) return;
       setState(() => _chartsFailed = true);
@@ -71,7 +102,7 @@ class _MoreStatsSheetState extends State<MoreStatsSheet> {
   Future<void> _loadExploration(Future<Map<String, dynamic>> pending) async {
     try {
       final raw = await pending;
-      while (_shown < 2 && !_chartsFailed && mounted) {
+      while (_shown < 4 && !_chartsFailed && mounted) {
         await Future<void>.delayed(const Duration(milliseconds: 40));
       }
       if (!mounted) return;
@@ -81,15 +112,35 @@ class _MoreStatsSheetState extends State<MoreStatsSheet> {
               ? Map<String, dynamic>.from(raw['exploration'] as Map)
               : null,
         );
-        _shown = 3;
+        _shown = 5;
       });
       await Future<void>.delayed(_cardGap);
       if (!mounted) return;
-      setState(() => _shown = 4);
+      setState(() => _shown = 6);
     } catch (_) {
       if (!mounted) return;
       setState(() => _explorationFailed = true);
     }
+  }
+
+  void _openRide({
+    required String id,
+    String? name,
+    DateTime? startedAt,
+    double? distanceM,
+    double? elevationM,
+  }) {
+    final item = ActivityListItem(
+      ride: MapRideInfo(
+        id: id,
+        name: name,
+        startedAt: startedAt,
+        distanceM: distanceM,
+        elevationM: elevationM,
+      ),
+    );
+    Navigator.of(context).pop();
+    TrackDetailRequest.show(item, isRoute: false);
   }
 
   @override
@@ -138,10 +189,38 @@ class _MoreStatsSheetState extends State<MoreStatsSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    _label(context, 'Best effort'),
+                    const SizedBox(height: 8),
+                    _effortSlot(
+                      ready: _shown >= 1 && _efforts != null,
+                      failed: _highlightsFailed,
+                      child: _efforts == null
+                          ? const SizedBox.shrink()
+                          : BestEffortCards(
+                              efforts: _efforts!,
+                              cardColor: cardColor,
+                              onOpen: _openRide,
+                            ),
+                    ),
+                    const SizedBox(height: 22),
+                    _label(context, 'Ride Evolution'),
+                    const SizedBox(height: 8),
+                    _chartSlotView(
+                      ready: _shown >= 2 && _efforts != null,
+                      failed: _highlightsFailed,
+                      height: _chartSlot,
+                      cardColor: cardColor,
+                      isDark: isDark,
+                      child: RideEvolutionChart(
+                        points: _evolution,
+                        onOpen: _openRide,
+                      ),
+                    ),
+                    const SizedBox(height: 22),
                     _label(context, 'Kilometres by year'),
                     const SizedBox(height: 8),
                     _chartSlotView(
-                      ready: _shown >= 1 && _charts != null,
+                      ready: _shown >= 3 && _charts != null,
                       failed: _chartsFailed,
                       height: _chartSlot,
                       cardColor: cardColor,
@@ -154,7 +233,7 @@ class _MoreStatsSheetState extends State<MoreStatsSheet> {
                     _label(context, 'Activity'),
                     const SizedBox(height: 8),
                     _chartSlotView(
-                      ready: _shown >= 2 && _charts != null,
+                      ready: _shown >= 4 && _charts != null,
                       failed: _chartsFailed,
                       height: _heatmapSlot,
                       cardColor: cardColor,
@@ -169,7 +248,7 @@ class _MoreStatsSheetState extends State<MoreStatsSheet> {
                     ),
                     const SizedBox(height: 22),
                     _mapSlot(
-                      ready: _shown >= 3 && _exploration != null,
+                      ready: _shown >= 5 && _exploration != null,
                       failed: _explorationFailed,
                       child: _exploration == null
                           ? const SizedBox.shrink()
@@ -180,7 +259,7 @@ class _MoreStatsSheetState extends State<MoreStatsSheet> {
                     ),
                     const SizedBox(height: 22),
                     _mapSlot(
-                      ready: _shown >= 4 && _exploration != null,
+                      ready: _shown >= 6 && _exploration != null,
                       failed: _explorationFailed,
                       child: _exploration == null
                           ? const SizedBox.shrink()
@@ -206,6 +285,29 @@ class _MoreStatsSheetState extends State<MoreStatsSheet> {
         fontSize: 13,
         fontWeight: FontWeight.w600,
         color: Theme.of(context).textTheme.bodySmall?.color,
+      ),
+    );
+  }
+
+  Widget _effortSlot({
+    required bool ready,
+    required bool failed,
+    required Widget child,
+  }) {
+    if (ready) return child;
+    return SizedBox(
+      height: BestEffortCards.slotHeight,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: failed
+            ? _failedFill(
+                Theme.of(context).brightness == Brightness.dark
+                    ? const Color(0xFF1C1C1C)
+                    : Colors.white,
+              )
+            : const PulsePlaceholder.image(
+                borderRadius: BorderRadius.all(Radius.circular(20)),
+              ),
       ),
     );
   }
