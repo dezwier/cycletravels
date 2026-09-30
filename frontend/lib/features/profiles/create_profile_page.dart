@@ -56,6 +56,7 @@ class _CreateProfilePageState extends State<CreateProfilePage> {
       await AuthService.login(
         userId,
         accessToken: result['access_token']?.toString(),
+        profile: result,
       );
 
       if (!mounted) return;

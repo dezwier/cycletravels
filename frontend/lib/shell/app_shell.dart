@@ -44,7 +44,6 @@ class _AppShellState extends State<AppShell> {
   bool _builderActive = false;
   bool _restoreRoutesAfterBuilder = false;
   bool _profileOpen = false;
-  bool _profileMounted = false;
   bool _communityOpen = false;
   bool _communityMounted = false;
   bool _routesOpen = false;
@@ -74,7 +73,8 @@ class _AppShellState extends State<AppShell> {
   VoidCallback? _storyDetailOnDeleted;
 
   int _profileRebuildKey = 0;
-  Map<String, dynamic>? _hudProfile;
+  Map<String, dynamic>? _hudProfile = AuthService.profile;
+  bool _profileMounted = AuthService.isLoggedIn;
   final GlobalKey<ConnectPageState> _connectKey = GlobalKey<ConnectPageState>();
   final GlobalKey<RoutesPageState> _routesKey = GlobalKey<RoutesPageState>();
   final GlobalKey<StoriesPageState> _storiesKey = GlobalKey<StoriesPageState>();
@@ -109,6 +109,7 @@ class _AppShellState extends State<AppShell> {
     _resumeRideMedia();
     unawaited(RideCatalogStore.instance.hydrate());
     unawaited(StoryCatalogStore.instance.hydrate());
+    _retainHudAvatar(_hudProfile);
     _loadHudProfile();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) AppBanner.bind(context);
@@ -267,10 +268,21 @@ class _AppShellState extends State<AppShell> {
     _mapKey.currentState?.startBuilder(seed: seed);
   }
 
+  void _retainHudAvatar(Map<String, dynamic>? profile) {
+    final imageUrl = (profile?['image_url'] as String?) ?? '';
+    if (imageUrl.isEmpty) return;
+    ProfileAvatarCache.retain(imageUrl);
+  }
+
   Future<void> _loadHudProfile() async {
     if (!AuthService.isLoggedIn || AuthService.userId == null) {
       if (mounted) setState(() => _hudProfile = null);
       return;
+    }
+    final cached = AuthService.profile;
+    if (cached != null && _hudProfile == null && mounted) {
+      _retainHudAvatar(cached);
+      setState(() => _hudProfile = cached);
     }
     try {
       final profile = await _apiService.getProfile(AuthService.userId!);
@@ -281,12 +293,11 @@ class _AppShellState extends State<AppShell> {
             : null;
         if (km != null) profile['km_ridden'] = km;
       } catch (_) {}
-      ProfileAvatarCache.retain((profile['image_url'] as String?) ?? '');
+      await AuthService.saveProfile(profile);
+      _retainHudAvatar(profile);
       if (mounted) setState(() => _hudProfile = profile);
     } catch (_) {
-      if (mounted && _hudProfile == null) {
-        setState(() => _hudProfile = null);
-      }
+      // Keep the cached profile when the refresh fails.
     }
   }
 
@@ -344,8 +355,17 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _onAuthChanged() {
-    setState(() => _profileRebuildKey++);
-    if (!AuthService.isLoggedIn) ProfileAvatarCache.release();
+    final profile = AuthService.isLoggedIn ? AuthService.profile : null;
+    if (profile == null) {
+      ProfileAvatarCache.release();
+    } else {
+      _retainHudAvatar(profile);
+    }
+    setState(() {
+      _profileRebuildKey++;
+      _hudProfile = profile;
+      if (AuthService.isLoggedIn) _profileMounted = true;
+    });
     _loadHudProfile();
   }
 
