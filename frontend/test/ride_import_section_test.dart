@@ -124,7 +124,7 @@ void main() {
       tester.getTopLeft(find.text('Apple Health')).dy,
       lessThan(tester.getTopLeft(find.text('Strava')).dy),
     );
-    expect(find.byType(OutlinedButton), findsWidgets);
+    expect(find.text('Connect'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox.shrink());
     watcher.dispose();
