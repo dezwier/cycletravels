@@ -9,11 +9,13 @@ class ActivityApiService extends BaseApiService {
   Future<Map<String, dynamic>> getStats({
     bool charts = false,
     bool exploration = false,
+    bool highlights = false,
   }) async {
     try {
       final params = <String, String>{
         if (charts) 'charts': 'true',
         if (exploration) 'exploration': 'true',
+        if (highlights) 'highlights': 'true',
       };
       final response = await http.get(
         Uri.parse(

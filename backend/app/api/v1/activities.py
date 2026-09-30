@@ -110,6 +110,7 @@ def activity_list(
 def activity_stats(
     charts: bool = Query(False),
     exploration: bool = Query(False),
+    highlights: bool = Query(False),
     profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db),
 ):
@@ -118,6 +119,7 @@ def activity_stats(
         profile.id,
         include_charts=charts,
         include_exploration=exploration,
+        include_highlights=highlights,
     )
 
 

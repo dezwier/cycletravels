@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 from uuid import UUID
 
@@ -133,11 +133,58 @@ class ExplorationStats(BaseModel):
     cells: list[list[int]] = []
 
 
+class EffortRef(BaseModel):
+    activity_id: UUID
+    started_at: Optional[datetime] = None
+    name: Optional[str] = None
+
+
+class DistanceEffort(EffortRef):
+    distance_m: float
+
+
+class ElevationEffort(EffortRef):
+    elevation_m: float
+
+
+class FastestEffort(EffortRef):
+    distance_m: float
+    elapsed_s: float
+
+
+class RollingEffort(EffortRef):
+    days: int
+    km: float
+    ended_on: date
+
+
+class BestEfforts(BaseModel):
+    longest: Optional[DistanceEffort] = None
+    biggest: Optional[ElevationEffort] = None
+    fastest_20k: Optional[FastestEffort] = None
+    fastest_50k: Optional[FastestEffort] = None
+    fastest_100k: Optional[FastestEffort] = None
+    km_7d: Optional[RollingEffort] = None
+    km_30d: Optional[RollingEffort] = None
+
+
+class EvolutionPoint(BaseModel):
+    id: UUID
+    started_at: datetime
+    distance_m: Optional[float] = None
+    elevation_m: Optional[float] = None
+    avg_kmh: Optional[float] = None
+    avg_hr: Optional[float] = None
+    avg_power: Optional[float] = None
+
+
 class ActivityStatsResponse(BaseModel):
     this_year: RidePeriodStats
     all_time: RidePeriodStats
     charts: StatsCharts
     exploration: ExplorationStats = ExplorationStats()
+    best_efforts: BestEfforts = BestEfforts()
+    evolution: list[EvolutionPoint] = []
 
 
 class ActivityCoverMedia(BaseModel):
