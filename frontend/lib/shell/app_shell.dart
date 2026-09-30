@@ -75,6 +75,7 @@ class _AppShellState extends State<AppShell> {
   int _profileRebuildKey = 0;
   Map<String, dynamic>? _hudProfile = AuthService.profile;
   bool _profileMounted = AuthService.isLoggedIn;
+  bool _returnToProfile = false;
   final GlobalKey<ConnectPageState> _connectKey = GlobalKey<ConnectPageState>();
   final GlobalKey<RoutesPageState> _routesKey = GlobalKey<RoutesPageState>();
   final GlobalKey<StoriesPageState> _storiesKey = GlobalKey<StoriesPageState>();
@@ -150,7 +151,13 @@ class _AppShellState extends State<AppShell> {
   void _onTrackDetailRequest() {
     final item = TrackDetailRequest.item;
     if (item == null) return;
-    _openTrack(item, isRoute: TrackDetailRequest.isRoute);
+    final returnToProfile = TrackDetailRequest.returnToProfile;
+    TrackDetailRequest.returnToProfile = false;
+    _openTrack(
+      item,
+      isRoute: TrackDetailRequest.isRoute,
+      returnToProfile: returnToProfile,
+    );
   }
 
   void _onStoryDetailRequest() {
@@ -170,7 +177,12 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
-  void _openTrack(ActivityListItem item, {required bool isRoute}) {
+  void _openTrack(
+    ActivityListItem item, {
+    required bool isRoute,
+    bool returnToProfile = false,
+  }) {
+    _returnToProfile = returnToProfile;
     final fromStory = _storyOpen && _storyDetailId != null;
     setState(() {
       if (fromStory) {
@@ -194,6 +206,7 @@ class _AppShellState extends State<AppShell> {
     if (!_trackOpen) return;
     final storyId = _returnStoryId;
     if (storyId != null) {
+      _returnToProfile = false;
       setState(() {
         _trackOpen = false;
         _storyDetailId = storyId;
@@ -209,11 +222,18 @@ class _AppShellState extends State<AppShell> {
       return;
     }
     final back = _detailReturn;
+    final returnProfile = _returnToProfile;
+    _returnToProfile = false;
     _detailReturn = null;
     if (!_storyOpen) _mapKey.currentState?.clearDetail();
     setState(() {
       _trackOpen = false;
-      _applyList(back);
+      if (returnProfile) {
+        _profileOpen = true;
+        _profileMounted = true;
+      } else {
+        _applyList(back);
+      }
     });
   }
 

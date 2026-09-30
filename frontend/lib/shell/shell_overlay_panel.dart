@@ -8,7 +8,7 @@ export 'shell_overlay_scope.dart';
 
 /// Fullscreen panel that hosts Profile, Community, Routes, Travels, Guides,
 /// or Rides over the map.
-class ShellOverlayPanel extends StatelessWidget {
+class ShellOverlayPanel extends StatefulWidget {
   const ShellOverlayPanel({
     super.key,
     required this.onClose,
@@ -34,38 +34,61 @@ class ShellOverlayPanel extends StatelessWidget {
       bottomChromeHeight(context) + 24;
 
   @override
+  State<ShellOverlayPanel> createState() => _ShellOverlayPanelState();
+}
+
+class _ShellOverlayPanelState extends State<ShellOverlayPanel> {
+  final _coverChrome = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _coverChrome.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final chromeActions =
-        actions ??
+        widget.actions ??
         [
-          if (onCreate != null)
+          if (widget.onCreate != null)
             OverlayChromeButton(
-              onPressed: onCreate!,
+              onPressed: widget.onCreate!,
               icon: Icons.add_rounded,
               label: 'New',
             ),
           OverlayChromeButton(
-            onPressed: onClose,
+            onPressed: widget.onClose,
             icon: Icons.close_rounded,
             label: 'Close',
           ),
         ];
 
     return ShellOverlayScope(
-      onClose: onClose,
-      opaque: opaque,
+      onClose: widget.onClose,
+      opaque: widget.opaque,
+      coverChrome: _coverChrome,
       child: Material(
-        color: opaque ? theme.scaffoldBackgroundColor : Colors.transparent,
+        color: widget.opaque
+            ? theme.scaffoldBackgroundColor
+            : Colors.transparent,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (!opaque)
+            if (!widget.opaque)
               const Positioned.fill(
                 child: ColoredBox(color: Color(0x8A000000)),
               ),
-            SafeArea(bottom: false, child: child),
-            if (showBottomChrome) OverlayBottomChrome(actions: chromeActions),
+            SafeArea(bottom: false, child: widget.child),
+            if (widget.showBottomChrome)
+              ValueListenableBuilder<bool>(
+                valueListenable: _coverChrome,
+                builder: (context, covered, _) {
+                  if (covered) return const SizedBox.shrink();
+                  return OverlayBottomChrome(actions: chromeActions);
+                },
+              ),
           ],
         ),
       ),

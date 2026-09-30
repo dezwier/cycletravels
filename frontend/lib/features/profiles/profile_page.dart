@@ -10,6 +10,7 @@ import '../../shared/services/activity_api_service.dart';
 import '../../shell/shell_overlay_panel.dart';
 import 'sign_in_page.dart';
 import 'profile_settings_sheet.dart';
+import 'more_stats_sheet.dart';
 import 'ride_stats.dart';
 import 'widgets/profile_header_card.dart';
 import 'widgets/profile_stats_section.dart';
@@ -46,6 +47,8 @@ class _ProfilePageState extends State<ProfilePage> {
   String? _error;
   List<Map<String, dynamic>> _userStories = [];
   bool _isLoadingStories = false;
+  bool _statsOpen = false;
+  ValueNotifier<bool>? _coverChrome;
 
   @override
   void initState() {
@@ -63,6 +66,12 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _coverChrome = ShellOverlayScope.maybeOf(context)?.coverChrome;
+  }
+
+  @override
   void didUpdateWidget(ProfilePage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_profileData == null) {
@@ -76,8 +85,14 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   void dispose() {
+    if (_statsOpen) _coverChrome?.value = false;
     RideMapRefresh.tick.removeListener(_onRidesChanged);
     super.dispose();
+  }
+
+  void _setStatsOpen(bool open) {
+    setState(() => _statsOpen = open);
+    _coverChrome?.value = open;
   }
 
   void _onRidesChanged() {
@@ -348,6 +363,7 @@ class _ProfilePageState extends State<ProfilePage> {
         cardColor: cardColor,
         textColor: textColor,
         textSecondaryColor: textSecondaryColor,
+        onMore: () => _setStatsOpen(true),
       ),
       const SizedBox(height: 16),
       ProfileStoriesSection(
@@ -360,6 +376,41 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Widget _buildLoggedInBody(BuildContext context) {
+    return Stack(
+      children: [_profileScroll(context), if (_statsOpen) _statsLayer()],
+    );
+  }
+
+  Widget _statsLayer() {
+    final theme = Theme.of(context);
+    final sheetColor =
+        theme.bottomSheetTheme.backgroundColor ?? theme.colorScheme.surface;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            onTap: () => _setStatsOpen(false),
+            behavior: HitTestBehavior.opaque,
+            child: const ColoredBox(color: Colors.black54),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Material(
+            color: sheetColor,
+            elevation: 8,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            clipBehavior: Clip.antiAlias,
+            child: MoreStatsSheet(onClose: () => _setStatsOpen(false)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _profileScroll(BuildContext context) {
     return RefreshIndicator(
       onRefresh: () async {
         await _loadProfile(showSpinner: false);
