@@ -60,6 +60,7 @@ class _SignInPageState extends State<SignInPage> {
         await AuthService.login(
           userId,
           accessToken: result['access_token']?.toString(),
+          profile: result,
         );
 
         // Notify parent to rebuild

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/cache/app_cache.dart';
@@ -49,21 +51,26 @@ class _ProfilePageState extends State<ProfilePage> {
   void initState() {
     super.initState();
     _profileData = widget.initialProfile == null
-        ? null
+        ? AuthService.profile
         : Map<String, dynamic>.from(widget.initialProfile!);
     _isLoading = AuthService.isLoggedIn && _profileData == null;
     RideMapRefresh.tick.addListener(_onRidesChanged);
     if (AuthService.isLoggedIn) {
       _loadProfile(showSpinner: false);
+      _loadRideStats();
+      _loadUserStories();
     }
   }
 
   @override
   void didUpdateWidget(ProfilePage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_profileData == null && widget.initialProfile != null) {
-      _profileData = Map<String, dynamic>.from(widget.initialProfile!);
-      _isLoading = false;
+    if (_profileData == null) {
+      final incoming = widget.initialProfile ?? AuthService.profile;
+      if (incoming != null) {
+        _profileData = Map<String, dynamic>.from(incoming);
+        _isLoading = false;
+      }
     }
   }
 
@@ -96,6 +103,8 @@ class _ProfilePageState extends State<ProfilePage> {
 
     try {
       final profile = await _apiService.getProfile(AuthService.userId!);
+      await AuthService.saveProfile(profile);
+      if (!mounted) return;
       setState(() {
         _profileData = profile;
         _isLoading = false;
@@ -105,8 +114,9 @@ class _ProfilePageState extends State<ProfilePage> {
       _loadRideStats();
       _loadUserStories();
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        if (_profileData == null) _error = e.toString();
         _isLoading = false;
       });
     }
@@ -214,6 +224,7 @@ class _ProfilePageState extends State<ProfilePage> {
       onProfileUpdated: (updated) {
         if (!mounted) return;
         setState(() => _profileData = updated);
+        unawaited(AuthService.saveProfile(updated));
         widget.onProfileUpdated?.call();
       },
     );

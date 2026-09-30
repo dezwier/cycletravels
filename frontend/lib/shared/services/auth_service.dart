@@ -1,19 +1,33 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthService {
   static const _userIdKey = 'auth_user_id';
   static const _tokenKey = 'auth_access_token';
+  static const _profileKey = 'auth_profile_json';
 
   static final ValueNotifier<bool> loginListenable = ValueNotifier(false);
 
   static bool _isLoggedIn = false;
   static String? _userId;
   static String? _accessToken;
+  static Map<String, dynamic>? _profile;
 
   static bool get isLoggedIn => _isLoggedIn;
   static String? get userId => _userId;
   static String? get accessToken => _accessToken;
+
+  /// Last signed-in profile, available synchronously after [init].
+  ///
+  /// Loaded before the first frame so the map HUD and profile page can paint
+  /// the rider immediately, then refresh from the network.
+  static Map<String, dynamic>? get profile {
+    final value = _profile;
+    if (value == null) return null;
+    return Map<String, dynamic>.from(value);
+  }
 
   static Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
@@ -23,30 +37,62 @@ class AuthService {
       _isLoggedIn = true;
       _userId = storedId;
       _accessToken = storedToken;
+      _profile = _readSnapshot(prefs.getString(_profileKey), storedId);
+    } else {
+      _isLoggedIn = false;
+      _userId = null;
+      _accessToken = null;
+      _profile = null;
     }
     loginListenable.value = _isLoggedIn;
   }
 
-  static Future<void> login(String userId, {String? accessToken}) async {
-    _isLoggedIn = userId.isNotEmpty;
-    _userId = userId.isEmpty ? null : userId;
+  static Future<void> login(
+    String userId, {
+    String? accessToken,
+    Map<String, dynamic>? profile,
+  }) async {
+    final nextId = userId.isEmpty ? null : userId;
+    final sameUser = nextId != null && nextId == _userId;
+    _isLoggedIn = nextId != null;
+    _userId = nextId;
     _accessToken = accessToken;
+    if (profile != null) {
+      _profile = _snapshotOf(profile);
+    } else if (!sameUser) {
+      _profile = null;
+    }
     loginListenable.value = _isLoggedIn;
     await _persist();
+  }
+
+  /// Remember a profile fetched or edited while signed in.
+  static Future<void> saveProfile(Map<String, dynamic> profile) async {
+    if (!_isLoggedIn || _userId == null) return;
+    final snapshot = _snapshotOf(profile);
+    final id = snapshot['id']?.toString();
+    if (id != null && id.isNotEmpty && id != _userId) return;
+    _profile = snapshot;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_profileKey, jsonEncode(snapshot));
   }
 
   static Future<void> logout() async {
     _isLoggedIn = false;
     _userId = null;
     _accessToken = null;
+    _profile = null;
     loginListenable.value = false;
     await _persist();
   }
 
   static Future<void> setLoggedIn(bool value, [String? id]) async {
-    _isLoggedIn = value && id != null && id.isNotEmpty;
-    _userId = _isLoggedIn ? id : null;
+    final nextId = value && id != null && id.isNotEmpty ? id : null;
+    final sameUser = nextId != null && nextId == _userId;
+    _isLoggedIn = nextId != null;
+    _userId = nextId;
     if (!_isLoggedIn) _accessToken = null;
+    if (!_isLoggedIn || !sameUser) _profile = null;
     loginListenable.value = _isLoggedIn;
     await _persist();
   }
@@ -60,10 +106,45 @@ class AuthService {
       } else {
         await prefs.remove(_tokenKey);
       }
+      final profile = _profile;
+      if (profile != null) {
+        await prefs.setString(_profileKey, jsonEncode(profile));
+      } else {
+        await prefs.remove(_profileKey);
+      }
     } else {
+      _profile = null;
       await prefs.remove(_userIdKey);
       await prefs.remove(_tokenKey);
+      await prefs.remove(_profileKey);
     }
+  }
+
+  static Map<String, dynamic>? _readSnapshot(String? raw, String userId) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      final profile = Map<String, dynamic>.from(decoded);
+      final id = profile['id']?.toString();
+      if (id != null && id.isNotEmpty && id != userId) return null;
+      return profile;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Map<String, dynamic> _snapshotOf(Map<String, dynamic> profile) {
+    final next = Map<String, dynamic>.from(profile);
+    next.remove('access_token');
+    next.remove('token_type');
+    next.remove('password');
+    try {
+      final encoded = jsonDecode(jsonEncode(next));
+      if (encoded is Map<String, dynamic>) return encoded;
+      if (encoded is Map) return Map<String, dynamic>.from(encoded);
+    } catch (_) {}
+    return next;
   }
 }
 
