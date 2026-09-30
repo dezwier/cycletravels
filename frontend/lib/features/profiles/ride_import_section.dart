@@ -258,7 +258,7 @@ class _RideImportSectionState extends State<RideImportSection> {
   Widget build(BuildContext context) {
     if (!AuthService.isLoggedIn) {
       return const Padding(
-        padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+        padding: EdgeInsets.symmetric(vertical: 8),
         child: Text(
           'Sign in to import rides from Strava, Komoot, Apple Health, or GPX files.',
         ),
@@ -266,7 +266,7 @@ class _RideImportSectionState extends State<RideImportSection> {
     }
     if (AuthService.accessToken == null || AuthService.accessToken!.isEmpty) {
       return const Padding(
-        padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+        padding: EdgeInsets.symmetric(vertical: 8),
         child: Text('Sign out and sign in again to enable ride import.'),
       );
     }
@@ -275,7 +275,7 @@ class _RideImportSectionState extends State<RideImportSection> {
     }
     if (_error != null && _integrations.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         child: Column(
           children: [
             Text(
@@ -400,8 +400,68 @@ class _PlatformCard extends StatelessWidget {
     );
 
     final theme = Theme.of(context);
+    final actions = <_PlatformAction>[
+      if (!uploadOnly && !connected && configured && onConnect != null)
+        _PlatformAction(
+          label: 'Connect',
+          icon: Icons.link,
+          onPressed: onConnect,
+          enabled: !busy,
+        ),
+      if (!uploadOnly && !connected && !configured && onUpload != null)
+        _PlatformAction(
+          label: 'Upload',
+          icon: Icons.upload,
+          onPressed: onUpload,
+          enabled: !busy,
+        ),
+      if (!uploadOnly && connected && !active && onSync != null)
+        _PlatformAction(
+          label: 'Sync',
+          icon: Icons.sync,
+          onPressed: onSync,
+          enabled: !busy,
+        ),
+      if (!uploadOnly && connected && !active && onFullResync != null)
+        _PlatformAction(
+          label: 'Resync',
+          icon: Icons.replay,
+          onPressed: onFullResync,
+          enabled: !busy,
+        ),
+      if (active && onPause != null)
+        _PlatformAction(
+          label: 'Pause',
+          icon: Icons.pause,
+          onPressed: onPause,
+          enabled: !busy,
+        ),
+      if (onUpload != null && (uploadOnly || connected))
+        _PlatformAction(
+          label: 'Upload',
+          icon: Icons.upload,
+          onPressed: onUpload,
+          enabled: !busy,
+        ),
+      if (!uploadOnly && connected && !active && onDisconnect != null)
+        _PlatformAction(
+          label: 'Disconnect',
+          icon: Icons.link_off,
+          onPressed: onDisconnect,
+          enabled: !busy,
+        ),
+      if (rides > 0 && onDelete != null && !active)
+        _PlatformAction(
+          label: 'Delete',
+          icon: Icons.delete_outline,
+          onPressed: onDelete,
+          enabled: !busy,
+          danger: true,
+        ),
+    ];
+
     return AppCard(
-      margin: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+      margin: const EdgeInsets.symmetric(vertical: 4),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
         child: Column(
@@ -464,63 +524,94 @@ class _PlatformCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4),
               ),
             ],
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 4,
-              runSpacing: 0,
-              children: [
-                if (!uploadOnly &&
-                    !connected &&
-                    configured &&
-                    onConnect != null)
-                  _chip('Connect', onConnect, enabled: !busy),
-                if (!uploadOnly &&
-                    !connected &&
-                    !configured &&
-                    onUpload != null)
-                  _chip('Upload', onUpload, enabled: !busy),
-                if (!uploadOnly && connected && !active && onSync != null)
-                  _chip('Sync', onSync, enabled: !busy),
-                if (!uploadOnly &&
-                    connected &&
-                    !active &&
-                    onFullResync != null)
-                  _chip('Full resync', onFullResync, enabled: !busy),
-                if (active && onPause != null)
-                  _chip('Pause', onPause, enabled: !busy),
-                if (onUpload != null && (uploadOnly || connected))
-                  _chip('Upload', onUpload, enabled: !busy),
-                if (!uploadOnly && connected && !active && onDisconnect != null)
-                  _chip('Disconnect', onDisconnect, enabled: !busy),
-                if (rides > 0 && onDelete != null && !active)
-                  _chip('Delete rides', onDelete, enabled: !busy, danger: true),
-              ],
-            ),
+            if (actions.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              _PlatformActionRow(actions: actions),
+            ],
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _chip(
-    String label,
-    VoidCallback? onPressed, {
-    bool enabled = true,
-    bool danger = false,
-  }) {
-    final color = danger ? Colors.red.shade700 : AppTheme.darkGreen;
-    return OutlinedButton(
-      onPressed: enabled ? onPressed : null,
+class _PlatformAction {
+  const _PlatformAction({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    this.enabled = true,
+    this.danger = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final bool enabled;
+  final bool danger;
+}
+
+class _PlatformActionRow extends StatelessWidget {
+  const _PlatformActionRow({required this.actions});
+
+  final List<_PlatformAction> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    if (actions.length == 1) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: _PlatformActionButton(action: actions.first, expanded: false),
+      );
+    }
+    return Row(
+      children: [
+        for (var i = 0; i < actions.length; i++) ...[
+          if (i > 0) const SizedBox(width: 4),
+          Expanded(
+            child: _PlatformActionButton(action: actions[i], expanded: true),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _PlatformActionButton extends StatelessWidget {
+  const _PlatformActionButton({required this.action, required this.expanded});
+
+  final _PlatformAction action;
+  final bool expanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = action.danger ? Colors.red.shade700 : AppTheme.darkGreen;
+    final button = OutlinedButton(
+      onPressed: action.enabled ? action.onPressed : null,
       style: OutlinedButton.styleFrom(
         foregroundColor: color,
-        side: BorderSide(color: color.withValues(alpha: enabled ? 1 : 0.4)),
+        side: BorderSide(color: color.withValues(alpha: action.enabled ? 0.7 : 0.3)),
         visualDensity: VisualDensity.compact,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        minimumSize: const Size(0, 36),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        minimumSize: Size(expanded ? 0 : 72, 44),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
-      child: Text(label),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(action.icon, size: 16),
+          const SizedBox(height: 2),
+          Text(
+            action.label,
+            style: const TextStyle(fontSize: 11, height: 1.1),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
     );
+    return expanded ? button : IntrinsicWidth(child: button);
   }
 }
 

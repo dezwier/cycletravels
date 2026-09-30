@@ -7,7 +7,6 @@ import '../../shared/services/api_service.dart';
 import '../../shared/services/activity_api_service.dart';
 import '../../shell/shell_overlay_panel.dart';
 import 'sign_in_page.dart';
-import 'profile_edit_form.dart';
 import 'profile_settings_sheet.dart';
 import 'ride_stats.dart';
 import 'widgets/profile_header_card.dart';
@@ -208,7 +207,16 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _showSettings() {
-    ProfileSettingsSheet.show(context, themeService: widget.themeService);
+    ProfileSettingsSheet.show(
+      context,
+      themeService: widget.themeService,
+      profile: _profileData,
+      onProfileUpdated: (updated) {
+        if (!mounted) return;
+        setState(() => _profileData = updated);
+        widget.onProfileUpdated?.call();
+      },
+    );
   }
 
   Future<void> _logout() async {
@@ -241,31 +249,6 @@ class _ProfilePageState extends State<ProfilePage> {
     } catch (e) {
       return dateString;
     }
-  }
-
-  Future<void> _showEditProfileDialog() async {
-    if (_profileData == null || AuthService.userId == null) return;
-
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => ProfileEditForm(
-        profileId: AuthService.userId!,
-        profile: _profileData!,
-        onSaved: (updatedProfile) {
-          Navigator.of(context).pop();
-          setState(() {
-            _profileData = updatedProfile;
-          });
-          _loadProfile(showSpinner: false);
-          AppBanner.show(context, 'Profile updated successfully!');
-        },
-        onError: (error) {
-          AppBanner.show(context, 'Error updating profile: $error');
-        },
-      ),
-    );
   }
 
   @override
@@ -345,7 +328,6 @@ class _ProfilePageState extends State<ProfilePage> {
         cardColor: cardColor,
         textColor: textColor,
         textSecondaryColor: textSecondaryColor,
-        onEditPressed: _showEditProfileDialog,
         formatDate: _formatDate,
       ),
       const SizedBox(height: 16),

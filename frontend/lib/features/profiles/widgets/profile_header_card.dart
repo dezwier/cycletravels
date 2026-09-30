@@ -9,7 +9,6 @@ class ProfileHeaderCard extends StatelessWidget {
   final Color cardColor;
   final Color textColor;
   final Color textSecondaryColor;
-  final VoidCallback onEditPressed;
   final String Function(String?) formatDate;
 
   const ProfileHeaderCard({
@@ -18,7 +17,6 @@ class ProfileHeaderCard extends StatelessWidget {
     required this.cardColor,
     required this.textColor,
     required this.textSecondaryColor,
-    required this.onEditPressed,
     required this.formatDate,
   });
 
@@ -50,139 +48,112 @@ class ProfileHeaderCard extends StatelessWidget {
 
     return AppCard(
       color: cardColor,
-      child: Container(
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
-        child: Stack(
+      child: Padding(
+        padding: const EdgeInsets.all(12.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.all(12.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 90,
+                  height: 90,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppTheme.darkGreen.withValues(alpha: 0.1),
+                    border: Border.all(
+                      color: AppTheme.darkGreen,
+                      width: 2,
+                    ),
+                  ),
+                  child: ClipOval(
+                    child: imageUrl != null && imageUrl.isNotEmpty
+                        ? Image(
+                            image: ProfileAvatarCache.providerFor(
+                              imageUrl,
+                            ),
+                            fit: BoxFit.cover,
+                            width: 90,
+                            height: 90,
+                            gaplessPlayback: true,
+                            errorBuilder: (context, _, _) =>
+                                const Center(child: BrandLogo(size: 56)),
+                          )
+                        : const Center(child: BrandLogo(size: 56)),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Profile Image
-                      Container(
-                        width: 90,
-                        height: 90,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppTheme.darkGreen.withValues(alpha: 0.1),
-                          border: Border.all(
-                            color: AppTheme.darkGreen,
-                            width: 2,
-                          ),
-                        ),
-                        child: ClipOval(
-                          child: imageUrl != null && imageUrl.isNotEmpty
-                              ? Image(
-                                  image: ProfileAvatarCache.providerFor(
-                                    imageUrl,
-                                  ),
-                                  fit: BoxFit.cover,
-                                  width: 90,
-                                  height: 90,
-                                  gaplessPlayback: true,
-                                  errorBuilder: (context, _, _) =>
-                                      const Center(child: BrandLogo(size: 56)),
-                                )
-                              : const Center(child: BrandLogo(size: 56)),
+                      Text(
+                        fullName,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: textColor,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      // Name and Info
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              fullName,
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: textColor,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            // Username, joined since, location
-                            if (username != null && username.isNotEmpty)
-                              _buildInfoRow(
-                                Icons.person_outline,
-                                username,
-                                textSecondaryColor,
-                              ),
-                            if (joinedSince != null) ...[
-                              const SizedBox(height: 4),
-                              _buildInfoRow(
-                                Icons.calendar_today_outlined,
-                                'Joined ${formatDate(joinedSince)}',
-                                textSecondaryColor,
-                              ),
-                            ],
-                            if (location != null && location.isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              _buildInfoRow(
-                                Icons.location_on_outlined,
-                                location,
-                                textSecondaryColor,
-                              ),
-                            ],
-                          ],
+                      const SizedBox(height: 6),
+                      if (username != null && username.isNotEmpty)
+                        _buildInfoRow(
+                          Icons.person_outline,
+                          username,
+                          textSecondaryColor,
                         ),
-                      ),
+                      if (joinedSince != null) ...[
+                        const SizedBox(height: 4),
+                        _buildInfoRow(
+                          Icons.calendar_today_outlined,
+                          'Joined ${formatDate(joinedSince)}',
+                          textSecondaryColor,
+                        ),
+                      ],
+                      if (location != null && location.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        _buildInfoRow(
+                          Icons.location_on_outlined,
+                          location,
+                          textSecondaryColor,
+                        ),
+                      ],
                     ],
                   ),
-                  // Bio below
-                  if (bio != null && bio.isNotEmpty) ...[
-                    const SizedBox(height: 12),
+                ),
+              ],
+            ),
+            if (bio != null && bio.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.only(left: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Padding(
-                      padding: const EdgeInsets.only(left: 4),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Icon(
-                              Icons.description_outlined,
-                              size: 16,
-                              color: AppTheme.darkGreen,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              bio,
-                              style: TextStyle(
-                                fontSize: 14,
-                                height: 1.4,
-                                color: textColor,
-                              ),
-                            ),
-                          ),
-                        ],
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(
+                        Icons.description_outlined,
+                        size: 16,
+                        color: AppTheme.darkGreen,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        bio,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.4,
+                          color: textColor,
+                        ),
                       ),
                     ),
                   ],
-                ],
-              ),
-            ),
-            // Edit button
-            Positioned(
-              top: 8,
-              right: 8,
-              child: IconButton(
-                icon: Icon(
-                  Icons.edit_rounded,
-                  color: AppTheme.darkGreen,
-                  size: 20,
                 ),
-                onPressed: onEditPressed,
-                tooltip: 'Edit Profile',
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
               ),
-            ),
+            ],
           ],
         ),
       ),
