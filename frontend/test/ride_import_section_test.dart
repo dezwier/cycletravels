@@ -154,7 +154,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('Checking Strava for new rides'), findsOneWidget);
-    expect(find.text('Full resync'), findsWidgets);
+    expect(find.text('Resync'), findsWidgets);
     expect(find.text('Manual upload'), findsOneWidget);
     final stravaCard = find.ancestor(
       of: find.text('Strava'),
