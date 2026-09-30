@@ -42,6 +42,7 @@ def _ride_row(**overrides):
         "name": "Canal",
         "distance_m": 1000.0,
         "duration_s": 300,
+        "elapsed_s": 300,
         "elevation_m": 20.0,
         "elevation_loss_m": 5.0,
         "geometry_simplified": {
@@ -107,12 +108,38 @@ def test_activity_detail_returns_cached_sensor_profiles(monkeypatch):
     row = _ride_row(
         hr_profile=[{"d_m": 0, "bpm": 140}, {"d_m": 100, "bpm": 152}],
         power_profile=[{"d_m": 0, "w": 180}, {"d_m": 100, "w": 210}],
+        speed_profile=[{"d_m": 0, "kmh": 28, "v": 2}, {"d_m": 100, "kmh": 32}],
     )
     db = _db(row)
     result = activity_detail(db, SimpleNamespace(id=uuid4()), row.id)
     assert result["hr_profile"][1]["bpm"] == 152
     assert result["power_profile"][1]["w"] == 210
+    assert result["speed_profile"][1]["kmh"] == 32
     assert db.commit.called is False
+
+
+def test_activity_detail_refreshes_stale_speed_profile(monkeypatch):
+    fresh = [{"d_m": 0, "kmh": 28.0, "v": 2}, {"d_m": 100, "kmh": 32.0}]
+    monkeypatch.setattr(
+        "app.services.track_detail._gpx_points",
+        lambda _key: [
+            TrackPoint(lat=51.0, lng=4.0),
+            TrackPoint(lat=51.1, lng=4.1),
+        ],
+    )
+    monkeypatch.setattr(
+        "app.services.track_detail.speed_profile_from_points",
+        lambda _points: fresh,
+    )
+    monkeypatch.setattr("app.services.track_detail.match_surface", _fail)
+    row = _ride_row(
+        speed_profile=[{"d_m": 0, "kmh": 110}, {"d_m": 100, "kmh": 28}],
+    )
+    db = _db(row)
+    result = activity_detail(db, SimpleNamespace(id=uuid4()), row.id)
+    assert result["speed_profile"][0]["kmh"] == 28.0
+    assert row.speed_profile[0]["kmh"] == 28.0
+    assert db.commit.called
 
 
 def test_activity_detail_persists_profile_and_surface(monkeypatch):

@@ -20,6 +20,7 @@ def test_fetch_track_requests_heartrate_and_watts(monkeypatch):
                 "time": {"data": [0, 15]},
                 "heartrate": {"data": [138, 146]},
                 "watts": {"data": [190, 220]},
+                "velocity_smooth": {"data": [5.0, 6.0]},
             }
         )
 
@@ -37,6 +38,8 @@ def test_fetch_track_requests_heartrate_and_watts(monkeypatch):
     track = provider.fetch_track("token", listed)
     assert "heartrate" in captured["params"]["keys"]
     assert "watts" in captured["params"]["keys"]
+    assert "velocity_smooth" in captured["params"]["keys"]
     parsed = parse_gpx_bytes(track.gpx_bytes)
     assert [p.hr for p in parsed.points] == [138, 146]
     assert [p.power for p in parsed.points] == [190, 220]
+    assert [p.speed for p in parsed.points] == [5.0, 6.0]
