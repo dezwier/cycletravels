@@ -205,8 +205,11 @@ class _EffortCard extends StatelessWidget {
                       color: value == null ? secondary : text,
                     ),
                   ),
-                  if (onTap != null)
-                    Icon(Icons.chevron_right, size: 18, color: secondary),
+                  Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: onTap == null ? Colors.transparent : secondary,
+                  ),
                 ],
               ),
             ),
