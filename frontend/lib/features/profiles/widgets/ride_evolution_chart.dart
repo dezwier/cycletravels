@@ -105,8 +105,8 @@ class _RideEvolutionChartState extends State<RideEvolutionChart> {
           point.ride.startedAt.millisecondsSinceEpoch.toDouble(),
           point.y,
           dotPainter: FlDotCirclePainter(
-            radius: 4,
-            color: AppTheme.darkGreen,
+            radius: 3,
+            color: AppTheme.darkGreen.withValues(alpha: 0.5),
           ),
         ),
     ];

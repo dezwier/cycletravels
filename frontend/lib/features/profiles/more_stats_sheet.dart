@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import '../../shared/services/activity_api_service.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
 import '../map/map_ride_info.dart';
 import '../rides/ride_list_tile.dart';
 import 'exploration_stats.dart';
+import 'more_stats_store.dart';
 import 'ride_stats.dart';
 import 'widgets/best_effort_cards.dart';
 import 'widgets/cumulative_km_chart.dart';
@@ -13,12 +15,12 @@ import 'widgets/ride_evolution_chart.dart';
 import 'widgets/ride_heatmap.dart';
 import 'widgets/world_overview_map.dart';
 
-/// Extra ride charts. Data starts loading when the sheet opens, and each
-/// card replaces its placeholder only after the card above it is on screen.
+/// Extra ride charts. The payload is cached until rides change.
 class MoreStatsSheet extends StatefulWidget {
-  const MoreStatsSheet({super.key, this.onClose});
+  const MoreStatsSheet({super.key, this.onClose, this.store});
 
   final VoidCallback? onClose;
+  final MoreStatsStore? store;
 
   static Future<void> show(BuildContext context) {
     return showModalBottomSheet<void>(
@@ -33,11 +35,10 @@ class MoreStatsSheet extends StatefulWidget {
 }
 
 class _MoreStatsSheetState extends State<MoreStatsSheet> {
-  static const _cardGap = Duration(milliseconds: 160);
   static const _chartSlot = 280.0;
   static const _heatmapSlot = 220.0;
 
-  final _api = ActivityApiService();
+  late final MoreStatsStore _store;
   BestEfforts? _efforts;
   List<EvolutionPoint> _evolution = const [];
   RideCharts? _charts;
@@ -50,79 +51,41 @@ class _MoreStatsSheetState extends State<MoreStatsSheet> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _store = widget.store ?? MoreStatsStore.instance;
+    _store.addListener(_onStore);
+    _apply(_store.raw);
+    unawaited(_store.ensure());
   }
 
-  Future<void> _load() async {
-    final highlightsFuture = _api.getStats(highlights: true);
-    final chartsFuture = _api.getStats(charts: true);
-    final explorationFuture = _api.getStats(exploration: true);
-    await _loadHighlights(highlightsFuture);
-    await _loadCharts(chartsFuture);
-    await _loadExploration(explorationFuture);
+  @override
+  void dispose() {
+    _store.removeListener(_onStore);
+    super.dispose();
   }
 
-  Future<void> _loadHighlights(Future<Map<String, dynamic>> pending) async {
-    try {
-      final raw = await pending;
-      if (!mounted) return;
-      final payload = RideStatsPayload.fromJson(raw);
-      setState(() {
-        _efforts = payload.bestEfforts;
-        _evolution = payload.evolution;
-        _shown = 1;
-      });
-      await Future<void>.delayed(_cardGap);
-      if (!mounted) return;
-      setState(() => _shown = 2);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
+  void _onStore() {
+    if (!mounted) return;
+    setState(() => _apply(_store.raw));
+  }
+
+  void _apply(Map<String, dynamic>? raw) {
+    if (raw == null) {
+      if (_store.failed) {
         _highlightsFailed = true;
-        _shown = 2;
-      });
-    }
-  }
-
-  Future<void> _loadCharts(Future<Map<String, dynamic>> pending) async {
-    try {
-      final raw = await pending;
-      if (!mounted) return;
-      setState(() {
-        _charts = RideStatsPayload.fromJson(raw).charts;
-        _shown = 3;
-      });
-      await Future<void>.delayed(_cardGap);
-      if (!mounted) return;
-      setState(() => _shown = 4);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _chartsFailed = true);
-    }
-  }
-
-  Future<void> _loadExploration(Future<Map<String, dynamic>> pending) async {
-    try {
-      final raw = await pending;
-      while (_shown < 4 && !_chartsFailed && mounted) {
-        await Future<void>.delayed(const Duration(milliseconds: 40));
+        _chartsFailed = true;
+        _explorationFailed = true;
       }
-      if (!mounted) return;
-      setState(() {
-        _exploration = ExplorationStats.fromJson(
-          raw['exploration'] is Map
-              ? Map<String, dynamic>.from(raw['exploration'] as Map)
-              : null,
-        );
-        _shown = 5;
-      });
-      await Future<void>.delayed(_cardGap);
-      if (!mounted) return;
-      setState(() => _shown = 6);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _explorationFailed = true);
+      return;
     }
+    final payload = RideStatsPayload.fromJson(raw);
+    _efforts = payload.bestEfforts;
+    _evolution = payload.evolution;
+    _charts = payload.charts;
+    _exploration = payload.exploration;
+    _shown = 6;
+    _highlightsFailed = false;
+    _chartsFailed = false;
+    _explorationFailed = false;
   }
 
   void _openRide({

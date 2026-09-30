@@ -11,6 +11,7 @@ import '../../shell/shell_overlay_panel.dart';
 import 'sign_in_page.dart';
 import 'profile_settings_sheet.dart';
 import 'more_stats_sheet.dart';
+import 'more_stats_store.dart';
 import 'ride_stats.dart';
 import 'widgets/profile_header_card.dart';
 import 'widgets/profile_stats_section.dart';
@@ -57,6 +58,7 @@ class _ProfilePageState extends State<ProfilePage> {
         ? AuthService.profile
         : Map<String, dynamic>.from(widget.initialProfile!);
     _isLoading = AuthService.isLoggedIn && _profileData == null;
+    unawaited(MoreStatsStore.instance.ensure());
     RideMapRefresh.tick.addListener(_onRidesChanged);
     if (AuthService.isLoggedIn) {
       _loadProfile(showSpinner: false);
