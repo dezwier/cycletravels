@@ -15,7 +15,7 @@ import 'settings_account_tab.dart';
 import 'settings_app_tab.dart';
 import 'settings_integrations_tab.dart';
 
-/// Tabbed settings sheet: App, Integrations, and Account.
+/// Tabbed settings sheet: App, Integrations, and Profile.
 class ProfileSettingsSheet extends StatefulWidget {
   const ProfileSettingsSheet({
     super.key,
@@ -251,7 +251,7 @@ class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
                     tabs: const [
                       Tab(text: 'App'),
                       Tab(text: 'Integrations'),
-                      Tab(text: 'Account'),
+                      Tab(text: 'Profile'),
                     ],
                   ),
                   Flexible(

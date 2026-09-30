@@ -5,7 +5,7 @@ import '../../shared/services/auth_service.dart';
 import '../../shared/services/profile_avatar_cache.dart';
 import '../../widgets/brand_logo.dart';
 
-/// Account settings: avatar, username, name, email, location, bio.
+/// Profile settings: avatar, username, name, email, location, bio.
 class SettingsAccountTab extends StatelessWidget {
   const SettingsAccountTab({
     super.key,
@@ -61,6 +61,41 @@ class SettingsAccountTab extends StatelessWidget {
     );
   }
 
+  Widget _avatar(String? imageUrl) {
+    return GestureDetector(
+      onTap: isUploadingImage ? null : onPickImage,
+      child: Container(
+        width: 92,
+        height: 92,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: AppTheme.darkGreen.withValues(alpha: 0.12),
+          border: Border.all(color: AppTheme.darkGreen, width: 2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: isUploadingImage
+            ? const Padding(
+                padding: EdgeInsets.all(24),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppTheme.darkGreen,
+                ),
+              )
+            : imageUrl != null && imageUrl.isNotEmpty
+            ? Image(
+                image: ProfileAvatarCache.providerFor(imageUrl),
+                width: 92,
+                height: 92,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) =>
+                    const Center(child: BrandLogo(size: 52)),
+              )
+            : const Center(child: BrandLogo(size: 52)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!AuthService.isLoggedIn) {
@@ -72,8 +107,6 @@ class SettingsAccountTab extends StatelessWidget {
       return const _SignInHint(message: 'Profile data is not available yet.');
     }
 
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final imageUrl = profile!['image_url'] as String?;
     final keyboard = MediaQuery.of(context).viewInsets.bottom;
 
@@ -91,84 +124,37 @@ class SettingsAccountTab extends StatelessWidget {
               children: [
                 Expanded(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        'Profile',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
+                      TextFormField(
+                        controller: usernameController,
+                        decoration: _decoration(
+                          context,
+                          labelText: 'Username',
+                          hintText: 'Enter username',
                         ),
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return 'Username is required';
+                          }
+                          return null;
+                        },
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'How you appear to other riders',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurface.withValues(alpha: 0.7),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: fullNameController,
+                        decoration: _decoration(
+                          context,
+                          labelText: 'Full name',
+                          hintText: 'Enter your full name',
                         ),
+                        textCapitalization: TextCapitalization.words,
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(width: 12),
-                GestureDetector(
-                  onTap: isUploadingImage ? null : onPickImage,
-                  child: Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppTheme.darkGreen.withValues(alpha: 0.12),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: isUploadingImage
-                        ? const Padding(
-                            padding: EdgeInsets.all(16),
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppTheme.darkGreen,
-                            ),
-                          )
-                        : imageUrl != null && imageUrl.isNotEmpty
-                        ? Image(
-                            image: ProfileAvatarCache.providerFor(imageUrl),
-                            width: 64,
-                            height: 64,
-                            fit: BoxFit.cover,
-                            gaplessPlayback: true,
-                            errorBuilder: (_, _, _) => const Center(
-                              child: BrandLogo(size: 40),
-                            ),
-                          )
-                        : const Center(child: BrandLogo(size: 40)),
-                  ),
-                ),
+                _avatar(imageUrl),
               ],
-            ),
-            const SizedBox(height: 18),
-            TextFormField(
-              controller: usernameController,
-              decoration: _decoration(
-                context,
-                labelText: 'Username',
-                hintText: 'Enter username',
-              ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Username is required';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: fullNameController,
-              decoration: _decoration(
-                context,
-                labelText: 'Full name',
-                hintText: 'Enter your full name',
-              ),
-              textCapitalization: TextCapitalization.words,
             ),
             const SizedBox(height: 16),
             TextFormField(

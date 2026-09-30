@@ -39,24 +39,24 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  testWidgets('settings sheet shows App, Integrations, and Account tabs', (
+  testWidgets('settings sheet shows App, Integrations, and Profile tabs', (
     tester,
   ) async {
     await openSheet(tester);
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('App'), findsOneWidget);
     expect(find.text('Integrations'), findsOneWidget);
-    expect(find.text('Account'), findsOneWidget);
+    expect(find.text('Profile'), findsOneWidget);
     expect(find.text('Appearance'), findsOneWidget);
     expect(find.text('Place labels'), findsOneWidget);
     expect(find.text('Save'), findsNothing);
   });
 
-  testWidgets('account tab asks guests to sign in and hides save', (
+  testWidgets('profile tab asks guests to sign in and hides save', (
     tester,
   ) async {
     await openSheet(tester);
-    await tester.tap(find.text('Account'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(
       find.text('Sign in to edit your name, username, and profile photo.'),
@@ -65,7 +65,7 @@ void main() {
     expect(find.text('Save'), findsNothing);
   });
 
-  testWidgets('logged-in account tab shows profile fields and save', (
+  testWidgets('logged-in profile tab shows profile fields and save', (
     tester,
   ) async {
     await AuthService.login('user-1', accessToken: 'token');
@@ -79,7 +79,7 @@ void main() {
         'bio': 'On a bike',
       },
     );
-    await tester.tap(find.text('Account'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('Username'), findsOneWidget);
     expect(find.text('Full name'), findsOneWidget);

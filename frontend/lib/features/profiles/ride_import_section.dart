@@ -463,7 +463,7 @@ class _PlatformCard extends StatelessWidget {
     return AppCard(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -525,7 +525,7 @@ class _PlatformCard extends StatelessWidget {
               ),
             ],
             if (actions.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               _PlatformActionRow(actions: actions),
             ],
           ],
@@ -556,62 +556,83 @@ class _PlatformActionRow extends StatelessWidget {
 
   final List<_PlatformAction> actions;
 
+  static const double _height = 68;
+
   @override
   Widget build(BuildContext context) {
-    if (actions.length == 1) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: _PlatformActionButton(action: actions.first, expanded: false),
-      );
-    }
-    return Row(
-      children: [
-        for (var i = 0; i < actions.length; i++) ...[
-          if (i > 0) const SizedBox(width: 4),
-          Expanded(
-            child: _PlatformActionButton(action: actions[i], expanded: true),
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return SizedBox(
+      height: _height,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.06)
+              : AppTheme.darkGreen.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: Row(
+            children: [
+              for (var i = 0; i < actions.length; i++) ...[
+                if (i > 0)
+                  VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    indent: 10,
+                    endIndent: 10,
+                    color: scheme.outline.withValues(alpha: 0.22),
+                  ),
+                Expanded(child: _PlatformActionSlot(action: actions[i])),
+              ],
+            ],
           ),
-        ],
-      ],
+        ),
+      ),
     );
   }
 }
 
-class _PlatformActionButton extends StatelessWidget {
-  const _PlatformActionButton({required this.action, required this.expanded});
+class _PlatformActionSlot extends StatelessWidget {
+  const _PlatformActionSlot({required this.action});
 
   final _PlatformAction action;
-  final bool expanded;
 
   @override
   Widget build(BuildContext context) {
     final color = action.danger ? Colors.red.shade700 : AppTheme.darkGreen;
-    final button = OutlinedButton(
-      onPressed: action.enabled ? action.onPressed : null,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: color,
-        side: BorderSide(color: color.withValues(alpha: action.enabled ? 0.7 : 0.3)),
-        visualDensity: VisualDensity.compact,
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-        minimumSize: Size(expanded ? 0 : 72, 44),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(action.icon, size: 16),
-          const SizedBox(height: 2),
-          Text(
-            action.label,
-            style: const TextStyle(fontSize: 11, height: 1.1),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+    final faded = color.withValues(alpha: action.enabled ? 1 : 0.38);
+    return SizedBox.expand(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: action.enabled ? action.onPressed : null,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(action.icon, size: 20, color: faded),
+                const SizedBox(height: 6),
+                Text(
+                  action.label,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    height: 1.15,
+                    color: faded,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
-    return expanded ? button : IntrinsicWidth(child: button);
   }
 }
 
