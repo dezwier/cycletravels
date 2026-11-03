@@ -274,6 +274,14 @@ class _RideImportSectionState extends State<RideImportSection> {
       return const SizedBox(height: 8);
     }
     if (_error != null && _integrations.isEmpty) {
+      final sessionExpired = _error!.toLowerCase().contains('session expired') ||
+          _error!.toLowerCase().contains('invalid or expired token');
+      if (sessionExpired) {
+        return const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: Text('Sign out and sign in again to enable ride import.'),
+        );
+      }
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Column(

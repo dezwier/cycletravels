@@ -10,30 +10,49 @@ import 'package:cycle_travels/shared/services/auth_service.dart';
 class _FakeApi extends ActivityApiService {
   DateTime? lastSynced;
   List<Map<String, dynamic>> ingested = [];
+  List<Map<String, dynamic>> integrationsPayload = [
+    {
+      'account': {
+        'provider': 'apple_health',
+        'connected': true,
+        'configured': true,
+        'ride_count': 1,
+      },
+      'job': null,
+    },
+    {
+      'account': {
+        'provider': 'strava',
+        'connected': true,
+        'configured': true,
+        'ride_count': 2,
+      },
+      'job': {
+        'id': 'job-1',
+        'status': 'completed',
+        'imported_count': 50,
+      },
+    },
+  ];
 
   @override
   Future<Map<String, dynamic>> getIntegrations() async {
-    return {
-      'integrations': [
+    final list = <Map<String, dynamic>>[
+      for (final item in integrationsPayload)
         {
-          'account': {
-            'provider': 'apple_health',
-            'connected': true,
-            'configured': true,
-            'ride_count': 1,
-            'last_synced_at': lastSynced?.toUtc().toIso8601String(),
-          },
+          'account': Map<String, dynamic>.from(item['account'] as Map),
+          'job': item['job'] == null
+              ? null
+              : Map<String, dynamic>.from(item['job'] as Map),
         },
-        {
-          'account': {
-            'provider': 'strava',
-            'connected': true,
-            'configured': true,
-            'ride_count': 2,
-          },
-        },
-      ],
-    };
+    ];
+    for (final item in list) {
+      final account = item['account'] as Map<String, dynamic>;
+      if (account['provider'] == 'apple_health') {
+        account['last_synced_at'] = lastSynced?.toUtc().toIso8601String();
+      }
+    }
+    return {'integrations': list};
   }
 
   @override
@@ -124,6 +143,54 @@ void main() {
     await watcher.syncAppleHealth(full: true);
     expect(health.lastAfter, isNull);
     expect(api.ingested, isNotEmpty);
+    watcher.dispose();
+    await AuthService.logout();
+  });
+
+  test('Strava sync with new job id refreshes when ride_count grows', () async {
+    SharedPreferences.setMockInitialValues({});
+    await AuthService.login('user-1', accessToken: 'token');
+    final api = _FakeApi()
+      ..integrationsPayload = [
+        {
+          'account': {
+            'provider': 'strava',
+            'connected': true,
+            'configured': true,
+            'ride_count': 2,
+          },
+          'job': {
+            'id': 'job-1',
+            'status': 'completed',
+            'imported_count': 50,
+          },
+        },
+      ];
+    final watcher = RideSyncWatcher(api: api, health: _FakeHealth(const []));
+
+    await watcher.reload();
+    final before = RideMapRefresh.tick.value;
+
+    // New completed job with a lower imported_count than the previous job,
+    // but a higher ride_count — must still refresh the catalog.
+    api.integrationsPayload = [
+      {
+        'account': {
+          'provider': 'strava',
+          'connected': true,
+          'configured': true,
+          'ride_count': 5,
+        },
+        'job': {
+          'id': 'job-2',
+          'status': 'completed',
+          'imported_count': 3,
+        },
+      },
+    ];
+    await watcher.reload(silent: true);
+
+    expect(RideMapRefresh.tick.value, greaterThan(before));
     watcher.dispose();
     await AuthService.logout();
   });

@@ -39,6 +39,10 @@ abstract class BaseApiService {
     try {
       final error = jsonDecode(response.body);
       final errorDetail = error['detail'];
+      if (response.statusCode == 401 && _isExpiredSessionDetail(errorDetail)) {
+        _logoutIfCurrentSessionFailed(response);
+        return Exception('Session expired. Please sign in again.');
+      }
       if (errorDetail is String) {
         return Exception(errorDetail);
       } else if (errorDetail is List && errorDetail.isNotEmpty) {
@@ -50,6 +54,40 @@ abstract class BaseApiService {
       if (e is Exception) return e;
       return Exception('Failed to $operation. Status: ${response.statusCode}. Response: ${response.body}');
     }
+  }
+
+  /// Drop the session only when the token that failed is still the active one.
+  ///
+  /// Long media uploads can return 401 minutes later with a pre-login token;
+  /// those must not sign out a user who already re-authenticated.
+  static void _logoutIfCurrentSessionFailed(http.Response response) {
+    final sent = _bearerFromResponse(response);
+    final current = AuthService.accessToken;
+    if (sent == null ||
+        sent.isEmpty ||
+        current == null ||
+        current.isEmpty ||
+        sent != current) {
+      return;
+    }
+    AuthService.logout();
+  }
+
+  static String? _bearerFromResponse(http.Response response) {
+    final headers = response.request?.headers;
+    if (headers == null) return null;
+    final auth = headers['authorization'];
+    if (auth == null || auth.isEmpty) return null;
+    final parts = auth.split(' ');
+    if (parts.length < 2 || parts.first.toLowerCase() != 'bearer') return null;
+    final token = parts.sublist(1).join(' ').trim();
+    return token.isEmpty ? null : token;
+  }
+
+  static bool _isExpiredSessionDetail(Object? detail) {
+    if (detail is! String) return false;
+    final lower = detail.toLowerCase();
+    return lower == 'invalid or expired token' || lower == 'not authenticated';
   }
 
   /// Handle network errors

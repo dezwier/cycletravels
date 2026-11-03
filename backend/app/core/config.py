@@ -39,7 +39,8 @@ class Settings(BaseSettings):
     # Security
     SECRET_KEY: str = "your-secret-key-here-change-in-production"
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 8  # 8 days
+    # Long-lived JWT for the mobile app (no refresh-token flow yet).
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 90  # 90 days
 
     # Public API origin used in OAuth redirect URIs (falls back to the request host)
     PUBLIC_BASE_URL: Optional[str] = None
