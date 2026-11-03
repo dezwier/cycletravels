@@ -16,15 +16,25 @@ class GpxStorage:
         self._bucket = settings.S3_BUCKET
         if settings.S3_ENDPOINT and settings.S3_BUCKET and settings.S3_ACCESS_KEY and settings.S3_SECRET_KEY:
             import boto3
+            from botocore.client import Config
 
+            # Railway buckets use virtual-hosted–style URLs (bucket as subdomain).
             self._client = boto3.client(
                 "s3",
                 endpoint_url=settings.S3_ENDPOINT,
                 aws_access_key_id=settings.S3_ACCESS_KEY,
                 aws_secret_access_key=settings.S3_SECRET_KEY,
-                region_name=settings.S3_REGION,
+                region_name=settings.S3_REGION or "auto",
+                config=Config(
+                    signature_version="s3v4",
+                    s3={"addressing_style": "virtual"},
+                ),
             )
-            logger.info("GPX storage using S3 bucket %s", self._bucket)
+            logger.info(
+                "GPX storage using S3 bucket %s at %s",
+                self._bucket,
+                settings.S3_ENDPOINT,
+            )
 
     def put(self, key: str, data: bytes) -> str:
         if self._client is not None:
