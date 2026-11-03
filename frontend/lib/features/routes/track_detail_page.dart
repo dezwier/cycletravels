@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/services/route_builder_api_service.dart';
+import '../../shared/widgets/app_banner.dart';
 import '../../shared/widgets/detail_hero_header.dart';
 import '../../shared/widgets/detail_screen_style.dart';
 import '../../shared/widgets/map_detail_sheet.dart';
@@ -19,6 +21,7 @@ import '../rides/ride_media_store.dart';
 import '../rides/ride_media_window.dart';
 import '../stories/story_catalog_store.dart';
 import '../stories/story_detail_page.dart';
+import '../stories/story_picker_sheet.dart';
 import '../rides/ride_stat_metric_card.dart';
 import '../stories/story_hero_layout.dart';
 import 'distance_series_chart.dart';
@@ -279,6 +282,48 @@ class TrackDetailPageState extends State<TrackDetailPage> {
       id,
       kind: widget.isRoute ? StoryKind.planned : StoryKind.travel,
     );
+  }
+
+  Future<void> _addToTravel() async {
+    if (!AuthService.isLoggedIn) return;
+    final id = widget.item.ride.id;
+    if (id.isEmpty) return;
+    final planned = widget.isRoute;
+    final assigned = await StoryPickerSheet.show(
+      context,
+      kind: planned ? StoryKind.planned : StoryKind.travel,
+    );
+    if (assigned == null || !mounted) return;
+    try {
+      final result = planned
+          ? await ApiService().assignRoutes(
+              storyId: assigned,
+              payload: {
+                'route_ids': [id],
+              },
+            )
+          : await ApiService().assignActivities(
+              storyId: assigned,
+              payload: {
+                'activity_ids': [id],
+              },
+            );
+      final count = (result['assigned'] as num?)?.toInt() ?? 1;
+      if (!planned) RideMapRefresh.notify();
+      StoryCatalogRefresh.notify(storyId: assigned, dropMap: true);
+      if (!mounted) return;
+      final noun = planned
+          ? (count == 1 ? 'route' : 'routes')
+          : (count == 1 ? 'ride' : 'rides');
+      final destination = planned ? 'planned travel' : 'travel';
+      AppBanner.show(context, 'Added $count $noun to $destination');
+    } catch (e) {
+      if (!mounted) return;
+      AppBanner.show(
+        context,
+        e.toString().replaceFirst('Exception: ', ''),
+      );
+    }
   }
 
   String get _subtitle {
@@ -755,6 +800,19 @@ class TrackDetailPageState extends State<TrackDetailPage> {
               onRecenter: _recenter,
               onEdit: widget.isRoute ? edit : null,
               overflowActions: [
+                if (AuthService.isLoggedIn)
+                  DetailOverflowAction(
+                    label: widget.isRoute
+                        ? 'Add to planned travel'
+                        : 'Add to travel',
+                    icon: Icons.auto_stories_rounded,
+                    onTap: () => unawaited(_addToTravel()),
+                    actionKey: ValueKey(
+                      widget.isRoute
+                          ? 'detail-overflow-add-to-planned'
+                          : 'detail-overflow-add-to-travel',
+                    ),
+                  ),
                 if (_canAddMedia)
                   DetailOverflowAction(
                     label: 'Add media',
