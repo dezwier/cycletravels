@@ -379,6 +379,16 @@ class _DetailMapChromeState extends State<DetailMapChrome> {
                     onPressed: widget.onRecenter,
                     child: const Icon(Icons.visibility_rounded),
                   ),
+                  if (widget.onEdit != null) ...[
+                    const SizedBox(height: 8),
+                    ChromeFab(
+                      heroTag: 'detail_edit',
+                      tooltip: widget.editTooltip,
+                      tone: ChromeFabTone.warm,
+                      onPressed: widget.onEdit,
+                      child: Icon(widget.editIcon),
+                    ),
+                  ],
                   if (overflow.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     ChromeFab(
@@ -389,15 +399,6 @@ class _DetailMapChromeState extends State<DetailMapChrome> {
                       active: _overflowOpen,
                       onPressed: () => _setOverflowOpen(!_overflowOpen),
                       child: const Icon(Icons.more_horiz_rounded),
-                    ),
-                  ] else if (widget.onEdit != null) ...[
-                    const SizedBox(height: 8),
-                    ChromeFab(
-                      heroTag: 'detail_edit',
-                      tooltip: widget.editTooltip,
-                      tone: ChromeFabTone.warm,
-                      onPressed: widget.onEdit,
-                      child: Icon(widget.editIcon),
                     ),
                   ],
                 ],

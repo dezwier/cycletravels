@@ -382,6 +382,10 @@ void main() {
   testWidgets('ride more button opens add media and make route', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({});
+    await AuthService.login('user-1', accessToken: 'token');
+    addTearDown(AuthService.logout);
+
     var edited = false;
     await tester.pumpWidget(
       MaterialApp(
@@ -420,6 +424,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('detail-overflow-fab')));
     await tester.pump();
 
+    expect(find.text('Add to travel'), findsOneWidget);
     expect(find.text('Add media'), findsOneWidget);
     expect(find.text('Make route'), findsOneWidget);
 
@@ -429,7 +434,13 @@ void main() {
     expect(find.text('Make route'), findsNothing);
   });
 
-  testWidgets('route view keeps a dedicated edit button', (tester) async {
+  testWidgets('route view keeps edit and offers add to planned travel', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await AuthService.login('user-1', accessToken: 'token');
+    addTearDown(AuthService.logout);
+
     await tester.pumpWidget(
       MaterialApp(
         home: TrackDetailPage(
@@ -451,8 +462,13 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.byIcon(Icons.more_horiz_rounded), findsNothing);
     expect(find.byIcon(Icons.edit_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.more_horiz_rounded), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('detail-overflow-fab')));
+    await tester.pump();
+
+    expect(find.text('Add to planned travel'), findsOneWidget);
   });
 }
 
