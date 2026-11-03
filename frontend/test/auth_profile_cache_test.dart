@@ -37,6 +37,7 @@ void main() {
   test('init ignores a snapshot that belongs to someone else', () async {
     SharedPreferences.setMockInitialValues({
       'auth_user_id': 'user-1',
+      'auth_access_token': 'token',
       'auth_profile_json': jsonEncode({
         'id': 'user-2',
         'full_name': 'Other Rider',
@@ -47,6 +48,27 @@ void main() {
 
     expect(AuthService.isLoggedIn, isTrue);
     expect(AuthService.profile, isNull);
+  });
+
+  test('init signs out when the access token is missing', () async {
+    SharedPreferences.setMockInitialValues({
+      'auth_user_id': 'user-1',
+      'auth_profile_json': jsonEncode({
+        'id': 'user-1',
+        'full_name': 'Alex Rider',
+      }),
+    });
+
+    await AuthService.init();
+
+    expect(AuthService.isLoggedIn, isFalse);
+    expect(AuthService.userId, isNull);
+    expect(AuthService.accessToken, isNull);
+    expect(AuthService.profile, isNull);
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('auth_user_id'), isNull);
+    expect(prefs.getString('auth_access_token'), isNull);
   });
 
   test('login stores the profile without secrets', () async {

@@ -278,6 +278,7 @@ def _import_queued(db: Session, job: ActivitySyncJob, account: ConnectedAccount,
         listed = _hydrate_listed(db, job, account, provider, item)
         if listed is None:
             job.failed_count += 1
+            item["synced"] = False
             index += 1
             _save_import_cursor(db, job, ids, index, mode)
             continue
@@ -288,6 +289,7 @@ def _import_queued(db: Session, job: ActivitySyncJob, account: ConnectedAccount,
             continue
         if listed.external_id in known_ids and mode != MODE_EVENT:
             job.skipped_duplicate_count += 1
+            item["synced"] = True
         else:
             try:
                 access_token = _fresh_access_token(db, account, provider)
@@ -315,9 +317,11 @@ def _import_queued(db: Session, job: ActivitySyncJob, account: ConnectedAccount,
                 if result.status in ("imported", "enriched"):
                     job.imported_count += 1
                     known_ids.add(listed.external_id)
+                    item["synced"] = True
                 else:
                     job.skipped_duplicate_count += 1
                     known_ids.add(listed.external_id)
+                    item["synced"] = True
             except RateLimitError:
                 job.cursor = {"mode": mode, "phase": "import", "ids": ids, "index": index}
                 db.add(job)
@@ -326,6 +330,7 @@ def _import_queued(db: Session, job: ActivitySyncJob, account: ConnectedAccount,
             except Exception:
                 logger.exception("Failed importing %s activity %s", job.provider, listed.external_id)
                 job.failed_count += 1
+                item["synced"] = False
 
         index += 1
         _save_import_cursor(db, job, ids, index, mode)
@@ -375,10 +380,19 @@ def _save_import_cursor(db: Session, job: ActivitySyncJob, ids: list[dict], inde
 
 
 def _newest_from_job(job: ActivitySyncJob, account: ConnectedAccount) -> tuple[Optional[str], Optional[datetime]]:
+    """Newest ride that actually landed (imported or already known).
+
+    Failed queue items must not advance the watermark — otherwise the next
+    delta `after=` skips them forever (common for Strava activities with no GPS).
+    """
     ids = list((job.cursor or {}).get("ids") or [])
     newest_id = watermark(account).get("newest_external_id")
     newest_at = parse_dt(watermark(account).get("newest_started_at"))
     for item in ids:
+        # Legacy jobs (no synced flag): keep old behaviour. New jobs mark
+        # successes True and failures False.
+        if "synced" in item and not item.get("synced"):
+            continue
         started = parse_dt(item.get("started_at"))
         if started is None:
             continue
@@ -395,7 +409,10 @@ def _complete(db: Session, job: ActivitySyncJob, account: ConnectedAccount, *, i
     job.status = STATUS_COMPLETED
     job.finished_at = _utcnow()
     job.updated_at = _utcnow()
-    if noop or not imported:
+    if job.failed_count and not imported:
+        label = provider_label(job.provider)
+        job.message = f"{job.failed_count} {label} ride(s) could not be imported"
+    elif noop or not imported:
         job.message = f"Up to date · last synced {_ago()}"
     else:
         job.message = progress_message(job)

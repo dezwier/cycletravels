@@ -33,7 +33,11 @@ class AuthService {
     final prefs = await SharedPreferences.getInstance();
     final storedId = prefs.getString(_userIdKey);
     final storedToken = prefs.getString(_tokenKey);
-    if (storedId != null && storedId.isNotEmpty) {
+    // A user id without a JWT cannot call authenticated APIs — treat as signed out.
+    if (storedId != null &&
+        storedId.isNotEmpty &&
+        storedToken != null &&
+        storedToken.isNotEmpty) {
       _isLoggedIn = true;
       _userId = storedId;
       _accessToken = storedToken;
@@ -43,6 +47,11 @@ class AuthService {
       _userId = null;
       _accessToken = null;
       _profile = null;
+      if (storedId != null || storedToken != null) {
+        await prefs.remove(_userIdKey);
+        await prefs.remove(_tokenKey);
+        await prefs.remove(_profileKey);
+      }
     }
     loginListenable.value = _isLoggedIn;
   }

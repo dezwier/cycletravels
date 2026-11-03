@@ -27,6 +27,8 @@ class RideSyncWatcher extends ChangeNotifier with WidgetsBindingObserver {
   final ActivityApiService _api;
   final AppleHealthCollector _health;
   final Map<String, int> _importedByProvider = {};
+  final Map<String, String?> _jobIdByProvider = {};
+  final Map<String, int> _rideCountByProvider = {};
   Timer? _poll;
   bool _started = false;
   bool _healthBusy = false;
@@ -113,6 +115,8 @@ class RideSyncWatcher extends ChangeNotifier with WidgetsBindingObserver {
     error = null;
     healthJob = null;
     _importedByProvider.clear();
+    _jobIdByProvider.clear();
+    _rideCountByProvider.clear();
     _stopPolling();
     _health.stopWatching();
     notifyListeners();
@@ -149,7 +153,13 @@ class RideSyncWatcher extends ChangeNotifier with WidgetsBindingObserver {
       }
     } catch (e) {
       loading = false;
-      if (!silent) error = e.toString();
+      // 401 handling logs the user out; don't flash the raw API error.
+      if (!AuthService.isLoggedIn) {
+        integrations = [];
+        error = null;
+      } else if (!silent) {
+        error = e.toString().replaceFirst('Exception: ', '');
+      }
       notifyListeners();
     }
   }
@@ -376,19 +386,37 @@ class RideSyncWatcher extends ChangeNotifier with WidgetsBindingObserver {
     var merge = false;
     var full = false;
     for (final item in list) {
-      final account = item['account'] as Map<String, dynamic>?;
+      final account = _asStringKeyMap(item['account']);
       final provider = account?['provider'] as String?;
       if (provider == null) continue;
-      final job = item['job'] as Map<String, dynamic>?;
+      final job = _asStringKeyMap(item['job']);
+      final jobId = job?['id']?.toString();
       final imported = (job?['imported_count'] as num?)?.toInt() ?? 0;
+      final rideCount = (account?['ride_count'] as num?)?.toInt() ?? 0;
       final status = job?['status'] as String?;
-      final prev = _importedByProvider[provider];
+
+      final prevJobId = _jobIdByProvider[provider];
+      final prevImported = _importedByProvider[provider];
+      final prevRideCount = _rideCountByProvider[provider];
+      final sameJob =
+          prevJobId != null && jobId != null && prevJobId == jobId;
+
+      // imported_count resets per job — only compare within the same job id.
+      final importedGrew =
+          sameJob && prevImported != null && imported > prevImported;
+      final rideCountGrew =
+          prevRideCount != null && rideCount > prevRideCount;
+
+      _jobIdByProvider[provider] = jobId;
       _importedByProvider[provider] = imported;
-      if (prev == null) {
+      _rideCountByProvider[provider] = rideCount;
+
+      if (prevImported == null && prevRideCount == null) {
+        // First observation for this provider this session.
         if (_active.contains(status) && imported > 0) merge = true;
         continue;
       }
-      if (imported <= prev) continue;
+      if (!importedGrew && !rideCountGrew) continue;
       if (_active.contains(status)) {
         merge = true;
       } else {
@@ -400,5 +428,12 @@ class RideSyncWatcher extends ChangeNotifier with WidgetsBindingObserver {
     } else if (merge) {
       RideMapRefresh.notify(merge: true);
     }
+  }
+
+  static Map<String, dynamic>? _asStringKeyMap(Object? value) {
+    if (value == null) return null;
+    if (value is Map<String, dynamic>) return value;
+    if (value is Map) return Map<String, dynamic>.from(value);
+    return null;
   }
 }
