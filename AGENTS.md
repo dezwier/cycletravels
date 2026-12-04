@@ -20,3 +20,7 @@ Sign-in, the Account tab and `DELETE /account*` follow the shared spec in `learn
 
 - `POST /api/v1/auth/firebase`, `DELETE /api/v1/account/data`, `DELETE /api/v1/account` (`backend/app/api/v1/auth.py`, `account.py`, `app/services/account.py`).
 - The backend needs `FIREBASE_SERVICE_ACCOUNT_JSON` (a service account key of `cycletravels-lfd`).
+
+## Release
+
+`make phone` puts a release build on the connected phone; `make ios` and `make android` build for the stores. All three run the shared script in learnfromdata (`shared/release/`, see its README), which needs this repo checked out next to `learnfromdata`. Build-time keys live in `frontend/.dart_defines.json` (gitignored); `frontend/.dart_defines.json.example` lists them. Don't add per-app build or run scripts.
