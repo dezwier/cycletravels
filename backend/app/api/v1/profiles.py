@@ -2,63 +2,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.core.dependencies import get_current_profile, get_db
 from app.models.profile import Profile as ProfileModel
-from app.core.security import create_access_token
-from app.schemas.profile import AuthResponse, Profile, ProfileCreate, ProfileLogin, ProfileUpdate
-from app.services.profile import create_profile, get_profile, authenticate_profile, update_profile
+from app.schemas.profile import Profile, ProfileUpdate
+from app.services.profile import get_profile, update_profile
 from uuid import UUID
 import logging
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-
-@router.post("/profiles", response_model=AuthResponse, status_code=201)
-def create_profile_endpoint(
-    profile: ProfileCreate,
-    db: Session = Depends(get_db)
-):
-    """Create a new profile with email and password"""
-    try:
-        created = create_profile(db=db, profile=profile)
-        return AuthResponse(
-            access_token=create_access_token(created.id),
-            profile=created,
-        )
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail="Failed to create profile")
-
-
-@router.post("/profiles/login", response_model=AuthResponse)
-def login_profile_endpoint(
-    credentials: ProfileLogin,
-    db: Session = Depends(get_db)
-):
-    """Login with email and password"""
-    try:
-        logger.info(f"Login request received for email: {credentials.email}")
-        profile = authenticate_profile(
-            db=db, 
-            email=credentials.email, 
-            password=credentials.password
-        )
-        if not profile:
-            logger.info(f"Login failed: Invalid credentials for email: {credentials.email}")
-            raise HTTPException(status_code=401, detail="Invalid email or password")
-        logger.info(f"Login successful for email: {credentials.email}, profile_id: {profile.id}")
-        return AuthResponse(
-            access_token=create_access_token(profile.id),
-            profile=profile,
-        )
-    except HTTPException:
-        raise
-    except Exception as e:
-        # Log the full error for debugging
-        logger.error(f"Login error for email {credentials.email}: {str(e)}", exc_info=True)
-        # Return generic error message to avoid exposing internal details
-        raise HTTPException(status_code=500, detail="An error occurred during login. Please try again later.")
 
 
 def _require_self(profile_id: UUID, current: ProfileModel) -> None:
@@ -88,9 +39,8 @@ def update_profile_endpoint(
     current: ProfileModel = Depends(get_current_profile),
     db: Session = Depends(get_db)
 ):
-    """Update your own profile. Passwords are not changed here."""
+    """Update your own profile. Email and password live in Firebase."""
     _require_self(profile_id, current)
-    profile_update.password = None
     try:
         return update_profile(db=db, profile_id=profile_id, profile_update=profile_update)
     except ValueError as e:

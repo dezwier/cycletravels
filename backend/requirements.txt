@@ -6,7 +6,6 @@ psycopg2-binary
 alembic
 pydantic[email]
 pydantic-settings
-passlib[bcrypt]
 python-jose[cryptography]
 httpx
 python-multipart
@@ -14,4 +13,4 @@ cryptography
 boto3
 gpxpy
 reverse-geocode
-
+firebase-admin
