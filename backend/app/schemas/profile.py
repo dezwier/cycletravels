@@ -19,23 +19,9 @@ class ProfileBase(BaseModel):
     location: Optional[str] = None
 
 
-class ProfileCreate(BaseModel):
-    """Minimal profile creation with just email and password"""
-    email: EmailStr
-    password: str
-
-
-class ProfileLogin(BaseModel):
-    """Login credentials"""
-    email: EmailStr
-    password: str
-
-
 class ProfileUpdate(BaseModel):
     user: Optional[str] = None
     full_name: Optional[str] = None
-    email: Optional[EmailStr] = None
-    password: Optional[str] = None
     bio: Optional[str] = None
     image_url: Optional[str] = None
     joined_since: Optional[date] = None
