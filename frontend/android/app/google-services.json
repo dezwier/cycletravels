@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "1018478941985",
+    "project_id": "cycletravels-lfd",
+    "storage_bucket": "cycletravels-lfd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1018478941985:android:879af9c1a9057b5f601060",
+        "android_client_info": {
+          "package_name": "com.cycletravels.cycle_travels"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1018478941985-mg5pqruhfuf291h4j7j4r22sen0mhh9a.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.cycletravels.cycle_travels",
+            "certificate_hash": "80ec50e452fd6783c453131f03e8e9103d4c6f7f"
+          }
+        },
+        {
+          "client_id": "1018478941985-nr193tjdhrhe9554tis60l24n65ni1j3.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBgQsdhgDRxOJ4ERSKz2rG47qYXiqD_jVg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1018478941985-nr193tjdhrhe9554tis60l24n65ni1j3.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1018478941985-dl6158gbtkbsou1fghdjkc1vb3jcv6ue.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.desiredewaele.cycletravels"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

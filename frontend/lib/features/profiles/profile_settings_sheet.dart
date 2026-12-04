@@ -13,9 +13,11 @@ import '../../shared/widgets/draggable_sheet_wrapper.dart';
 import '../map/map_settings_store.dart';
 import 'settings_account_tab.dart';
 import 'settings_app_tab.dart';
+import 'settings_profile_tab.dart';
 import 'settings_integrations_tab.dart';
 
-/// Tabbed settings sheet: App, Integrations, and Profile.
+/// Tabbed settings sheet: App, Profile, Account (shared/account/SPEC.md),
+/// then Integrations.
 class ProfileSettingsSheet extends StatefulWidget {
   const ProfileSettingsSheet({
     super.key,
@@ -67,7 +69,6 @@ class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
 
   late final TextEditingController _usernameController;
   late final TextEditingController _fullNameController;
-  late final TextEditingController _emailController;
   late final TextEditingController _locationController;
   late final TextEditingController _bioController;
 
@@ -82,7 +83,7 @@ class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
     _profile = widget.profile == null
         ? null
         : Map<String, dynamic>.from(widget.profile!);
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
     _tabController!.addListener(() {
       if (_tabController!.indexIsChanging) return;
       setState(() => _selectedTabIndex = _tabController!.index);
@@ -92,9 +93,6 @@ class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
     );
     _fullNameController = TextEditingController(
       text: _profile?['full_name'] as String? ?? '',
-    );
-    _emailController = TextEditingController(
-      text: _profile?['email'] as String? ?? '',
     );
     _locationController = TextEditingController(
       text: _profile?['location'] as String? ?? '',
@@ -110,7 +108,6 @@ class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
     _tabController = null;
     _usernameController.dispose();
     _fullNameController.dispose();
-    _emailController.dispose();
     _locationController.dispose();
     _bioController.dispose();
     super.dispose();
@@ -130,7 +127,6 @@ class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
         profileId: AuthService.userId!,
         user: _usernameController.text.trim(),
         fullName: _fullNameController.text.trim(),
-        email: _emailController.text.trim(),
         location: _locationController.text.trim(),
         bio: _bioController.text.trim(),
       );
@@ -250,8 +246,9 @@ class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
                     indicatorColor: AppTheme.darkGreen,
                     tabs: const [
                       Tab(text: 'App'),
-                      Tab(text: 'Integrations'),
                       Tab(text: 'Profile'),
+                      Tab(text: 'Account'),
+                      Tab(text: 'Integrations'),
                     ],
                   ),
                   Flexible(
@@ -270,22 +267,26 @@ class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
                                 MapSettingsStore.instance.setShowPlaceLabels,
                             scrollController: widget.scrollController,
                           ),
-                          const SettingsIntegrationsTab(),
-                          SettingsAccountTab(
+                          SettingsProfileTab(
                             profile: _profile,
                             usernameController: _usernameController,
                             fullNameController: _fullNameController,
-                            emailController: _emailController,
                             locationController: _locationController,
                             bioController: _bioController,
                             isUploadingImage: _isUploadingImage,
                             onPickImage: _pickProfileImage,
                           ),
+                          SettingsAccountTab(
+                            onAccountDeleted: () {
+                              if (mounted) Navigator.of(context).pop();
+                            },
+                          ),
+                          const SettingsIntegrationsTab(),
                         ],
                       ),
                     ),
                   ),
-                  if (_selectedTabIndex == 2 && AuthService.isLoggedIn)
+                  if (_selectedTabIndex == 1 && AuthService.isLoggedIn)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                       child: Column(

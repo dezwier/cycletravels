@@ -39,14 +39,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  testWidgets('settings sheet shows App, Integrations, and Profile tabs', (
+  testWidgets('settings sheet shows App, Profile, Account, Integrations tabs', (
     tester,
   ) async {
     await openSheet(tester);
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('App'), findsOneWidget);
-    expect(find.text('Integrations'), findsOneWidget);
-    expect(find.text('Profile'), findsOneWidget);
+    final tabs = tester.widgetList<Tab>(find.byType(Tab)).map((t) => t.text);
+    expect(tabs, ['App', 'Profile', 'Account', 'Integrations']);
     expect(find.text('Appearance'), findsOneWidget);
     expect(find.text('Place labels'), findsOneWidget);
     expect(find.text('Save'), findsNothing);
@@ -83,11 +82,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Username'), findsOneWidget);
     expect(find.text('Full name'), findsOneWidget);
-    expect(find.text('Email'), findsOneWidget);
+    expect(find.text('Email'), findsNothing);
     expect(find.text('Location'), findsOneWidget);
     expect(find.text('Bio'), findsOneWidget);
     expect(find.text('Save'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
     expect(find.text('Alex Rider'), findsOneWidget);
+  });
+
+  testWidgets('account tab without Firebase says where it works', (
+    tester,
+  ) async {
+    await AuthService.login('user-1', accessToken: 'token');
+    await openSheet(tester, profile: {'user': 'rider'});
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Account settings are available in the iOS and Android app.'),
+      findsOneWidget,
+    );
+    expect(find.text('Save'), findsNothing);
   });
 }

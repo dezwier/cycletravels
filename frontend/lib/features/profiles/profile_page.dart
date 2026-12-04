@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/cache/app_cache.dart';
+import '../../shared/services/account_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/services/theme_service.dart';
 import '../../shared/services/api_service.dart';
@@ -233,8 +234,8 @@ class _ProfilePageState extends State<ProfilePage> {
     widget.onAuthSuccess?.call();
   }
 
-  void _showSettings() {
-    ProfileSettingsSheet.show(
+  Future<void> _showSettings() async {
+    await ProfileSettingsSheet.show(
       context,
       themeService: widget.themeService,
       profile: _profileData,
@@ -245,11 +246,23 @@ class _ProfilePageState extends State<ProfilePage> {
         widget.onProfileUpdated?.call();
       },
     );
+    // Deleting the account in the sheet signs the rider out.
+    if (!mounted) return;
+    if (AuthService.isLoggedIn) {
+      _loadProfile();
+    } else {
+      _clearSignedOut();
+    }
   }
 
   Future<void> _logout() async {
-    await AuthService.logout();
+    await AccountService.signOut();
     if (!mounted) return;
+    _clearSignedOut();
+    AppBanner.show(context, 'Logged out successfully');
+  }
+
+  void _clearSignedOut() {
     setState(() {
       _profileData = null;
       _rideStats = RideStatsPayload.empty;
@@ -259,7 +272,6 @@ class _ProfilePageState extends State<ProfilePage> {
       _error = null;
     });
     widget.onLogout?.call();
-    AppBanner.show(context, 'Logged out successfully');
   }
 
   Widget _actionRow({required bool showLogout}) {

@@ -17,20 +17,6 @@ class ApiService {
   final ForumApiService _forumService = ForumApiService();
 
   // Profile methods
-  Future<Map<String, dynamic>> createProfile({
-    required String email,
-    required String password,
-  }) {
-    return _profileService.createProfile(email: email, password: password);
-  }
-
-  Future<Map<String, dynamic>> login({
-    required String email,
-    required String password,
-  }) {
-    return _profileService.login(email: email, password: password);
-  }
-
   Future<Map<String, dynamic>> getProfile(String profileId) {
     return _profileService.getProfile(profileId);
   }
@@ -39,7 +25,6 @@ class ApiService {
     required String profileId,
     String? user,
     String? fullName,
-    String? email,
     String? bio,
     String? imageUrl,
     String? location,
@@ -48,7 +33,6 @@ class ApiService {
       profileId: profileId,
       user: user,
       fullName: fullName,
-      email: email,
       bio: bio,
       imageUrl: imageUrl,
       location: location,
