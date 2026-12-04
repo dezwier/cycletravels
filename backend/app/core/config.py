@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     # API
     API_V1_STR: str = "/api/v1"
     PROJECT_NAME: str = "CycleTravels"
+    # Force update (learnfromdata shared/app_update/SPEC.md): oldest app version
+    # that may run. Empty blocks nothing.
+    MIN_APP_VERSION: str = ""
     
     # Security
     SECRET_KEY: str = "your-secret-key-here-change-in-production"
