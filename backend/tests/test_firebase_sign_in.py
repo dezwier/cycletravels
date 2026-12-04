@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import pytest
 from fastapi import HTTPException
+from lfd_account import Claims, InvalidToken
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -35,7 +36,7 @@ def _profile(db, email, uid=None):
 
 
 def _claims(uid, email, verified=True, **extra):
-    return {"uid": uid, "email": email, "email_verified": verified, **extra}
+    return Claims(uid=uid, email=email, email_verified=verified, **extra)
 
 
 def test_new_uid_creates_profile(db):
@@ -86,14 +87,14 @@ def test_unverified_or_taken_email_is_not_synced(db):
 
 
 def test_endpoint_rejects_bad_token(db):
-    with patch.object(auth, "verify_firebase_id_token", side_effect=ValueError("Invalid Firebase token")):
+    with patch.object(auth, "verify_id_token", side_effect=InvalidToken("Invalid Firebase token")):
         with pytest.raises(HTTPException) as err:
             auth.login_firebase(auth.FirebaseLogin(id_token="x"), db=db)
     assert err.value.status_code == 401
 
 
 def test_endpoint_returns_session(db):
-    with patch.object(auth, "verify_firebase_id_token", return_value=_claims("u1", "a@x.com")):
+    with patch.object(auth, "verify_id_token", return_value=_claims("u1", "a@x.com")):
         response = auth.login_firebase(auth.FirebaseLogin(id_token="x"), db=db)
     assert response.access_token
     assert response.profile.email == "a@x.com"
