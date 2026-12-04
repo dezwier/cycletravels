@@ -105,17 +105,18 @@ void main() {
   });
 
   testWidgets('elevation chart uses map start/finish icons', (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(
+    Future<void> pump({int? selected}) => tester.pumpWidget(
+      MaterialApp(
         home: Scaffold(
           body: ElevationProfileChart(
             showTitle: false,
-            samples: [
+            selectedWaypoint: selected,
+            samples: const [
               ElevationSample(distanceM: 0, elevationM: 10),
               ElevationSample(distanceM: 500, elevationM: 25),
               ElevationSample(distanceM: 1000, elevationM: 40),
             ],
-            waypoints: [
+            waypoints: const [
               ElevationSample(distanceM: 0, elevationM: 10),
               ElevationSample(distanceM: 500, elevationM: 25),
               ElevationSample(distanceM: 1000, elevationM: 40),
@@ -124,9 +125,15 @@ void main() {
         ),
       ),
     );
+
+    // A via is a quiet dot until selected; start and finish always show icons.
+    await pump();
     expect(find.byIcon(Icons.flag_rounded), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
     expect(find.byIcon(Icons.sports_score_rounded), findsOneWidget);
+    expect(find.text('2'), findsNothing);
+
+    await pump(selected: 1);
+    expect(find.text('2'), findsOneWidget);
     expect(find.text('1'), findsNothing);
     expect(find.text('3'), findsNothing);
   });
