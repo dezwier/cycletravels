@@ -1,6 +1,5 @@
 import 'dart:io' show Platform;
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:lfd_account/lfd_account.dart';
@@ -25,8 +24,8 @@ class AccountService {
   /// Whether Firebase sign-in works on this platform (iOS and Android).
   static bool get available => _controller != null;
 
-  /// Starts Firebase and drops any half session: an app session without a
-  /// Firebase user (from before Firebase) or the other way round.
+  /// Starts Firebase and renews the app session from the Firebase user
+  /// (SPEC.md Session): signed out without one, a fresh 7-day session with one.
   static Future<bool> init() async {
     if (kIsWeb || !(Platform.isIOS || Platform.isAndroid)) return false;
     try {
@@ -44,12 +43,7 @@ class AccountService {
       },
       googleServerClientId: _googleWebClientId,
     );
-    final firebaseUser = FirebaseAuth.instance.currentUser;
-    if (AuthService.isLoggedIn && firebaseUser == null) {
-      await AuthService.logout();
-    } else if (!AuthService.isLoggedIn && firebaseUser != null) {
-      await FirebaseAuth.instance.signOut();
-    }
+    await _controller!.refreshSession();
     return true;
   }
 
@@ -76,6 +70,8 @@ class CycleAccountBackend implements AccountBackend {
     final Map<String, dynamic> profile;
     try {
       profile = await _api.signInWithFirebase(firebaseIdToken);
+    } on SignInRefusedException {
+      throw const AccountException(AccountError.unknown, 'Please sign in again.');
     } on EmailInUseException {
       throw const AccountException(
         AccountError.emailInUse,
