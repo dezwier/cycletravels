@@ -67,7 +67,7 @@ class ProfileApiService extends BaseApiService {
       
       final response = await http.get(
         Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
+        headers: BaseApiService.jsonHeaders(),
       );
       
       if (response.statusCode == 200) {
@@ -108,7 +108,7 @@ class ProfileApiService extends BaseApiService {
       
       final response = await http.put(
         Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
+        headers: BaseApiService.jsonHeaders(),
         body: jsonEncode(body),
       );
       

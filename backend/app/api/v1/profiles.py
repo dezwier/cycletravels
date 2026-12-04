@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from app.core.dependencies import get_db
+from app.core.dependencies import get_current_profile, get_db
+from app.models.profile import Profile as ProfileModel
 from app.core.security import create_access_token
 from app.schemas.profile import AuthResponse, Profile, ProfileCreate, ProfileLogin, ProfileUpdate
 from app.services.profile import create_profile, get_profile, authenticate_profile, update_profile
@@ -60,12 +61,20 @@ def login_profile_endpoint(
         raise HTTPException(status_code=500, detail="An error occurred during login. Please try again later.")
 
 
+def _require_self(profile_id: UUID, current: ProfileModel) -> None:
+    """A profile (with its email) is only readable and writable by its owner."""
+    if current.id != profile_id:
+        raise HTTPException(status_code=403, detail="Not your profile")
+
+
 @router.get("/profiles/{profile_id}", response_model=Profile)
 def get_profile_endpoint(
     profile_id: UUID,
+    current: ProfileModel = Depends(get_current_profile),
     db: Session = Depends(get_db)
 ):
-    """Get a profile by ID"""
+    """Get your own profile."""
+    _require_self(profile_id, current)
     profile = get_profile(db=db, profile_id=profile_id)
     if not profile:
         raise HTTPException(status_code=404, detail="Profile not found")
@@ -76,9 +85,12 @@ def get_profile_endpoint(
 def update_profile_endpoint(
     profile_id: UUID,
     profile_update: ProfileUpdate,
+    current: ProfileModel = Depends(get_current_profile),
     db: Session = Depends(get_db)
 ):
-    """Update a profile by ID"""
+    """Update your own profile. Passwords are not changed here."""
+    _require_self(profile_id, current)
+    profile_update.password = None
     try:
         return update_profile(db=db, profile_id=profile_id, profile_update=profile_update)
     except ValueError as e:
@@ -87,28 +99,3 @@ def update_profile_endpoint(
         logger.error(f"Error updating profile {profile_id}: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail="Failed to update profile")
 
-
-@router.get("/profiles/check-email/{email}")
-def check_email_endpoint(
-    email: str,
-    db: Session = Depends(get_db)
-):
-    """Debug endpoint to check if an email exists in the database"""
-    from app.services.profile import get_profile_by_email
-    
-    normalized_email = email.lower().strip()
-    profile = get_profile_by_email(db, normalized_email)
-    
-    if profile:
-        return {
-            "exists": True,
-            "email": profile.email,
-            "normalized_email": normalized_email,
-            "profile_id": str(profile.id),
-            "has_password": bool(profile.hashed_password)
-        }
-    else:
-        return {
-            "exists": False,
-            "searched_email": normalized_email
-        }
