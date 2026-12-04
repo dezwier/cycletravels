@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:lfd_app_update/lfd_app_update.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
 import 'core/config/map_config.dart';
@@ -9,6 +13,7 @@ import 'features/health/apple_health_collector.dart';
 import 'features/health/apple_health_kit.dart';
 import 'shared/services/account_service.dart';
 import 'shared/services/auth_service.dart';
+import 'shared/services/base_api_service.dart';
 import 'shared/services/theme_service.dart';
 import 'shell/app_shell.dart';
 
@@ -19,7 +24,21 @@ Future<void> main() async {
   await AccountService.init();
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await _configureMapboxAccessToken();
-  runApp(const MyApp());
+  final appUpdate = AppUpdate(
+    fetchPolicy: _fetchAppVersion,
+    // Set once Cycle Travels is in the App Store: https://apps.apple.com/app/id…
+    appStoreUrl: null,
+  )..start();
+  runApp(MyApp(appUpdate: appUpdate));
+}
+
+/// GET /config/app-version (learnfromdata shared/app_update/SPEC.md).
+Future<Object?> _fetchAppVersion() async {
+  final response = await http
+      .get(Uri.parse('${BaseApiService.baseUrl}/config/app-version'))
+      .timeout(const Duration(seconds: 8));
+  if (response.statusCode != 200) return null;
+  return jsonDecode(response.body);
 }
 
 /// [MapboxOptions.setAccessToken] is fire-and-forget async. Wait until the
@@ -56,7 +75,10 @@ Future<void> _configureMapboxAccessToken() async {
 }
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, this.appUpdate});
+
+  /// Blocks the app while this version is too old; null in tests.
+  final AppUpdate? appUpdate;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -75,6 +97,11 @@ class _MyAppState extends State<MyApp> {
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: _themeService.themeMode,
+          builder: (context, child) {
+            final update = widget.appUpdate;
+            if (update == null) return child!;
+            return AppUpdateGate(update: update, child: child!);
+          },
           home: AppShell(themeService: _themeService),
         );
       },
