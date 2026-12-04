@@ -20,4 +20,3 @@ Sign-in, the Account tab and `DELETE /account*` follow the shared spec in `learn
 
 - `POST /api/v1/auth/firebase`, `DELETE /api/v1/account/data`, `DELETE /api/v1/account` (`backend/app/api/v1/auth.py`, `account.py`, `app/services/account.py`).
 - The backend needs `FIREBASE_SERVICE_ACCOUNT_JSON` (a service account key of `cycletravels-lfd`).
-- `profiles.hashed_password` only holds pre-Firebase hashes. `backend/scripts/import_firebase_users.py` moves them into Firebase (uid = profile id) so old passwords keep working; it is a dry run unless `--apply`.

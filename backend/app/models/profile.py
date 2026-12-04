@@ -12,8 +12,6 @@ class Profile(Base):
     email = Column(String(255), unique=True, nullable=False, index=True)
     # Firebase Auth holds credentials (learnfromdata shared/account/SPEC.md).
     firebase_uid = Column(String(128), unique=True, nullable=True, index=True)
-    # Pre-Firebase password hash, only read by scripts/import_firebase_users.py.
-    hashed_password = Column(String(255), nullable=True)
     user = Column(String(255), nullable=False)
     full_name = Column(String(255), nullable=True)
     bio = Column(Text, nullable=True)
