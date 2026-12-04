@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../core/config/app_config.dart';
+import 'account_service.dart';
 import 'auth_service.dart';
 
 /// Base class for API services with common functionality
@@ -52,7 +53,9 @@ abstract class BaseApiService {
       return Exception('Failed to $operation');
     } catch (e) {
       if (e is Exception) return e;
-      return Exception('Failed to $operation. Status: ${response.statusCode}. Response: ${response.body}');
+      return Exception(
+        'Failed to $operation. Status: ${response.statusCode}. Response: ${response.body}',
+      );
     }
   }
 
@@ -70,7 +73,7 @@ abstract class BaseApiService {
         sent != current) {
       return;
     }
-    AuthService.logout();
+    AccountService.signOut();
   }
 
   static String? _bearerFromResponse(http.Response response) {
@@ -93,11 +96,15 @@ abstract class BaseApiService {
   /// Handle network errors
   Exception handleNetworkError(dynamic e) {
     if (e is http.ClientException) {
-      return Exception('Connection error: Unable to reach the server at ${AppConfig.baseUrl}. Make sure the backend is running. Error: ${e.message}');
+      return Exception(
+        'Connection error: Unable to reach the server at ${AppConfig.baseUrl}. Make sure the backend is running. Error: ${e.message}',
+      );
     }
-    if (e.toString().contains('SocketException') || 
+    if (e.toString().contains('SocketException') ||
         e.toString().contains('Connection refused')) {
-      return Exception('Connection refused: The backend server at ${AppConfig.baseUrl} is not reachable. Please ensure the backend is running.');
+      return Exception(
+        'Connection refused: The backend server at ${AppConfig.baseUrl} is not reachable. Please ensure the backend is running.',
+      );
     }
     return Exception('Network error: $e');
   }

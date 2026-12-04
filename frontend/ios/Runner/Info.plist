@@ -71,6 +71,14 @@
 				<string>cycletravels</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.1018478941985-dl6158gbtkbsou1fghdjkc1vb3jcv6ue</string>
+			</array>
+		</dict>
 	</array>
 	<key>MBXAccessToken</key>
 	<string>$(MAPBOX_ACCESS_TOKEN)</string>
