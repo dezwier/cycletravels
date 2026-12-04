@@ -18,6 +18,7 @@ class ProfileApiService extends BaseApiService {
         return _unwrapAuth(jsonDecode(response.body) as Map<String, dynamic>);
       }
       if (response.statusCode == 409) throw const EmailInUseException();
+      if (response.statusCode == 401) throw const SignInRefusedException();
       throw handleError(response, 'sign in');
     } catch (e) {
       if (e is Exception) rethrow;
@@ -124,4 +125,9 @@ Map<String, dynamic> _unwrapAuth(Map<String, dynamic> body) {
 /// The backend refused the sign-in: this email belongs to another account.
 class EmailInUseException implements Exception {
   const EmailInUseException();
+}
+
+/// `POST /auth/firebase` answered 401: the token was not accepted.
+class SignInRefusedException implements Exception {
+  const SignInRefusedException();
 }
