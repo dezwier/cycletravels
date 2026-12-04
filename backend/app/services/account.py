@@ -8,7 +8,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.firebase_auth import delete_firebase_user
+from lfd_account import delete_user as delete_firebase_user
 from app.models.activity_ingest_batch import ActivityIngestBatch
 from app.models.activity_media import ActivityMedia
 from app.models.activity_sync_job import ActivitySyncJob

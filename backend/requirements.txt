@@ -13,4 +13,4 @@ cryptography
 boto3
 gpxpy
 reverse-geocode
-firebase-admin
+lfd-account @ https://github.com/dezwier/learnfromdata/archive/115b1a9f9754f5479b67e06e0d122f4662e0c9ce.tar.gz#subdirectory=shared/account/python
