@@ -18,8 +18,9 @@ import 'shared/services/base_api_service.dart';
 import 'shared/services/theme_service.dart';
 import 'shell/app_shell.dart';
 
-/// Crash reporting (shared lfd_errors): the Cycle Travels Sentry project. Empty = off.
-const _sentryDsn = '';
+/// Crash reporting (shared lfd_errors): the cycletravels-flutter Sentry project.
+const _sentryDsn =
+    'https://6744601295c536aa0a720e1209c46c65@o4510934646587392.ingest.de.sentry.io/4512547643850832';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
