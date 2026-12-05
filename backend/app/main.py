@@ -22,17 +22,6 @@ async def lifespan(app: FastAPI):
         logger.error(f"Startup error: {e}")
         # Don't crash - let the app start and show the error
     
-    # Initialize image upload directory
-    try:
-        from pathlib import Path
-        upload_path = Path(settings.IMAGE_STORAGE_PATH)
-        upload_path.mkdir(parents=True, exist_ok=True)
-        logger.info(f"Image upload directory initialized at: {upload_path.absolute()}")
-        gpx_path = Path(settings.GPX_STORAGE_PATH)
-        gpx_path.mkdir(parents=True, exist_ok=True)
-        logger.info(f"GPX storage directory initialized at: {gpx_path.absolute()}")
-    except Exception as e:
-        logger.warning(f"Failed to create storage directories: {e}")
     
     yield
     # Cleanup if needed (nothing for now)

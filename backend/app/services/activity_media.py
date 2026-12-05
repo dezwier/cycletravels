@@ -8,6 +8,7 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from fastapi import UploadFile
+from lfd_media import MediaStore
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -15,6 +16,7 @@ from app.models.activity_media import ActivityMedia
 from app.models.profile import Profile
 from app.models.user_activity import UserActivity
 from app.schemas.activity_media import ActivityMediaOut
+from app.services.media import upload_key
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif"}
 VIDEO_EXTENSIONS = {".mp4", ".mov"}
@@ -128,7 +130,7 @@ def list_activity_media(
 
 def store_media_upload(
     upload: UploadFile,
-    dest_dir: Path,
+    store: MediaStore,
     *,
     max_image_bytes: int,
     max_video_bytes: int,
@@ -139,29 +141,22 @@ def store_media_upload(
         raise MediaRejected(400, f"Invalid file type. Allowed extensions: {allowed}")
     ext = Path(upload.filename or "").suffix.lower()
     limit = max_image_bytes if kind == "image" else max_video_bytes
-    dest_dir.mkdir(parents=True, exist_ok=True)
     filename = f"{uuid4()}{ext}"
-    dest = dest_dir / filename
-    written = 0
-    try:
-        with dest.open("wb") as out:
-            while True:
-                chunk = upload.file.read(_CHUNK)
-                if not chunk:
-                    break
-                written += len(chunk)
-                if written > limit:
-                    raise MediaRejected(
-                        400,
-                        "File too large. "
-                        f"Maximum size: {limit // (1024 * 1024)}MB",
-                    )
-                out.write(chunk)
-        if written == 0:
-            raise MediaRejected(400, "Empty file")
-    except Exception:
-        dest.unlink(missing_ok=True)
-        raise
+    out = bytearray()
+    while True:
+        chunk = upload.file.read(_CHUNK)
+        if not chunk:
+            break
+        out += chunk
+        if len(out) > limit:
+            raise MediaRejected(
+                400,
+                "File too large. "
+                f"Maximum size: {limit // (1024 * 1024)}MB",
+            )
+    if not out:
+        raise MediaRejected(400, "Empty file")
+    store.put(upload_key(filename), bytes(out))
     return filename, kind
 
 
@@ -173,7 +168,7 @@ def add_activity_media(
     captured_at: datetime,
     *,
     source_asset_id: str | None = None,
-    storage_dir: Path,
+    store: MediaStore,
     max_image_bytes: int,
     max_video_bytes: int,
 ) -> ActivityMediaOut | None:
@@ -181,7 +176,7 @@ def add_activity_media(
         return None
     filename, kind = store_media_upload(
         upload,
-        storage_dir,
+        store,
         max_image_bytes=max_image_bytes,
         max_video_bytes=max_video_bytes,
     )
@@ -239,7 +234,7 @@ def delete_activity_media(
     profile: Profile,
     activity_id: UUID,
     media_id: UUID,
-    storage_dir: Path,
+    store: MediaStore,
 ) -> bool | None:
     if _owned_activity(db, profile.id, activity_id) is None:
         return None
@@ -254,16 +249,17 @@ def delete_activity_media(
     )
     if row is None:
         return False
-    path = storage_dir / row.filename
+    filename = row.filename
     db.delete(row)
     db.commit()
-    path.unlink(missing_ok=True)
+    store.delete(upload_key(filename))
     return True
 
 
 def resolve_media_file(
-    db: Session, profile: Profile, filename: str, storage_dir: Path
-) -> tuple[Path, str] | None:
+    db: Session, profile: Profile, filename: str
+) -> tuple[str, str] | None:
+    """(store key, content type) of the owner's media file, or None."""
     if not _FILENAME.match(filename or ""):
         raise MediaRejected(400, "Invalid filename")
     row = (
@@ -276,8 +272,4 @@ def resolve_media_file(
     )
     if row is None:
         return None
-    path = (storage_dir / filename).resolve()
-    root = storage_dir.resolve()
-    if not path.is_relative_to(root) or not path.is_file():
-        return None
-    return path, content_type_for(filename)
+    return upload_key(filename), content_type_for(filename)

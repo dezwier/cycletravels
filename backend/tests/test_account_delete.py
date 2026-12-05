@@ -38,10 +38,10 @@ def test_account_delete_order():
     ), patch.object(account, "_remove_files") as remove:
         account.delete_account(db, profile)
     assert calls == ["firebase:u1", "data", "profile"]
-    assert remove.call_args.args[0][0].name == "me.jpg"
+    assert remove.call_args.args[0][0] == "uploads/me.jpg"
 
 
 def test_only_our_upload_urls_map_to_files():
-    assert account._image_file("/api/v1/images/files/a.png").name == "a.png"
+    assert account._image_file("/api/v1/images/files/a.png") == "uploads/a.png"
     assert account._image_file("https://lh3.googleusercontent.com/a.png") is None
     assert account._image_file("/api/v1/images/files/../x") is None

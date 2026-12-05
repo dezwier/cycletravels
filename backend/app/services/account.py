@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from lfd_account import delete_user as delete_firebase_user
 from app.models.activity_ingest_batch import ActivityIngestBatch
 from app.models.activity_media import ActivityMedia
@@ -22,21 +20,21 @@ from app.models.route_profile import RouteProfile
 from app.models.story import Story
 from app.models.story_profile import StoryProfile
 from app.models.user_activity import UserActivity
-from app.services.gpx_storage import get_gpx_storage
+from app.services.media import get_media, upload_key
 
 logger = logging.getLogger(__name__)
 
 _IMAGE_URL_PREFIX = "/api/v1/images/files/"
 
 
-def _image_file(url: str | None) -> Path | None:
-    """The local file behind an uploaded image URL, if it is one of ours."""
+def _image_file(url: str | None) -> str | None:
+    """The media key behind an uploaded image URL, if it is one of ours."""
     if not url or not url.startswith(_IMAGE_URL_PREFIX):
         return None
     name = url[len(_IMAGE_URL_PREFIX):]
     if not name or "/" in name or name.startswith("."):
         return None
-    return Path(settings.IMAGE_STORAGE_PATH) / name
+    return upload_key(name)
 
 
 def _owned_alone(db: Session, link, key: str, profile_id) -> list:
@@ -63,11 +61,11 @@ def delete_profile_data(db: Session, profile: Profile) -> None:
     Connected providers stay connected but start syncing from scratch.
     """
     pid = profile.id
-    files: list[Path] = []
+    files: list[str | None] = []
     gpx_keys: list[str] = []
 
     media = db.query(ActivityMedia).filter(ActivityMedia.profile_id == pid).all()
-    files += [Path(settings.IMAGE_STORAGE_PATH) / row.filename for row in media]
+    files += [upload_key(row.filename) for row in media]
     gpx_keys += [
         row[0]
         for row in db.query(UserActivity.gpx_storage_key)
@@ -139,17 +137,13 @@ def delete_account(db: Session, profile: Profile) -> None:
     _remove_files([photo], [])
 
 
-def _remove_files(files: list[Path | None], gpx_keys: list[str]) -> None:
-    for path in files:
-        if path is None:
+def _remove_files(files: list[str | None], gpx_keys: list[str]) -> None:
+    """Delete media keys (images, ride media, GPX) after the rows are committed."""
+    store = get_media()
+    for key in [*files, *gpx_keys]:
+        if not key:
             continue
         try:
-            path.unlink(missing_ok=True)
-        except OSError as exc:
-            logger.warning("Could not delete %s: %s", path, exc)
-    storage = get_gpx_storage()
-    for key in gpx_keys:
-        try:
-            storage.delete(key)
+            store.delete(key)
         except Exception as exc:  # storage errors must not undo a committed delete
-            logger.warning("Could not delete GPX %s: %s", key, exc)
+            logger.warning("Could not delete %s: %s", key, exc)

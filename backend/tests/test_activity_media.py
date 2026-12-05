@@ -12,6 +12,8 @@ from uuid import uuid4
 import pytest
 from fastapi import HTTPException, UploadFile
 
+from lfd_media import MediaConfig, MediaStore
+
 from app.api.v1.activities import get_activity_media, post_activity_media
 from app.models.activity_media import ActivityMedia
 from app.models.user_activity import UserActivity
@@ -25,6 +27,20 @@ from app.services.activity_media import (
     resolve_media_file,
     store_media_upload,
 )
+
+
+def _store(root):
+    return MediaStore(MediaConfig(local_dir=str(root)))
+
+
+def _files(root):
+    return [p for p in root.rglob("*") if p.is_file()]
+
+
+def _uploaded(root, name):
+    path = root / "uploads" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def _profile():
@@ -73,20 +89,20 @@ def _db(activity, media):
 def test_store_image_and_video(tmp_path):
     image_name, image_kind = store_media_upload(
         _upload("shot.JPG", b"\xff\xd8\xff"),
-        tmp_path,
+        _store(tmp_path),
         max_image_bytes=1024,
         max_video_bytes=1024,
     )
     video_name, video_kind = store_media_upload(
         _upload("clip.mp4", b"\x00\x00\x00"),
-        tmp_path,
+        _store(tmp_path),
         max_image_bytes=1024,
         max_video_bytes=1024,
     )
     assert image_kind == "image"
     assert video_kind == "video"
-    assert (tmp_path / image_name).is_file()
-    assert (tmp_path / video_name).is_file()
+    assert (tmp_path / "uploads" / image_name).is_file()
+    assert (tmp_path / "uploads" / video_name).is_file()
     assert content_type_for(image_name) == "image/jpeg"
     assert content_type_for(video_name) == "video/mp4"
 
@@ -95,32 +111,32 @@ def test_store_rejects_bad_type_and_oversize(tmp_path):
     with pytest.raises(MediaRejected) as bad:
         store_media_upload(
             _upload("notes.txt", b"hello"),
-            tmp_path,
+            _store(tmp_path),
             max_image_bytes=1024,
             max_video_bytes=1024,
         )
     assert bad.value.status_code == 400
-    assert list(tmp_path.iterdir()) == []
+    assert _files(tmp_path) == []
 
     with pytest.raises(MediaRejected) as image:
         store_media_upload(
             _upload("big.jpg", b"abcdef"),
-            tmp_path,
+            _store(tmp_path),
             max_image_bytes=4,
             max_video_bytes=1024,
         )
     assert image.value.status_code == 400
-    assert list(tmp_path.iterdir()) == []
+    assert _files(tmp_path) == []
 
     with pytest.raises(MediaRejected) as video:
         store_media_upload(
             _upload("big.mov", b"abcdef"),
-            tmp_path,
+            _store(tmp_path),
             max_image_bytes=1024,
             max_video_bytes=4,
         )
     assert video.value.status_code == 400
-    assert list(tmp_path.iterdir()) == []
+    assert _files(tmp_path) == []
 
 
 def test_other_profile_cannot_list_or_upload(tmp_path):
@@ -134,12 +150,12 @@ def test_other_profile_cannot_list_or_upload(tmp_path):
         activity_id,
         _upload("shot.jpg", b"\xff\xd8"),
         datetime(2024, 6, 1, 8, 0),
-        storage_dir=tmp_path,
+        store=_store(tmp_path),
         max_image_bytes=1024,
         max_video_bytes=1024,
     )
     assert created is None
-    assert list(tmp_path.iterdir()) == []
+    assert _files(tmp_path) == []
     db.add.assert_not_called()
 
 
@@ -155,7 +171,7 @@ def test_owner_uploads_and_lists_in_capture_order(tmp_path):
         activity_id,
         _upload("later.jpg", b"\xff\xd8"),
         datetime(2024, 6, 1, 9, 0),
-        storage_dir=tmp_path,
+        store=_store(tmp_path),
         max_image_bytes=1024,
         max_video_bytes=1024,
     )
@@ -165,7 +181,7 @@ def test_owner_uploads_and_lists_in_capture_order(tmp_path):
         activity_id,
         _upload("earlier.mp4", b"\x00\x00"),
         datetime(2024, 6, 1, 8, 0),
-        storage_dir=tmp_path,
+        store=_store(tmp_path),
         max_image_bytes=1024,
         max_video_bytes=1024,
     )
@@ -188,7 +204,7 @@ def test_owner_can_reorder_media(tmp_path):
         activity_id,
         _upload("later.jpg", b"\xff\xd8"),
         datetime(2024, 6, 1, 9, 0),
-        storage_dir=tmp_path,
+        store=_store(tmp_path),
         max_image_bytes=1024,
         max_video_bytes=1024,
     )
@@ -198,7 +214,7 @@ def test_owner_can_reorder_media(tmp_path):
         activity_id,
         _upload("earlier.mp4", b"\x00\x00"),
         datetime(2024, 6, 1, 8, 0),
-        storage_dir=tmp_path,
+        store=_store(tmp_path),
         max_image_bytes=1024,
         max_video_bytes=1024,
     )
@@ -213,7 +229,7 @@ def test_owner_can_delete_media(tmp_path):
     activity_id = uuid4()
     media_id = uuid4()
     filename = f"{uuid4()}.jpg"
-    (tmp_path / filename).write_bytes(b"\xff\xd8")
+    _uploaded(tmp_path, filename).write_bytes(b"\xff\xd8")
     row = SimpleNamespace(
         id=media_id,
         activity_id=activity_id,
@@ -222,11 +238,11 @@ def test_owner_can_delete_media(tmp_path):
     )
     activity = SimpleNamespace(id=activity_id, profile_id=profile.id)
     db = _db(activity, [row])
-    assert delete_activity_media(db, profile, activity_id, media_id, tmp_path) is True
-    assert not (tmp_path / filename).exists()
+    assert delete_activity_media(db, profile, activity_id, media_id, _store(tmp_path)) is True
+    assert not (tmp_path / "uploads" / filename).exists()
     db.delete.assert_called_once_with(row)
     assert (
-        delete_activity_media(_db(None, []), profile, activity_id, media_id, tmp_path)
+        delete_activity_media(_db(None, []), profile, activity_id, media_id, _store(tmp_path))
         is None
     )
 
@@ -234,16 +250,16 @@ def test_owner_can_delete_media(tmp_path):
 def test_file_is_private_to_the_owner(tmp_path):
     profile = _profile()
     filename = f"{uuid4()}.jpg"
-    (tmp_path / filename).write_bytes(b"\xff\xd8")
+    _uploaded(tmp_path, filename).write_bytes(b"\xff\xd8")
     row = SimpleNamespace(filename=filename, profile_id=profile.id)
-    owned = resolve_media_file(_db(None, [row]), profile, filename, tmp_path)
+    owned = resolve_media_file(_db(None, [row]), profile, filename)
     assert owned is not None
-    assert owned[0].name == filename
+    assert owned[0] == f"uploads/{filename}"
     assert owned[1] == "image/jpeg"
-    hidden = resolve_media_file(_db(None, []), profile, filename, tmp_path)
+    hidden = resolve_media_file(_db(None, []), profile, filename)
     assert hidden is None
     with pytest.raises(MediaRejected):
-        resolve_media_file(_db(None, [row]), profile, "../secret.jpg", tmp_path)
+        resolve_media_file(_db(None, [row]), profile, "../secret.jpg")
 
 
 def test_media_routes_hide_missing_rides_and_reject_bad_timestamps():
