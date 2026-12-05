@@ -7,7 +7,7 @@ import '../../core/themes/app_theme.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/services/profile_avatar_cache.dart';
-import '../../shared/services/theme_service.dart';
+import 'package:lfd_settings/lfd_settings.dart';
 import '../../shared/widgets/app_banner.dart';
 import '../../shared/widgets/draggable_sheet_wrapper.dart';
 import '../map/map_settings_store.dart';
@@ -21,20 +21,20 @@ import 'settings_integrations_tab.dart';
 class ProfileSettingsSheet extends StatefulWidget {
   const ProfileSettingsSheet({
     super.key,
-    required this.themeService,
+    required this.settings,
     this.profile,
     this.onProfileUpdated,
     this.scrollController,
   });
 
-  final ThemeService themeService;
+  final AppSettings settings;
   final Map<String, dynamic>? profile;
   final ValueChanged<Map<String, dynamic>>? onProfileUpdated;
   final ScrollController? scrollController;
 
   static Future<void> show(
     BuildContext context, {
-    required ThemeService themeService,
+    required AppSettings settings,
     Map<String, dynamic>? profile,
     ValueChanged<Map<String, dynamic>>? onProfileUpdated,
   }) {
@@ -46,7 +46,7 @@ class ProfileSettingsSheet extends StatefulWidget {
       enableDrag: true,
       builder: (context) => DraggableSheetWrapper(
         childBuilder: (scrollController) => ProfileSettingsSheet(
-          themeService: themeService,
+          settings: settings,
           profile: profile,
           onProfileUpdated: onProfileUpdated,
           scrollController: scrollController,
@@ -187,7 +187,7 @@ class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: Listenable.merge([
-        widget.themeService,
+        widget.settings,
         MapSettingsStore.instance,
       ]),
       builder: (context, _) {
@@ -258,9 +258,7 @@ class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
                         controller: controller,
                         children: [
                           SettingsAppTab(
-                            themeMode: widget.themeService.themeMode,
-                            onThemeModeChanged:
-                                widget.themeService.setThemeMode,
+                            settings: widget.settings,
                             showPlaceLabels:
                                 MapSettingsStore.instance.showPlaceLabels,
                             onShowPlaceLabelsChanged:
