@@ -22,16 +22,16 @@ import '../shared/services/activity_api_service.dart';
 import '../shared/services/api_service.dart';
 import '../shared/services/auth_service.dart';
 import '../shared/services/profile_avatar_cache.dart';
-import '../shared/services/theme_service.dart';
+import 'package:lfd_settings/lfd_settings.dart';
 import '../shared/widgets/app_banner.dart';
 import 'map_bottom_chrome.dart';
 import 'map_top_chrome.dart';
 import 'shell_overlay_panel.dart';
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.themeService});
+  const AppShell({super.key, required this.settings});
 
-  final ThemeService themeService;
+  final AppSettings settings;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -487,7 +487,7 @@ class _AppShellState extends State<AppShell> {
                       onClose: _closeOverlays,
                       child: ProfilePage(
                         key: ValueKey(_profileRebuildKey),
-                        themeService: widget.themeService,
+                        settings: widget.settings,
                         initialProfile: _hudProfile,
                         onAuthSuccess: _onAuthChanged,
                         onLogout: _onAuthChanged,

@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:cycle_travels/features/profiles/profile_settings_sheet.dart';
 import 'package:cycle_travels/shared/services/auth_service.dart';
-import 'package:cycle_travels/shared/services/theme_service.dart';
+import 'package:lfd_settings/lfd_settings.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -25,7 +25,7 @@ void main() {
             body: TextButton(
               onPressed: () => ProfileSettingsSheet.show(
                 context,
-                themeService: ThemeService(),
+                settings: AppSettings.fixed(themeMode: ThemeMode.light),
                 profile: profile,
               ),
               child: const Text('Open'),

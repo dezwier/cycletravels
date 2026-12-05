@@ -5,7 +5,7 @@ import '../../core/themes/app_theme.dart';
 import '../../shared/cache/app_cache.dart';
 import '../../shared/services/account_service.dart';
 import '../../shared/services/auth_service.dart';
-import '../../shared/services/theme_service.dart';
+import 'package:lfd_settings/lfd_settings.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/activity_api_service.dart';
 import '../../shell/shell_overlay_panel.dart';
@@ -20,7 +20,7 @@ import 'widgets/profile_content_section.dart';
 import '../../shared/widgets/app_banner.dart';
 
 class ProfilePage extends StatefulWidget {
-  final ThemeService themeService;
+  final AppSettings settings;
   final Map<String, dynamic>? initialProfile;
   final VoidCallback? onAuthSuccess;
   final VoidCallback? onLogout;
@@ -28,7 +28,7 @@ class ProfilePage extends StatefulWidget {
 
   const ProfilePage({
     super.key,
-    required this.themeService,
+    required this.settings,
     this.initialProfile,
     this.onAuthSuccess,
     this.onLogout,
@@ -237,7 +237,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _showSettings() async {
     await ProfileSettingsSheet.show(
       context,
-      themeService: widget.themeService,
+      settings: widget.settings,
       profile: _profileData,
       onProfileUpdated: (updated) {
         if (!mounted) return;

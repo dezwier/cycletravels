@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:lfd_app_update/lfd_app_update.dart';
 import 'package:lfd_errors/lfd_errors.dart';
+import 'package:lfd_settings/lfd_settings.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
 import 'core/config/map_config.dart';
@@ -15,7 +16,6 @@ import 'features/health/apple_health_kit.dart';
 import 'shared/services/account_service.dart';
 import 'shared/services/auth_service.dart';
 import 'shared/services/base_api_service.dart';
-import 'shared/services/theme_service.dart';
 import 'shell/app_shell.dart';
 
 /// Crash reporting (shared lfd_errors): the cycletravels-flutter Sentry project.
@@ -34,7 +34,11 @@ Future<void> main() async {
     // Set once Cycle Travels is in the App Store: https://apps.apple.com/app/id…
     appStoreUrl: null,
   )..start();
-  await LfdErrors.run(MyApp(appUpdate: appUpdate), dsn: _sentryDsn);
+  final settings = await AppSettings.load(defaultThemeMode: ThemeMode.light);
+  await LfdErrors.run(
+    MyApp(appUpdate: appUpdate, settings: settings),
+    dsn: _sentryDsn,
+  );
 }
 
 /// GET /config/app-version (learnfromdata shared/app_update/SPEC.md).
@@ -80,34 +84,38 @@ Future<void> _configureMapboxAccessToken() async {
 }
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key, this.appUpdate});
+  const MyApp({super.key, this.appUpdate, this.settings});
 
   /// Blocks the app while this version is too old; null in tests.
   final AppUpdate? appUpdate;
+
+  /// Appearance, loaded before runApp; null in tests (light, not saved).
+  final AppSettings? settings;
 
   @override
   State<MyApp> createState() => _MyAppState();
 }
 
 class _MyAppState extends State<MyApp> {
-  final ThemeService _themeService = ThemeService();
+  late final AppSettings _settings =
+      widget.settings ?? AppSettings.fixed(themeMode: ThemeMode.light);
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: _themeService,
+      listenable: _settings,
       builder: (context, child) {
         return MaterialApp(
           title: 'CycleTravels',
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
-          themeMode: _themeService.themeMode,
+          themeMode: _settings.themeMode,
           builder: (context, child) {
             final update = widget.appUpdate;
             if (update == null) return child!;
             return AppUpdateGate(update: update, child: child!);
           },
-          home: AppShell(themeService: _themeService),
+          home: AppShell(settings: _settings),
         );
       },
     );
