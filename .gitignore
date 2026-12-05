@@ -6,4 +6,5 @@ __pycache__/
 **/.idea
 **/.pytest_cache
 **/.ruff_cache
-**/.mypy_cache.DS_Store
+**/.mypy_cache
+.DS_Store
