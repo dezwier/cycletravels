@@ -1,10 +1,21 @@
+"""Activity sync worker: imports, webhook events and account syncs, one at a time.
+
+Runs as the Railway `activity-sync` service. The loop is the shared lfd-jobs worker (see
+learnfromdata shared/jobs/SPEC.md): steps in priority order (ingest batches, then webhook
+events, then sync jobs), housekeeping sweeps, errors logged, a clean stop on deploys.
+"""
+
 from __future__ import annotations
 
 import logging
 import os
 import socket
-import time
+from contextlib import contextmanager
+from typing import Callable, Iterator
 from uuid import uuid4
+
+from lfd_jobs import Sweep, run_worker
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.session import SessionLocal
@@ -16,60 +27,71 @@ from app.services.webhook_inbox import claim_next_event, process_event
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("activity_sync_worker")
 
-_SWEEP_EVERY_S = 60.0
+WORKER_ID = f"{socket.gethostname()}:{os.getpid()}:{uuid4().hex[:8]}"
 
 
-def _worker_id() -> str:
-    return f"{socket.gethostname()}:{os.getpid()}:{uuid4().hex[:8]}"
+@contextmanager
+def _db() -> Iterator[Session]:
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def _with_db(fn: Callable[[Session], object]) -> Callable[[], object]:
+    def run() -> object:
+        with _db() as db:
+            return fn(db)
+
+    return run
+
+
+def ingest_step(db: Session) -> bool:
+    batch = claim_next_batch(db)
+    if batch is None:
+        return False
+    logger.info("claimed ingest=%s provider=%s profile=%s", batch.id, batch.provider, batch.profile_id)
+    process_batch(db, batch)
+    return True
+
+
+def webhook_step(db: Session) -> bool:
+    event = claim_next_event(db)
+    if event is None:
+        return False
+    logger.info("claimed event=%s provider=%s aspect=%s object=%s", event.id, event.provider, event.aspect_type, event.object_id)
+    process_event(db, event)
+    return True
+
+
+def sync_step(db: Session) -> bool:
+    job = claim_next_job(db, WORKER_ID)
+    if job is None:
+        return False
+    logger.info("claimed job=%s provider=%s profile=%s", job.id, job.provider, job.profile_id)
+    process_job(db, job)
+    return True
+
+
+def recover_stale(db: Session) -> None:
+    recover_stale_jobs(db)
+    recover_stale_batches(db)
+
+
+def stale_checks(db: Session) -> None:
+    created = enqueue_stale_checks(db)
+    if created:
+        logger.info("enqueued %s stale account checks", created)
 
 
 def run_forever() -> None:
-    worker_id = _worker_id()
-    logger.info("activity_sync_worker started id=%s", worker_id)
-    last_sweep = 0.0
-    while True:
-        db = SessionLocal()
-        try:
-            recover_stale_jobs(db)
-            recover_stale_batches(db)
-            now = time.time()
-            if now - last_sweep >= _SWEEP_EVERY_S:
-                created = enqueue_stale_checks(db)
-                if created:
-                    logger.info("enqueued %s stale account checks", created)
-                last_sweep = now
-            batch = claim_next_batch(db)
-            if batch is not None:
-                logger.info(
-                    "claimed ingest=%s provider=%s profile=%s",
-                    batch.id,
-                    batch.provider,
-                    batch.profile_id,
-                )
-                process_batch(db, batch)
-                continue
-            event = claim_next_event(db)
-            if event is not None:
-                logger.info(
-                    "claimed event=%s provider=%s aspect=%s object=%s",
-                    event.id,
-                    event.provider,
-                    event.aspect_type,
-                    event.object_id,
-                )
-                process_event(db, event)
-                continue
-            job = claim_next_job(db, worker_id)
-            if job is None:
-                time.sleep(settings.ACTIVITY_SYNC_POLL_INTERVAL_S)
-                continue
-            logger.info("claimed job=%s provider=%s profile=%s", job.id, job.provider, job.profile_id)
-            process_job(db, job)
-        except Exception:
-            logger.exception("worker loop error")
-            time.sleep(settings.ACTIVITY_SYNC_POLL_INTERVAL_S)
-        finally:
-            db.close()
+    run_worker(
+        [_with_db(ingest_step), _with_db(webhook_step), _with_db(sync_step)],
+        sweeps=[Sweep(30, _with_db(recover_stale), "recover"), Sweep(60, _with_db(stale_checks), "stale checks")],
+        idle_seconds=settings.ACTIVITY_SYNC_POLL_INTERVAL_S,
+        name=f"activity_sync_worker {WORKER_ID}",
+    )
 
 
 if __name__ == "__main__":
