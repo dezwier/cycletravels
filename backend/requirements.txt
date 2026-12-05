@@ -14,4 +14,4 @@ boto3
 gpxpy
 reverse-geocode
 lfd-account[fastapi] @ https://github.com/dezwier/learnfromdata/archive/d3ce5e5d7f279de2137936dc44dfee11997f7c3d.tar.gz#subdirectory=shared/account/python
-lfd-errors @ https://github.com/dezwier/learnfromdata/archive/3f64e6e9c193d0b4f45fd46e82fc63023718f2dc.tar.gz#subdirectory=shared/errors/python
+lfd-errors @ https://github.com/dezwier/learnfromdata/archive/7089a9819ef2a5ae981761309c5ba2919dd700ec.tar.gz#subdirectory=shared/errors/python
