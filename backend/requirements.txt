@@ -13,4 +13,4 @@ cryptography
 boto3
 gpxpy
 reverse-geocode
-lfd-account @ https://github.com/dezwier/learnfromdata/archive/6e334de2f1ce3792674b98a0bbf4b24352f34fd1.tar.gz#subdirectory=shared/account/python
+lfd-account[fastapi] @ https://github.com/dezwier/learnfromdata/archive/ef4e51aa42d3fd97f320ab5566d5ab0f17a38459.tar.gz#subdirectory=shared/account/python
