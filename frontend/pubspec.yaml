@@ -63,6 +63,11 @@ dependencies:
     git:
       url: https://github.com/dezwier/learnfromdata.git
       path: shared/app_update/flutter
+  # Crash reporting; see learnfromdata/shared/errors/SPEC.md.
+  lfd_errors:
+    git:
+      url: https://github.com/dezwier/learnfromdata.git
+      path: shared/errors/flutter
   url_launcher: ^6.3.2
 
 dev_dependencies:
