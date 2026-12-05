@@ -1,9 +1,10 @@
 from fastapi import APIRouter, HTTPException, Query, UploadFile, File
-from fastapi.responses import Response, FileResponse
+from fastapi.responses import Response
 import httpx
 import uuid
 from pathlib import Path
 from app.core.config import settings
+from app.services.media import get_media, media_response, upload_key
 
 router = APIRouter()
 
@@ -69,19 +70,10 @@ async def upload_image(file: UploadFile = File(...)):
             detail=f"File too large. Maximum size: {settings.MAX_IMAGE_SIZE_MB}MB"
         )
     
-    # Create storage directory if it doesn't exist
-    storage_path = Path(settings.IMAGE_STORAGE_PATH)
-    storage_path.mkdir(parents=True, exist_ok=True)
-    
-    # Generate unique filename
     file_id = str(uuid.uuid4())
     filename = f"{file_id}{file_ext}"
-    file_path = storage_path / filename
-    
-    # Save file
     try:
-        with open(file_path, "wb") as f:
-            f.write(content)
+        get_media().put(upload_key(filename), content)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to save image: {str(e)}")
     
@@ -93,24 +85,7 @@ async def upload_image(file: UploadFile = File(...)):
 
 @router.get("/images/files/{filename}")
 async def get_uploaded_image(filename: str):
-    """
-    Serve an uploaded image file.
-    """
-    storage_path = Path(settings.IMAGE_STORAGE_PATH)
-    file_path = storage_path / filename
-    
-    # Security check: prevent directory traversal
-    if not file_path.resolve().is_relative_to(storage_path.resolve()):
+    """An uploaded image: a redirect to a signed link, or the bytes locally."""
+    if not filename or "/" in filename or filename.startswith("."):
         raise HTTPException(status_code=403, detail="Access denied")
-    
-    if not file_path.exists():
-        raise HTTPException(status_code=404, detail="Image not found")
-    
-    return FileResponse(
-        file_path,
-        media_type="image/jpeg",
-        headers={
-            "Cache-Control": "public, max-age=2592000, immutable",
-        },
-    )
-
+    return media_response(upload_key(filename), "image/jpeg", private=False)

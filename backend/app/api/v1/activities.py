@@ -5,7 +5,6 @@ from pathlib import Path
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -22,6 +21,7 @@ from app.schemas.activity import (
 )
 from app.schemas.track_detail import TrackDetail
 from app.services.activity_import import import_gpx
+from app.services.media import get_media, media_response
 from app.services.ingest_queue import IngestTooLarge, enqueue_ingest_batches
 from app.services.activity_merge import delete_provider_activities
 from app.services.providers import ALL_IMPORT_PROVIDERS
@@ -278,7 +278,7 @@ def post_activity_media(
             file,
             when,
             source_asset_id=source_asset_id,
-            storage_dir=Path(settings.IMAGE_STORAGE_PATH),
+            store=get_media(),
             max_image_bytes=image_limit,
             max_video_bytes=video_limit,
         )
@@ -314,7 +314,7 @@ def delete_activity_media_route(
         profile,
         activity_id,
         media_id,
-        Path(settings.IMAGE_STORAGE_PATH),
+        get_media(),
     )
     if removed is None:
         raise HTTPException(status_code=404, detail="Ride not found")
@@ -330,16 +330,10 @@ def get_activity_media_file(
     db: Session = Depends(get_db),
 ):
     try:
-        found = resolve_media_file(
-            db, profile, filename, Path(settings.IMAGE_STORAGE_PATH)
-        )
+        found = resolve_media_file(db, profile, filename)
     except MediaRejected as exc:
         raise _reject(exc) from exc
     if found is None:
         raise HTTPException(status_code=404, detail="Media not found")
-    path, media_type = found
-    return FileResponse(
-        path,
-        media_type=media_type,
-        headers={"Cache-Control": "private, max-age=2592000"},
-    )
+    key, media_type = found
+    return media_response(key, media_type, private=True)
