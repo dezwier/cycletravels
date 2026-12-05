@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:lfd_app_update/lfd_app_update.dart';
+import 'package:lfd_errors/lfd_errors.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
 import 'core/config/map_config.dart';
@@ -16,6 +17,9 @@ import 'shared/services/auth_service.dart';
 import 'shared/services/base_api_service.dart';
 import 'shared/services/theme_service.dart';
 import 'shell/app_shell.dart';
+
+/// Crash reporting (shared lfd_errors): the Cycle Travels Sentry project. Empty = off.
+const _sentryDsn = '';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,7 +33,7 @@ Future<void> main() async {
     // Set once Cycle Travels is in the App Store: https://apps.apple.com/app/id…
     appStoreUrl: null,
   )..start();
-  runApp(MyApp(appUpdate: appUpdate));
+  await LfdErrors.run(MyApp(appUpdate: appUpdate), dsn: _sentryDsn);
 }
 
 /// GET /config/app-version (learnfromdata shared/app_update/SPEC.md).

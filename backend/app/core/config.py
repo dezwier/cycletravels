@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     # Force update (learnfromdata shared/app_update/SPEC.md): oldest app version
     # that may run. Empty blocks nothing.
     MIN_APP_VERSION: str = ""
+    # Crash reporting (learnfromdata shared/errors/SPEC.md): Sentry DSN. Empty = off.
+    SENTRY_DSN: str = ""
     
     # Security
     SECRET_KEY: str = "your-secret-key-here-change-in-production"

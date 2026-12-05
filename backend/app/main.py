@@ -6,6 +6,8 @@ from app.core.config import settings
 from app.startup import init_db
 import logging
 
+import lfd_errors
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
@@ -35,6 +37,8 @@ async def lifespan(app: FastAPI):
     yield
     # Cleanup if needed (nothing for now)
 
+
+lfd_errors.init(settings.SENTRY_DSN, app="cycletravels-api")
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
