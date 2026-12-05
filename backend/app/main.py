@@ -21,6 +21,9 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Startup error: {e}")
         # Don't crash - let the app start and show the error
+    from app.services.media import start_background_sync
+
+    start_background_sync()
     
     
     yield
