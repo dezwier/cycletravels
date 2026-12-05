@@ -1,8 +1,11 @@
 """The worker loop: ingest first, then webhook events, then sync jobs."""
 
+import os
 from types import SimpleNamespace
 
 from lfd_jobs import run_worker
+
+os.environ.setdefault("SQLALCHEMY_DATABASE_URI", "sqlite://")  # the worker module opens no connection
 
 from app.workers import activity_sync_worker as w
 
