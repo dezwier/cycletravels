@@ -22,8 +22,6 @@ from app.services.activity_list import (
     preview_polylines,
 )
 from app.services.story_select import (
-    DEFAULT_STORY_LIMIT,
-    MAX_STORY_LIMIT,
     clamp_story_limit,
     encode_story_cursor,
     ranked_story_ids,
@@ -32,7 +30,7 @@ from app.services.story_select import (
     story_preview_from_geometries,
 )
 from uuid import UUID
-from typing import List, Optional, Any
+from typing import Optional, Any
 
 
 def create_story(db: Session, story: StoryCreate) -> Story:
@@ -65,14 +63,6 @@ def get_story_with_author(db: Session, story_id: UUID) -> Story | None:
     ).filter(Story.id == story_id).first()
 
 
-def get_all_stories_with_authors(db: Session) -> List[Story]:
-    """Get all stories with their associated profiles (authors)"""
-    stories = db.query(Story).options(
-        joinedload(Story.profiles).joinedload(StoryProfile.profile)
-    ).all()
-    return stories
-
-
 def _story_activity_stats_subquery(db: Session) -> Any:
     return (
         db.query(
@@ -102,22 +92,6 @@ def _story_route_stats_subquery(db: Session) -> Any:
         .group_by(Route.story_id)
         .subquery()
     )
-
-
-def story_activity_aggregates(db: Session, story_id: UUID) -> tuple[Any, Any, Any]:
-    stats = _story_activity_stats_subquery(db)
-    row = (
-        db.query(
-            stats.c.last_activity_at,
-            stats.c.first_activity_at,
-            stats.c.distance_m,
-        )
-        .filter(stats.c.story_id == story_id)
-        .first()
-    )
-    if row is None:
-        return None, None, None
-    return row[0], row[1], row[2]
 
 
 def story_member_aggregates(db: Session, story: Story) -> tuple[Any, Any, Any]:

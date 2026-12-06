@@ -278,18 +278,6 @@ def has_series(value) -> bool:
     return isinstance(value, list) and len(value) >= 2
 
 
-def point_distances(points: list[TrackPoint]) -> list[tuple[TrackPoint, float]]:
-    out: list[tuple[TrackPoint, float]] = []
-    distance = 0.0
-    previous = None
-    for point in points:
-        if previous is not None and previous.has_gps and point.has_gps:
-            distance += haversine_m(previous.lat, previous.lng, point.lat, point.lng)
-        out.append((point, distance))
-        previous = point
-    return out
-
-
 def align_samples_to_points(
     samples: list[tuple[Optional[datetime], float]],
     target_points: list[TrackPoint],
@@ -345,25 +333,6 @@ def samples_from_points(points: list[TrackPoint], attr: str) -> list[tuple[Optio
         if value is None:
             continue
         out.append((_as_naive_utc(point.time) if point.time else None, float(value)))
-    return out
-
-
-def samples_from_profile(profile) -> list[tuple[Optional[datetime], float, str]]:
-    """Return (time, value, key) unused — profiles store t_s not absolute time."""
-    return []
-
-
-def profile_values_with_elapsed(profile: list, value_key: str) -> list[tuple[Optional[float], float]]:
-    out = []
-    for sample in profile or []:
-        if not isinstance(sample, dict) or sample.get(value_key) is None:
-            continue
-        out.append(
-            (
-                float(sample["t_s"]) if sample.get("t_s") is not None else None,
-                float(sample[value_key]),
-            )
-        )
     return out
 
 

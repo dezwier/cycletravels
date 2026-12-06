@@ -12,8 +12,6 @@ from app.services.activity_stats import (
 )
 from app.services.country_lookup import country_code_for
 from app.services.exploration import (
-    cell_center,
-    cell_index,
     country_code_at,
     densify,
     exploration_from_geometries,
@@ -154,14 +152,11 @@ def _square_country():
     )
 
 
-def test_densify_and_cell_roundtrip():
+def test_densify_keeps_ends_and_adds_points():
     line = densify([(4.0, 50.0), (4.0, 50.03)])
     assert line[0] == (4.0, 50.0)
     assert line[-1] == (4.0, 50.03)
     assert len(line) >= 4
-    lat_index, lng_index = cell_index(50.85, 4.35)
-    lat, lng = cell_center(lat_index, lng_index)
-    assert cell_index(lat, lng) == (lat_index, lng_index)
 
 
 def test_fixture_polygon_assigns_iso_code():

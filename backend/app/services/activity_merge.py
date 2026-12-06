@@ -234,17 +234,6 @@ def merge_into_canonical(
     return changed
 
 
-def mark_sensors_fetched(db: Session, activity: UserActivity, provider: str, external_id: str) -> None:
-    merged = merge_contributions(
-        activity.source_contributions,
-        {provider: {"external_id": external_id, "fields": [], "sensors_fetched": True}},
-    )
-    if merged != (activity.source_contributions or {}):
-        activity.source_contributions = merged
-        db.add(activity)
-        db.commit()
-
-
 def unlink_provider_activity(
     db: Session,
     profile_id: UUID,

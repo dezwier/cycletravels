@@ -5,7 +5,7 @@ from app.schemas.forum import Forum
 from app.schemas.topic import Topic, TopicCreateWithMessage
 from app.schemas.message import MessageCreate, Message, MessageCreateRequest, MessageUpdateRequest
 from app.services.forum import get_all_forums, get_forum
-from app.services.topic import get_topics_by_forum, get_topics_by_forum_with_message_count, create_topic, get_topic, get_recent_topics_with_forum_info
+from app.services.topic import get_topics_by_forum_with_message_count, create_topic, get_topic, get_recent_topics_with_forum_info
 from app.services.message import create_message, get_messages_by_topic, get_message, delete_message, update_message
 from app.schemas.topic import TopicCreate
 from uuid import UUID

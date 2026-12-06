@@ -439,10 +439,6 @@ def _skip_external_ids(db: Session, profile_id: UUID, provider: str) -> set[str]
     return skip
 
 
-def _known_external_ids(db: Session, profile_id: UUID, provider: str) -> set[str]:
-    return _skip_external_ids(db, profile_id, provider)
-
-
 def _fresh_access_token(db: Session, account: ConnectedAccount, provider) -> str:
     if not account.access_token_encrypted:
         raise ProviderAuthError("Missing access token")

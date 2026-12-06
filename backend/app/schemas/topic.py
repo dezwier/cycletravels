@@ -28,10 +28,3 @@ class Topic(TopicBase):
     class Config:
         from_attributes = True
 
-
-class TopicWithMessageCount(Topic):
-    message_count: int
-
-    class Config:
-        from_attributes = True
-

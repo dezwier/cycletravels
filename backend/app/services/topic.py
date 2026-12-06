@@ -17,11 +17,6 @@ def create_topic(db: Session, topic: TopicCreate) -> Topic:
     return db_topic
 
 
-def get_topics_by_forum(db: Session, forum_id: UUID) -> List[Topic]:
-    """Get all topics for a specific forum"""
-    return db.query(Topic).filter(Topic.forum_id == forum_id).all()
-
-
 def get_topics_by_forum_with_message_count(db: Session, forum_id: UUID) -> List[dict]:
     """Get all topics for a specific forum with message counts"""
     topics = db.query(

@@ -46,12 +46,6 @@ def cell_index(lat: float, lng: float) -> tuple[int, int]:
     return i, j
 
 
-def cell_center(lat_index: int, lng_index: int) -> tuple[float, float]:
-    lat = (lat_index + 0.5) * LAT_STEP
-    lng = (lng_index + 0.5) * _lng_step(lat)
-    return lat, lng
-
-
 def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     p1 = math.radians(lat1)
     p2 = math.radians(lat2)

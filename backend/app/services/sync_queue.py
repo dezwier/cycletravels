@@ -185,11 +185,6 @@ def latest_jobs_by_provider(db: Session, profile_id: UUID) -> dict[str, SyncJob]
     return latest
 
 
-def get_job(db: Session, job_id: UUID) -> Optional[SyncJob]:
-    job = queue.get(str(job_id))
-    return sync_view(job) if job is not None and job.kind == KIND_SYNC else None
-
-
 def job_to_dict(job: SyncJob) -> dict:
     cursor = job.cursor or {}
     phase = cursor.get("phase")

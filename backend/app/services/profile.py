@@ -1,5 +1,4 @@
 from sqlalchemy.orm import Session
-from sqlalchemy import func
 from app.models.profile import Profile
 from app.schemas.profile import ProfileUpdate
 from uuid import UUID
@@ -11,12 +10,6 @@ logger = logging.getLogger(__name__)
 def get_profile(db: Session, profile_id: UUID) -> Profile | None:
     """Get a profile by ID"""
     return db.query(Profile).filter(Profile.id == profile_id).first()
-
-
-def get_profile_by_email(db: Session, email: str) -> Profile | None:
-    """Get a profile by email (case-insensitive)"""
-    # Use case-insensitive search for email
-    return db.query(Profile).filter(func.lower(Profile.email) == email.lower()).first()
 
 
 def update_profile(db: Session, profile_id: UUID, profile_update: ProfileUpdate) -> Profile:

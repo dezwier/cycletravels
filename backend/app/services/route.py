@@ -4,7 +4,6 @@ from app.models.route_profile import RouteProfile
 from app.schemas.route import RouteCreate, RouteUpdate
 from app.schemas.route_profile import RouteProfileCreate
 from uuid import UUID
-from typing import List
 
 
 def create_route(db: Session, route: RouteCreate) -> Route:
@@ -35,19 +34,6 @@ def get_route_with_author(db: Session, route_id: UUID) -> Route | None:
     return db.query(Route).options(
         joinedload(Route.profiles).joinedload(RouteProfile.profile)
     ).filter(Route.id == route_id).first()
-
-
-def get_all_routes_with_authors(db: Session) -> List[Route]:
-    """Get all routes with their associated profiles (authors)"""
-    routes = db.query(Route).options(
-        joinedload(Route.profiles).joinedload(RouteProfile.profile)
-    ).all()
-    return routes
-
-
-def get_all_routes(db: Session) -> List[Route]:
-    """Get all routes"""
-    return db.query(Route).all()
 
 
 def update_route(db: Session, route_id: UUID, route_update: RouteUpdate) -> Route | None:

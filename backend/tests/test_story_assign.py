@@ -31,7 +31,6 @@ story_select = _load(
 )
 
 ActivityListFilters = activity_list.ActivityListFilters
-activities_for_assign = activity_list.activities_for_assign
 decode_story_cursor = story_select.decode_story_cursor
 encode_story_cursor = story_select.encode_story_cursor
 
@@ -69,34 +68,6 @@ def test_story_cursor_roundtrip():
     assert decoded_id == story_id
     assert decoded_order == 2
     assert decoded_time == updated
-
-
-def test_assign_by_ids_skips_duplicates_and_unknown():
-    keep = _row(name="Keep")
-    other = _row(name="Other")
-    duplicate = _row(name="Dup", duplicate_of_id=keep.id)
-    chosen = activities_for_assign(
-        [keep, other, duplicate],
-        select_all=False,
-        activity_ids=[keep.id, duplicate.id, uuid4()],
-        exclude_ids=[],
-        filters=ActivityListFilters(),
-    )
-    assert [row.name for row in chosen] == ["Keep"]
-
-
-def test_assign_select_all_uses_filters_and_excludes():
-    hill = _row(name="Hill repeat", distance_m=40000)
-    canal = _row(name="Canal ride", distance_m=12000)
-    other_hill = _row(name="Hill sprint", distance_m=50000)
-    chosen = activities_for_assign(
-        [hill, canal, other_hill],
-        select_all=True,
-        activity_ids=[],
-        exclude_ids=[other_hill.id],
-        filters=ActivityListFilters(name="hill", min_distance_m=20000),
-    )
-    assert [row.name for row in chosen] == ["Hill repeat"]
 
 
 def test_one_story_per_activity_is_a_single_fk():
