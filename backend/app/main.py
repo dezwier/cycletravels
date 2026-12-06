@@ -21,7 +21,6 @@ from app.api.v1 import (
     webhooks,
 )
 from app.core.config import settings
-from app.startup import init_db
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -29,18 +28,11 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Initialize database tables on startup"""
+    """Start background work. The schema is Alembic's (railway.json preDeployCommand)."""
     logger.info("Starting Cycle Travels Backend...")
-    try:
-        init_db()
-    except Exception as e:
-        logger.error(f"Startup error: {e}")
-        # Don't crash - let the app start and show the error
     from app.services.media import start_background_sync
 
     start_background_sync()
-
-
     yield
     # Cleanup if needed (nothing for now)
 
