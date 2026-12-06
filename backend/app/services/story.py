@@ -22,6 +22,8 @@ from app.services.activity_list import (
     preview_polylines,
 )
 from app.services.story_select import (
+    DEFAULT_STORY_LIMIT,  # re-exported for the stories API
+    MAX_STORY_LIMIT,
     clamp_story_limit,
     encode_story_cursor,
     ranked_story_ids,
