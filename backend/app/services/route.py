@@ -1,9 +1,11 @@
+from uuid import UUID
+
 from sqlalchemy.orm import Session, joinedload
+
 from app.models.route import Route
 from app.models.route_profile import RouteProfile
 from app.schemas.route import RouteCreate, RouteUpdate
 from app.schemas.route_profile import RouteProfileCreate
-from uuid import UUID
 
 
 def create_route(db: Session, route: RouteCreate) -> Route:
@@ -41,12 +43,12 @@ def update_route(db: Session, route_id: UUID, route_update: RouteUpdate) -> Rout
     route = get_route(db=db, route_id=route_id)
     if not route:
         return None
-    
+
     # Update only provided fields
     update_data = route_update.model_dump(exclude_unset=True)
     for field, value in update_data.items():
         setattr(route, field, value)
-    
+
     db.commit()
     db.refresh(route)
     return route

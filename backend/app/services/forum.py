@@ -1,7 +1,9 @@
-from sqlalchemy.orm import Session
-from app.models.forum import Forum
 from typing import List
 from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.models.forum import Forum
 
 
 def get_all_forums(db: Session) -> List[Forum]:

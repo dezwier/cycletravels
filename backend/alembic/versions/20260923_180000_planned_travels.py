@@ -7,9 +7,10 @@ Create Date: 2026-09-23 18:00:00.000000
 """
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 revision: str = "20260923_180000"
 down_revision: Union[str, None] = "20260923_160000"

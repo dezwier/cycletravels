@@ -16,9 +16,10 @@ Create Date: 2026-12-06 06:00:00.000000
 from typing import Sequence, Union
 
 import sqlalchemy as sa
-from alembic import op
 from lfd_jobs.queue import jobs_table
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 revision: str = "20261206_060000"
 down_revision: Union[str, None] = "20261204_170000"

@@ -1,29 +1,35 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
+
 from app.core.dependencies import get_current_profile, get_db
 from app.models.profile import Profile
 from app.schemas.activity import ActivityListResponse, RidePeriodStats
 from app.schemas.story import (
     Story,
-    StoryCreate,
-    StoryUpdate,
-    StoryWithAuthor,
-    StoryListResponse,
     StoryActivitiesAssign,
     StoryActivitiesAssignResult,
+    StoryCreate,
+    StoryListResponse,
     StoryOrderUpdate,
     StoryRoutesAssign,
+    StoryUpdate,
+    StoryWithAuthor,
 )
 from app.schemas.story_profile import StoryProfileCreate
 from app.services.activity_list import DEFAULT_LIMIT, MAX_LIMIT, list_story_activities
-from app.services.route_gpx import list_story_routes, story_route_features
 from app.services.activity_map import feature_collection
 from app.services.activity_stats import get_planned_story_stats, get_story_stats
+from app.services.route_gpx import list_story_routes, story_route_features
 from app.services.story import (
+    DEFAULT_STORY_LIMIT,
+    MAX_STORY_LIMIT,
     assign_activities_to_story,
     assign_routes_to_story,
     create_story,
     create_story_profile,
+    delete_story,
     get_story_with_author,
     list_stories_with_authors,
     reorder_stories,
@@ -31,11 +37,7 @@ from app.services.story import (
     story_member_aggregates,
     story_to_with_author,
     update_story,
-    delete_story,
-    DEFAULT_STORY_LIMIT,
-    MAX_STORY_LIMIT,
 )
-from uuid import UUID
 
 router = APIRouter()
 

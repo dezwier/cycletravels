@@ -7,9 +7,10 @@ Create Date: 2025-11-05 17:33:06.000000
 """
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = '20251105_173306'
@@ -21,13 +22,13 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     # Rename startdate to time_updated using raw SQL
     op.execute('ALTER TABLE routes RENAME COLUMN startdate TO time_updated')
-    
+
     # Change time_updated from Date to DateTime
     op.alter_column('routes', 'time_updated',
                     type_=sa.DateTime(),
                     existing_nullable=True,
                     postgresql_using='time_updated::timestamp')
-    
+
     # Add new columns
     op.add_column('routes', sa.Column('gpx_url', sa.String(length=500), nullable=True))
     op.add_column('routes', sa.Column('latitude', sa.Float(), nullable=True))
@@ -41,13 +42,13 @@ def downgrade() -> None:
     op.drop_column('routes', 'longitude')
     op.drop_column('routes', 'latitude')
     op.drop_column('routes', 'gpx_url')
-    
+
     # Change time_updated back to Date
     op.alter_column('routes', 'time_updated',
                     type_=sa.Date(),
                     existing_nullable=True,
                     postgresql_using='time_updated::date')
-    
+
     # Rename time_updated back to startdate using raw SQL
     op.execute('ALTER TABLE routes RENAME COLUMN time_updated TO startdate')
 

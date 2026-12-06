@@ -1,8 +1,8 @@
 from types import SimpleNamespace
 from uuid import uuid4
 
-from app.services.sync_queue import _append_event_id, _coalesce
 from app.services.sync_modes import MODE_CHECK, MODE_DELTA, PRIORITY_MANUAL
+from app.services.sync_queue import _append_event_id, _coalesce
 
 
 def test_coalesce_upgrades_check_and_priority():

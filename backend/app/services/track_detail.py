@@ -17,6 +17,7 @@ from app.services.route_builder import (
     match_surface,
     paint_profile,
 )
+from app.services.route_gpx import owned_gpx_route
 from app.services.sensor_profile import (
     has_series,
     hr_profile_from_points,
@@ -24,7 +25,6 @@ from app.services.sensor_profile import (
     speed_profile_from_points,
     speed_profile_is_current,
 )
-from app.services.route_gpx import owned_gpx_route
 from app.services.surface import surface_mix_from_samples
 
 

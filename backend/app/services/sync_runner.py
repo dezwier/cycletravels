@@ -11,14 +11,15 @@ from app.core.crypto import decrypt_secret, encrypt_secret
 from app.models.connected_account import ConnectedAccount
 from app.models.user_activity import UserActivity
 from app.services.activity_import import import_gpx
+from app.services.job_queue import SyncJob, queue
 from app.services.providers import get_provider
-from app.services.sensor_profile import sensors_fetched
 from app.services.providers.base import (
     ListedActivity,
     ProviderAuthError,
     ProviderNotConfigured,
     RateLimitError,
 )
+from app.services.sensor_profile import sensors_fetched
 from app.services.sync_modes import (
     MODE_BACKFILL,
     MODE_CHECK,
@@ -26,7 +27,6 @@ from app.services.sync_modes import (
     MODE_EVENT,
     provider_label,
 )
-from app.services.job_queue import SyncJob, queue
 from app.services.sync_queue import progress_message
 from app.services.sync_watermark import (
     after_epoch,
@@ -72,7 +72,7 @@ def process_job(db: Session, job: SyncJob) -> None:
         _fail(db, job, str(exc))
     except Exception as exc:
         if _looks_like_rate_limit(exc):
-            from app.services.providers.strava_rate_limit import next_short_reset, naive_utc
+            from app.services.providers.strava_rate_limit import naive_utc, next_short_reset
 
             _pause_for_rate_limit(
                 db,

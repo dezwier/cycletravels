@@ -1,11 +1,13 @@
+import logging
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+
 from app.core.dependencies import get_current_profile, get_db
 from app.models.profile import Profile as ProfileModel
 from app.schemas.profile import Profile, ProfileUpdate
 from app.services.profile import get_profile, update_profile
-from uuid import UUID
-import logging
 
 logger = logging.getLogger(__name__)
 

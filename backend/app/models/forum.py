@@ -1,8 +1,10 @@
-from sqlalchemy import Column, String, Text, Date
-from sqlalchemy.orm import relationship
-from sqlalchemy.dialects.postgresql import UUID
-from app.db.session import Base
 import uuid
+
+from sqlalchemy import Column, Date, String, Text
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import relationship
+
+from app.db.session import Base
 
 
 class Forum(Base):

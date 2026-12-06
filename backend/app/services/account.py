@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import logging
 
+from lfd_account import delete_user as delete_firebase_user
 from sqlalchemy.orm import Session
 
-from lfd_account import delete_user as delete_firebase_user
-from app.services.job_queue import LfdJobs
 from app.models.activity_media import ActivityMedia
 from app.models.connected_account import ConnectedAccount
 from app.models.guide import Guide
@@ -19,6 +18,7 @@ from app.models.route_profile import RouteProfile
 from app.models.story import Story
 from app.models.story_profile import StoryProfile
 from app.models.user_activity import UserActivity
+from app.services.job_queue import LfdJobs
 from app.services.media import get_media, upload_key
 
 logger = logging.getLogger(__name__)

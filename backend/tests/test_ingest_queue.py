@@ -4,7 +4,6 @@ from unittest.mock import MagicMock
 from uuid import uuid4
 
 import pytest
-
 from lfd_jobs.queue import run_job
 
 from app.schemas.activity import IngestActivity, IngestPoint, IngestSample

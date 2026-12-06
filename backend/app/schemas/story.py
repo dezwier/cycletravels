@@ -1,9 +1,9 @@
-from pydantic import BaseModel, Field, field_validator
-from typing import Optional
-from datetime import datetime
-from uuid import UUID
 import re
+from datetime import datetime
+from typing import Optional
+from uuid import UUID
 
+from pydantic import BaseModel, Field, field_validator
 
 _ROUTE_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 

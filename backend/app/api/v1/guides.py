@@ -1,11 +1,20 @@
+from typing import List
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+
 from app.core.dependencies import get_db
-from app.schemas.guide import Guide, GuideCreate, GuideUpdate, GuideWithAuthor, AuthorInfo
+from app.schemas.guide import AuthorInfo, Guide, GuideCreate, GuideUpdate, GuideWithAuthor
 from app.schemas.guide_profile import GuideProfileCreate
-from app.services.guide import create_guide, create_guide_profile, get_guide_with_author, get_all_guides_with_authors, update_guide, delete_guide
-from uuid import UUID
-from typing import List
+from app.services.guide import (
+    create_guide,
+    create_guide_profile,
+    delete_guide,
+    get_all_guides_with_authors,
+    get_guide_with_author,
+    update_guide,
+)
 
 router = APIRouter()
 
@@ -19,14 +28,14 @@ def create_guide_endpoint(
     """Create a new guide and associate it with a profile"""
     # Create the guide
     created_guide = create_guide(db=db, guide=guide)
-    
+
     # Create the guide_profile association
     guide_profile_create = GuideProfileCreate(
         guide_id=created_guide.id,
         profile_id=profile_id
     )
     create_guide_profile(db=db, guide_profile=guide_profile_create)
-    
+
     return created_guide
 
 
@@ -36,7 +45,7 @@ def get_all_guides_endpoint(
 ):
     """Get all guides with their authors (no authentication required)"""
     guides = get_all_guides_with_authors(db=db)
-    
+
     # Transform to GuideWithAuthor format
     result = []
     for guide in guides:
@@ -49,7 +58,7 @@ def get_all_guides_endpoint(
                 name=profile.user,
                 image_url=profile.image_url
             )
-        
+
         guide_with_author = GuideWithAuthor(
             id=guide.id,
             title=guide.title,
@@ -60,7 +69,7 @@ def get_all_guides_endpoint(
             author=author
         )
         result.append(guide_with_author)
-    
+
     return result
 
 
@@ -73,7 +82,7 @@ def get_guide_endpoint(
     guide = get_guide_with_author(db=db, guide_id=guide_id)
     if not guide:
         raise HTTPException(status_code=404, detail="Guide not found")
-    
+
     # Transform to GuideWithAuthor format
     author = None
     if guide.profiles and len(guide.profiles) > 0:
@@ -83,7 +92,7 @@ def get_guide_endpoint(
             name=profile.user,
             image_url=profile.image_url
         )
-    
+
     return GuideWithAuthor(
         id=guide.id,
         title=guide.title,

@@ -15,8 +15,8 @@ from app.services.gpx_parse import (
     gpx_from_streams,
     parse_gpx_bytes,
 )
-from app.services.route_builder import _elevation_profile, elevation_gain_loss
 from app.services.gpx_storage import get_gpx_storage
+from app.services.route_builder import _elevation_profile, elevation_gain_loss
 from app.services.surface import surface_profile_from_samples
 
 

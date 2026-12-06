@@ -1,9 +1,9 @@
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
+from app.services.gpx_parse import parse_gpx_bytes
 from app.services.providers.base import ListedActivity
 from app.services.providers.strava import StravaProvider
-from app.services.gpx_parse import parse_gpx_bytes
 
 
 def test_fetch_track_requests_heartrate_and_watts(monkeypatch):

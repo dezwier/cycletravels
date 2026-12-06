@@ -8,7 +8,6 @@ from typing import Optional
 from app.services.gpx_parse import TrackPoint, _as_naive_utc, haversine_m
 from app.services.route_builder import PROFILE_POINT_CAP
 
-
 FIELD_GPS = "gps"
 FIELD_ELEVATION = "elevation"
 FIELD_HR = "hr"

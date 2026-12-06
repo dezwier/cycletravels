@@ -7,9 +7,10 @@ Create Date: 2025-11-05 15:57:27.000000
 """
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = '20251105_155727'
@@ -34,7 +35,7 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint('id')
     )
     op.create_index(op.f('ix_stores_id'), 'stores', ['id'], unique=False)
-    
+
     # Create store_profile link table
     op.create_table(
         'store_profile',
@@ -49,7 +50,7 @@ def upgrade() -> None:
 def downgrade() -> None:
     # Drop store_profile table
     op.drop_table('store_profile')
-    
+
     # Drop stores table
     op.drop_index(op.f('ix_stores_id'), table_name='stores')
     op.drop_table('stores')

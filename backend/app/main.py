@@ -1,12 +1,27 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from contextlib import asynccontextmanager
-from app.api.v1 import account, app_config, auth, profiles, routes, route_builder, guides, stories, images, forums, integrations, activities, webhooks
-from app.core.config import settings
-from app.startup import init_db
 import logging
+from contextlib import asynccontextmanager
 
 import lfd_errors
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.v1 import (
+    account,
+    activities,
+    app_config,
+    auth,
+    forums,
+    guides,
+    images,
+    integrations,
+    profiles,
+    route_builder,
+    routes,
+    stories,
+    webhooks,
+)
+from app.core.config import settings
+from app.startup import init_db
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -24,8 +39,8 @@ async def lifespan(app: FastAPI):
     from app.services.media import start_background_sync
 
     start_background_sync()
-    
-    
+
+
     yield
     # Cleanup if needed (nothing for now)
 

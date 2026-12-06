@@ -282,6 +282,7 @@ def apply_filters(query: Any, filters: ActivityListFilters) -> Any:
 
 def _apply_cursor(query: Any, cursor: str, *, ascending: bool = False) -> Any:
     from sqlalchemy import and_, or_
+
     from app.models.user_activity import UserActivity
 
     cursor_started, cursor_id = decode_cursor(cursor)
@@ -331,6 +332,7 @@ def _paginated_activity_items(
 ) -> dict:
     from sqlalchemy import asc, desc, func, nullslast
     from sqlalchemy.orm import joinedload
+
     from app.models.user_activity import UserActivity
 
     limit = clamp_limit(limit)
@@ -412,6 +414,7 @@ def map_activity_rows(
     after: Optional[datetime] = None,
 ) -> list[Any]:
     from sqlalchemy.orm import joinedload
+
     from app.models.user_activity import UserActivity
 
     q = (
@@ -428,6 +431,7 @@ def map_activity_rows(
 
 def activity_facets(db: Any, profile_id: UUID) -> dict:
     from sqlalchemy import func
+
     from app.models.story import Story
     from app.models.user_activity import UserActivity
 

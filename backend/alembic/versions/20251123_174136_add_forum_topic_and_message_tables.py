@@ -7,9 +7,10 @@ Create Date: 2025-11-23 17:41:36.000000
 """
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = '20251123_174136'
@@ -29,7 +30,7 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint('id')
     )
     op.create_index(op.f('ix_forum_id'), 'forum', ['id'], unique=False)
-    
+
     # Create forum_topic table
     op.create_table(
         'forum_topic',
@@ -43,7 +44,7 @@ def upgrade() -> None:
     )
     op.create_index(op.f('ix_forum_topic_id'), 'forum_topic', ['id'], unique=False)
     op.create_index(op.f('ix_forum_topic_forum_id'), 'forum_topic', ['forum_id'], unique=False)
-    
+
     # Create forum_message table
     op.create_table(
         'forum_message',
@@ -71,12 +72,12 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_forum_message_profile_id'), table_name='forum_message')
     op.drop_index(op.f('ix_forum_message_id'), table_name='forum_message')
     op.drop_table('forum_message')
-    
+
     # Drop forum_topic table
     op.drop_index(op.f('ix_forum_topic_forum_id'), table_name='forum_topic')
     op.drop_index(op.f('ix_forum_topic_id'), table_name='forum_topic')
     op.drop_table('forum_topic')
-    
+
     # Drop forum table
     op.drop_index(op.f('ix_forum_id'), table_name='forum')
     op.drop_table('forum')

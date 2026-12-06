@@ -7,10 +7,10 @@ To run locally and connect to Railway database:
      - Go to Railway dashboard → Your PostgreSQL service → Variables
      - Look for DATABASE_URL or PGPUBLICURL
      - OR use Railway CLI: railway variables
-  
+
   2. Set the DATABASE_URL environment variable:
      export DATABASE_URL="postgresql://user:password@hostname.up.railway.app:port/dbname"
-  
+
   3. Run the script:
      cd backend
      python reset_all_tables.py
@@ -20,13 +20,15 @@ Or run directly on Railway:
   railway run python reset_all_tables.py
 """
 
-import sys
-import os
-from sqlalchemy import text, inspect
-from app.db.session import engine, SessionLocal, Base
-from app.db.base import *  # Import all models
-from app.core.config import settings
 import logging
+import os
+import sys
+
+from sqlalchemy import inspect, text
+
+from app.core.config import settings
+from app.db.base import *  # Import all models
+from app.db.session import Base, SessionLocal, engine
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -58,14 +60,14 @@ def reset_all_tables():
         logger.error("Set DATABASE_URL environment variable to connect to Railway database:")
         logger.error('  export DATABASE_URL="postgresql://user:pass@host:port/db"')
         sys.exit(1)
-    
+
     db = SessionLocal()
     try:
         inspector = inspect(engine)
         all_tables = inspector.get_table_names()
-        
+
         logger.info(f"Found tables: {all_tables}")
-        
+
         if all_tables:
             logger.warning(f"Dropping ALL tables: {all_tables}")
             # Drop all tables with CASCADE to handle foreign keys
@@ -75,23 +77,23 @@ def reset_all_tables():
             logger.info("✅ Dropped all tables")
         else:
             logger.info("No tables to drop")
-        
+
         # Recreate all tables with new schema
         logger.info("Creating all tables with new schema...")
         Base.metadata.create_all(bind=engine)
         logger.info("✅ Created all tables")
-        
+
         # Verify tables were created
         inspector = inspect(engine)
         new_tables = inspector.get_table_names()
         logger.info(f"Created tables: {new_tables}")
-        
+
         print("\n✅ Database reset complete!")
         print("   - Dropped all tables")
         print("   - Recreated tables with new schema:")
         for table in new_tables:
             print(f"     * {table}")
-        
+
     except Exception as e:
         logger.error(f"❌ Error: {e}", exc_info=True)
         db.rollback()

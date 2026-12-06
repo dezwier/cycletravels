@@ -1,8 +1,10 @@
+import logging
+from uuid import UUID
+
 from sqlalchemy.orm import Session
+
 from app.models.profile import Profile
 from app.schemas.profile import ProfileUpdate
-from uuid import UUID
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -17,26 +19,26 @@ def update_profile(db: Session, profile_id: UUID, profile_update: ProfileUpdate)
     profile = get_profile(db=db, profile_id=profile_id)
     if not profile:
         raise ValueError("Profile not found")
-    
+
     # Update fields if provided
     if profile_update.user is not None:
         profile.user = profile_update.user
-    
+
     if profile_update.full_name is not None:
         profile.full_name = profile_update.full_name
-    
+
     if profile_update.bio is not None:
         profile.bio = profile_update.bio
-    
+
     if profile_update.image_url is not None:
         profile.image_url = profile_update.image_url
-    
+
     if profile_update.location is not None:
         profile.location = profile_update.location
-    
+
     # Note: We don't allow updating stats (trips_done, km_ridden, etc.) or joined_since through this endpoint
     # These should be updated through other mechanisms
-    
+
     db.commit()
     db.refresh(profile)
     return profile

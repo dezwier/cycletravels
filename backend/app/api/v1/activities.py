@@ -10,7 +10,6 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.dependencies import get_current_profile, get_db
 from app.models.profile import Profile
-from app.schemas.activity_media import ActivityMediaOrderUpdate, ActivityMediaOut
 from app.schemas.activity import (
     ActivityFacetsResponse,
     ActivityListResponse,
@@ -19,22 +18,9 @@ from app.schemas.activity import (
     IngestResult,
     UploadResult,
 )
+from app.schemas.activity_media import ActivityMediaOrderUpdate, ActivityMediaOut
 from app.schemas.track_detail import TrackDetail
 from app.services.activity_import import import_gpx
-from app.services.media import get_media, media_response
-from app.services.ingest_queue import IngestTooLarge, enqueue_ingest_batches
-from app.services.activity_merge import delete_provider_activities
-from app.services.providers import ALL_IMPORT_PROVIDERS
-from app.services.activity_media import (
-    MediaRejected,
-    add_activity_media,
-    delete_activity_media,
-    list_activity_media,
-    parse_captured_at,
-    reorder_activity_media,
-    resolve_media_file,
-)
-from app.services.track_detail import activity_detail
 from app.services.activity_list import (
     DEFAULT_LIMIT,
     MAX_LIMIT,
@@ -45,9 +31,23 @@ from app.services.activity_list import (
     map_activity_rows,
 )
 from app.services.activity_map import feature_collection
+from app.services.activity_media import (
+    MediaRejected,
+    add_activity_media,
+    delete_activity_media,
+    list_activity_media,
+    parse_captured_at,
+    reorder_activity_media,
+    resolve_media_file,
+)
+from app.services.activity_merge import delete_provider_activities
 from app.services.activity_stats import get_activity_stats
 from app.services.gpx_parse import extract_gpx_files_from_zip
+from app.services.ingest_queue import IngestTooLarge, enqueue_ingest_batches
+from app.services.media import get_media, media_response
+from app.services.providers import ALL_IMPORT_PROVIDERS
 from app.services.sync_queue import job_to_dict, latest_jobs_by_provider
+from app.services.track_detail import activity_detail
 
 router = APIRouter()
 

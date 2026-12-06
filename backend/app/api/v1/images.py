@@ -1,8 +1,10 @@
-from fastapi import APIRouter, HTTPException, Query, UploadFile, File
-from fastapi.responses import Response
-import httpx
 import uuid
 from pathlib import Path
+
+import httpx
+from fastapi import APIRouter, File, HTTPException, Query, UploadFile
+from fastapi.responses import Response
+
 from app.core.config import settings
 from app.services.media import get_media, media_response, upload_key
 
@@ -20,16 +22,16 @@ async def proxy_image(
     """
     if not url or not url.startswith(('http://', 'https://')):
         raise HTTPException(status_code=400, detail="Invalid URL. Must start with http:// or https://")
-    
+
     try:
         # Fetch the image with a timeout
         async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.get(url, follow_redirects=True)
             response.raise_for_status()
-            
+
             # Get content type from response or default to image
             content_type = response.headers.get('content-type', 'image/jpeg')
-            
+
             # Return the image with proper headers
             return Response(
                 content=response.content,
@@ -60,7 +62,7 @@ async def upload_image(file: UploadFile = File(...)):
             status_code=400,
             detail=f"Invalid file type. Allowed extensions: {', '.join(settings.ALLOWED_IMAGE_EXTENSIONS)}"
         )
-    
+
     # Read file content and check size
     content = await file.read()
     file_size_mb = len(content) / (1024 * 1024)
@@ -69,14 +71,14 @@ async def upload_image(file: UploadFile = File(...)):
             status_code=400,
             detail=f"File too large. Maximum size: {settings.MAX_IMAGE_SIZE_MB}MB"
         )
-    
+
     file_id = str(uuid.uuid4())
     filename = f"{file_id}{file_ext}"
     try:
         get_media().put(upload_key(filename), content)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to save image: {str(e)}")
-    
+
     # Return the URL to access the image
     # The image will be served via static files at /api/v1/images/files/{filename}
     image_url = f"/api/v1/images/files/{filename}"

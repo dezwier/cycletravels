@@ -1,8 +1,8 @@
 from types import SimpleNamespace
 from uuid import uuid4
 
-from fastapi import HTTPException
 import pytest
+from fastapi import HTTPException
 
 from app.api.v1 import webhooks
 from app.services.sync_modes import MODE_EVENT, PRIORITY_EVENT

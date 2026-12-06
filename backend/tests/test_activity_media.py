@@ -11,7 +11,6 @@ from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException, UploadFile
-
 from lfd_media import MediaConfig, MediaStore
 
 from app.api.v1.activities import get_activity_media, post_activity_media

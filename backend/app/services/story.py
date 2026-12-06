@@ -1,5 +1,9 @@
+from typing import Any, Optional
+from uuid import UUID
+
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload, subqueryload
+
 from app.models.route import Route
 from app.models.route_profile import RouteProfile
 from app.models.story import Story
@@ -8,17 +12,17 @@ from app.models.user_activity import UserActivity
 from app.schemas.story import (
     ActivityAssignFilters,
     AuthorInfo,
+    StoryActivitiesAssign,
     StoryCreate,
+    StoryRoutesAssign,
     StoryUpdate,
     StoryWithAuthor,
-    StoryActivitiesAssign,
-    StoryRoutesAssign,
 )
 from app.schemas.story_profile import StoryProfileCreate
 from app.services.activity_list import (
     ActivityListFilters,
-    apply_filters,
     _canonical_query,
+    apply_filters,
     preview_polylines,
 )
 from app.services.story_select import (
@@ -31,8 +35,6 @@ from app.services.story_select import (
     story_list_sort_key,
     story_preview_from_geometries,
 )
-from uuid import UUID
-from typing import Optional, Any
 
 
 def create_story(db: Session, story: StoryCreate) -> Story:
@@ -301,11 +303,11 @@ def update_story(db: Session, story_id: UUID, story_update: StoryUpdate) -> Stor
     db_story = get_story(db, story_id)
     if not db_story:
         raise ValueError(f"Story with id {story_id} not found")
-    
+
     update_data = story_update.model_dump(exclude_unset=True)
     for key, value in update_data.items():
         setattr(db_story, key, value)
-    
+
     db.commit()
     db.refresh(db_story)
     return db_story
@@ -316,7 +318,7 @@ def delete_story(db: Session, story_id: UUID) -> bool:
     db_story = get_story(db, story_id)
     if not db_story:
         return False
-    
+
     db.delete(db_story)
     db.commit()
     return True

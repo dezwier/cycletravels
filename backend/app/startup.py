@@ -1,11 +1,12 @@
 """
 Startup script to initialize database tables on first run
 """
-from app.db.session import engine, Base
-from app.db.base import *  # Import all models
 import logging
 
 from sqlalchemy import inspect, text
+
+from app.db.base import *  # Import all models
+from app.db.session import Base, engine
 
 logger = logging.getLogger(__name__)
 

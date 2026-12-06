@@ -1,16 +1,14 @@
 from pathlib import Path
+from typing import List
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
-from uuid import UUID
-from typing import List
 
 from app.core.config import settings
-from app.schemas.activity import UploadResult
-from app.services.gpx_parse import extract_gpx_files_from_zip
-
 from app.core.dependencies import get_current_profile, get_db
 from app.models.profile import Profile
+from app.schemas.activity import UploadResult
 from app.schemas.route import (
     AuthorInfo,
     Route,
@@ -21,6 +19,8 @@ from app.schemas.route import (
     RouteWithAuthor,
 )
 from app.schemas.route_profile import RouteProfileCreate
+from app.schemas.track_detail import TrackDetail
+from app.services.gpx_parse import extract_gpx_files_from_zip
 from app.services.route import (
     create_route,
     create_route_profile,
@@ -28,7 +28,6 @@ from app.services.route import (
     get_route_with_author,
     update_route,
 )
-from app.schemas.track_detail import TrackDetail
 from app.services.route_gpx import (
     import_uploaded_route,
     list_profile_gpx_routes,

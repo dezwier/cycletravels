@@ -1,11 +1,13 @@
-from sqlalchemy.orm import Session
-from sqlalchemy import func
-from app.models.topic import Topic
-from app.models.message import Message
-from app.models.forum import Forum
-from app.schemas.topic import TopicCreate
 from typing import List
 from uuid import UUID
+
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.models.forum import Forum
+from app.models.message import Message
+from app.models.topic import Topic
+from app.schemas.topic import TopicCreate
 
 
 def create_topic(db: Session, topic: TopicCreate) -> Topic:
@@ -27,7 +29,7 @@ def get_topics_by_forum_with_message_count(db: Session, forum_id: UUID) -> List[
     ).filter(
         Topic.forum_id == forum_id
     ).group_by(Topic.id).all()
-    
+
     result = []
     for topic, message_count in topics:
         topic_dict = {
@@ -39,7 +41,7 @@ def get_topics_by_forum_with_message_count(db: Session, forum_id: UUID) -> List[
             'message_count': message_count or 0
         }
         result.append(topic_dict)
-    
+
     return result
 
 
@@ -64,7 +66,7 @@ def get_recent_topics_with_forum_info(db: Session, limit: int = 10) -> List[dict
     ).order_by(
         func.coalesce(func.max(Message.timestamp), Topic.timestamp_opened).desc()
     ).limit(limit).all()
-    
+
     result = []
     for topic, forum_title, message_count, _ in topics:
         topic_dict = {
@@ -77,6 +79,6 @@ def get_recent_topics_with_forum_info(db: Session, limit: int = 10) -> List[dict
             'message_count': message_count or 0
         }
         result.append(topic_dict)
-    
+
     return result
 

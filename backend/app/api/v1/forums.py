@@ -1,15 +1,21 @@
+from typing import Any, Dict, List
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+
 from app.core.dependencies import get_db
 from app.schemas.forum import Forum
-from app.schemas.topic import Topic, TopicCreateWithMessage
-from app.schemas.message import MessageCreate, Message, MessageCreateRequest, MessageUpdateRequest
+from app.schemas.message import Message, MessageCreate, MessageCreateRequest, MessageUpdateRequest
+from app.schemas.topic import Topic, TopicCreate, TopicCreateWithMessage
 from app.services.forum import get_all_forums, get_forum
-from app.services.topic import get_topics_by_forum_with_message_count, create_topic, get_topic, get_recent_topics_with_forum_info
-from app.services.message import create_message, get_messages_by_topic, get_message, delete_message, update_message
-from app.schemas.topic import TopicCreate
-from uuid import UUID
-from typing import List, Dict, Any
+from app.services.message import create_message, delete_message, get_message, get_messages_by_topic, update_message
+from app.services.topic import (
+    create_topic,
+    get_recent_topics_with_forum_info,
+    get_topic,
+    get_topics_by_forum_with_message_count,
+)
 
 router = APIRouter()
 
@@ -45,7 +51,7 @@ def get_topics_by_forum_endpoint(
     forum = get_forum(db=db, forum_id=forum_id)
     if not forum:
         raise HTTPException(status_code=404, detail="Forum not found")
-    
+
     topics = get_topics_by_forum_with_message_count(db=db, forum_id=forum_id)
     return topics
 
@@ -61,7 +67,7 @@ def create_topic_with_message_endpoint(
     forum = get_forum(db=db, forum_id=topic_data.forum_id)
     if not forum:
         raise HTTPException(status_code=404, detail="Forum not found")
-    
+
     # Create topic
     topic_create = TopicCreate(
         title=topic_data.title,
@@ -69,7 +75,7 @@ def create_topic_with_message_endpoint(
         forum_id=topic_data.forum_id
     )
     created_topic = create_topic(db=db, topic=topic_create)
-    
+
     # Create first message
     message_create = MessageCreate(
         message=topic_data.first_message,
@@ -77,7 +83,7 @@ def create_topic_with_message_endpoint(
         profile_id=profile_id
     )
     create_message(db=db, message=message_create)
-    
+
     return created_topic
 
 
@@ -91,9 +97,9 @@ def get_messages_by_topic_endpoint(
     topic = get_topic(db=db, topic_id=topic_id)
     if not topic:
         raise HTTPException(status_code=404, detail="Topic not found")
-    
+
     messages = get_messages_by_topic(db=db, topic_id=topic_id)
-    
+
     # Format response with profile information
     result = []
     for message in messages:
@@ -111,7 +117,7 @@ def get_messages_by_topic_endpoint(
             }
         }
         result.append(message_dict)
-    
+
     return result
 
 
@@ -127,7 +133,7 @@ def create_message_endpoint(
     topic = get_topic(db=db, topic_id=topic_id)
     if not topic:
         raise HTTPException(status_code=404, detail="Topic not found")
-    
+
     # Create message
     message_create = MessageCreate(
         message=message_data.message,
@@ -135,7 +141,7 @@ def create_message_endpoint(
         profile_id=profile_id
     )
     created_message = create_message(db=db, message=message_create)
-    
+
     return created_message
 
 
@@ -152,22 +158,22 @@ def update_message_endpoint(
     message = get_message(db=db, message_id=message_id)
     if not message:
         raise HTTPException(status_code=404, detail="Message not found")
-    
+
     # Verify message belongs to the topic
     if str(message.topic_id) != str(topic_id):
         raise HTTPException(status_code=400, detail="Message does not belong to this topic")
-    
+
     # Verify message belongs to the profile
     if str(message.profile_id) != str(profile_id):
         raise HTTPException(status_code=403, detail="You can only edit your own messages")
-    
+
     # Update message
     from app.schemas.message import MessageUpdate
     message_update = MessageUpdate(message=message_data.message)
     updated_message = update_message(db=db, message_id=message_id, message_update=message_update)
     if not updated_message:
         raise HTTPException(status_code=500, detail="Failed to update message")
-    
+
     return updated_message
 
 
@@ -183,20 +189,20 @@ def delete_message_endpoint(
     message = get_message(db=db, message_id=message_id)
     if not message:
         raise HTTPException(status_code=404, detail="Message not found")
-    
+
     # Verify message belongs to the topic
     if str(message.topic_id) != str(topic_id):
         raise HTTPException(status_code=400, detail="Message does not belong to this topic")
-    
+
     # Verify message belongs to the profile
     if str(message.profile_id) != str(profile_id):
         raise HTTPException(status_code=403, detail="You can only delete your own messages")
-    
+
     # Delete message
     success = delete_message(db=db, message_id=message_id)
     if not success:
         raise HTTPException(status_code=500, detail="Failed to delete message")
-    
+
     return None
 
 

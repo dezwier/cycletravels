@@ -15,7 +15,6 @@ from app.services.surface import (
     surfaces_for_points,
 )
 
-
 GRAPHHOPPER_URL = "https://graphhopper.com/api/1/route"
 GRAPHHOPPER_MATCH_URL = "https://graphhopper.com/api/1/match"
 MAX_WAYPOINTS = 20

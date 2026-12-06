@@ -1,9 +1,11 @@
+from typing import List
+from uuid import UUID
+
 from sqlalchemy.orm import Session, joinedload
+
 from app.models.message import Message
 from app.models.profile import Profile
 from app.schemas.message import MessageCreate, MessageUpdate
-from uuid import UUID
-from typing import List
 
 
 def create_message(db: Session, message: MessageCreate) -> Message:
@@ -32,7 +34,7 @@ def update_message(db: Session, message_id: UUID, message_update: MessageUpdate)
     message = get_message(db=db, message_id=message_id)
     if not message:
         return None
-    
+
     message.message = message_update.message
     db.commit()
     db.refresh(message)
@@ -44,7 +46,7 @@ def delete_message(db: Session, message_id: UUID) -> bool:
     message = get_message(db=db, message_id=message_id)
     if not message:
         return False
-    
+
     db.delete(message)
     db.commit()
     return True

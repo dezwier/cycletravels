@@ -7,8 +7,8 @@ from lfd_jobs.queue import Job
 from sqlalchemy.orm import Session
 
 from app.models.connected_account import ConnectedAccount
-from app.services.job_queue import KIND_WEBHOOK, queue
 from app.services.activity_merge import unlink_provider_activity
+from app.services.job_queue import KIND_WEBHOOK, queue
 from app.services.sync_modes import MODE_EVENT, PRIORITY_EVENT
 from app.services.sync_queue import enqueue_sync
 

@@ -1,11 +1,13 @@
+from typing import List
+from uuid import UUID
+
 from sqlalchemy.orm import Session, joinedload
+
 from app.models.guide import Guide
 from app.models.guide_profile import GuideProfile
 from app.models.profile import Profile
 from app.schemas.guide import GuideCreate, GuideUpdate
 from app.schemas.guide_profile import GuideProfileCreate
-from uuid import UUID
-from typing import List
 
 
 def create_guide(db: Session, guide: GuideCreate) -> Guide:
@@ -51,12 +53,12 @@ def update_guide(db: Session, guide_id: UUID, guide_update: GuideUpdate) -> Guid
     guide = get_guide(db=db, guide_id=guide_id)
     if not guide:
         return None
-    
+
     # Update only provided fields
     update_data = guide_update.model_dump(exclude_unset=True)
     for field, value in update_data.items():
         setattr(guide, field, value)
-    
+
     db.commit()
     db.refresh(guide)
     return guide

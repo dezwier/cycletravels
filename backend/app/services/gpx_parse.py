@@ -10,7 +10,6 @@ from typing import Optional
 import gpxpy
 import gpxpy.gpx
 
-
 GPXTPX_NS = "http://www.garmin.com/xmlschemas/TrackPointExtension/v1"
 
 

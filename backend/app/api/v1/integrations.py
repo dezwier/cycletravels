@@ -18,10 +18,11 @@ from app.models.user_activity import UserActivity
 from app.schemas.activity import (
     AuthorizeResponse,
     ConnectedAccountOut,
-    IntegrationStatus,
     IntegrationsResponse,
+    IntegrationStatus,
     SyncJobOut,
 )
+from app.services.ingest_queue import ingest_job
 from app.services.providers import CLIENT_PROVIDERS, OAUTH_PROVIDERS, get_provider
 from app.services.providers.base import ProviderNotConfigured
 from app.services.sync_modes import (
@@ -31,7 +32,6 @@ from app.services.sync_modes import (
     PRIORITY_MANUAL,
     VALID_MODES,
 )
-from app.services.ingest_queue import ingest_job
 from app.services.sync_queue import (
     enqueue_connected_checks,
     enqueue_sync,

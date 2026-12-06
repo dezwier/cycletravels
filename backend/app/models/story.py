@@ -1,9 +1,11 @@
-from sqlalchemy import Column, String, Text, Float, DateTime, ForeignKey, Integer
-from sqlalchemy.orm import backref, relationship
-from sqlalchemy.dialects.postgresql import UUID
-from app.db.session import Base
-from datetime import datetime, timezone
 import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import backref, relationship
+
+from app.db.session import Base
 
 
 def utcnow():
@@ -29,7 +31,7 @@ class Story(Base):
 
     # Many-to-many relationship with Profile
     profiles = relationship("StoryProfile", back_populates="story", cascade="all, delete-orphan")
-    
+
     # Optional relationship with Route
     route = relationship(
         "Route",

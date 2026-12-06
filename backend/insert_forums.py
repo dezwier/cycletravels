@@ -3,11 +3,12 @@
 Script to insert default forum records into the database.
 """
 
+import logging
 import sys
 from datetime import date
+
 from app.db.session import SessionLocal
 from app.models.forum import Forum
-import logging
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -21,9 +22,9 @@ def insert_forums():
         existing_count = db.query(Forum).count()
         if existing_count > 0:
             logger.info(f"Found {existing_count} existing forum(s). Skipping insertion.")
-            print(f"\n⚠️  Forums already exist in the database. Skipping insertion.")
+            print("\n⚠️  Forums already exist in the database. Skipping insertion.")
             return
-        
+
         # Define forums to insert
         forums_data = [
             {
@@ -52,25 +53,25 @@ def insert_forums():
                 "date_opened": date.today()
             }
         ]
-        
+
         # Create and insert forums
         forums = []
         for forum_data in forums_data:
             forum = Forum(**forum_data)
             forums.append(forum)
             db.add(forum)
-        
+
         db.commit()
-        
+
         # Refresh to get IDs
         for forum in forums:
             db.refresh(forum)
-        
+
         logger.info(f"✅ Successfully inserted {len(forums)} forum(s) into the database.")
         print(f"\n✅ Successfully inserted {len(forums)} forum(s):")
         for forum in forums:
             print(f"  - {forum.title} (ID: {forum.id})")
-        
+
     except Exception as e:
         logger.error(f"Error inserting forums: {e}", exc_info=True)
         db.rollback()

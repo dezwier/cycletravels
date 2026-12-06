@@ -1,9 +1,11 @@
-from sqlalchemy import Column, String, Text, DateTime, ForeignKey
-from sqlalchemy.orm import relationship
-from sqlalchemy.dialects.postgresql import UUID
-from app.db.session import Base
-from datetime import datetime, timezone
 import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import Column, DateTime, ForeignKey, String, Text
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import relationship
+
+from app.db.session import Base
 
 
 def utcnow():
@@ -22,7 +24,7 @@ class Topic(Base):
 
     # Many-to-one relationship with Forum
     forum = relationship("Forum", back_populates="topics")
-    
+
     # One-to-many relationship with Message
     messages = relationship("Message", back_populates="topic", cascade="all, delete-orphan")
 
