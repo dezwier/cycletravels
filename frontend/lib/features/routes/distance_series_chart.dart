@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../shared/services/route_builder_api_service.dart';
 import '../../shared/widgets/detail_screen_style.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
+import 'distance_profile_painter.dart';
 import 'elevation_profile_chart.dart';
 
 class DistanceSeriesChart extends StatefulWidget {
@@ -76,7 +77,12 @@ class _DistanceSeriesChartState extends State<DistanceSeriesChart> {
 
   Widget _chart(DetailChartStyle style) {
     final samples = widget.samples;
-    final extents = _SeriesExtents.from(samples);
+    final extents = ProfileExtents.from(
+      samples,
+      distanceOf: _distance,
+      valueOf: _value,
+      yTicksFor: niceAxisTicks,
+    );
     final selected = _sampleAt(
       samples,
       extents,
@@ -91,13 +97,15 @@ class _DistanceSeriesChartState extends State<DistanceSeriesChart> {
           children: [
             CustomPaint(
               key: _plotKey,
-              painter: _SeriesPainter(
+              painter: DistanceProfilePainter<SensorSample>(
                 samples: samples,
+                distanceOf: _distance,
+                valueOf: _value,
                 extents: extents,
                 cursor: selected,
                 style: style,
                 lineColor: lineColor,
-                formatValue: widget.formatTick ?? widget.formatValue,
+                formatTick: widget.formatTick ?? widget.formatValue,
               ),
               child: const SizedBox.expand(),
             ),
@@ -143,7 +151,7 @@ class _DistanceSeriesChartState extends State<DistanceSeriesChart> {
 
   Widget _cursorReadout(
     SensorSample selected,
-    _SeriesExtents extents,
+    ProfileExtents extents,
     Size size,
     DetailChartStyle style,
   ) {
@@ -196,7 +204,7 @@ class _DistanceSeriesChartState extends State<DistanceSeriesChart> {
     );
   }
 
-  void _setFromGlobal(Offset global, _SeriesExtents extents) {
+  void _setFromGlobal(Offset global, ProfileExtents extents) {
     final box = _plotKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
     final local = box.globalToLocal(global);
@@ -213,54 +221,9 @@ class _DistanceSeriesChartState extends State<DistanceSeriesChart> {
   }
 }
 
-class _SeriesExtents {
-  const _SeriesExtents({
-    required this.minDist,
-    required this.maxDist,
-    required this.lo,
-    required this.hi,
-    required this.yTicks,
-    required this.xTicks,
-  });
-
-  final double minDist;
-  final double maxDist;
-  final double lo;
-  final double hi;
-  final List<double> yTicks;
-  final List<double> xTicks;
-
-  double get spanDist => maxDist - minDist <= 0 ? 1.0 : maxDist - minDist;
-
-  static _SeriesExtents from(List<SensorSample> samples) {
-    var minVal = samples.first.value;
-    var maxVal = minVal;
-    var minDist = samples.first.distanceM;
-    var maxDist = minDist;
-    for (final sample in samples) {
-      if (sample.value < minVal) minVal = sample.value;
-      if (sample.value > maxVal) maxVal = sample.value;
-      if (sample.distanceM < minDist) minDist = sample.distanceM;
-      if (sample.distanceM > maxDist) maxDist = sample.distanceM;
-    }
-    final yTicks = niceAxisTicks(minVal, maxVal);
-    final xTicks = distanceAxisTicks(minDist, maxDist);
-    final lo = yTicks.first;
-    final hi = yTicks.last <= lo ? lo + 1 : yTicks.last;
-    return _SeriesExtents(
-      minDist: minDist,
-      maxDist: maxDist,
-      lo: lo,
-      hi: hi,
-      yTicks: yTicks,
-      xTicks: xTicks,
-    );
-  }
-}
-
 SensorSample? _sampleAt(
   List<SensorSample> samples,
-  _SeriesExtents extents,
+  ProfileExtents extents,
   double? distance,
 ) {
   if (distance == null || samples.length < 2) return null;
@@ -280,171 +243,6 @@ SensorSample? _sampleAt(
     }
   }
   return samples.last;
-}
-
-class _SeriesPainter extends CustomPainter {
-  const _SeriesPainter({
-    required this.samples,
-    required this.extents,
-    required this.style,
-    required this.lineColor,
-    required this.formatValue,
-    this.cursor,
-  });
-
-  final List<SensorSample> samples;
-  final _SeriesExtents extents;
-  final DetailChartStyle style;
-  final Color lineColor;
-  final String Function(double value) formatValue;
-  final SensorSample? cursor;
-
-  Offset _point(Size plot, SensorSample sample) {
-    final x =
-        plot.width * ((sample.distanceM - extents.minDist) / extents.spanDist);
-    final y =
-        plot.height *
-        (1 - ((sample.value - extents.lo) / (extents.hi - extents.lo)));
-    return Offset(x.clamp(0, plot.width), y.clamp(0, plot.height));
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const left = ElevationProfileChart.leftAxis;
-    const bottom = ElevationProfileChart.bottomAxis;
-    final plot = Size(
-      (size.width - left).clamp(1, size.width),
-      (size.height - bottom).clamp(1, size.height),
-    );
-    canvas.save();
-    canvas.translate(left, 0);
-    _paintGrid(canvas, plot);
-    _paintProfile(canvas, plot);
-    if (cursor != null) _paintCursor(canvas, plot, cursor!);
-    canvas.restore();
-    _paintYLabels(canvas, plot);
-    _paintXLabels(canvas, plot);
-  }
-
-  void _paintGrid(Canvas canvas, Size plot) {
-    final paint = Paint()
-      ..color = style.grid
-      ..strokeWidth = 1;
-    for (final tick in extents.yTicks) {
-      final y = _yFor(plot, tick);
-      canvas.drawLine(Offset(0, y), Offset(plot.width, y), paint);
-    }
-    final vPaint = Paint()
-      ..color = style.gridSoft
-      ..strokeWidth = 1;
-    for (final tick in extents.xTicks) {
-      final x = _xFor(plot, tick);
-      canvas.drawLine(Offset(x, 0), Offset(x, plot.height), vPaint);
-    }
-  }
-
-  void _paintProfile(Canvas canvas, Size plot) {
-    if (samples.length < 2) return;
-    final path = Path();
-    for (var i = 0; i < samples.length; i++) {
-      final point = _point(plot, samples[i]);
-      if (i == 0) {
-        path.moveTo(point.dx, point.dy);
-      } else {
-        path.lineTo(point.dx, point.dy);
-      }
-    }
-    final fill = Path.from(path)
-      ..lineTo(_point(plot, samples.last).dx, plot.height)
-      ..lineTo(_point(plot, samples.first).dx, plot.height)
-      ..close();
-    canvas.drawPath(
-      fill,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            lineColor.withValues(alpha: 0.22),
-            lineColor.withValues(alpha: 0.04),
-          ],
-        ).createShader(Rect.fromLTWH(0, 0, plot.width, plot.height)),
-    );
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = lineColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = style.strokeWidth
-        ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round
-        ..isAntiAlias = true,
-    );
-  }
-
-  void _paintCursor(Canvas canvas, Size plot, SensorSample cursor) {
-    final point = _point(plot, cursor);
-    canvas.drawLine(
-      Offset(point.dx, 0),
-      Offset(point.dx, plot.height),
-      Paint()
-        ..color = lineColor.withValues(alpha: 0.45)
-        ..strokeWidth = 1.2,
-    );
-    canvas.drawCircle(point, 5, Paint()..color = style.markerFill);
-    canvas.drawCircle(point, 4, Paint()..color = lineColor);
-  }
-
-  void _paintYLabels(Canvas canvas, Size plot) {
-    for (final tick in extents.yTicks) {
-      final y = _yFor(plot, tick);
-      final painter = TextPainter(
-        text: TextSpan(
-          text: formatValue(tick),
-          style: TextStyle(
-            color: style.axis,
-            fontSize: 10,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        textAlign: TextAlign.right,
-        textDirection: TextDirection.ltr,
-        maxLines: 1,
-      )..layout(maxWidth: ElevationProfileChart.leftAxis - 6);
-      painter.paint(
-        canvas,
-        Offset(ElevationProfileChart.leftAxis - 6 - painter.width, y - 6),
-      );
-    }
-  }
-
-  void _paintXLabels(Canvas canvas, Size plot) {
-    paintDistanceAxisLabels(
-      canvas: canvas,
-      plot: plot,
-      ticks: extents.xTicks,
-      minDist: extents.minDist,
-      spanDist: extents.spanDist,
-      color: style.axis,
-    );
-  }
-
-  double _xFor(Size plot, double distance) {
-    return plot.width * ((distance - extents.minDist) / extents.spanDist);
-  }
-
-  double _yFor(Size plot, double value) {
-    return plot.height *
-        (1 - ((value - extents.lo) / (extents.hi - extents.lo)));
-  }
-
-  @override
-  bool shouldRepaint(covariant _SeriesPainter oldDelegate) {
-    return oldDelegate.samples != samples ||
-        oldDelegate.lineColor != lineColor ||
-        oldDelegate.cursor?.distanceM != cursor?.distanceM ||
-        oldDelegate.cursor?.value != cursor?.value;
-  }
 }
 
 String formatSpeed(double kmh) => formatSpeedKmh(kmh);
@@ -473,3 +271,6 @@ double? sensorValueAt(List<SensorSample> profile, double distanceM) {
   }
   return profile.last.value;
 }
+
+double _distance(SensorSample s) => s.distanceM;
+double _value(SensorSample s) => s.value;
