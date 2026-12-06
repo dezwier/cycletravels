@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:lfd_feedback/lfd_feedback.dart';
+import 'package:lfd_legal/lfd_legal.dart';
 import 'package:lfd_settings/lfd_settings.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/themes/app_theme.dart';
@@ -64,7 +64,7 @@ class SettingsAppTab extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          const _LegalLinks(),
+          const LegalLinks(app: 'cycletravels'),
           const SizedBox(height: 16),
           Text(
             'Version ${AppConfig.appVersion}',
@@ -73,46 +73,6 @@ class SettingsAppTab extends StatelessWidget {
           SizedBox(height: MediaQuery.of(context).padding.bottom + 24),
         ],
       ),
-    );
-  }
-}
-
-/// Privacy, terms and deletion pages on learnfromdata.ai (opened in the browser).
-class _LegalLinks extends StatelessWidget {
-  const _LegalLinks();
-
-  static const _base = 'https://learnfromdata.ai/cycletravels';
-  static const _links = [
-    ('Privacy Policy', '$_base/privacy'),
-    ('Terms and Conditions', '$_base/terms'),
-    ('Delete data', '$_base/delete-data'),
-    ('Delete account', '$_base/delete-account'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Legal',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        for (final (label, url) in _links)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: Text(label),
-            trailing: const Icon(Icons.open_in_new, size: 18),
-            onTap: () => launchUrl(
-              Uri.parse(url),
-              mode: LaunchMode.externalApplication,
-            ),
-          ),
-      ],
     );
   }
 }
