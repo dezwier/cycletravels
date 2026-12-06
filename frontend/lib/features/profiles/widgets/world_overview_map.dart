@@ -9,6 +9,7 @@ import '../../../core/config/map_config.dart';
 import '../../../core/config/mapbox_basemap_config.dart';
 import '../../../core/themes/app_theme.dart';
 import '../../../shared/widgets/pulse_placeholder.dart';
+import '../../map/two_finger_camera.dart';
 import '../../map/two_finger_map.dart';
 import '../../stories/story_hero_layout.dart';
 import '../exploration_stats.dart';
@@ -53,7 +54,8 @@ class WorldOverviewMap extends StatefulWidget {
   State<WorldOverviewMap> createState() => _WorldOverviewMapState();
 }
 
-class _WorldOverviewMapState extends State<WorldOverviewMap> {
+class _WorldOverviewMapState extends State<WorldOverviewMap>
+    with TwoFingerCameraState<WorldOverviewMap> {
   static const _sourceId = 'ridden';
   static const _pointSourceId = 'ridden-points';
   static const _fillId = 'ridden-fill';
@@ -66,14 +68,6 @@ class _WorldOverviewMapState extends State<WorldOverviewMap> {
   bool _settingUp = false;
   bool _stylePending = false;
   ViewportState? _initialViewport;
-  CameraOptions? _pendingCamera;
-  bool _cameraBusy = false;
-  CameraState? _gestureCamera;
-  Offset? _gestureStartFocal;
-  Offset? _gestureFocal;
-  double _gestureScale = 1;
-  double _gestureWidth = 0;
-  double _gestureHeight = 0;
   double _minZoom = 0;
 
   @override
@@ -107,9 +101,9 @@ class _WorldOverviewMapState extends State<WorldOverviewMap> {
                     TwoFingerMapGestureRecognizer
                   >(() => TwoFingerMapGestureRecognizer(), (instance) {
                     instance
-                      ..onStart = _onTwoFingerStart
-                      ..onUpdate = _onTwoFingerUpdate
-                      ..onEnd = _onTwoFingerEnd;
+                      ..onStart = onTwoFingerStart
+                      ..onUpdate = onTwoFingerUpdate
+                      ..onEnd = onTwoFingerEnd;
                   }),
             },
             child: Stack(
@@ -214,8 +208,8 @@ class _WorldOverviewMapState extends State<WorldOverviewMap> {
 
   Future<void> _installStyle(MapboxMap map) async {
     final size = context.size;
-    final width = size?.width ?? _gestureWidth;
-    final height = size?.height ?? _gestureHeight;
+    final width = size?.width ?? twoFingerSize.width;
+    final height = size?.height ?? twoFingerSize.height;
     final fitted = width > 0 && height > 0
         ? _fit(width, height)
         : (lng: 0.0, lat: 20.0, zoom: 0.0);
@@ -403,96 +397,25 @@ class _WorldOverviewMapState extends State<WorldOverviewMap> {
     return jsonEncode({'type': 'FeatureCollection', 'features': features});
   }
 
-  void _onTwoFingerStart(Offset focal) {
-    _gestureStartFocal = focal;
-    _gestureFocal = focal;
-    _gestureScale = 1;
-    final size = context.size;
-    _gestureWidth = size?.width ?? 0;
-    _gestureHeight = size?.height ?? 0;
-    unawaited(_captureGestureCamera());
-  }
+  @override
+  MapboxMap? get cameraMap => _map;
 
-  void _onTwoFingerUpdate(Offset focal, double scale) {
-    _gestureFocal = focal;
-    _gestureScale = scale;
-    _applyTwoFingerCamera();
-  }
+  @override
+  double get twoFingerMinZoom => _minZoom;
 
-  void _onTwoFingerEnd() {
-    _gestureCamera = null;
-    _gestureStartFocal = null;
-    _gestureFocal = null;
-    _gestureScale = 1;
-    _pendingCamera = null;
-    final map = _map;
-    if (map != null) unawaited(map.setGestureInProgress(false));
-  }
+  @override
+  double get twoFingerMaxZoom => WorldMapFrame.maxZoom;
 
-  Future<void> _captureGestureCamera() async {
-    final map = _map;
-    if (map == null) return;
-    try {
-      _gestureCamera = await map.getCameraState();
-      await map.setGestureInProgress(true);
-      _applyTwoFingerCamera();
-    } catch (_) {
-      _gestureCamera = null;
-    }
-  }
-
-  void _applyTwoFingerCamera() {
-    final map = _map;
-    final start = _gestureCamera;
-    final startFocal = _gestureStartFocal;
-    final focal = _gestureFocal;
-    if (map == null ||
-        start == null ||
-        startFocal == null ||
-        focal == null ||
-        _gestureWidth <= 0 ||
-        _gestureHeight <= 0) {
-      return;
-    }
-    final next = StoryMapTwoFingerCamera.apply(
-      startLng: start.center.coordinates.lng.toDouble(),
-      startLat: start.center.coordinates.lat.toDouble(),
-      startZoom: start.zoom,
-      width: _gestureWidth,
-      height: _gestureHeight,
-      startFocal: startFocal,
-      currentFocal: focal,
-      scale: _gestureScale,
-      minZoom: _minZoom,
-      maxZoom: WorldMapFrame.maxZoom,
-      padLeft: start.padding.left,
-      padTop: start.padding.top,
-      padRight: start.padding.right,
-      padBottom: start.padding.bottom,
-    );
-    final framed = _keepInsideFrame(
-      lng: next.lng,
-      lat: next.lat,
-      zoom: next.zoom,
-    );
-    _enqueueCamera(
-      CameraOptions(
-        center: Point(coordinates: Position(framed.lng, framed.lat)),
-        zoom: next.zoom,
-        bearing: 0,
-        pitch: 0,
-      ),
-    );
-  }
-
-  ({double lng, double lat}) _keepInsideFrame({
+  /// Keep the world inside the frame vertically.
+  @override
+  ({double lng, double lat}) frameTwoFingerCenter({
     required double lng,
     required double lat,
     required double zoom,
   }) {
     var nextLat = lat;
-    final width = _gestureWidth;
-    final height = _gestureHeight;
+    final width = twoFingerSize.width;
+    final height = twoFingerSize.height;
     for (var i = 0; i < 3; i++) {
       final bottom = StoryMapTwoFingerCamera.screenToLngLat(
         screen: Offset(width / 2, height),
@@ -521,25 +444,6 @@ class _WorldOverviewMapState extends State<WorldOverviewMap> {
     return (lng: lng, lat: nextLat);
   }
 
-  void _enqueueCamera(CameraOptions options) {
-    _pendingCamera = options;
-    if (_cameraBusy) return;
-    unawaited(_flushCamera());
-  }
-
-  Future<void> _flushCamera() async {
-    final map = _map;
-    if (map == null) return;
-    _cameraBusy = true;
-    while (_pendingCamera != null && mounted) {
-      final next = _pendingCamera!;
-      _pendingCamera = null;
-      try {
-        await map.setCamera(next);
-      } catch (_) {}
-    }
-    _cameraBusy = false;
-  }
 }
 
 /// Closed ring for one kilometre cell, `[lng, lat]` corners.

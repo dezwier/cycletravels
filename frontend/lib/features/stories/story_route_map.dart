@@ -9,6 +9,7 @@ import '../../core/config/mapbox_basemap_config.dart';
 import '../../shared/widgets/pulse_placeholder.dart';
 import '../map/ride_geojson_cache.dart';
 import '../map/ride_line_style.dart';
+import '../map/two_finger_camera.dart';
 import '../map/two_finger_map.dart';
 import '../routes/elevation_profile_chart.dart';
 import '../routes/route_along.dart';
@@ -51,7 +52,8 @@ class StoryRouteMap extends StatefulWidget {
   State<StoryRouteMap> createState() => StoryRouteMapState();
 }
 
-class StoryRouteMapState extends State<StoryRouteMap> {
+class StoryRouteMapState extends State<StoryRouteMap>
+    with TwoFingerCameraState<StoryRouteMap> {
   static const _sourceId = 'story-rides';
   static const _layerId = 'story-rides-line';
   static const _selectedLayerId = 'story-rides-line-selected';
@@ -68,22 +70,14 @@ class StoryRouteMapState extends State<StoryRouteMap> {
   String? _selectedId;
   _PendingRideFocus? _pendingFocus;
 
-  CameraState? _gestureCamera;
-  Offset? _gestureStartFocal;
-  Offset? _gestureFocal;
-  double _gestureScale = 1;
-  double _gestureWidth = 0;
-  double _gestureHeight = 0;
   double _mapWidth = 0;
   double _mapHeight = 0;
-  bool _cameraBusy = false;
   bool _cameraReady = false;
   bool _releasedViewport = false;
   bool _stylePending = false;
   bool _styleApplied = false;
   bool _settingUpStyle = false;
   ViewportState? _initialViewport;
-  CameraOptions? _pendingCamera;
   Offset? _tapOrigin;
   int? _tapPointer;
   bool _scrubbing = false;
@@ -243,9 +237,9 @@ class StoryRouteMapState extends State<StoryRouteMap> {
                         TwoFingerMapGestureRecognizer instance,
                       ) {
                         instance
-                          ..onStart = _onTwoFingerStart
-                          ..onUpdate = _onTwoFingerUpdate
-                          ..onEnd = _onTwoFingerEnd;
+                          ..onStart = onTwoFingerStart
+                          ..onUpdate = onTwoFingerUpdate
+                          ..onEnd = onTwoFingerEnd;
                       }),
                   RouteScrubGestureRecognizer:
                       GestureRecognizerFactoryWithHandlers<
@@ -324,7 +318,7 @@ class StoryRouteMapState extends State<StoryRouteMap> {
         (width - _mapWidth).abs() > 0.5 || (height - _mapHeight).abs() > 0.5;
     _mapWidth = width;
     _mapHeight = height;
-    if (changed && _ready && _selectedId == null && _gestureCamera == null) {
+    if (changed && _ready && _selectedId == null && !twoFingerActive) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         unawaited(_fit());
@@ -614,110 +608,23 @@ class StoryRouteMapState extends State<StoryRouteMap> {
     await _fit(animate: true);
   }
 
-  void _onTwoFingerStart(Offset focal) {
-    _gestureStartFocal = focal;
-    _gestureFocal = focal;
-    _gestureScale = 1;
-    final size = context.size;
-    _gestureWidth = size?.width ?? 0;
-    _gestureHeight = size?.height ?? 0;
-    unawaited(_captureGestureCamera());
-  }
+  @override
+  MapboxMap? get cameraMap => _map;
 
-  void _onTwoFingerUpdate(Offset focal, double scale) {
-    _gestureFocal = focal;
-    _gestureScale = scale;
-    _applyTwoFingerCamera();
-  }
-
-  void _onTwoFingerEnd() {
-    _gestureCamera = null;
-    _gestureStartFocal = null;
-    _gestureFocal = null;
-    _gestureScale = 1;
-    _pendingCamera = null;
-    final map = _map;
-    if (map != null) {
-      unawaited(map.setGestureInProgress(false));
-    }
-  }
-
-  Future<void> _captureGestureCamera() async {
-    final map = _map;
-    if (map == null) return;
-    try {
-      _gestureCamera = await map.getCameraState();
-      await map.setGestureInProgress(true);
-      _applyTwoFingerCamera();
-    } catch (_) {
-      _gestureCamera = null;
-    }
-  }
-
-  void _applyTwoFingerCamera() {
-    final map = _map;
-    final start = _gestureCamera;
-    final startFocal = _gestureStartFocal;
-    final focal = _gestureFocal;
-    if (map == null ||
-        start == null ||
-        startFocal == null ||
-        focal == null ||
-        _gestureWidth <= 0 ||
-        _gestureHeight <= 0) {
-      return;
-    }
-    final next = StoryMapTwoFingerCamera.apply(
-      startLng: start.center.coordinates.lng.toDouble(),
-      startLat: start.center.coordinates.lat.toDouble(),
-      startZoom: start.zoom,
-      width: _gestureWidth,
-      height: _gestureHeight,
-      startFocal: startFocal,
-      currentFocal: focal,
-      scale: _gestureScale,
-      padLeft: start.padding.left,
-      padTop: start.padding.top,
-      padRight: start.padding.right,
-      padBottom: start.padding.bottom,
-    );
-    _enqueueCamera(
-      CameraOptions(
-        center: Point(coordinates: Position(next.lng, next.lat)),
-        zoom: next.zoom,
-        bearing: 0,
-        pitch: 0,
-      ),
-    );
+  @override
+  void onTwoFingerCamera(
+    ({double lng, double lat, double zoom}) camera,
+    CameraState start,
+  ) {
     _rememberCamera(
-      lng: next.lng,
-      lat: next.lat,
-      zoom: next.zoom,
+      lng: camera.lng,
+      lat: camera.lat,
+      zoom: camera.zoom,
       padLeft: start.padding.left,
       padTop: start.padding.top,
       padRight: start.padding.right,
       padBottom: start.padding.bottom,
     );
-  }
-
-  void _enqueueCamera(CameraOptions options) {
-    _pendingCamera = options;
-    if (_cameraBusy) return;
-    unawaited(_flushCamera());
-  }
-
-  Future<void> _flushCamera() async {
-    final map = _map;
-    if (map == null) return;
-    _cameraBusy = true;
-    while (_pendingCamera != null && mounted) {
-      final next = _pendingCamera!;
-      _pendingCamera = null;
-      try {
-        await map.setCamera(next);
-      } catch (_) {}
-    }
-    _cameraBusy = false;
   }
 
   Future<void> _onMapCreated(MapboxMap map) async {
