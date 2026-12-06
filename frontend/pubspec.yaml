@@ -73,6 +73,11 @@ dependencies:
     git:
       url: https://github.com/dezwier/learnfromdata.git
       path: shared/settings/flutter
+  # Send feedback from the App tab; see learnfromdata/shared/feedback/SPEC.md.
+  lfd_feedback:
+    git:
+      url: https://github.com/dezwier/learnfromdata.git
+      path: shared/feedback/flutter
   url_launcher: ^6.3.2
 
 dev_dependencies:
