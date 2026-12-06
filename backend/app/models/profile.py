@@ -43,6 +43,3 @@ class Profile(Base):
     activities = relationship(
         "UserActivity", back_populates="profile", cascade="all, delete-orphan"
     )
-    sync_jobs = relationship(
-        "ActivitySyncJob", back_populates="profile", cascade="all, delete-orphan"
-    )

@@ -2,23 +2,15 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from typing import Optional
-from uuid import UUID, uuid4
+from uuid import UUID
 
-from sqlalchemy import or_, text
+from lfd_jobs.queue import ACTIVE, Job
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.db.session import engine
-from app.models.activity_sync_job import (
-    ACTIVE_STATUSES,
-    STATUS_CANCELLED,
-    STATUS_CANCELLING,
-    STATUS_FAILED,
-    STATUS_PENDING,
-    STATUS_RUNNING,
-    ActivitySyncJob,
-)
 from app.models.connected_account import ConnectedAccount
+from app.services.job_queue import KIND_SYNC, SyncJob, profile_subject, queue, sync_view
 from app.services.sync_modes import (
     MODE_BACKFILL,
     MODE_CHECK,
@@ -31,7 +23,8 @@ from app.services.sync_modes import (
 )
 from app.services.sync_watermark import last_check_at, needs_backfill, parse_dt
 
-TERMINAL_STATUSES = (STATUS_CANCELLED, STATUS_FAILED, "completed")
+STATUS_PENDING = "pending"
+SYNC_MAX_ATTEMPTS = 5  # crashed or lost workers; rate-limit waits do not count
 
 
 def _utcnow() -> datetime:
@@ -47,48 +40,25 @@ def enqueue_sync(
     external_id: Optional[str] = None,
     priority: int = PRIORITY_SWEEP,
     force: bool = False,
-) -> ActivitySyncJob:
+) -> SyncJob:
+    """One sync per account at a time: a request joins the active job (stronger mode, higher
+    priority, the event's ride added), resumes a paused one, or starts a new job."""
     if mode not in VALID_MODES:
         mode = MODE_DELTA
-    existing = (
-        db.query(ActivitySyncJob)
-        .filter(
-            ActivitySyncJob.profile_id == profile_id,
-            ActivitySyncJob.provider == provider,
-            ActivitySyncJob.status.in_(ACTIVE_STATUSES),
-        )
-        .order_by(ActivitySyncJob.created_at.desc())
-        .first()
-    )
-    if existing:
-        return _coalesce(db, existing, mode=mode, external_id=external_id, priority=priority)
+    subject = profile_subject(profile_id, provider)
+    joined = _join_active(subject, mode=mode, external_id=external_id, priority=priority)
+    if joined is not None:
+        return joined
 
-    paused = (
-        db.query(ActivitySyncJob)
-        .filter(
-            ActivitySyncJob.profile_id == profile_id,
-            ActivitySyncJob.provider == provider,
-            ActivitySyncJob.status == STATUS_CANCELLED,
-        )
-        .order_by(ActivitySyncJob.created_at.desc())
-        .first()
-    )
-    if paused and paused.cursor and mode != MODE_BACKFILL:
-        paused.status = STATUS_PENDING
-        paused.cancel_requested = False
-        paused.finished_at = None
-        paused.worker_id = None
-        paused.error_message = None
-        paused.rate_limited_until = None
-        paused.priority = max(paused.priority or 0, priority)
+    paused = sync_view(_latest(subject, statuses=("cancelled",)))
+    if paused is not None and paused.cursor and mode != MODE_BACKFILL:
         paused.mode = stronger_mode(paused.mode, mode)
-        paused.updated_at = _utcnow()
+        paused.cursor["mode"] = paused.mode
         if external_id:
             _append_event_id(paused, external_id)
-        db.add(paused)
-        db.commit()
-        db.refresh(paused)
-        return paused
+        paused.message = None
+        paused.rate_limited_until = None
+        return _insert(subject, paused.payload(), paused.progress(), max(paused.priority or 0, priority))
 
     account = (
         db.query(ConnectedAccount)
@@ -110,24 +80,51 @@ def enqueue_sync(
         cursor["index"] = 0
     if force:
         cursor["force"] = True
+    payload = {"profile_id": str(profile_id), "provider": provider, "mode": mode, "cursor": cursor}
+    return _insert(subject, payload, {"message": _initial_message(provider, mode)}, priority)
 
-    job = ActivitySyncJob(
-        id=uuid4(),
-        profile_id=profile_id,
-        provider=provider,
-        status=STATUS_PENDING,
-        mode=mode,
+
+def _insert(subject: str, payload: dict, progress: dict, priority: int) -> SyncJob:
+    job_id = queue.enqueue(
+        KIND_SYNC,
+        payload,
+        subject=subject,
+        owner=payload["profile_id"],
         priority=priority,
-        message=_initial_message(provider, mode),
-        cancel_requested=False,
-        cursor=cursor,
-        created_at=_utcnow(),
-        updated_at=_utcnow(),
+        dedupe_key=subject,
+        max_attempts=SYNC_MAX_ATTEMPTS,
+        progress=progress,
     )
-    db.add(job)
-    db.commit()
-    db.refresh(job)
+    job = sync_view(queue.get(job_id))
+    assert job is not None
     return job
+
+
+def _join_active(subject: str, *, mode: str, external_id: Optional[str], priority: int) -> Optional[SyncJob]:
+    t = queue.table
+    with queue.engine.begin() as c:
+        row = c.execute(
+            select(t)
+            .where(t.c.subject == subject, t.c.kind == KIND_SYNC, t.c.status.in_(ACTIVE))
+            .order_by(t.c.created_at.desc())
+            .limit(1)
+            .with_for_update()
+        ).mappings().first()
+        if row is None:
+            return None
+        job = SyncJob(Job.from_row(row))
+        _coalesce(job, mode=mode, external_id=external_id, priority=priority)
+        c.execute(
+            update(t)
+            .where(t.c.id == str(job.id))
+            .values(payload=job.payload(), priority=job.priority, updated_at=datetime.now(timezone.utc))
+        )
+    return job
+
+
+def _latest(subject: str, *, statuses=None) -> Optional[Job]:
+    found = queue.find(subject=subject, kinds=[KIND_SYNC], statuses=statuses, limit=1)
+    return found[0] if found else None
 
 
 def enqueue_connected_checks(
@@ -136,7 +133,7 @@ def enqueue_connected_checks(
     *,
     priority: int,
     force: bool = False,
-) -> list[ActivitySyncJob]:
+) -> list[SyncJob]:
     from app.services.providers import OAUTH_PROVIDERS
 
     accounts = (
@@ -150,16 +147,7 @@ def enqueue_connected_checks(
     jobs = []
     for account in accounts:
         mode = MODE_BACKFILL if needs_backfill(account) else MODE_CHECK
-        jobs.append(
-            enqueue_sync(
-                db,
-                profile_id,
-                account.provider,
-                mode=mode,
-                priority=priority,
-                force=force,
-            )
-        )
+        jobs.append(enqueue_sync(db, profile_id, account.provider, mode=mode, priority=priority, force=force))
     return jobs
 
 
@@ -167,170 +155,42 @@ def enqueue_stale_checks(db: Session) -> int:
     from app.services.providers import OAUTH_PROVIDERS
 
     cutoff = _utcnow() - timedelta(hours=settings.ACTIVITY_SYNC_SWEEP_HOURS)
-    accounts = (
-        db.query(ConnectedAccount)
-        .filter(ConnectedAccount.provider.in_(OAUTH_PROVIDERS))
-        .all()
-    )
+    accounts = db.query(ConnectedAccount).filter(ConnectedAccount.provider.in_(OAUTH_PROVIDERS)).all()
     created = 0
     for account in accounts:
         checked = last_check_at(account)
         if checked is not None and checked > cutoff:
             continue
-        active = (
-            db.query(ActivitySyncJob)
-            .filter(
-                ActivitySyncJob.profile_id == account.profile_id,
-                ActivitySyncJob.provider == account.provider,
-                ActivitySyncJob.status.in_(ACTIVE_STATUSES),
-            )
-            .first()
-        )
-        if active:
+        if _latest(profile_subject(account.profile_id, account.provider), statuses=ACTIVE) is not None:
             continue
-        enqueue_sync(
-            db,
-            account.profile_id,
-            account.provider,
-            mode=MODE_CHECK,
-            priority=PRIORITY_SWEEP,
-        )
+        enqueue_sync(db, account.profile_id, account.provider, mode=MODE_CHECK, priority=PRIORITY_SWEEP)
         created += 1
     return created
 
 
-def request_cancel(db: Session, profile_id: UUID, provider: str) -> Optional[ActivitySyncJob]:
-    job = (
-        db.query(ActivitySyncJob)
-        .filter(
-            ActivitySyncJob.profile_id == profile_id,
-            ActivitySyncJob.provider == provider,
-            ActivitySyncJob.status.in_(ACTIVE_STATUSES),
-        )
-        .order_by(ActivitySyncJob.created_at.desc())
-        .first()
-    )
-    if not job:
+def request_cancel(db: Session, profile_id: UUID, provider: str) -> Optional[SyncJob]:
+    """Pause: a waiting job stops at once, a running one at its next checkpoint."""
+    active = _latest(profile_subject(profile_id, provider), statuses=ACTIVE)
+    if active is None:
         return None
-    job.cancel_requested = True
-    if job.status == STATUS_PENDING:
-        job.status = STATUS_CANCELLED
-        job.finished_at = _utcnow()
-        job.message = "Paused"
-    else:
-        job.status = STATUS_CANCELLING
-        job.message = "Pausing"
-    job.updated_at = _utcnow()
-    db.add(job)
-    db.commit()
-    db.refresh(job)
-    return job
+    return sync_view(queue.cancel(active.id))
 
 
-def latest_jobs_by_provider(db: Session, profile_id: UUID) -> dict[str, ActivitySyncJob]:
-    jobs = (
-        db.query(ActivitySyncJob)
-        .filter(ActivitySyncJob.profile_id == profile_id)
-        .order_by(ActivitySyncJob.created_at.desc())
-        .all()
-    )
-    latest: dict[str, ActivitySyncJob] = {}
-    for job in jobs:
-        if job.provider not in latest:
-            latest[job.provider] = job
+def latest_jobs_by_provider(db: Session, profile_id: UUID) -> dict[str, SyncJob]:
+    latest: dict[str, SyncJob] = {}
+    for job in queue.find(owner=str(profile_id), kinds=[KIND_SYNC], limit=200):
+        view = SyncJob(job)
+        if view.provider not in latest:
+            latest[view.provider] = view
     return latest
 
 
-def get_job(db: Session, job_id: UUID) -> Optional[ActivitySyncJob]:
-    return db.query(ActivitySyncJob).filter(ActivitySyncJob.id == job_id).first()
+def get_job(db: Session, job_id: UUID) -> Optional[SyncJob]:
+    job = queue.get(str(job_id))
+    return sync_view(job) if job is not None and job.kind == KIND_SYNC else None
 
 
-def recover_stale_jobs(db: Session) -> int:
-    cutoff = _utcnow() - timedelta(minutes=settings.ACTIVITY_SYNC_STALE_MINUTES)
-    stale = (
-        db.query(ActivitySyncJob)
-        .filter(
-            ActivitySyncJob.status.in_((STATUS_RUNNING, STATUS_CANCELLING)),
-            ActivitySyncJob.updated_at < cutoff,
-        )
-        .all()
-    )
-    now = _utcnow()
-    recovered = 0
-    for job in stale:
-        if job.rate_limited_until and job.rate_limited_until > now:
-            continue
-        if job.cancel_requested:
-            job.status = STATUS_CANCELLED
-            job.finished_at = now
-            job.message = "Paused"
-        else:
-            job.status = STATUS_PENDING
-        job.worker_id = None
-        job.updated_at = now
-        db.add(job)
-        recovered += 1
-    if recovered:
-        db.commit()
-    return recovered
-
-
-def claim_next_job(db: Session, worker_id: str) -> Optional[ActivitySyncJob]:
-    now = _utcnow()
-    if engine.dialect.name == "postgresql":
-        row = db.execute(
-            text(
-                """
-                SELECT id
-                FROM activity_sync_job
-                WHERE status = :pending
-                  AND (rate_limited_until IS NULL OR rate_limited_until <= :now)
-                ORDER BY priority DESC, created_at
-                FOR UPDATE SKIP LOCKED
-                LIMIT 1
-                """
-            ),
-            {"pending": STATUS_PENDING, "now": now},
-        ).first()
-        if row is None:
-            return None
-        job = db.query(ActivitySyncJob).filter(ActivitySyncJob.id == row[0]).first()
-    else:
-        job = (
-            db.query(ActivitySyncJob)
-            .filter(
-                ActivitySyncJob.status == STATUS_PENDING,
-                or_(
-                    ActivitySyncJob.rate_limited_until.is_(None),
-                    ActivitySyncJob.rate_limited_until <= now,
-                ),
-            )
-            .order_by(ActivitySyncJob.priority.desc(), ActivitySyncJob.created_at)
-            .first()
-        )
-    if job is None:
-        return None
-    job.status = STATUS_RUNNING
-    job.worker_id = worker_id
-    job.started_at = job.started_at or now
-    job.attempts = (job.attempts or 0) + 1
-    job.updated_at = now
-    db.add(job)
-    db.commit()
-    db.refresh(job)
-    return job
-
-
-def touch_job(db: Session, job: ActivitySyncJob, message: Optional[str] = None) -> None:
-    job.updated_at = _utcnow()
-    if message:
-        job.message = message
-    db.add(job)
-    db.commit()
-    db.refresh(job)
-
-
-def job_to_dict(job: ActivitySyncJob) -> dict:
+def job_to_dict(job: SyncJob) -> dict:
     cursor = job.cursor or {}
     phase = cursor.get("phase")
     mode = job.mode or cursor.get("mode")
@@ -370,7 +230,7 @@ def job_to_dict(job: ActivitySyncJob) -> dict:
     }
 
 
-def progress_message(job: ActivitySyncJob) -> str:
+def progress_message(job: SyncJob) -> str:
     cursor = job.cursor or {}
     mode = job.mode or cursor.get("mode") or MODE_DELTA
     phase = cursor.get("phase")
@@ -428,13 +288,12 @@ def _initial_message(provider: str, mode: str) -> str:
 
 
 def _coalesce(
-    db: Session,
-    job: ActivitySyncJob,
+    job: SyncJob,
     *,
     mode: str,
     external_id: Optional[str],
     priority: int,
-) -> ActivitySyncJob:
+) -> SyncJob:
     job.priority = max(job.priority or 0, priority)
     job.mode = stronger_mode(job.mode, mode)
     cursor = dict(job.cursor or {})
@@ -446,14 +305,10 @@ def _coalesce(
         cursor = dict(job.cursor or {})
         cursor["phase"] = "discover"
         job.cursor = cursor
-    job.updated_at = _utcnow()
-    db.add(job)
-    db.commit()
-    db.refresh(job)
     return job
 
 
-def _append_event_id(job: ActivitySyncJob, external_id: str) -> None:
+def _append_event_id(job: SyncJob, external_id: str) -> None:
     cursor = dict(job.cursor or {})
     ids = list(cursor.get("ids") or [])
     if any(str(item.get("external_id")) == str(external_id) for item in ids):

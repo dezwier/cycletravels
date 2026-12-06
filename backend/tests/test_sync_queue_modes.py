@@ -5,17 +5,6 @@ from app.services.sync_queue import _append_event_id, _coalesce
 from app.services.sync_modes import MODE_CHECK, MODE_DELTA, PRIORITY_MANUAL
 
 
-class _Db:
-    def add(self, row):
-        return None
-
-    def commit(self):
-        return None
-
-    def refresh(self, row):
-        return None
-
-
 def test_coalesce_upgrades_check_and_priority():
     job = SimpleNamespace(
         mode=MODE_CHECK,
@@ -24,7 +13,6 @@ def test_coalesce_upgrades_check_and_priority():
         updated_at=None,
     )
     merged = _coalesce(
-        _Db(),
         job,
         mode=MODE_DELTA,
         external_id="12",

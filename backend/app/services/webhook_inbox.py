@@ -1,23 +1,20 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Optional
-from uuid import uuid4
+from types import SimpleNamespace
 
-from sqlalchemy import text
+from lfd_jobs.queue import Job
 from sqlalchemy.orm import Session
 
-from app.db.session import engine
 from app.models.connected_account import ConnectedAccount
-from app.models.provider_event import (
-    EVENT_FAILED,
-    EVENT_PENDING,
-    EVENT_PROCESSED,
-    ProviderEvent,
-)
+from app.services.job_queue import KIND_WEBHOOK, queue
 from app.services.activity_merge import unlink_provider_activity
 from app.services.sync_modes import MODE_EVENT, PRIORITY_EVENT
 from app.services.sync_queue import enqueue_sync
+
+EVENT_PENDING = "pending"
+EVENT_PROCESSED = "processed"
+EVENT_FAILED = "failed"
 
 ASPECT_CREATE = "create"
 ASPECT_UPDATE = "update"
@@ -28,53 +25,40 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-def record_strava_event(db: Session, payload: dict) -> ProviderEvent:
-    event = ProviderEvent(
-        id=uuid4(),
-        provider="strava",
-        external_user_id=str(payload.get("owner_id") or ""),
-        object_type=str(payload.get("object_type") or "activity"),
-        object_id=str(payload.get("object_id") or ""),
-        aspect_type=str(payload.get("aspect_type") or ASPECT_CREATE),
-        status=EVENT_PENDING,
-        payload=payload,
-        created_at=_utcnow(),
+def record_strava_event(db: Session, payload: dict) -> str:
+    """Queue a Strava webhook event for the worker; returns the job id."""
+    owner = str(payload.get("owner_id") or "")
+    return queue.enqueue(
+        KIND_WEBHOOK,
+        {
+            "provider": "strava",
+            "external_user_id": owner,
+            "object_type": str(payload.get("object_type") or "activity"),
+            "object_id": str(payload.get("object_id") or ""),
+            "aspect_type": str(payload.get("aspect_type") or ASPECT_CREATE),
+            "payload": payload,
+        },
+        subject=f"strava:{owner}",
     )
-    db.add(event)
-    db.commit()
-    db.refresh(event)
-    return event
 
 
-def claim_next_event(db: Session) -> Optional[ProviderEvent]:
-    if engine.dialect.name == "postgresql":
-        row = db.execute(
-            text(
-                """
-                SELECT id
-                FROM provider_event
-                WHERE status = :pending
-                ORDER BY created_at
-                FOR UPDATE SKIP LOCKED
-                LIMIT 1
-                """
-            ),
-            {"pending": EVENT_PENDING},
-        ).first()
-        if row is None:
-            return None
-        event = db.query(ProviderEvent).filter(ProviderEvent.id == row[0]).first()
-    else:
-        event = (
-            db.query(ProviderEvent)
-            .filter(ProviderEvent.status == EVENT_PENDING)
-            .order_by(ProviderEvent.created_at)
-            .first()
-        )
-    return event
+def event_from_job(job: Job) -> SimpleNamespace:
+    data = job.payload or {}
+    return SimpleNamespace(
+        id=job.id,
+        provider=data.get("provider") or "strava",
+        external_user_id=data.get("external_user_id") or "",
+        object_type=data.get("object_type") or "activity",
+        object_id=data.get("object_id") or "",
+        aspect_type=data.get("aspect_type") or ASPECT_CREATE,
+        payload=data.get("payload") or {},
+        status=EVENT_PENDING,
+        processed_at=None,
+        error_message=None,
+    )
 
 
-def process_event(db: Session, event: ProviderEvent) -> None:
+def process_event(db: Session, event: SimpleNamespace) -> None:
     try:
         _process_event_inner(db, event)
         event.status = EVENT_PROCESSED
@@ -90,7 +74,7 @@ def process_event(db: Session, event: ProviderEvent) -> None:
         db.commit()
 
 
-def _process_event_inner(db: Session, event: ProviderEvent) -> None:
+def _process_event_inner(db: Session, event: SimpleNamespace) -> None:
     if event.provider != "strava":
         return
     account = (

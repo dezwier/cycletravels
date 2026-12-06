@@ -10,9 +10,6 @@ from app.models.topic import Topic
 from app.models.message import Message
 from app.models.connected_account import ConnectedAccount
 from app.models.user_activity import UserActivity
-from app.models.activity_sync_job import ActivitySyncJob
-from app.models.provider_event import ProviderEvent
-from app.models.activity_ingest_batch import ActivityIngestBatch
 from app.models.activity_media import ActivityMedia
 
 __all__ = [
@@ -28,9 +25,6 @@ __all__ = [
     "Message",
     "ConnectedAccount",
     "UserActivity",
-    "ActivitySyncJob",
-    "ProviderEvent",
-    "ActivityIngestBatch",
     "ActivityMedia",
 ]
 

@@ -126,32 +126,6 @@ def _ensure_route_gpx_fields():
     logger.info("Added routes GPX storage columns")
 
 
-def _ensure_sync_job_modes():
-    inspector = inspect(engine)
-    tables = set(inspector.get_table_names())
-    if "activity_sync_job" in tables:
-        columns = {column["name"] for column in inspector.get_columns("activity_sync_job")}
-        statements: list[str] = []
-        if "mode" not in columns:
-            statements.append(
-                "ALTER TABLE activity_sync_job ADD COLUMN mode VARCHAR(16) DEFAULT 'delta' NOT NULL"
-            )
-        if "priority" not in columns:
-            statements.append(
-                "ALTER TABLE activity_sync_job ADD COLUMN priority INTEGER DEFAULT 0 NOT NULL"
-            )
-        if "message" not in columns:
-            statements.append("ALTER TABLE activity_sync_job ADD COLUMN message TEXT")
-        if statements:
-            with engine.begin() as connection:
-                for statement in statements:
-                    connection.execute(text(statement))
-            logger.info("Added activity_sync_job mode columns")
-    if "provider_event" not in tables:
-        Base.metadata.create_all(bind=engine, tables=[Base.metadata.tables["provider_event"]])
-        logger.info("Created provider_event table")
-
-
 def _ensure_speed_profile():
     inspector = inspect(engine)
     if "user_activity" not in inspector.get_table_names():
@@ -224,7 +198,6 @@ def init_db():
         _ensure_story_activity_link()
         _ensure_story_sort_order()
         _ensure_route_gpx_fields()
-        _ensure_sync_job_modes()
         _ensure_speed_profile()
         _ensure_elapsed_s()
         _ensure_media_source_asset_id()

@@ -8,14 +8,6 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.core.crypto import decrypt_secret, encrypt_secret
-from app.models.activity_sync_job import (
-    STATUS_CANCELLED,
-    STATUS_CANCELLING,
-    STATUS_COMPLETED,
-    STATUS_FAILED,
-    STATUS_PENDING,
-    ActivitySyncJob,
-)
 from app.models.connected_account import ConnectedAccount
 from app.models.user_activity import UserActivity
 from app.services.activity_import import import_gpx
@@ -34,7 +26,8 @@ from app.services.sync_modes import (
     MODE_EVENT,
     provider_label,
 )
-from app.services.sync_queue import progress_message, touch_job
+from app.services.job_queue import SyncJob, queue
+from app.services.sync_queue import progress_message
 from app.services.sync_watermark import (
     after_epoch,
     in_check_cooldown,
@@ -47,11 +40,28 @@ from app.services.sync_watermark import (
 logger = logging.getLogger(__name__)
 
 
+STATUS_CANCELLED = "cancelled"
+STATUS_CANCELLING = "cancelling"
+STATUS_COMPLETED = "completed"
+STATUS_FAILED = "failed"
+STATUS_PENDING = "pending"
+
+
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-def process_job(db: Session, job: ActivitySyncJob) -> None:
+def _save(db: Session, job: SyncJob) -> None:
+    """Commit the app's rows, then record the job's cursor, counts and message on its row
+    (renewing the lease). Raises LeaseLost when another worker took the job."""
+    db.commit()
+    job.updated_at = _utcnow()
+    held = getattr(job, "job", None)
+    if held is not None and held.lease_token:
+        queue.progress(held, job.progress(), payload=job.payload())
+
+
+def process_job(db: Session, job: SyncJob) -> None:
     try:
         _process_job_inner(db, job)
     except RateLimitError as exc:
@@ -83,22 +93,20 @@ def _looks_like_rate_limit(exc: BaseException) -> bool:
     return "429" in text or "rate limit" in text or "too many requests" in text
 
 
-def _pause_for_rate_limit(db: Session, job: ActivitySyncJob, exc: RateLimitError) -> None:
+def _pause_for_rate_limit(db: Session, job: SyncJob, exc: RateLimitError) -> None:
     cursor = dict(job.cursor or {})
     cursor["rate_limit"] = {"kind": exc.kind, "message": str(exc)}
     job.cursor = cursor
     job.rate_limited_until = exc.retry_at
     job.error_message = str(exc)
     job.status = STATUS_PENDING
-    job.worker_id = None
+    job.outcome = "rate_limited"
     job.message = progress_message(job)
-    job.updated_at = _utcnow()
-    db.add(job)
     db.commit()
     logger.info("Job %s rate-limited (%s) until %s", job.id, exc.kind, exc.retry_at)
 
 
-def _process_job_inner(db: Session, job: ActivitySyncJob) -> None:
+def _process_job_inner(db: Session, job: SyncJob) -> None:
     account = (
         db.query(ConnectedAccount)
         .filter(
@@ -154,7 +162,7 @@ def _process_job_inner(db: Session, job: ActivitySyncJob) -> None:
     _complete(db, job, account, imported=job.imported_count > 0)
 
 
-def _run_check(db: Session, job: ActivitySyncJob, account: ConnectedAccount, provider, *, force: bool) -> bool:
+def _run_check(db: Session, job: SyncJob, account: ConnectedAccount, provider, *, force: bool) -> bool:
     cursor = dict(job.cursor or {})
     cursor["phase"] = "check"
     cursor["mode"] = MODE_CHECK
@@ -185,7 +193,7 @@ def _run_check(db: Session, job: ActivitySyncJob, account: ConnectedAccount, pro
 
 def _discover(
     db: Session,
-    job: ActivitySyncJob,
+    job: SyncJob,
     account: ConnectedAccount,
     provider,
     cursor: dict,
@@ -237,10 +245,7 @@ def _discover(
         }
         job.discovered_count = cycling_seen
         job.message = progress_message(job)
-        job.updated_at = _utcnow()
-        db.add(job)
-        db.commit()
-        db.refresh(job)
+        _save(db, job)
         if page.done:
             break
         if not page.activities:
@@ -258,18 +263,16 @@ def _discover(
     job.cursor = {"mode": mode, "phase": "import", "ids": ids, "index": 0}
     job.discovered_count = cycling_seen
     job.message = progress_message(job)
-    job.updated_at = _utcnow()
-    db.add(job)
-    db.commit()
-    db.refresh(job)
+    _save(db, job)
 
 
-def _import_queued(db: Session, job: ActivitySyncJob, account: ConnectedAccount, provider, known_ids: set[str]) -> None:
+def _import_queued(db: Session, job: SyncJob, account: ConnectedAccount, provider, known_ids: set[str]) -> None:
     ids: list[dict] = list((job.cursor or {}).get("ids") or [])
     index = int((job.cursor or {}).get("index") or 0)
     mode = job.mode or (job.cursor or {}).get("mode") or MODE_DELTA
     job.discovered_count = max(job.discovered_count, len(ids) + job.skipped_duplicate_count)
-    touch_job(db, job, progress_message(job))
+    job.message = progress_message(job)
+    _save(db, job)
 
     while index < len(ids):
         if _should_stop(db, job):
@@ -298,8 +301,7 @@ def _import_queued(db: Session, job: ActivitySyncJob, account: ConnectedAccount,
                 cursor["phase"] = "enrich"
                 job.cursor = cursor
                 job.message = "Matching with rides you already have"
-                db.add(job)
-                db.commit()
+                _save(db, job)
                 result = import_gpx(
                     db,
                     profile_id=job.profile_id,
@@ -324,8 +326,7 @@ def _import_queued(db: Session, job: ActivitySyncJob, account: ConnectedAccount,
                     item["synced"] = True
             except RateLimitError:
                 job.cursor = {"mode": mode, "phase": "import", "ids": ids, "index": index}
-                db.add(job)
-                db.commit()
+                _save(db, job)
                 raise
             except Exception:
                 logger.exception("Failed importing %s activity %s", job.provider, listed.external_id)
@@ -370,16 +371,13 @@ def _listed_payload(listed: ListedActivity) -> dict:
     }
 
 
-def _save_import_cursor(db: Session, job: ActivitySyncJob, ids: list[dict], index: int, mode: str) -> None:
+def _save_import_cursor(db: Session, job: SyncJob, ids: list[dict], index: int, mode: str) -> None:
     job.cursor = {"mode": mode, "phase": "import", "ids": ids, "index": index}
     job.message = progress_message(job)
-    job.updated_at = _utcnow()
-    db.add(job)
-    db.commit()
-    db.refresh(job)
+    _save(db, job)
 
 
-def _newest_from_job(job: ActivitySyncJob, account: ConnectedAccount) -> tuple[Optional[str], Optional[datetime]]:
+def _newest_from_job(job: SyncJob, account: ConnectedAccount) -> tuple[Optional[str], Optional[datetime]]:
     """Newest ride that actually landed (imported or already known).
 
     Failed queue items must not advance the watermark — otherwise the next
@@ -402,13 +400,13 @@ def _newest_from_job(job: ActivitySyncJob, account: ConnectedAccount) -> tuple[O
     return newest_id, newest_at
 
 
-def _complete(db: Session, job: ActivitySyncJob, account: ConnectedAccount, *, imported: bool, noop: bool = False) -> None:
+def _complete(db: Session, job: SyncJob, account: ConnectedAccount, *, imported: bool, noop: bool = False) -> None:
     if noop:
         touch_check(account)
         db.add(account)
     job.status = STATUS_COMPLETED
+    job.outcome = "completed"
     job.finished_at = _utcnow()
-    job.updated_at = _utcnow()
     if job.failed_count and not imported:
         label = provider_label(job.provider)
         job.message = f"{job.failed_count} {label} ride(s) could not be imported"
@@ -416,7 +414,6 @@ def _complete(db: Session, job: ActivitySyncJob, account: ConnectedAccount, *, i
         job.message = f"Up to date · last synced {_ago()}"
     else:
         job.message = progress_message(job)
-    db.add(job)
     db.commit()
 
 
@@ -424,12 +421,9 @@ def _ago() -> str:
     return "just now"
 
 
-def _set_message(db: Session, job: ActivitySyncJob, message: str) -> None:
+def _set_message(db: Session, job: SyncJob, message: str) -> None:
     job.message = message
-    job.updated_at = _utcnow()
-    db.add(job)
-    db.commit()
-    db.refresh(job)
+    _save(db, job)
 
 
 def _skip_external_ids(db: Session, profile_id: UUID, provider: str) -> set[str]:
@@ -473,24 +467,28 @@ def _fresh_access_token(db: Session, account: ConnectedAccount, provider) -> str
     return tokens.access_token
 
 
-def _should_stop(db: Session, job: ActivitySyncJob) -> bool:
-    db.refresh(job)
+def _should_stop(db: Session, job: SyncJob) -> bool:
+    """Save progress, then stop here when a pause was asked."""
+    _save(db, job)
+    held = getattr(job, "job", None)
+    if held is not None and held.lease_token and queue.cancel_requested(held):
+        job.cancel_requested = True
     if job.cancel_requested or job.status == STATUS_CANCELLING:
         job.status = STATUS_CANCELLED
+        job.outcome = "cancelled"
         job.finished_at = _utcnow()
-        job.updated_at = _utcnow()
         job.message = "Paused"
-        db.add(job)
-        db.commit()
         return True
     return False
 
 
-def _fail(db: Session, job: ActivitySyncJob, message: str) -> None:
+def _fail(db: Session, job: SyncJob, message: str) -> None:
     job.status = STATUS_FAILED
+    job.outcome = "failed"
     job.error_message = message[:2000]
     job.finished_at = _utcnow()
-    job.updated_at = _utcnow()
     job.message = message[:200]
-    db.add(job)
-    db.commit()
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()

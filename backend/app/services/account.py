@@ -7,9 +7,8 @@ import logging
 from sqlalchemy.orm import Session
 
 from lfd_account import delete_user as delete_firebase_user
-from app.models.activity_ingest_batch import ActivityIngestBatch
+from app.services.job_queue import LfdJobs
 from app.models.activity_media import ActivityMedia
-from app.models.activity_sync_job import ActivitySyncJob
 from app.models.connected_account import ConnectedAccount
 from app.models.guide import Guide
 from app.models.guide_profile import GuideProfile
@@ -91,8 +90,7 @@ def delete_profile_data(db: Session, profile: Profile) -> None:
         {UserActivity.duplicate_of_id: None}, **bulk
     )
     db.query(UserActivity).filter(UserActivity.profile_id == pid).delete(**bulk)
-    db.query(ActivitySyncJob).filter(ActivitySyncJob.profile_id == pid).delete(**bulk)
-    db.query(ActivityIngestBatch).filter(ActivityIngestBatch.profile_id == pid).delete(**bulk)
+    db.execute(LfdJobs.delete().where(LfdJobs.c.owner == str(pid)))  # syncs and uploads
     db.query(Message).filter(Message.profile_id == pid).delete(**bulk)
 
     db.query(StoryProfile).filter(StoryProfile.profile_id == pid).delete(**bulk)
