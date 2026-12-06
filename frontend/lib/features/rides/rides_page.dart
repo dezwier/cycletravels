@@ -12,10 +12,10 @@ import '../../shared/services/auth_service.dart';
 import '../../shared/widgets/app_banner.dart';
 import '../../shared/widgets/catalog_screen_header.dart';
 import '../../shared/widgets/detail_screen_style.dart';
+import '../../shared/widgets/parchment_message.dart';
+import '../../shared/widgets/select_toggle.dart';
 import '../stories/stories_page.dart';
 import '../stories/story_catalog_store.dart';
-import '../../theme/map_chrome_decorations.dart';
-import '../../theme/map_chrome_theme.dart';
 import 'ride_catalog_store.dart';
 import 'ride_list_tile.dart';
 import 'ride_selection.dart';
@@ -405,25 +405,12 @@ class RidesPageState extends State<RidesPage> {
 
   Widget? _selectControl() {
     if (_tab != 0 || !AuthService.isLoggedIn || _items.isEmpty) return null;
-    final label = _selection.hasSelection
-        ? 'Clear'
-        : _selecting
-        ? 'Select all'
-        : 'Select';
-    return GestureDetector(
-      onTap: _selection.hasSelection
-          ? _clearSelection
-          : _selecting
-          ? _selectAllMatching
-          : _startSelecting,
-      child: Text(
-        label,
-        style: TextStyle(
-          color: DetailScreenPalette.textSecondaryColor(context),
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
+    return SelectToggle(
+      hasSelection: _selection.hasSelection,
+      selecting: _selecting,
+      onStart: _startSelecting,
+      onSelectAll: _selectAllMatching,
+      onClear: _clearSelection,
     );
   }
 
@@ -469,10 +456,10 @@ class RidesPageState extends State<RidesPage> {
   Widget _ridesBody(double bottom) {
     if (!AuthService.isLoggedIn) return _SignedOut(bottom: bottom);
     if (_error != null && _items.isEmpty) {
-      return _Message(bottom: bottom, text: _error!);
+      return ParchmentMessage(bottom: bottom, text: _error!);
     }
     if (_items.isEmpty && _catalog.listFetched) {
-      return _Message(
+      return ParchmentMessage(
         bottom: bottom,
         text: _filter.hasActiveFilters
             ? 'No rides match these filters'
@@ -618,42 +605,9 @@ class _SignedOut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _Message(
+    return ParchmentMessage(
       bottom: bottom,
       text: 'Sign in from your profile to see your rides.',
-    );
-  }
-}
-
-class _Message extends StatelessWidget {
-  const _Message({required this.bottom, required this.text});
-
-  final double bottom;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: EdgeInsets.fromLTRB(24, 48, 24, bottom),
-      children: [
-        DecoratedBox(
-          decoration: MapChromeDecorations.parchmentPanel(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Text(
-              text,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: MapChromeTheme.brownText,
-                fontSize: 15,
-                height: 1.35,
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
