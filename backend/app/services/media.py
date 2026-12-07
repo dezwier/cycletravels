@@ -82,20 +82,18 @@ def media_response(key: str, media_type: str | None = None, *, private: bool):
     """Serve a stored file: a redirect to a one-hour signed link (bucket), or
     the bytes (local). The caller has already checked who may see it."""
     from fastapi import HTTPException
-    from fastapi.responses import RedirectResponse, Response
-    from lfd_media import content_type_for
+    from lfd_media import Cache, content_type_for
+    from lfd_media.fastapi import serve
 
-    store = get_media()
     volume = _volume()
     if _syncing.is_set() and volume is not None and (volume / key).is_file():
         from fastapi.responses import FileResponse
 
         return FileResponse(volume / key, media_type=media_type or content_type_for(key))
-    url = store.signed_url(key)
-    if url:
-        return RedirectResponse(url, status_code=302)
-    data = store.get(key)
-    if data is None:
+    # Always a signed link, even for public upload images: the bucket has no public origin.
+    # Upload names are unique, so their bytes (local runs) can be cached for good.
+    response = serve(get_media(), key, private=True, media_type=media_type,
+                     cache=Cache.PRIVATE if private else Cache.PERMANENT)
+    if response is None:
         raise HTTPException(status_code=404, detail="Not found")
-    cache = "private, max-age=2592000" if private else "public, max-age=2592000, immutable"
-    return Response(data, media_type=media_type or content_type_for(key), headers={"Cache-Control": cache})
+    return response
