@@ -2,12 +2,12 @@
 
 from fastapi import APIRouter
 
-from app.core.config import settings
+from app.core.admin_config import config
 
 router = APIRouter(prefix="/config", tags=["config"])
 
 
 @router.get("/app-version")
 def app_version() -> dict[str, str]:
-    """The oldest app version that may run."""
-    return {"min_app_version": settings.MIN_APP_VERSION.strip()}
+    """The oldest app version that may run: the admin's setting, else MIN_APP_VERSION."""
+    return {"min_app_version": config.get("min_app_version")}
