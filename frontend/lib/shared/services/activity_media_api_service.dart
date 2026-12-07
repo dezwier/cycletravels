@@ -9,10 +9,7 @@ import 'base_api_service.dart';
 class ActivityMediaApi extends BaseApiService {
   Future<List<RideMediaRecord>> list(String activityId) async {
     try {
-      final response = await http.get(
-        Uri.parse('${BaseApiService.baseUrl}/activities/$activityId/media'),
-        headers: BaseApiService.jsonHeaders(),
-      );
+      final response = await BaseApiService.api.send('GET', '${BaseApiService.baseUrl}/activities/$activityId/media');
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body);
         if (body is! List) return const [];
@@ -82,13 +79,7 @@ class ActivityMediaApi extends BaseApiService {
     required List<String> ids,
   }) async {
     try {
-      final response = await http.put(
-        Uri.parse(
-          '${BaseApiService.baseUrl}/activities/$activityId/media/order',
-        ),
-        headers: BaseApiService.jsonHeaders(),
-        body: jsonEncode({'ids': ids}),
-      );
+      final response = await BaseApiService.api.send('PUT', '${BaseApiService.baseUrl}/activities/$activityId/media/order', body: jsonEncode({'ids': ids}));
       if (response.statusCode == 204 || response.statusCode == 200) return;
       throw handleError(response, 'save ride media order');
     } catch (e) {
@@ -102,12 +93,7 @@ class ActivityMediaApi extends BaseApiService {
     required String mediaId,
   }) async {
     try {
-      final response = await http.delete(
-        Uri.parse(
-          '${BaseApiService.baseUrl}/activities/$activityId/media/$mediaId',
-        ),
-        headers: BaseApiService.authHeaders(),
-      );
+      final response = await BaseApiService.api.send('DELETE', '${BaseApiService.baseUrl}/activities/$activityId/media/$mediaId',);
       if (response.statusCode == 204 || response.statusCode == 200) return;
       throw handleError(response, 'delete ride media');
     } catch (e) {

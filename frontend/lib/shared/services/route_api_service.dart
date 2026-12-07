@@ -40,11 +40,7 @@ class RouteApiService extends BaseApiService {
       if (longitude != null) body['longitude'] = longitude;
       if (category != null) body['category'] = category;
 
-      final response = await http.post(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(body),
-      );
+      final response = await BaseApiService.api.send('POST', url, skipAuth: true, body: jsonEncode(body));
 
       if (response.statusCode == 201) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -86,10 +82,7 @@ class RouteApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/routes';
 
-      final response = await http.get(
-        Uri.parse(url),
-        headers: BaseApiService.jsonHeaders(),
-      );
+      final response = await BaseApiService.api.send('GET', url);
 
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
@@ -114,10 +107,7 @@ class RouteApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/routes/$routeId';
 
-      final response = await http.get(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-      );
+      final response = await BaseApiService.api.send('GET', url, skipAuth: true);
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -173,11 +163,7 @@ class RouteApiService extends BaseApiService {
       if (longitude != null) body['longitude'] = longitude;
       if (category != null) body['category'] = category;
 
-      final response = await http.put(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(body),
-      );
+      final response = await BaseApiService.api.send('PUT', url, skipAuth: true, body: jsonEncode(body));
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -194,10 +180,7 @@ class RouteApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/routes/$routeId';
 
-      final response = await http.delete(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-      );
+      final response = await BaseApiService.api.send('DELETE', url, skipAuth: true);
 
       if (response.statusCode != 204) {
         try {

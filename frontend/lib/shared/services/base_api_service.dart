@@ -1,11 +1,23 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:lfd_api/lfd_api.dart' as lfd;
 import '../../core/config/app_config.dart';
 import 'account_service.dart';
 import 'auth_service.dart';
 
 /// Base class for API services with common functionality
 abstract class BaseApiService {
+  /// Every request goes through the shared lfd_api client (learnfromdata shared/api/SPEC.md):
+  /// the user's token (unless skipAuth), retried reads, and a network ApiException when there
+  /// is no answer. Services pass full URLs and keep their own status handling.
+  static final lfd.ApiClient api = lfd.ApiClient(
+    baseUrl: AppConfig.baseUrl,
+    token: () => AuthService.accessToken,
+    // Syncs and uploads can take long: no timeout, as before.
+    timeout: null,
+    uploadTimeout: null,
+  );
+
   static String get baseUrl {
     // Use the configured base URL from AppConfig
     // This will automatically use Railway URL if useRailway is true
@@ -33,6 +45,10 @@ abstract class BaseApiService {
   /// Handle common HTTP errors and throw appropriate exceptions
   Exception handleError(http.Response response, String operation) {
     if (response.statusCode == 429) {
+      // The API's own request limit (lfd-api), else Strava's.
+      if (lfd.ApiException.fromResponse(response).code == 'rate_limited') {
+        return Exception('Too many requests. Try again in a minute.');
+      }
       return Exception(
         'Strava rate limit. Try again at the next :00/:15/:30/:45, or after midnight UTC.',
       );

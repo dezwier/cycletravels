@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:http/http.dart' as http;
 
 import 'base_api_service.dart';
 
@@ -210,11 +209,7 @@ class RouteBuilderApiService extends BaseApiService {
         if (directness != null) 'directness': directness,
         if (elevation != null) 'elevation': elevation,
       };
-      final response = await http.post(
-        Uri.parse('${BaseApiService.baseUrl}/routes/preview'),
-        headers: BaseApiService.jsonHeaders(),
-        body: jsonEncode(body),
-      );
+      final response = await BaseApiService.api.send('POST', '${BaseApiService.baseUrl}/routes/preview', body: jsonEncode(body));
       if (response.statusCode != 200) {
         throw handleError(response, 'preview route');
       }
@@ -281,16 +276,8 @@ class RouteBuilderApiService extends BaseApiService {
       };
       final updating = routeId != null && routeId.isNotEmpty;
       final response = updating
-          ? await http.put(
-              Uri.parse('${BaseApiService.baseUrl}/routes/$routeId/track'),
-              headers: BaseApiService.jsonHeaders(),
-              body: jsonEncode(body),
-            )
-          : await http.post(
-              Uri.parse('${BaseApiService.baseUrl}/routes/save'),
-              headers: BaseApiService.jsonHeaders(),
-              body: jsonEncode(body),
-            );
+          ? await BaseApiService.api.send('PUT', '${BaseApiService.baseUrl}/routes/$routeId/track', body: jsonEncode(body))
+          : await BaseApiService.api.send('POST', '${BaseApiService.baseUrl}/routes/save', body: jsonEncode(body));
       final ok = updating
           ? response.statusCode == 200
           : response.statusCode == 201;
@@ -310,10 +297,7 @@ class RouteBuilderApiService extends BaseApiService {
   }) async {
     try {
       final path = isRoute ? '/routes/$id/detail' : '/activities/$id/detail';
-      final response = await http.get(
-        Uri.parse('${BaseApiService.baseUrl}$path'),
-        headers: BaseApiService.jsonHeaders(),
-      );
+      final response = await BaseApiService.api.send('GET', '${BaseApiService.baseUrl}$path');
       if (response.statusCode != 200) {
         throw handleError(response, 'load track');
       }

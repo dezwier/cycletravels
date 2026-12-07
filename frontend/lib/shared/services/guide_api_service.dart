@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
 import 'base_api_service.dart';
 
 class GuideApiService extends BaseApiService {
@@ -13,16 +12,12 @@ class GuideApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/guides?profile_id=$profileId';
       
-      final response = await http.post(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
+      final response = await BaseApiService.api.send('POST', url, skipAuth: true, body: jsonEncode({
           'title': title,
           'summary': summary,
           'text': text,
           'image_url': imageUrl,
-        }),
-      );
+        }));
       
       if (response.statusCode == 201) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -39,10 +34,7 @@ class GuideApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/guides';
       
-      final response = await http.get(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-      );
+      final response = await BaseApiService.api.send('GET', url, skipAuth: true);
       
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
@@ -65,10 +57,7 @@ class GuideApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/guides/$guideId';
       
-      final response = await http.get(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-      );
+      final response = await BaseApiService.api.send('GET', url, skipAuth: true);
       
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -102,11 +91,7 @@ class GuideApiService extends BaseApiService {
       if (text != null) body['text'] = text;
       if (imageUrl != null) body['image_url'] = imageUrl;
       
-      final response = await http.put(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(body),
-      );
+      final response = await BaseApiService.api.send('PUT', url, skipAuth: true, body: jsonEncode(body));
       
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -123,10 +108,7 @@ class GuideApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/guides/$guideId';
       
-      final response = await http.delete(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-      );
+      final response = await BaseApiService.api.send('DELETE', url, skipAuth: true);
       
       if (response.statusCode != 204) {
         try {

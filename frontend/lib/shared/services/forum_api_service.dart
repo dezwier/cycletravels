@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
 import 'base_api_service.dart';
 
 class ForumApiService extends BaseApiService {
@@ -7,10 +6,7 @@ class ForumApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/forums';
       
-      final response = await http.get(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-      );
+      final response = await BaseApiService.api.send('GET', url, skipAuth: true);
       
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
@@ -33,10 +29,7 @@ class ForumApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/forums/$forumId';
       
-      final response = await http.get(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-      );
+      final response = await BaseApiService.api.send('GET', url, skipAuth: true);
       
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -73,11 +66,7 @@ class ForumApiService extends BaseApiService {
         body['description'] = description;
       }
       
-      final response = await http.post(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(body),
-      );
+      final response = await BaseApiService.api.send('POST', url, skipAuth: true, body: jsonEncode(body));
       
       if (response.statusCode == 201) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -94,10 +83,7 @@ class ForumApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/topics/$topicId/messages';
       
-      final response = await http.get(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-      );
+      final response = await BaseApiService.api.send('GET', url, skipAuth: true);
       
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
@@ -120,10 +106,7 @@ class ForumApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/forums/$forumId/topics';
       
-      final response = await http.get(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-      );
+      final response = await BaseApiService.api.send('GET', url, skipAuth: true);
       
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
@@ -146,10 +129,7 @@ class ForumApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/topics/recent?limit=$limit';
       
-      final response = await http.get(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-      );
+      final response = await BaseApiService.api.send('GET', url, skipAuth: true);
       
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
@@ -180,11 +160,7 @@ class ForumApiService extends BaseApiService {
         'message': message,
       };
       
-      final response = await http.post(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(body),
-      );
+      final response = await BaseApiService.api.send('POST', url, skipAuth: true, body: jsonEncode(body));
       
       if (response.statusCode == 201) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -210,11 +186,7 @@ class ForumApiService extends BaseApiService {
         'message': message,
       };
       
-      final response = await http.put(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(body),
-      );
+      final response = await BaseApiService.api.send('PUT', url, skipAuth: true, body: jsonEncode(body));
       
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -235,10 +207,7 @@ class ForumApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/topics/$topicId/messages/$messageId?profile_id=$profileId';
       
-      final response = await http.delete(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-      );
+      final response = await BaseApiService.api.send('DELETE', url, skipAuth: true);
       
       if (response.statusCode != 204) {
         throw handleError(response, 'delete message');

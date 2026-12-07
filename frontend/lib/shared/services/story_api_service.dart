@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
 import 'base_api_service.dart';
 
 class StoryApiService extends BaseApiService {
@@ -30,11 +29,7 @@ class StoryApiService extends BaseApiService {
       if (routeColor != null) body['route_color'] = routeColor;
       body['kind'] = kind;
 
-      final response = await http.post(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(body),
-      );
+      final response = await BaseApiService.api.send('POST', url, skipAuth: true, body: jsonEncode(body));
 
       if (response.statusCode == 201) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -63,10 +58,7 @@ class StoryApiService extends BaseApiService {
       final uri = Uri.parse(
         '${BaseApiService.baseUrl}/stories',
       ).replace(queryParameters: params);
-      final response = await http.get(
-        uri,
-        headers: {'Content-Type': 'application/json'},
-      );
+      final response = await BaseApiService.api.send('GET', '$uri', skipAuth: true);
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
@@ -104,10 +96,7 @@ class StoryApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/stories/$storyId';
 
-      final response = await http.get(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-      );
+      final response = await BaseApiService.api.send('GET', url, skipAuth: true);
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -153,11 +142,7 @@ class StoryApiService extends BaseApiService {
       if (routeId != null) body['route_id'] = routeId;
       if (routeColor != null) body['route_color'] = routeColor;
 
-      final response = await http.put(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(body),
-      );
+      final response = await BaseApiService.api.send('PUT', url, skipAuth: true, body: jsonEncode(body));
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -174,10 +159,7 @@ class StoryApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/stories/$storyId';
 
-      final response = await http.delete(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-      );
+      final response = await BaseApiService.api.send('DELETE', url, skipAuth: true);
 
       if (response.statusCode != 204) {
         try {
@@ -197,11 +179,7 @@ class StoryApiService extends BaseApiService {
 
   Future<void> reorderStories(List<String> ids) async {
     try {
-      final response = await http.put(
-        Uri.parse('${BaseApiService.baseUrl}/stories/order'),
-        headers: BaseApiService.jsonHeaders(),
-        body: jsonEncode({'ids': ids}),
-      );
+      final response = await BaseApiService.api.send('PUT', '${BaseApiService.baseUrl}/stories/order', body: jsonEncode({'ids': ids}));
       if (response.statusCode != 204) {
         throw handleError(response, 'save travel order');
       }
@@ -216,11 +194,7 @@ class StoryApiService extends BaseApiService {
     required Map<String, dynamic> payload,
   }) async {
     try {
-      final response = await http.post(
-        Uri.parse('${BaseApiService.baseUrl}/stories/$storyId/activities'),
-        headers: BaseApiService.jsonHeaders(),
-        body: jsonEncode(payload),
-      );
+      final response = await BaseApiService.api.send('POST', '${BaseApiService.baseUrl}/stories/$storyId/activities', body: jsonEncode(payload));
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
@@ -236,11 +210,7 @@ class StoryApiService extends BaseApiService {
     required Map<String, dynamic> payload,
   }) async {
     try {
-      final response = await http.post(
-        Uri.parse('${BaseApiService.baseUrl}/stories/$storyId/routes'),
-        headers: BaseApiService.jsonHeaders(),
-        body: jsonEncode(payload),
-      );
+      final response = await BaseApiService.api.send('POST', '${BaseApiService.baseUrl}/stories/$storyId/routes', body: jsonEncode(payload));
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
@@ -264,10 +234,7 @@ class StoryApiService extends BaseApiService {
       final uri = Uri.parse(
         '${BaseApiService.baseUrl}/stories/$storyId/activities',
       ).replace(queryParameters: params);
-      final response = await http.get(
-        uri,
-        headers: {'Content-Type': 'application/json'},
-      );
+      final response = await BaseApiService.api.send('GET', '$uri', skipAuth: true);
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
@@ -280,10 +247,7 @@ class StoryApiService extends BaseApiService {
 
   Future<Map<String, dynamic>> storyStats(String storyId) async {
     try {
-      final response = await http.get(
-        Uri.parse('${BaseApiService.baseUrl}/stories/$storyId/stats'),
-        headers: {'Content-Type': 'application/json'},
-      );
+      final response = await BaseApiService.api.send('GET', '${BaseApiService.baseUrl}/stories/$storyId/stats', skipAuth: true);
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
@@ -296,10 +260,7 @@ class StoryApiService extends BaseApiService {
 
   Future<Map<String, dynamic>> storyMapGeoJson(String storyId) async {
     try {
-      final response = await http.get(
-        Uri.parse('${BaseApiService.baseUrl}/stories/$storyId/map'),
-        headers: {'Content-Type': 'application/json'},
-      );
+      final response = await BaseApiService.api.send('GET', '${BaseApiService.baseUrl}/stories/$storyId/map', skipAuth: true);
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }

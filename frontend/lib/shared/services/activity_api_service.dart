@@ -17,11 +17,10 @@ class ActivityApiService extends BaseApiService {
         if (exploration) 'exploration': 'true',
         if (highlights) 'highlights': 'true',
       };
-      final response = await http.get(
-        Uri.parse(
-          '${BaseApiService.baseUrl}/activities/stats',
-        ).replace(queryParameters: params.isEmpty ? null : params),
-        headers: BaseApiService.jsonHeaders(),
+      final response = await BaseApiService.api.send(
+        'GET',
+        '${BaseApiService.baseUrl}/activities/stats',
+        query: params.isEmpty ? null : params,
       );
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -35,10 +34,7 @@ class ActivityApiService extends BaseApiService {
 
   Future<Map<String, dynamic>> getIntegrations() async {
     try {
-      final response = await http.get(
-        Uri.parse('${BaseApiService.baseUrl}/integrations'),
-        headers: BaseApiService.jsonHeaders(),
-      );
+      final response = await BaseApiService.api.send('GET', '${BaseApiService.baseUrl}/integrations');
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
@@ -51,10 +47,7 @@ class ActivityApiService extends BaseApiService {
 
   Future<Map<String, dynamic>> getSyncStatus() async {
     try {
-      final response = await http.get(
-        Uri.parse('${BaseApiService.baseUrl}/activities/sync'),
-        headers: BaseApiService.jsonHeaders(),
-      );
+      final response = await BaseApiService.api.send('GET', '${BaseApiService.baseUrl}/activities/sync');
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
@@ -67,10 +60,7 @@ class ActivityApiService extends BaseApiService {
 
   Future<String?> authorizeUrl(String provider) async {
     try {
-      final response = await http.get(
-        Uri.parse('${BaseApiService.baseUrl}/integrations/$provider/authorize'),
-        headers: BaseApiService.jsonHeaders(),
-      );
+      final response = await BaseApiService.api.send('GET', '${BaseApiService.baseUrl}/integrations/$provider/authorize');
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body) as Map<String, dynamic>;
         if (body['configured'] == false) return null;
@@ -85,10 +75,7 @@ class ActivityApiService extends BaseApiService {
 
   Future<Map<String, dynamic>> refreshIntegrations() async {
     try {
-      final response = await http.post(
-        Uri.parse('${BaseApiService.baseUrl}/integrations/refresh'),
-        headers: BaseApiService.jsonHeaders(),
-      );
+      final response = await BaseApiService.api.send('POST', '${BaseApiService.baseUrl}/integrations/refresh');
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
@@ -104,12 +91,7 @@ class ActivityApiService extends BaseApiService {
     String mode = 'delta',
   }) async {
     try {
-      final response = await http.post(
-        Uri.parse(
-          '${BaseApiService.baseUrl}/integrations/$provider/sync?mode=$mode',
-        ),
-        headers: BaseApiService.jsonHeaders(),
-      );
+      final response = await BaseApiService.api.send('POST', '${BaseApiService.baseUrl}/integrations/$provider/sync?mode=$mode',);
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
@@ -122,10 +104,7 @@ class ActivityApiService extends BaseApiService {
 
   Future<Map<String, dynamic>> cancelSync(String provider) async {
     try {
-      final response = await http.post(
-        Uri.parse('${BaseApiService.baseUrl}/integrations/$provider/cancel'),
-        headers: BaseApiService.jsonHeaders(),
-      );
+      final response = await BaseApiService.api.send('POST', '${BaseApiService.baseUrl}/integrations/$provider/cancel');
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
@@ -138,10 +117,7 @@ class ActivityApiService extends BaseApiService {
 
   Future<Map<String, dynamic>> connectAppleHealth() async {
     try {
-      final response = await http.post(
-        Uri.parse('${BaseApiService.baseUrl}/integrations/apple_health'),
-        headers: BaseApiService.jsonHeaders(),
-      );
+      final response = await BaseApiService.api.send('POST', '${BaseApiService.baseUrl}/integrations/apple_health');
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
@@ -157,13 +133,7 @@ class ActivityApiService extends BaseApiService {
     String provider = 'apple_health',
   }) async {
     try {
-      final response = await http.post(
-        Uri.parse(
-          '${BaseApiService.baseUrl}/activities/ingest?provider=$provider',
-        ),
-        headers: BaseApiService.jsonHeaders(),
-        body: jsonEncode({'activities': activities}),
-      );
+      final response = await BaseApiService.api.send('POST', '${BaseApiService.baseUrl}/activities/ingest?provider=$provider', body: jsonEncode({'activities': activities}));
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
@@ -176,10 +146,7 @@ class ActivityApiService extends BaseApiService {
 
   Future<void> disconnect(String provider) async {
     try {
-      final response = await http.delete(
-        Uri.parse('${BaseApiService.baseUrl}/integrations/$provider'),
-        headers: BaseApiService.jsonHeaders(),
-      );
+      final response = await BaseApiService.api.send('DELETE', '${BaseApiService.baseUrl}/integrations/$provider');
       if (response.statusCode == 200) return;
       throw handleError(response, 'disconnect $provider');
     } catch (e) {
@@ -220,10 +187,7 @@ class ActivityApiService extends BaseApiService {
 
   Future<int> deleteActivities({required String provider}) async {
     try {
-      final response = await http.delete(
-        Uri.parse('${BaseApiService.baseUrl}/activities?provider=$provider'),
-        headers: BaseApiService.jsonHeaders(),
-      );
+      final response = await BaseApiService.api.send('DELETE', '${BaseApiService.baseUrl}/activities?provider=$provider');
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body) as Map<String, dynamic>;
         return (body['deleted'] as num?)?.toInt() ?? 0;
@@ -247,10 +211,7 @@ class ActivityApiService extends BaseApiService {
       final uri = Uri.parse(
         '${BaseApiService.baseUrl}/activities/map',
       ).replace(queryParameters: params.isEmpty ? null : params);
-      final response = await http.get(
-        uri,
-        headers: BaseApiService.jsonHeaders(),
-      );
+      final response = await BaseApiService.api.send('GET', '$uri');
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
@@ -263,10 +224,7 @@ class ActivityApiService extends BaseApiService {
 
   Future<Map<String, dynamic>> activityFacets() async {
     try {
-      final response = await http.get(
-        Uri.parse('${BaseApiService.baseUrl}/activities/facets'),
-        headers: BaseApiService.jsonHeaders(),
-      );
+      final response = await BaseApiService.api.send('GET', '${BaseApiService.baseUrl}/activities/facets');
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
@@ -291,10 +249,7 @@ class ActivityApiService extends BaseApiService {
       final uri = Uri.parse(
         '${BaseApiService.baseUrl}/activities',
       ).replace(queryParameters: params);
-      final response = await http.get(
-        uri,
-        headers: BaseApiService.jsonHeaders(),
-      );
+      final response = await BaseApiService.api.send('GET', '$uri');
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }

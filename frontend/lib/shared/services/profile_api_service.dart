@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
 import 'base_api_service.dart';
 
 class ProfileApiService extends BaseApiService {
@@ -9,11 +8,7 @@ class ProfileApiService extends BaseApiService {
   /// belongs to another account.
   Future<Map<String, dynamic>> signInWithFirebase(String idToken) async {
     try {
-      final response = await http.post(
-        Uri.parse('${BaseApiService.baseUrl}/auth/firebase'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'id_token': idToken}),
-      );
+      final response = await BaseApiService.api.send('POST', '${BaseApiService.baseUrl}/auth/firebase', skipAuth: true, body: jsonEncode({'id_token': idToken}));
       if (response.statusCode == 200) {
         return _unwrapAuth(jsonDecode(response.body) as Map<String, dynamic>);
       }
@@ -35,10 +30,7 @@ class ProfileApiService extends BaseApiService {
 
   Future<void> _delete(String path, String operation) async {
     try {
-      final response = await http.delete(
-        Uri.parse('${BaseApiService.baseUrl}$path'),
-        headers: BaseApiService.authHeaders(),
-      );
+      final response = await BaseApiService.api.send('DELETE', '${BaseApiService.baseUrl}$path');
       if (response.statusCode != 204) throw handleError(response, operation);
     } catch (e) {
       if (e is Exception) rethrow;
@@ -50,10 +42,7 @@ class ProfileApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/profiles/$profileId';
 
-      final response = await http.get(
-        Uri.parse(url),
-        headers: BaseApiService.jsonHeaders(),
-      );
+      final response = await BaseApiService.api.send('GET', url);
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -91,11 +80,7 @@ class ProfileApiService extends BaseApiService {
       if (imageUrl != null) body['image_url'] = imageUrl;
       if (location != null) body['location'] = location;
 
-      final response = await http.put(
-        Uri.parse(url),
-        headers: BaseApiService.jsonHeaders(),
-        body: jsonEncode(body),
-      );
+      final response = await BaseApiService.api.send('PUT', url, body: jsonEncode(body));
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
