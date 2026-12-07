@@ -16,3 +16,4 @@ lfd-account[fastapi] @ https://github.com/dezwier/learnfromdata/archive/ef4e51aa
 lfd-errors @ https://github.com/dezwier/learnfromdata/archive/c7f1d7c44f8179a3829d9e003f7a24661b0a5ded.tar.gz#subdirectory=shared/errors/python
 lfd-media @ https://github.com/dezwier/learnfromdata/archive/4070e6f3a77cb8859393e2b439f59c6f2e95b160.tar.gz#subdirectory=shared/media/python
 lfd-jobs @ https://github.com/dezwier/learnfromdata/archive/622be10b1095b356da74e1a9d0e20eaf096c7735.tar.gz#subdirectory=shared/jobs/python
+lfd-admin @ https://github.com/dezwier/learnfromdata/archive/c42d9167feac1eb767d7c2d6fb818e83e74b1fa6.tar.gz#subdirectory=shared/admin/python

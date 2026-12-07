@@ -35,6 +35,10 @@ class Settings(BaseSettings):
 
     # API
     API_V1_STR: str = "/api/v1"
+    # Shared admin (learnfromdata shared/admin/SPEC.md): only requests with this key get in
+    # (private.learnfromdata.ai adds it); empty refuses every admin request.
+    ADMIN_GATEWAY_KEY: str = ""
+    ADMIN_GATEWAY_USER_EMAIL: str = ""
     PROJECT_NAME: str = "CycleTravels"
     # Force update (learnfromdata shared/app_update/SPEC.md): oldest app version
     # that may run. Empty blocks nothing.

@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1 import (
     account,
     activities,
+    admin_lfd,
     app_config,
     auth,
     forums,
@@ -72,4 +73,5 @@ app.include_router(forums.router, prefix=settings.API_V1_STR, tags=["forums"])
 app.include_router(integrations.router, prefix=settings.API_V1_STR, tags=["integrations"])
 app.include_router(activities.router, prefix=settings.API_V1_STR, tags=["activities"])
 app.include_router(webhooks.router, prefix=settings.API_V1_STR, tags=["webhooks"])
+app.include_router(admin_lfd.router, prefix=f"{settings.API_V1_STR}/admin/lfd", tags=["admin"])
 
