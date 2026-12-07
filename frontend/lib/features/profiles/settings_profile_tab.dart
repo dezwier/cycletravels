@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:lfd_account/lfd_account.dart';
+import 'package:lfd_settings/lfd_settings.dart';
 
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/services/profile_avatar_cache.dart';
 import '../../widgets/brand_logo.dart';
 
-/// Profile settings: avatar, username, name, location, bio.
+/// Profile settings on the shared [ProfileTab]: the avatar, username and
+/// full name, then location and bio. The sheet owns the controllers and Save.
 class SettingsProfileTab extends StatelessWidget {
   const SettingsProfileTab({
     super.key,
@@ -16,6 +19,8 @@ class SettingsProfileTab extends StatelessWidget {
     required this.bioController,
     required this.isUploadingImage,
     required this.onPickImage,
+    this.usernameError,
+    this.onUsernameChanged,
   });
 
   final Map<String, dynamic>? profile;
@@ -25,39 +30,8 @@ class SettingsProfileTab extends StatelessWidget {
   final TextEditingController bioController;
   final bool isUploadingImage;
   final VoidCallback onPickImage;
-
-  InputDecoration _decoration(
-    BuildContext context, {
-    required String labelText,
-    String? hintText,
-    Widget? prefixIcon,
-    bool alignLabelWithHint = false,
-  }) {
-    final outlineColor = Theme.of(context).brightness == Brightness.light
-        ? Theme.of(context).colorScheme.outline.withValues(alpha: 0.3)
-        : Theme.of(context).colorScheme.outline.withValues(alpha: 0.5);
-
-    return InputDecoration(
-      labelText: labelText,
-      hintText: hintText,
-      isDense: true,
-      alignLabelWithHint: alignLabelWithHint,
-      prefixIcon: prefixIcon,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: outlineColor),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: outlineColor),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: AppTheme.darkGreen, width: 2),
-      ),
-    );
-  }
+  final String? usernameError;
+  final ValueChanged<String>? onUsernameChanged;
 
   Widget _avatar(String? imageUrl) {
     return GestureDetector(
@@ -105,81 +79,50 @@ class SettingsProfileTab extends StatelessWidget {
       return const _SignInHint(message: 'Profile data is not available yet.');
     }
 
-    final imageUrl = profile!['image_url'] as String?;
-    final keyboard = MediaQuery.of(context).viewInsets.bottom;
-
+    final media = MediaQuery.of(context);
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onTap: () => FocusScope.of(context).unfocus(),
-      child: SingleChildScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: EdgeInsets.fromLTRB(16, 24, 16, 24 + keyboard),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    children: [
-                      TextFormField(
-                        controller: usernameController,
-                        decoration: _decoration(
-                          context,
-                          labelText: 'Username',
-                          hintText: 'Enter username',
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Username is required';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: fullNameController,
-                        decoration: _decoration(
-                          context,
-                          labelText: 'Full name',
-                          hintText: 'Enter your full name',
-                        ),
-                        textCapitalization: TextCapitalization.words,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                _avatar(imageUrl),
-              ],
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: locationController,
-              decoration: _decoration(
-                context,
-                labelText: 'Location',
-                hintText: 'Enter your location',
-                prefixIcon: const Icon(Icons.location_on_outlined, size: 20),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: bioController,
-              decoration: _decoration(
-                context,
-                labelText: 'Bio',
-                hintText: 'Tell us about yourself',
-                alignLabelWithHint: true,
-              ),
-              maxLines: 5,
-              minLines: 3,
-              keyboardType: TextInputType.multiline,
-            ),
-            SizedBox(height: MediaQuery.of(context).padding.bottom + 8),
-          ],
+      child: ProfileTab(
+        avatar: _avatar(profile!['image_url'] as String?),
+        usernameController: usernameController,
+        fullNameController: fullNameController,
+        usernameError: usernameError,
+        onUsernameChanged: onUsernameChanged,
+        padding: EdgeInsets.fromLTRB(
+          16,
+          20,
+          16,
+          24 + media.viewInsets.bottom + media.padding.bottom,
         ),
+        extraFields: [
+          TextField(
+            controller: locationController,
+            textInputAction: TextInputAction.next,
+            decoration:
+                SettingsFormStyles.fieldDecoration(
+                  context,
+                  labelText: 'Location',
+                ).copyWith(
+                  hintText: 'Enter your location',
+                  prefixIcon: const Icon(Icons.location_on_outlined, size: 20),
+                ),
+          ),
+          TextField(
+            controller: bioController,
+            maxLines: 5,
+            minLines: 3,
+            keyboardType: TextInputType.multiline,
+            decoration:
+                SettingsFormStyles.fieldDecoration(
+                  context,
+                  labelText: 'Bio',
+                ).copyWith(
+                  hintText: 'Tell us about yourself',
+                  alignLabelWithHint: true,
+                ),
+          ),
+        ],
       ),
     );
   }

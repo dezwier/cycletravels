@@ -1,4 +1,4 @@
-.PHONY: release patch minor major beta secrets run-app phone ios android
+.PHONY: release patch minor major beta secrets shared status run-app phone ios android
 
 # Debug, keys from frontend/.dart_defines.json.
 run-app:
@@ -22,3 +22,11 @@ patch minor major beta:
 # The release secrets on GitHub, from files on this Mac (learnfromdata shared/deploy/README.md).
 secrets:
 	cd frontend && $(abspath $(DEPLOY)) secrets
+
+# Every learnfromdata package on one commit, the latest on GitHub (learnfromdata shared/deploy/README.md);
+# make shared status: the commits in use.
+shared:
+	$(abspath $(DEPLOY)) shared $(filter status,$(MAKECMDGOALS))
+
+status:
+	@:

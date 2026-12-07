@@ -90,6 +90,20 @@ void main() {
     expect(find.text('Alex Rider'), findsOneWidget);
   });
 
+  testWidgets('save without a username asks for one', (tester) async {
+    await AuthService.login('user-1', accessToken: 'token');
+    await openSheet(tester, profile: {'user': 'rider'});
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Username'), ' ');
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    expect(find.text('Username is required'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Username'), 'r');
+    await tester.pump();
+    expect(find.text('Username is required'), findsNothing);
+  });
+
   testWidgets('account tab without Firebase says where it works', (
     tester,
   ) async {

@@ -2,8 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:lfd_account/lfd_account.dart';
 
 import '../../core/themes/app_theme.dart';
+import '../../shared/services/account_service.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
 import '../../shared/services/profile_avatar_cache.dart';
@@ -11,7 +13,6 @@ import 'package:lfd_settings/lfd_settings.dart';
 import 'package:lfd_ui/lfd_ui.dart';
 import '../../shared/widgets/app_banner.dart';
 import '../map/map_settings_store.dart';
-import 'settings_account_tab.dart';
 import 'settings_app_tab.dart';
 import 'settings_profile_tab.dart';
 import 'settings_integrations_tab.dart';
@@ -61,7 +62,6 @@ class ProfileSettingsSheet extends StatefulWidget {
 
 class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
     with TickerProviderStateMixin {
-  final _formKey = GlobalKey<FormState>();
   final _api = ApiService();
   final _imagePicker = ImagePicker();
   TabController? _tabController;
@@ -76,6 +76,7 @@ class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
   bool _isSaving = false;
   bool _isUploadingImage = false;
   String? _saveError;
+  String? _usernameError;
 
   @override
   void initState() {
@@ -115,7 +116,10 @@ class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
 
   Future<void> _saveAccount() async {
     if (!AuthService.isLoggedIn || AuthService.userId == null) return;
-    if (!_formKey.currentState!.validate()) return;
+    if (_usernameController.text.trim().isEmpty) {
+      setState(() => _usernameError = 'Username is required');
+      return;
+    }
 
     setState(() {
       _isSaving = true;
@@ -181,6 +185,40 @@ class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
       setState(() => _isUploadingImage = false);
       AppBanner.show(context, 'Failed to upload photo: $e');
     }
+  }
+
+  /// The shared Account tab (shared/account/SPEC.md); Firebase sign-in only
+  /// runs in the iOS and Android app.
+  Widget _accountTab(BuildContext context) {
+    if (!AccountService.available) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text(
+          'Account settings are available in the iOS and Android app.',
+        ),
+      );
+    }
+    final media = MediaQuery.of(context);
+    return AccountTab(
+      account: AccountService.controller,
+      deleteDataBody:
+          'This deletes your rides, ride photos, stories, routes, guides and '
+          'messages. Your account, profile and connected apps stay.',
+      errorMessage: accountErrorMessage,
+      onDataDeleted: () {
+        RideMapRefresh.notify();
+        StoryCatalogRefresh.notify(dropMap: true);
+      },
+      onAccountDeleted: () {
+        if (mounted) Navigator.of(context).pop();
+      },
+      padding: EdgeInsets.fromLTRB(
+        16,
+        0,
+        16,
+        32 + media.viewInsets.bottom + media.padding.bottom,
+      ),
+    );
   }
 
   @override
@@ -252,36 +290,35 @@ class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
                     ],
                   ),
                   Flexible(
-                    child: Form(
-                      key: _formKey,
-                      child: TabBarView(
-                        controller: controller,
-                        children: [
-                          SettingsAppTab(
-                            settings: widget.settings,
-                            showPlaceLabels:
-                                MapSettingsStore.instance.showPlaceLabels,
-                            onShowPlaceLabelsChanged:
-                                MapSettingsStore.instance.setShowPlaceLabels,
-                            scrollController: widget.scrollController,
-                          ),
-                          SettingsProfileTab(
-                            profile: _profile,
-                            usernameController: _usernameController,
-                            fullNameController: _fullNameController,
-                            locationController: _locationController,
-                            bioController: _bioController,
-                            isUploadingImage: _isUploadingImage,
-                            onPickImage: _pickProfileImage,
-                          ),
-                          SettingsAccountTab(
-                            onAccountDeleted: () {
-                              if (mounted) Navigator.of(context).pop();
-                            },
-                          ),
-                          const SettingsIntegrationsTab(),
-                        ],
-                      ),
+                    child: TabBarView(
+                      controller: controller,
+                      children: [
+                        SettingsAppTab(
+                          settings: widget.settings,
+                          showPlaceLabels:
+                              MapSettingsStore.instance.showPlaceLabels,
+                          onShowPlaceLabelsChanged:
+                              MapSettingsStore.instance.setShowPlaceLabels,
+                          scrollController: widget.scrollController,
+                        ),
+                        SettingsProfileTab(
+                          profile: _profile,
+                          usernameController: _usernameController,
+                          fullNameController: _fullNameController,
+                          locationController: _locationController,
+                          bioController: _bioController,
+                          isUploadingImage: _isUploadingImage,
+                          onPickImage: _pickProfileImage,
+                          usernameError: _usernameError,
+                          onUsernameChanged: (_) {
+                            if (_usernameError != null) {
+                              setState(() => _usernameError = null);
+                            }
+                          },
+                        ),
+                        _accountTab(context),
+                        const SettingsIntegrationsTab(),
+                      ],
                     ),
                   ),
                   if (_selectedTabIndex == 1 && AuthService.isLoggedIn)
