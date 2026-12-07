@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:lfd_ui/lfd_ui.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
 import '../../core/config/map_config.dart';
 import '../../core/config/mapbox_basemap_config.dart';
-import '../../shared/widgets/pulse_placeholder.dart';
 import '../map/ride_geojson_cache.dart';
 import '../map/ride_line_style.dart';
 import '../map/two_finger_camera.dart';

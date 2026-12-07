@@ -3,12 +3,13 @@ import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:lfd_ui/lfd_ui.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../shared/cache/app_cache.dart';
 import '../../shared/services/base_api_service.dart';
-import '../../shared/widgets/pulse_placeholder.dart';
 import '../../shell/map_chrome_insets.dart';
+import '../../theme/map_chrome_theme.dart';
 import 'ride_media.dart';
 import 'ride_route_preview.dart';
 
@@ -368,7 +369,7 @@ class RideMediaMapThumb extends StatelessWidget {
             brightness: Theme.of(context).brightness,
           );
     return ColoredBox(
-      color: PulsePlaceholder.mapColor(Theme.of(context).brightness),
+      color: MapChromeTheme.mapLandFor(Theme.of(context).brightness),
       child: Stack(
         fit: StackFit.expand,
         children: [

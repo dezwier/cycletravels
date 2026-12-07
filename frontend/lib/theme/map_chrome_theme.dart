@@ -52,6 +52,20 @@ abstract final class MapChromeTheme {
   static const Color imagePlaceholderDark = Color(0xFF3A3A3A);
   static const Color imagePlaceholderDarkPulse = Color(0xFF4A4A4A);
 
+  static Color mapLandFor(Brightness brightness) =>
+      brightness == Brightness.dark ? mapLandDark : mapLand;
+
+  static Color mapLandPulseFor(Brightness brightness) =>
+      brightness == Brightness.dark ? mapLandDarkPulse : mapLandPulse;
+
+  static Color imagePlaceholderFor(Brightness brightness) =>
+      brightness == Brightness.dark ? imagePlaceholderDark : imagePlaceholder;
+
+  static Color imagePlaceholderPulseFor(Brightness brightness) =>
+      brightness == Brightness.dark
+      ? imagePlaceholderDarkPulse
+      : imagePlaceholderPulse;
+
   static const Color mutedGold = Color(0xFFC5D8CE);
   static const Color hudGold = Color(0xFFD4E4DA);
 

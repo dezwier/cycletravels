@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lfd_ui/lfd_ui.dart';
 
 import '../../shared/widgets/detail_screen_style.dart';
 import '../../shared/widgets/map_detail_sheet.dart';
-import '../../shared/widgets/pulse_placeholder.dart';
 import '../../theme/map_chrome_decorations.dart';
 import '../../theme/map_chrome_theme.dart';
 import '../map/ride_line_style.dart';

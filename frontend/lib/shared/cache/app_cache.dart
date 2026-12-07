@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:lfd_ui/lfd_ui.dart';
 
-import '../widgets/pulse_placeholder.dart';
 import 'json_disk_cache.dart';
 
 /// App-wide JSON disk cache plus a shared image [CacheManager].

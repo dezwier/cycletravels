@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
+import 'package:lfd_ui/lfd_ui.dart';
 
+import '../../theme/map_chrome_theme.dart';
 import '../rides/ride_route_preview.dart';
 import '../../core/themes/app_theme.dart';
 import '../../shared/cache/app_cache.dart';
 import '../../shared/widgets/app_card.dart';
-import '../../shared/widgets/pulse_placeholder.dart';
 import 'story_catalog_store.dart';
 import 'story_detail_page.dart';
 
@@ -510,7 +511,7 @@ class _CoverImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final placeholderColor = PulsePlaceholder.imageColor(
+    final placeholderColor = MapChromeTheme.imagePlaceholderFor(
       isDark ? Brightness.dark : Brightness.light,
     );
     if (imageUrl == null) {

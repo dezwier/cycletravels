@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:lfd_ui/lfd_ui.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/themes/app_theme.dart';
@@ -14,7 +15,6 @@ import '../../shared/services/activity_media_api_service.dart';
 import '../../shared/services/base_api_service.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/detail_screen_style.dart';
-import '../../shared/widgets/pulse_placeholder.dart';
 import '../../theme/map_chrome_theme.dart';
 import '../map/map_ride_info.dart';
 import 'ride_media.dart';

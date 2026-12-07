@@ -1,9 +1,9 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:lfd_ui/lfd_ui.dart';
 
 import '../../shared/services/route_builder_api_service.dart';
 import '../../shared/widgets/detail_screen_style.dart';
-import '../../shared/widgets/pulse_placeholder.dart';
 import 'surface_style.dart';
 
 /// Distance share of each surface, as a pie and a percentage legend.

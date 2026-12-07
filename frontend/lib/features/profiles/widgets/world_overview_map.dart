@@ -3,12 +3,12 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lfd_ui/lfd_ui.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
 import '../../../core/config/map_config.dart';
 import '../../../core/config/mapbox_basemap_config.dart';
 import '../../../core/themes/app_theme.dart';
-import '../../../shared/widgets/pulse_placeholder.dart';
 import '../../map/two_finger_camera.dart';
 import '../../map/two_finger_map.dart';
 import '../../stories/story_hero_layout.dart';

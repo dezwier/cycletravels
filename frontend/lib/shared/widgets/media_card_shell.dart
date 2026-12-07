@@ -3,9 +3,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/themes/app_theme.dart';
+import '../../theme/map_chrome_theme.dart';
 import '../cache/app_cache.dart';
 import 'app_card.dart';
-import 'pulse_placeholder.dart';
 
 /// Opaque image tile used by profile and catalog grids.
 class MediaCardShell extends StatelessWidget {
@@ -38,7 +38,7 @@ class MediaCardShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final backgroundColor = cardColor ?? AppTheme.cardFill(context);
-    final placeholderColor = PulsePlaceholder.imageColor(
+    final placeholderColor = MapChromeTheme.imagePlaceholderFor(
       isDark ? Brightness.dark : Brightness.light,
     );
     final iconColor = isDark ? Colors.grey[600]! : Colors.grey[500]!;

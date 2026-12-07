@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:lfd_ui/lfd_ui.dart';
 
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
@@ -10,7 +11,6 @@ import '../../shared/widgets/app_banner.dart';
 import '../../shared/widgets/detail_hero_header.dart';
 import '../../shared/widgets/detail_screen_style.dart';
 import '../../shared/widgets/map_detail_sheet.dart';
-import '../../shared/widgets/pulse_placeholder.dart';
 import '../map/detail_map_view.dart';
 import '../map/ride_line_style.dart';
 import '../rides/ride_list_tile.dart';

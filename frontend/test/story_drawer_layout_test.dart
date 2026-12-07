@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cycle_travels/features/profiles/ride_stats.dart';
 import 'package:cycle_travels/features/profiles/widgets/profile_stats_section.dart';
 import 'package:cycle_travels/features/rides/ride_stat_metric_card.dart';
-import 'package:cycle_travels/shared/widgets/pulse_placeholder.dart';
+import 'package:lfd_ui/lfd_ui.dart';
 import 'package:cycle_travels/features/stories/story_detail_page.dart';
 import 'package:cycle_travels/features/stories/story_hero_layout.dart';
 

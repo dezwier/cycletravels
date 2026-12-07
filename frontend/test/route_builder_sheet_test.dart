@@ -11,7 +11,7 @@ import 'package:cycle_travels/features/routes/elevation_profile_chart.dart';
 import 'package:cycle_travels/features/routes/route_along.dart';
 import 'package:cycle_travels/shared/services/route_builder_api_service.dart';
 import 'package:cycle_travels/shared/widgets/detail_screen_style.dart';
-import 'package:cycle_travels/shared/widgets/pulse_placeholder.dart';
+import 'package:lfd_ui/lfd_ui.dart';
 
 void main() {
   RouteBuilderController controllerWithPoints() {

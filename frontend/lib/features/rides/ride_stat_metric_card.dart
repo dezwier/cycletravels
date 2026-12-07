@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:lfd_ui/lfd_ui.dart';
 
 import '../../core/themes/app_theme.dart';
 import '../../shared/widgets/app_card.dart';
-import '../../shared/widgets/pulse_placeholder.dart';
 import '../map/map_ride_info.dart';
 import '../profiles/ride_stats.dart';
 

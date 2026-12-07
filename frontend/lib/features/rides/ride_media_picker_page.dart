@@ -3,10 +3,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:lfd_ui/lfd_ui.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/themes/app_theme.dart';
-import '../../shared/widgets/pulse_placeholder.dart';
 import 'ride_media.dart';
 import 'ride_media_library.dart';
 import 'ride_media_store.dart';

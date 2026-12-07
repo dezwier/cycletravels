@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:lfd_ui/lfd_ui.dart';
+
+import '../../theme/map_chrome_theme.dart';
 
 class AppTheme {
   /// Muted sage used as the Material seed / primary / FAB / switch color.
@@ -56,9 +59,19 @@ class AppTheme {
     }),
   );
 
+  /// Square pulses in the map and photo colours (lfd_ui PulsePlaceholder).
+  static PulseTheme _pulseTheme(Brightness brightness) => PulseTheme(
+    color: MapChromeTheme.imagePlaceholderFor(brightness),
+    highlight: MapChromeTheme.imagePlaceholderPulseFor(brightness),
+    mapColor: MapChromeTheme.mapLandFor(brightness),
+    mapHighlight: MapChromeTheme.mapLandPulseFor(brightness),
+    borderRadius: BorderRadius.zero,
+  );
+
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
+      extensions: [_pulseTheme(Brightness.light)],
       colorScheme: ColorScheme.fromSeed(
         seedColor: darkGreen,
         brightness: Brightness.light,
@@ -105,6 +118,7 @@ class AppTheme {
   static ThemeData get darkTheme {
     return ThemeData(
       useMaterial3: true,
+      extensions: [_pulseTheme(Brightness.dark)],
       colorScheme: ColorScheme.fromSeed(
         seedColor: darkGreen,
         brightness: Brightness.dark,

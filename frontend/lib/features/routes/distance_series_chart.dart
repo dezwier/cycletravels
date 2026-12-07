@@ -1,9 +1,9 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:lfd_ui/lfd_ui.dart';
 
 import '../../shared/services/route_builder_api_service.dart';
 import '../../shared/widgets/detail_screen_style.dart';
-import '../../shared/widgets/pulse_placeholder.dart';
 import 'distance_profile_painter.dart';
 import 'elevation_profile_chart.dart';
 

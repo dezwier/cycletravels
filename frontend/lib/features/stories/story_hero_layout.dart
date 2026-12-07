@@ -1,9 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:lfd_ui/lfd_ui.dart';
 
 import '../../shared/cache/app_cache.dart';
-import '../../shared/widgets/pulse_placeholder.dart';
+import '../../theme/map_chrome_theme.dart';
 
 /// Landscape banner and a map card sized so the story route fits with inset.
 class StoryHeroLayout {
@@ -294,8 +295,8 @@ class _StoryBannerPlaceholder extends StatelessWidget {
       width: double.infinity,
       child: ColoredBox(
         color: isDark
-            ? PulsePlaceholder.imageColor(Brightness.dark)
-            : PulsePlaceholder.imageColor(Brightness.light),
+            ? MapChromeTheme.imagePlaceholderFor(Brightness.dark)
+            : MapChromeTheme.imagePlaceholderFor(Brightness.light),
       ),
     );
   }

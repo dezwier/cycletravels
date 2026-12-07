@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:lfd_ui/lfd_ui.dart';
 
 import '../../shared/widgets/detail_screen_style.dart';
-import '../../shared/widgets/pulse_placeholder.dart';
 import 'waypoint_geocode.dart';
 import 'waypoint_insert.dart';
 

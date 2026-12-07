@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:lfd_ui/lfd_ui.dart';
 
 import '../../core/themes/app_theme.dart';
 import 'detail_screen_style.dart';
-import 'pulse_placeholder.dart';
 
 final NumberFormat _catalogCount = NumberFormat('#,###', 'en_US');
 
