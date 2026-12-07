@@ -21,6 +21,10 @@ Sign-in, the Account tab and `DELETE /account*` follow the shared spec in `learn
 - `POST /api/v1/auth/firebase`, `DELETE /api/v1/account/data`, `DELETE /api/v1/account` (`backend/app/api/v1/auth.py`, `account.py`, `app/services/account.py`).
 - The backend needs `FIREBASE_SERVICE_ACCOUNT_JSON` (a service account key of `cycletravels-lfd`).
 
+## App Check
+
+Firebase App Check (`lfd_app_check`, `lfd-app-check`; learnfromdata `shared/app_check/SPEC.md`): the app sends `X-Firebase-AppCheck` on API calls (the `ApiClient`, `BaseApiService.authHeaders()`, the image upload); the API counts valid, missing and invalid tokens and logs them hourly (`App Check` in the Railway logs). Report mode only: `APP_CHECK_ENFORCE=1` on the API would reject uploads and the route preview without a token. The enforced and exempt paths are in `backend/app/main.py`.
+
 ## Release
 
 `make release` bumps the version in `frontend/pubspec.yaml`, tags it and pushes; the tag makes GitHub Actions build both apps and release them: Android to everyone at once, iOS submitted for review and released when approved. `make release beta` goes to TestFlight and Play internal testing only; `minor` and `major` pick the version part; `ios` or `android` releases to that store only. Write the "What's new" text in `store/release_notes.txt` before releasing. Pushes to main never release by themselves. `make secrets` sets the release secrets on GitHub from files on this Mac.

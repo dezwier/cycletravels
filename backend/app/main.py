@@ -5,6 +5,7 @@ import lfd_errors
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from lfd_api import RateLimit, Rule, bearer_user
+from lfd_app_check import AppCheck
 
 from app.api.v1 import (
     account,
@@ -60,6 +61,25 @@ app.add_middleware(
         Rule("/api/v1/images/proxy", 120),  # fetches other sites' images
     ],
     key=bearer_user(decode_token),
+)
+# App Check (learnfromdata shared/app_check/SPEC.md): every request counted, hourly in the log;
+# with APP_CHECK_ENFORCE=1 the `enforce` paths need a token from the genuine app. Inside CORS.
+app.add_middleware(
+    AppCheck,
+    enforce=[
+        "/api/v1/images/upload",  # photo uploads, stored for good
+        "/api/v1/activities/upload",  # GPX uploads, parsed and stored
+        "/api/v1/routes/upload",
+        "/api/v1/routes/preview",  # GraphHopper, paid per request
+    ],
+    exempt=[
+        "/api/v1/webhooks",  # Strava's servers
+        "/api/v1/integrations/strava/callback",  # OAuth redirects, in the browser
+        "/api/v1/integrations/komoot/callback",
+        "/api/v1/admin/lfd",  # the admin gateway, with its own key
+        "/api/v1/images/files",  # image and video loads, not all through the API client
+        "/api/v1/activities/media/files",
+    ],
 )
 # CORS middleware for Flutter frontend
 app.add_middleware(

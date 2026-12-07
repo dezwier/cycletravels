@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:lfd_account/lfd_account.dart';
+import 'package:lfd_app_check/lfd_app_check.dart';
 
 import 'auth_service.dart';
 import 'profile_api_service.dart';
@@ -30,6 +31,8 @@ class AccountService {
     if (kIsWeb || !(Platform.isIOS || Platform.isAndroid)) return false;
     try {
       await Firebase.initializeApp();
+      // App Check (learnfromdata shared/app_check/SPEC.md); never throws.
+      await LfdAppCheck.activate();
     } catch (error) {
       debugPrint('Firebase init failed: $error');
       return false;

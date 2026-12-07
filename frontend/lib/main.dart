@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:lfd_app_check/lfd_app_check.dart';
 import 'package:lfd_app_update/lfd_app_update.dart';
 import 'package:lfd_errors/lfd_errors.dart';
 import 'package:lfd_settings/lfd_settings.dart';
@@ -44,7 +45,10 @@ Future<void> main() async {
 /// GET /config/app-version (learnfromdata shared/app_update/SPEC.md).
 Future<Object?> _fetchAppVersion() async {
   final response = await http
-      .get(Uri.parse('${BaseApiService.baseUrl}/config/app-version'))
+      .get(
+        Uri.parse('${BaseApiService.baseUrl}/config/app-version'),
+        headers: appCheckHeaders(),
+      )
       .timeout(const Duration(seconds: 8));
   if (response.statusCode != 200) return null;
   return jsonDecode(response.body);

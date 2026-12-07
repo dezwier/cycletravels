@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:lfd_api/lfd_api.dart' as lfd;
+import 'package:lfd_app_check/lfd_app_check.dart';
 import '../../core/config/app_config.dart';
 import 'account_service.dart';
 import 'auth_service.dart';
@@ -13,6 +14,8 @@ abstract class BaseApiService {
   static final lfd.ApiClient api = lfd.ApiClient(
     baseUrl: AppConfig.baseUrl,
     token: () => AuthService.accessToken,
+    // App Check (learnfromdata shared/app_check/SPEC.md): proves the request comes from the app.
+    headers: appCheckHeaders,
     // Syncs and uploads can take long: no timeout, as before.
     timeout: null,
     uploadTimeout: null,
@@ -25,7 +28,10 @@ abstract class BaseApiService {
   }
 
   static Map<String, String> jsonHeaders() {
-    final headers = <String, String>{'Content-Type': 'application/json'};
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      ...appCheckHeaders(),
+    };
     final token = AuthService.accessToken;
     if (token != null && token.isNotEmpty) {
       headers['Authorization'] = 'Bearer $token';
@@ -33,8 +39,10 @@ abstract class BaseApiService {
     return headers;
   }
 
+  /// The user's token and the App Check token, for requests outside [api]
+  /// (multipart uploads, image and video loads).
   static Map<String, String> authHeaders() {
-    final headers = <String, String>{};
+    final headers = <String, String>{...appCheckHeaders()};
     final token = AuthService.accessToken;
     if (token != null && token.isNotEmpty) {
       headers['Authorization'] = 'Bearer $token';
