@@ -20,8 +20,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.services.ingest_queue import process_batch
 from app.services.activity_media import compress_stored_media
+from app.services.ingest_queue import process_batch
 from app.services.job_queue import KIND_INGEST, KIND_MEDIA, KIND_SYNC, KIND_WEBHOOK, SyncJob, aware_utc, queue
 from app.services.media import get_media
 from app.services.sync_queue import enqueue_stale_checks

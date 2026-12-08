@@ -12,6 +12,8 @@ from fastapi import UploadFile
 from lfd_media import MediaStore
 from lfd_media.optimize import (
     IMAGE_EXTENSIONS as CONVERTIBLE_IMAGES,
+)
+from lfd_media.optimize import (
     image_webp,
     mp4_name,
     standard_image,
