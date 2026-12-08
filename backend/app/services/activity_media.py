@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -19,7 +20,7 @@ from app.schemas.activity_media import ActivityMediaOut
 from app.services.media import upload_key
 from app.services.media_compress import (
     compress_image,
-    compress_video,
+    compress_video_file,
     compressed_image_name,
     compressed_name,
 )
@@ -186,15 +187,23 @@ def compress_stored_media(db: Session, media_id: UUID, store: MediaStore) -> dic
     data = store.get(upload_key(old))
     if data is None:
         return {"skipped": "missing"}
-    small = compress_video(data) if row.kind == "video" else compress_image(data)
-    if new == old and len(small) >= len(data):
-        return {"skipped": "already small", "bytes": len(data)}
+    before = len(data)
+    if row.kind == "video":
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "in"
+            src.write_bytes(data)
+            del data  # ffmpeg needs the memory
+            small = compress_video_file(src)
+    else:
+        small = compress_image(data)
+    if new == old and len(small) >= before:
+        return {"skipped": "already small", "bytes": before}
     store.put(upload_key(new), small)
     row.filename = new
     db.commit()
     if new != old:
         store.delete(upload_key(old))
-    return {"filename": new, "before": len(data), "after": len(small)}
+    return {"filename": new, "before": before, "after": len(small)}
 
 
 def add_activity_media(

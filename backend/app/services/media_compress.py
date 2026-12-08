@@ -29,7 +29,7 @@ VIDEO_MAX_FPS = 30
 VIDEO_CRF = 26
 VIDEO_TIMEOUT_S = 15 * 60
 # The host shows ffmpeg all its cores (48); a thread per core decoding 4K HDR iPhone video
-# needs more than the worker's 1 GB. Two threads stay well under it.
+# needs more than the worker's 1 GB. Decoding on one thread and encoding on two peaks ~400 MB.
 FFMPEG_THREADS = 2
 
 COMPRESSIBLE_IMAGES = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
@@ -74,25 +74,35 @@ _SCALE = (
 def compress_video(data: bytes) -> bytes:
     """The video as an H.264 MP4 of at most VIDEO_SHORT_SIDE px on its short side."""
     with tempfile.TemporaryDirectory() as tmp:
-        src, dst = Path(tmp) / "in", Path(tmp) / "out.mp4"
+        src = Path(tmp) / "in"
         src.write_bytes(data)
-        command = [
-            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-            "-threads", str(FFMPEG_THREADS), "-i", str(src),
-            "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1",
-            "-vf", _SCALE, "-filter_threads", "1", "-fpsmax", str(VIDEO_MAX_FPS),
-            "-c:v", "libx264", "-threads", str(FFMPEG_THREADS),
-            "-preset", "veryfast", "-crf", str(VIDEO_CRF),
-            "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-b:a", "128k",
-            "-movflags", "+faststart",
-            str(dst),
-        ]  # fmt: skip
+        return compress_video_file(src)
+
+
+def compress_video_file(src: Path) -> bytes:
+    """compress_video for a video already on disk (the caller can let go of its bytes first:
+    ffmpeg on 4K HDR video needs ~400 MB of the worker's 1 GB)."""
+    dst = src.with_name(src.name + ".out.mp4")
+    command = [
+        "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+        "-threads", "1", "-i", str(src),
+        "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1",
+        "-vf", _SCALE, "-filter_threads", "1", "-fpsmax", str(VIDEO_MAX_FPS),
+        "-c:v", "libx264", "-threads", str(FFMPEG_THREADS),
+        "-preset", "veryfast", "-crf", str(VIDEO_CRF),
+        "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "128k",
+        "-movflags", "+faststart",
+        str(dst),
+    ]  # fmt: skip
+    try:
         done = subprocess.run(command, capture_output=True, timeout=VIDEO_TIMEOUT_S)
         if done.returncode != 0:
             detail = done.stderr.decode(errors="replace")[-500:] or "no output (killed?)"
             raise RuntimeError(f"ffmpeg exited {done.returncode}: {detail}")
         return dst.read_bytes()
+    finally:
+        dst.unlink(missing_ok=True)
 
 
 def compressed_name(filename: str, kind: str) -> str | None:
