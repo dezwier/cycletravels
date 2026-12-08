@@ -1,9 +1,7 @@
 import uuid
 from pathlib import Path
 
-import httpx
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
-from fastapi.responses import Response
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from lfd_media import content_type_for
 from lfd_media.optimize import standard_image
 
@@ -13,44 +11,6 @@ from app.models.profile import Profile
 from app.services.media import get_media, media_response, upload_key
 
 router = APIRouter()
-
-
-@router.get("/images/proxy")
-async def proxy_image(
-    url: str = Query(..., description="The image URL to proxy"),
-):
-    """
-    Proxy an external image URL to bypass CORS restrictions.
-    This endpoint fetches the image from the external URL and serves it
-    through the backend, allowing Flutter web apps to display external images.
-    """
-    if not url or not url.startswith(('http://', 'https://')):
-        raise HTTPException(status_code=400, detail="Invalid URL. Must start with http:// or https://")
-
-    try:
-        # Fetch the image with a timeout
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            response = await client.get(url, follow_redirects=True)
-            response.raise_for_status()
-
-            # Get content type from response or default to image
-            content_type = response.headers.get('content-type', 'image/jpeg')
-
-            # Return the image with proper headers
-            return Response(
-                content=response.content,
-                media_type=content_type,
-                headers={
-                    'Cache-Control': 'public, max-age=2592000, immutable',
-                    'Access-Control-Allow-Origin': '*',
-                }
-            )
-    except httpx.TimeoutException:
-        raise HTTPException(status_code=504, detail="Image request timed out")
-    except httpx.HTTPStatusError as e:
-        raise HTTPException(status_code=e.response.status_code, detail=f"Failed to fetch image: {e}")
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error proxying image: {str(e)}")
 
 
 @router.post("/images/upload")
