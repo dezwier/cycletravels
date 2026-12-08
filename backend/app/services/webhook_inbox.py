@@ -9,8 +9,11 @@ from sqlalchemy.orm import Session
 from app.models.connected_account import ConnectedAccount
 from app.services.activity_merge import unlink_provider_activity
 from app.services.job_queue import KIND_WEBHOOK, queue
+from app.services.providers import get_provider
+from app.services.providers.base import ProviderAuthError
 from app.services.sync_modes import MODE_EVENT, PRIORITY_EVENT
 from app.services.sync_queue import enqueue_sync
+from app.services.sync_runner import fresh_access_token
 
 EVENT_PENDING = "pending"
 EVENT_PROCESSED = "processed"
@@ -88,14 +91,16 @@ def _process_event_inner(db: Session, event: SimpleNamespace) -> None:
         return
     if event.object_type == "athlete" and event.aspect_type == "update":
         updates = (event.payload or {}).get("updates") or {}
-        if updates.get("authorized") == "false" or updates.get("authorized") is False:
+        if (updates.get("authorized") == "false" or updates.get("authorized") is False) \
+                and _access_revoked(db, account):
             db.delete(account)
             db.commit()
         return
     if event.object_type != "activity":
         return
     if event.aspect_type == ASPECT_DELETE:
-        unlink_provider_activity(db, account.profile_id, "strava", event.object_id)
+        if _activity_gone(db, account, event.object_id):
+            unlink_provider_activity(db, account.profile_id, "strava", event.object_id)
         return
     enqueue_sync(
         db,
@@ -106,3 +111,28 @@ def _process_event_inner(db: Session, event: SimpleNamespace) -> None:
         priority=PRIORITY_EVENT,
         force=True,
     )
+
+
+# Strava does not sign webhook events and athlete ids are public, so anyone can post one.
+# Creates and updates only queue a sync, which reads from Strava itself; a delete or a
+# deauthorization counts only when Strava confirms it with the rider's own token.
+
+
+def _activity_gone(db: Session, account: ConnectedAccount, external_id: str) -> bool:
+    provider = get_provider("strava")
+    try:
+        provider.get_activity(fresh_access_token(db, account, provider), external_id)
+    except ValueError:  # 404: Strava no longer has it (activity:read_all sees private rides too)
+        return True
+    except ProviderAuthError:  # can't ask: keep the ride
+        return False
+    return False
+
+
+def _access_revoked(db: Session, account: ConnectedAccount) -> bool:
+    provider = get_provider("strava")
+    try:
+        provider.athlete(fresh_access_token(db, account, provider))
+    except ProviderAuthError:
+        return True
+    return False

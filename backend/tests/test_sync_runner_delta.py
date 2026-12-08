@@ -80,8 +80,8 @@ def test_delta_discover_stops_on_known_page():
 
     import app.services.sync_runner as runner
 
-    original = runner._fresh_access_token
-    runner._fresh_access_token = fake_token
+    original = runner.fresh_access_token
+    runner.fresh_access_token = fake_token
     original_stop = runner._should_stop
     runner._should_stop = lambda db, job: False
     try:
@@ -95,7 +95,7 @@ def test_delta_discover_stops_on_known_page():
             mode="delta",
         )
     finally:
-        runner._fresh_access_token = original
+        runner.fresh_access_token = original
         runner._should_stop = original_stop
 
     ids = [item["external_id"] for item in job.cursor["ids"]]

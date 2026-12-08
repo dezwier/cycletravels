@@ -173,7 +173,7 @@ def _run_check(db: Session, job: SyncJob, account: ConnectedAccount, provider, *
         db.add(account)
         _complete(db, job, account, imported=False, noop=True)
         return True
-    access_token = _fresh_access_token(db, account, provider)
+    access_token = fresh_access_token(db, account, provider)
     probe = provider.probe_changes(access_token, watermark(account))
     touch_check(account)
     db.add(account)
@@ -214,7 +214,7 @@ def _discover(
     while True:
         if _should_stop(db, job):
             return
-        access_token = _fresh_access_token(db, account, provider)
+        access_token = fresh_access_token(db, account, provider)
         page = provider.list_activities(access_token, list_cursor)
         page_known = 0
         page_cycling = 0
@@ -295,7 +295,7 @@ def _import_queued(db: Session, job: SyncJob, account: ConnectedAccount, provide
             item["synced"] = True
         else:
             try:
-                access_token = _fresh_access_token(db, account, provider)
+                access_token = fresh_access_token(db, account, provider)
                 track = provider.fetch_track(access_token, listed)
                 cursor = dict(job.cursor or {})
                 cursor["phase"] = "enrich"
@@ -351,7 +351,7 @@ def _hydrate_listed(db, job, account, provider, item: dict) -> Optional[ListedAc
             is_cycling=True,
         )
     try:
-        access_token = _fresh_access_token(db, account, provider)
+        access_token = fresh_access_token(db, account, provider)
         return provider.get_activity(access_token, str(item["external_id"]))
     except Exception:
         logger.exception("Failed loading %s activity %s", job.provider, item.get("external_id"))
@@ -439,7 +439,7 @@ def _skip_external_ids(db: Session, profile_id: UUID, provider: str) -> set[str]
     return skip
 
 
-def _fresh_access_token(db: Session, account: ConnectedAccount, provider) -> str:
+def fresh_access_token(db: Session, account: ConnectedAccount, provider) -> str:
     if not account.access_token_encrypted:
         raise ProviderAuthError("Missing access token")
     access = decrypt_secret(account.access_token_encrypted)

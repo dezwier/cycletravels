@@ -148,6 +148,10 @@ class StravaProvider:
             sample_ids=[newest.external_id],
         )
 
+    def athlete(self, access_token: str) -> dict:
+        """The connected athlete; ProviderAuthError once the rider revoked access."""
+        return self._get(access_token, f"{STRAVA_API}/athlete").json()
+
     def get_activity(self, access_token: str, external_id: str) -> ListedActivity:
         response = self._get(access_token, f"{STRAVA_API}/activities/{external_id}")
         payload = response.json()

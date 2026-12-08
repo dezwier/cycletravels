@@ -5,6 +5,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.api.v1 import webhooks
+from app.services.providers.base import ProviderAuthError
 from app.services.sync_modes import MODE_EVENT, PRIORITY_EVENT
 from app.services.webhook_inbox import process_event
 
@@ -43,6 +44,32 @@ class _Db:
 
     def rollback(self):
         return None
+
+
+class _Strava:
+    """Strava as the worker sees it: whether the activity still exists, whether access works."""
+
+    def __init__(self, *, activity_exists=False, access_works=False):
+        self.activity_exists = activity_exists
+        self.access_works = access_works
+
+    def get_activity(self, access_token, external_id):
+        if not self.activity_exists:
+            raise ValueError("not found")
+        return SimpleNamespace(external_id=external_id)
+
+    def athlete(self, access_token):
+        if not self.access_works:
+            raise ProviderAuthError("Strava access token rejected")
+        return {"id": 9}
+
+
+@pytest.fixture(autouse=True)
+def strava(monkeypatch):
+    fake = _Strava()
+    monkeypatch.setattr("app.services.webhook_inbox.get_provider", lambda name: fake)
+    monkeypatch.setattr("app.services.webhook_inbox.fresh_access_token", lambda db, account, provider: "token")
+    return fake
 
 
 def test_webhook_challenge_rejects_bad_token(monkeypatch):
@@ -162,3 +189,32 @@ def test_process_event_on_a_real_session_marks_the_event_processed():
         process_event(db, event)
     assert event.status == "processed"
     assert event.error_message is None
+
+
+def _event(**fields):
+    base = dict(provider="strava", external_user_id="9", object_type="activity", object_id="55",
+                aspect_type="create", payload={}, status="pending", processed_at=None, error_message=None)
+    return SimpleNamespace(**{**base, **fields})
+
+
+def test_forged_delete_of_a_ride_still_on_strava_unlinks_nothing(monkeypatch, strava):
+    """Strava does not sign webhook events and athlete ids are public: a delete counts only
+    when Strava no longer has the activity."""
+    strava.activity_exists = True
+    called = []
+    monkeypatch.setattr("app.services.webhook_inbox.unlink_provider_activity", lambda *a: called.append(a))
+    event = _event(aspect_type="delete")
+    process_event(_Db(SimpleNamespace(profile_id=uuid4(), provider="strava", external_user_id="9")), event)
+    assert called == []
+    assert event.status == "processed"
+
+
+def test_forged_deauthorization_keeps_the_connection(strava):
+    strava.access_works = True
+    account = SimpleNamespace(profile_id=uuid4(), provider="strava", external_user_id="9")
+    db = _Db(account)
+    event = _event(object_type="athlete", object_id="9", aspect_type="update",
+                   payload={"updates": {"authorized": "false"}})
+    process_event(db, event)
+    assert db.deleted == []
+    assert event.status == "processed"
