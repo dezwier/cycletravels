@@ -5,6 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
+from app.core.analytics import analytics
 from app.core.config import settings
 from app.core.dependencies import get_current_profile, get_db
 from app.models.profile import Profile
@@ -64,6 +65,7 @@ def save_planned_route_endpoint(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    analytics.track(profile.id, "route_planned")
     return RouteListItem(**route_to_list_item(route))
 
 
@@ -103,6 +105,8 @@ async def upload_route_gpx(
         except Exception as exc:
             failed += 1
             errors.append(f"{Path(name).name}: {exc}")
+    if imported:
+        analytics.track(profile.id, "route_uploaded", {"routes": imported})
     return UploadResult(imported=imported, duplicates=0, failed=failed, errors=errors[:8])
 
 

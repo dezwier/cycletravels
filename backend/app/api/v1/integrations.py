@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
+from app.core.analytics import analytics
 from app.core.config import settings
 from app.core.crypto import encrypt_secret
 from app.core.dependencies import get_current_profile, get_db
@@ -203,6 +204,7 @@ def oauth_callback(
         priority=PRIORITY_AUTO,
         force=True,
     )
+    analytics.track(profile_id, "account_connected", {"provider": provider})
     return RedirectResponse(_deep_link(provider, True))
 
 
@@ -300,6 +302,7 @@ def connect_apple_health(
             provider="apple_health",
         )
         db.add(account)
+        analytics.track(profile.id, "account_connected", {"provider": "apple_health"})
     account.external_user_id = "healthkit"
     account.display_name = "Apple Health"
     account.scopes = "workout,heartrate,cycling_power,workout_route"

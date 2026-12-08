@@ -8,6 +8,7 @@ from datetime import date
 
 from lfd_account import Claims, firebase_router
 
+from app.core.analytics import analytics
 from app.core.dependencies import get_db
 from app.core.security import create_access_token
 from app.models.profile import Profile
@@ -25,10 +26,15 @@ def _new_profile(db, claims: Claims, body) -> Profile:
     )
 
 
+def _after_create(_db, profile: Profile) -> None:
+    analytics.track(profile.id, "signed_up")
+
+
 router = firebase_router(
     model=Profile,
     get_session=get_db,
     create=_new_profile,
     respond=lambda db, profile: AuthResponse(access_token=create_access_token(profile.id), profile=profile),
     response_model=AuthResponse,
+    after_create=_after_create,
 )

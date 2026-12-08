@@ -35,9 +35,11 @@ def test_account_delete_order():
     db.delete.side_effect = lambda row: calls.append("profile")
     with patch.object(account, "delete_firebase_user", side_effect=lambda uid: calls.append(f"firebase:{uid}")), patch.object(
         account, "delete_profile_data", side_effect=lambda *_: calls.append("data")
-    ), patch.object(account, "_remove_files") as remove:
+    ), patch.object(account, "_remove_files") as remove, patch.object(
+        account.analytics, "forget", side_effect=lambda who: calls.append(f"analytics:{who}")
+    ):
         account.delete_account(db, profile)
-    assert calls == ["firebase:u1", "data", "profile"]
+    assert calls == ["firebase:u1", "data", "profile", f"analytics:{profile.id}"]
     assert remove.call_args.args[0][0] == "uploads/me.jpg"
 
 

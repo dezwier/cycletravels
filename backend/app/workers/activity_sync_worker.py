@@ -3,8 +3,8 @@
 Runs as the Railway `activity-sync` service. The jobs are rows of the shared lfd-jobs queue
 (`lfd_jobs`, see learnfromdata shared/jobs/SPEC.md); the loop is its worker: steps in
 priority order (uploaded workouts, then webhook events, then account syncs), housekeeping
-sweeps (jobs of a vanished worker go back to the queue, old finished jobs are purged), errors
-logged, a clean stop on deploys.
+sweeps (jobs of a vanished worker go back to the queue, old finished jobs are purged, usage
+events older than 400 days are pruned weekly), errors logged, a clean stop on deploys.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from lfd_jobs import Sweep, run_worker
 from lfd_jobs.queue import Cancelled, Job, JobFailed, Retry, queue_step
 from sqlalchemy.orm import Session
 
+from app.core.analytics import analytics
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.services.ingest_queue import process_batch
@@ -93,6 +94,16 @@ def stale_checks(db: Session) -> None:
         logger.info("enqueued %s stale account checks", created)
 
 
+ANALYTICS_KEEP_DAYS = 400
+WEEK_S = 7 * 24 * 3600
+
+
+def analytics_prune() -> None:
+    """Usage events older than 400 days go (learnfromdata shared/analytics/SPEC.md)."""
+    removed = analytics.prune(keep_days=ANALYTICS_KEEP_DAYS)
+    logger.info("analytics_prune: %s events removed", removed)
+
+
 def steps() -> list[Callable[[], bool]]:
     return [queue_step(queue, {kind: HANDLERS[kind]}) for kind in (KIND_INGEST, KIND_WEBHOOK, KIND_SYNC)]
 
@@ -104,6 +115,7 @@ def run_forever() -> None:
             Sweep(60, queue.requeue_stale, "stale jobs"),
             Sweep(3600, queue.purge, "purge"),
             Sweep(60, _with_db(stale_checks), "stale checks"),
+            Sweep(WEEK_S, analytics_prune, "analytics_prune"),
         ],
         idle_seconds=settings.ACTIVITY_SYNC_POLL_INTERVAL_S,
         name="activity_sync_worker",

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -15,6 +16,7 @@ import 'core/themes/app_theme.dart';
 import 'features/health/apple_health_collector.dart';
 import 'features/health/apple_health_kit.dart';
 import 'shared/services/account_service.dart';
+import 'shared/services/app_analytics.dart';
 import 'shared/services/auth_service.dart';
 import 'shared/services/base_api_service.dart';
 import 'shell/app_shell.dart';
@@ -28,6 +30,7 @@ Future<void> main() async {
   appleHealthCollectorFactory = () => HealthKitAppleHealthCollector();
   await AuthService.init();
   await AccountService.init();
+  unawaited(analytics.start()); // app_open, with the session's token when signed in
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await _configureMapboxAccessToken();
   await AppVersion.load();

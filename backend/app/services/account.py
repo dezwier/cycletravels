@@ -7,6 +7,7 @@ import logging
 from lfd_account import delete_user as delete_firebase_user
 from sqlalchemy.orm import Session
 
+from app.core.analytics import analytics
 from app.models.activity_media import ActivityMedia
 from app.models.connected_account import ConnectedAccount
 from app.models.guide import Guide
@@ -125,6 +126,7 @@ def delete_account(db: Session, profile: Profile) -> None:
     Firebase goes first: if it fails nothing is deleted and the rider can retry.
     """
     delete_firebase_user(profile.firebase_uid)
+    profile_id = profile.id
     photo = _image_file(profile.image_url)
     delete_profile_data(db, profile)
     db.query(ConnectedAccount).filter(ConnectedAccount.profile_id == profile.id).delete(
@@ -132,6 +134,7 @@ def delete_account(db: Session, profile: Profile) -> None:
     )
     db.delete(profile)
     db.commit()
+    analytics.forget(profile_id)  # its usage events (lfd-analytics)
     _remove_files([photo], [])
 
 

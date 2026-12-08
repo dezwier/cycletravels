@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
 
+from app.core.analytics import analytics
 from app.core.config import settings
 from app.core.dependencies import get_current_profile, get_db
 from app.models.profile import Profile
@@ -178,6 +179,8 @@ async def upload_activities(
         except Exception as exc:
             failed += 1
             errors.append(f"{name}: {exc}")
+    if imported:
+        analytics.track(profile.id, "rides_uploaded", {"provider": provider, "rides": imported})
     return UploadResult(imported=imported, duplicates=duplicates, failed=failed, errors=errors[:8])
 
 

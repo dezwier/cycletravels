@@ -1,4 +1,5 @@
 from app.core.admin_config import LfdConfig, LfdConfigHistory  # noqa: F401  the shared settings' tables
+from app.core.analytics import LfdEvents  # noqa: F401  the shared analytics' table
 from app.db.session import Base
 from app.models.activity_media import ActivityMedia
 from app.models.connected_account import ConnectedAccount

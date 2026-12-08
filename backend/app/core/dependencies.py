@@ -47,3 +47,16 @@ def get_current_profile(
         )
     return profile
 
+
+
+def get_current_profile_id_optional(
+    creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> UUID | None:
+    """The signed-in rider's id from a valid token, else None; never 401 (analytics events
+    before sign-in are welcome)."""
+    if creds is None or not creds.credentials:
+        return None
+    try:
+        return UUID(str(decode_token(creds.credentials).get("sub")))
+    except (ValueError, TypeError):
+        return None

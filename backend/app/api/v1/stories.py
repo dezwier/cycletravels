@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from app.core.analytics import analytics
 from app.core.dependencies import get_current_profile, get_db
 from app.models.profile import Profile
 from app.schemas.activity import ActivityListResponse, RidePeriodStats
@@ -56,6 +57,7 @@ def create_story_endpoint(
         profile_id=profile_id
     )
     create_story_profile(db=db, story_profile=story_profile_create)
+    analytics.track(profile_id, "story_created", {"kind": created_story.kind})
 
     return created_story
 

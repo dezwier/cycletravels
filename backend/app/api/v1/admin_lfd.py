@@ -1,8 +1,9 @@
-"""The shared admin pages, Users, Ops and Config (learnfromdata shared/admin/SPEC.md), for Cycle Travels.
+"""The shared admin pages, Users, Ops, Config and Analytics (learnfromdata shared/admin/SPEC.md), for Cycle Travels.
 
 Mounted at /api/v1/admin/lfd. Only the admin gateway (private.learnfromdata.ai) gets in, with
 ADMIN_GATEWAY_KEY. Riders are profiles: UUID ids, joined on `joined_since`, and no admin flag, so
-Users has no Admin column. Ops shows the activity job queue; there are no scheduled jobs.
+Users has no Admin column. Ops shows the activity job queue; there are no scheduled jobs (the
+worker's sweeps, such as the weekly analytics prune, are not listed).
 """
 
 from uuid import UUID
@@ -11,6 +12,7 @@ from lfd_admin import AdminApp, admin_router
 from sqlalchemy.orm import Session
 
 from app.core.admin_config import config
+from app.core.analytics import analytics
 from app.core.config import settings
 from app.core.dependencies import get_db
 from app.models.profile import Profile
@@ -45,5 +47,6 @@ router = admin_router(
         user_columns=_columns,
         jobs=job_queue.queue,
         config=config,
+        analytics=analytics,
     )
 )

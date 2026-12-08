@@ -25,6 +25,10 @@ Sign-in, the Account tab and `DELETE /account*` follow the shared spec in `learn
 
 Firebase App Check (`lfd_app_check`, `lfd-app-check`; learnfromdata `shared/app_check/SPEC.md`): the app sends `X-Firebase-AppCheck` on API calls (the `ApiClient`, `BaseApiService.authHeaders()`, the image upload); the API counts valid, missing and invalid tokens and logs them hourly (`App Check` in the Railway logs). Report mode only: `APP_CHECK_ENFORCE=1` on the API would reject uploads and the route preview without a token. The enforced and exempt paths are in `backend/app/main.py`.
 
+## Analytics
+
+Usage events in the app's own Postgres (`lfd_events`; `lfd_analytics`, `lfd-analytics`; learnfromdata `shared/analytics/SPEC.md`), shown on the shared admin's Analytics page. The app sends `app_open` (`frontend/lib/shared/services/app_analytics.dart`, off in debug builds) to `POST /api/v1/analytics/events`; the API records the steps that land there with `analytics.track` (`backend/app/core/analytics.py`): `signed_up`, `rides_uploaded`, `route_planned`, `route_uploaded`, `account_connected`, `story_created`. Props are small values only, never names or typed text. Deleted with the account; the activity-sync worker prunes events older than 400 days weekly.
+
 ## Release
 
 `make release` bumps the version in `frontend/pubspec.yaml`, tags it and pushes; the tag makes GitHub Actions build both apps and release them: Android to everyone at once, iOS submitted for review and released when approved. `make release beta` goes to TestFlight and Play internal testing only; `minor` and `major` pick the version part; `ios` or `android` releases to that store only. Write the "What's new" text in `store/release_notes.txt` before releasing. Pushes to main never release by themselves, and never reach the backend users talk to: Railway's production environment deploys the `production` branch, which `make promote` moves to `main` once its CI passed (`make promote status`: what's waiting; `make rollback SHA=<commit>`). Promote the backend before releasing an app that needs it. `make secrets` sets the release secrets on GitHub from files on this Mac.

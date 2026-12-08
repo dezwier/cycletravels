@@ -11,6 +11,7 @@ from app.api.v1 import (
     account,
     activities,
     admin_lfd,
+    analytics_events,
     app_config,
     auth,
     forums,
@@ -59,6 +60,7 @@ app.add_middleware(
         Rule("/api/v1/images/files", 1200),  # galleries: one request per photo
         Rule("/api/v1/activities/media/files", 1200),
         Rule("/api/v1/images/proxy", 120),  # fetches other sites' images
+        Rule("/api/v1/analytics/events", 60),  # batches of usage events from the phone
     ],
     key=bearer_user(decode_token),
 )
@@ -108,5 +110,6 @@ app.include_router(forums.router, prefix=settings.API_V1_STR, tags=["forums"])
 app.include_router(integrations.router, prefix=settings.API_V1_STR, tags=["integrations"])
 app.include_router(activities.router, prefix=settings.API_V1_STR, tags=["activities"])
 app.include_router(webhooks.router, prefix=settings.API_V1_STR, tags=["webhooks"])
+app.include_router(analytics_events.router, prefix=settings.API_V1_STR)
 app.include_router(admin_lfd.router, prefix=f"{settings.API_V1_STR}/admin/lfd", tags=["admin"])
 

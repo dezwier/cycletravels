@@ -11,11 +11,13 @@ from uuid import uuid4
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from lfd_analytics import Analytics
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.api.v1 import admin_lfd
+from app.api.v1 import admin_lfd, analytics_events
+from app.core import analytics as app_analytics
 from app.core.config import settings
 from app.core.dependencies import get_db
 from app.models.profile import Profile
@@ -42,10 +44,14 @@ def client(monkeypatch, jobs):  # jobs: tests/conftest.py, swaps app.services.jo
 
     monkeypatch.setattr(settings, "ADMIN_GATEWAY_KEY", KEY)
     monkeypatch.setattr(settings, "ADMIN_GATEWAY_USER_EMAIL", "me@example.com")
-    # The router holds the queue it was built with: build it again on the test queue.
+    events = Analytics(engine)
+    events.create()
+    monkeypatch.setattr(app_analytics, "analytics", events)
+    # The routers hold the queue and analytics they were built with: build them again on the test ones.
     router = importlib.reload(admin_lfd).router
     app = FastAPI()
     app.include_router(router, prefix=BASE)
+    app.include_router(importlib.reload(analytics_events).router, prefix="/api/v1")
     app.dependency_overrides[get_db] = db_session
     return TestClient(app, headers={"X-Admin-Gateway-Key": KEY})
 
@@ -69,3 +75,33 @@ def test_ops_shows_the_queue_and_no_scheduled_jobs(client: TestClient, jobs):
     jobs.enqueue("sync", {}, subject="profile:1:strava")
     body = client.get(f"{BASE}/ops").json()
     assert body["queue"] == {"sync": {"pending": 1}} and body["scheduled"] is None and body["editable"] is False
+
+
+def test_analytics_events_reach_the_admin(client: TestClient):
+    from app.core.security import create_access_token
+
+    key = client.headers.pop("X-Admin-Gateway-Key")  # the phone has no gateway key
+    before = client.post("/api/v1/analytics/events", json={"events": [{"name": "app_open"}], "install_id": "abc"})
+    assert before.json() == {"saved": 1}
+    rider = uuid4()
+    signed_in = client.post(
+        "/api/v1/analytics/events",
+        json={"events": [{"name": "app_open"}]},
+        headers={"Authorization": f"Bearer {create_access_token(rider)}"},
+    )
+    assert signed_in.json() == {"saved": 1}
+    bad_token = client.post(
+        "/api/v1/analytics/events",
+        json={"events": [{"name": "app_open"}], "install_id": "abc"},
+        headers={"Authorization": "Bearer nonsense"},
+    )
+    assert bad_token.json() == {"saved": 1}  # an install's event, not a 401
+    bad = client.post("/api/v1/analytics/events", json={"events": [{"name": "Bad"}], "install_id": "abc"})
+    assert bad.status_code == 422
+    client.headers["X-Admin-Gateway-Key"] = key
+
+    active = client.get(f"{BASE}/analytics/active", params={"days": 30})
+    assert active.status_code == 200 and active.json()["dau"] >= 2
+    top = client.get(f"{BASE}/analytics/events", params={"days": 7}).json()
+    assert any(e["name"] == "app_open" for e in top["items"])
+    assert app_analytics.analytics.forget(rider) == 1
