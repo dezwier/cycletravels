@@ -22,7 +22,7 @@ from app.services.account import delete_account
 
 
 def _delete_profile(db: Session, profile_id: UUID) -> None:
-    """As DELETE /account: Firebase first, then every row and file; it commits."""
+    """As DELETE /account: every row and file, then the Firebase user; it commits."""
     profile = db.get(Profile, profile_id)
     if profile is not None:
         delete_account(db, profile)

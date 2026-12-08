@@ -28,7 +28,7 @@ def delete_account_endpoint(
     profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db),
 ):
-    """Delete the Firebase user, the profile and all its data."""
+    """Delete the profile and all its data, then the Firebase user."""
     try:
         delete_account(db, profile)
     except Exception as exc:

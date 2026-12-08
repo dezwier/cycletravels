@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from lfd_account import delete_user as delete_firebase_user
+from lfd_account import delete_user_after_rows
 from sqlalchemy.orm import Session
 
 from app.core.analytics import analytics
@@ -121,12 +121,11 @@ def delete_profile_data(db: Session, profile: Profile) -> None:
 
 
 def delete_account(db: Session, profile: Profile) -> None:
-    """Delete the Firebase user, then every row and file of the profile.
+    """Delete every row and file of the profile, then the Firebase user (lfd-account SPEC).
 
-    Firebase goes first: if it fails nothing is deleted and the rider can retry.
+    A failing row deletion deletes nothing and keeps the sign-in, so the rider can retry.
     """
-    delete_firebase_user(profile.firebase_uid)
-    profile_id = profile.id
+    uid, profile_id = profile.firebase_uid, profile.id
     photo = _image_file(profile.image_url)
     delete_profile_data(db, profile)
     db.query(ConnectedAccount).filter(ConnectedAccount.profile_id == profile.id).delete(
@@ -136,6 +135,7 @@ def delete_account(db: Session, profile: Profile) -> None:
     db.commit()
     analytics.forget(profile_id)  # its usage events (lfd-analytics)
     _remove_files([photo], [])
+    delete_user_after_rows(uid)
 
 
 def _remove_files(files: list[str | None], gpx_keys: list[str]) -> None:
