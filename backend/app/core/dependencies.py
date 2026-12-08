@@ -4,7 +4,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from app.core.security import decode_token
+from app.core.security import decode_session_token
 from app.db.session import SessionLocal
 from app.models.profile import Profile
 from app.services.profile import get_profile
@@ -32,7 +32,7 @@ def get_current_profile(
             headers={"WWW-Authenticate": "Bearer"},
         )
     try:
-        payload = decode_token(creds.credentials)
+        payload = decode_session_token(creds.credentials)
         profile_id = payload.get("sub")
         if not profile_id:
             raise ValueError("missing sub")
@@ -57,6 +57,6 @@ def get_current_profile_id_optional(
     if creds is None or not creds.credentials:
         return None
     try:
-        return UUID(str(decode_token(creds.credentials).get("sub")))
+        return UUID(str(decode_session_token(creds.credentials).get("sub")))
     except (ValueError, TypeError):
         return None

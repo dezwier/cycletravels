@@ -21,3 +21,11 @@ def decode_token(token: str) -> dict[str, Any]:
     except JWTError as exc:
         raise ValueError("Invalid token") from exc
 
+
+def decode_session_token(token: str) -> dict[str, Any]:
+    """A session token's claims. Tokens made for one purpose (the OAuth state, which travels
+    through the browser and the provider in URLs) are not sessions."""
+    payload = decode_token(token)
+    if payload.get("purpose"):
+        raise ValueError("Not a session token")
+    return payload
