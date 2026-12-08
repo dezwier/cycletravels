@@ -10,6 +10,14 @@ from uuid import UUID, uuid4
 
 from fastapi import UploadFile
 from lfd_media import MediaStore
+from lfd_media.optimize import (
+    IMAGE_EXTENSIONS as CONVERTIBLE_IMAGES,
+    image_webp,
+    mp4_name,
+    standard_image,
+    video_mp4_file,
+    webp_name,
+)
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -18,12 +26,6 @@ from app.models.profile import Profile
 from app.models.user_activity import UserActivity
 from app.schemas.activity_media import ActivityMediaOut
 from app.services.media import upload_key
-from app.services.media_compress import (
-    compress_image,
-    compress_video_file,
-    compressed_image_name,
-    compressed_name,
-)
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif"}
 VIDEO_EXTENSIONS = {".mp4", ".mov"}
@@ -165,9 +167,19 @@ def store_media_upload(
         raise MediaRejected(400, "Empty file")
     data = bytes(out)
     if kind == "image":
-        filename, data = compressed_image_name(filename, data)
+        filename, data = standard_image(filename, data)
     store.put(upload_key(filename), data)
     return filename, kind
+
+
+def compressed_name(filename: str, kind: str) -> str | None:
+    """The name a stored ride file gets in the standard format, or None if it keeps it."""
+    ext = Path(filename).suffix.lower()
+    if kind == "video" and ext in VIDEO_EXTENSIONS:
+        return mp4_name(filename)
+    if kind == "image" and ext in CONVERTIBLE_IMAGES - {".webp"}:
+        return webp_name(filename)
+    return None
 
 
 def needs_compression(row) -> bool:
@@ -193,9 +205,9 @@ def compress_stored_media(db: Session, media_id: UUID, store: MediaStore) -> dic
             src = Path(tmp) / "in"
             src.write_bytes(data)
             del data  # ffmpeg needs the memory
-            small = compress_video_file(src)
+            small = video_mp4_file(src)
     else:
-        small = compress_image(data)
+        small = image_webp(data)
     if new == old and len(small) >= before:
         return {"skipped": "already small", "bytes": before}
     store.put(upload_key(new), small)

@@ -6,7 +6,7 @@ run again) lives only on its `lfd_jobs` row. Three kinds:
 - `ingest`: one workout uploaded by the app (Apple Health, Health Connect). Subject
   `profile:<id>:<provider>`.
 - `webhook`: one Strava webhook event. Subject `strava:<athlete id>`.
-- `media`: one ride photo or video to compress (see media_compress). Subject `media:<id>`.
+- `media`: one ride photo or video to compress (lfd_media.optimize). Subject `media:<id>`.
 - `sync`: a provider account sync. Subject `profile:<id>:<provider>`; the payload holds the
   mode and the resumable cursor, the progress holds the counts and the message.
 

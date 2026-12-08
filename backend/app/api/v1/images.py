@@ -5,12 +5,12 @@ import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from lfd_media import content_type_for
+from lfd_media.optimize import standard_image
 
 from app.core.config import settings
 from app.core.dependencies import get_current_profile
 from app.models.profile import Profile
 from app.services.media import get_media, media_response, upload_key
-from app.services.media_compress import compressed_image_name
 
 router = APIRouter()
 
@@ -77,7 +77,7 @@ async def upload_image(file: UploadFile = File(...), _profile: Profile = Depends
         )
 
     file_id = str(uuid.uuid4())
-    filename, content = compressed_image_name(f"{file_id}{file_ext}", content)
+    filename, content = standard_image(f"{file_id}{file_ext}", content)
     try:
         get_media().put(upload_key(filename), content)
     except Exception as e:

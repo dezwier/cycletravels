@@ -303,10 +303,10 @@ def test_photos_are_stored_as_small_webp(tmp_path, name, fmt):
 
 
 def test_unreadable_photo_and_gif_kept_as_sent(tmp_path):
-    from app.services.media_compress import compressed_image_name
+    from lfd_media.optimize import standard_image
 
-    assert compressed_image_name("a.jpg", b"not a photo") == ("a.jpg", b"not a photo")
-    assert compressed_image_name("a.gif", b"GIF89a") == ("a.gif", b"GIF89a")
+    assert standard_image("a.jpg", b"not a photo") == ("a.jpg", b"not a photo")
+    assert standard_image("a.gif", b"GIF89a") == ("a.gif", b"GIF89a")
 
 
 def test_media_job_swaps_old_photo_for_webp(tmp_path):
@@ -336,7 +336,7 @@ def test_old_link_finds_compressed_file():
 def test_video_transcoded_to_720p_mp4(tmp_path):
     import subprocess
 
-    from app.services.media_compress import compress_video
+    from lfd_media.optimize import video_mp4 as compress_video
 
     src = tmp_path / "in.mov"
     subprocess.run(
