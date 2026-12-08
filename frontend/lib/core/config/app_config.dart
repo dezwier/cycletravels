@@ -18,9 +18,6 @@ class AppConfig {
     }
   }
   
-  // App version
-  static const String appVersion = '1.0.0';
-  
   // Add other app-wide configuration here
 }
 

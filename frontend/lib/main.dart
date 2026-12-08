@@ -30,6 +30,7 @@ Future<void> main() async {
   await AccountService.init();
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await _configureMapboxAccessToken();
+  await AppVersion.load();
   final appUpdate = AppUpdate(
     fetchPolicy: _fetchAppVersion,
     // Set once Cycle Travels is in the App Store: https://apps.apple.com/app/id…

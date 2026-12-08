@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
+import 'package:lfd_app_update/lfd_app_update.dart';
 import 'package:lfd_feedback/lfd_feedback.dart';
 import 'package:lfd_legal/lfd_legal.dart';
 import 'package:lfd_settings/lfd_settings.dart';
 
-import '../../core/config/app_config.dart';
 import '../../core/themes/app_theme.dart';
 
 /// App settings: appearance, place labels, legal pages, version.
@@ -67,7 +67,7 @@ class SettingsAppTab extends StatelessWidget {
           const LegalLinks(app: 'cycletravels'),
           const SizedBox(height: 16),
           Text(
-            'Version ${AppConfig.appVersion}',
+            'Version ${AppVersion.label}',
             style: SettingsFormStyles.finePrintStyle(context),
           ),
           SizedBox(height: MediaQuery.of(context).padding.bottom + 24),
