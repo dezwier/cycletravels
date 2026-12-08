@@ -1,4 +1,4 @@
-.PHONY: release patch minor major beta secrets shared status promote rollback staging-refresh run-app run-app-prod phone ios android
+.PHONY: release patch minor major beta secrets shared status promote rollback staging-refresh run-app run-app-prod phone ios android hotspot-check hotspot-baseline
 
 # Debug against the staging API (Railway environment staging, deploys main), keys from
 # frontend/.dart_defines.json; run-app-prod: against production.
@@ -50,3 +50,12 @@ staging-refresh:
 
 status:
 	@:
+
+# File-size budget (learnfromdata shared/ci/check_hotspots.py; CI runs it too): no file past its cap,
+# known big ones in hotspot_allowlist.json may only shrink. After a split: make hotspot-baseline.
+HOTSPOTS ?= ../learnfromdata/shared/ci/check_hotspots.py
+hotspot-check:
+	python3 $(HOTSPOTS)
+
+hotspot-baseline:
+	python3 $(HOTSPOTS) --baseline
