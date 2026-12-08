@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:lfd_account/lfd_account.dart';
+import 'package:lfd_account/lfd_account.dart' hide accountErrorMessage;
 
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/account_service.dart';
