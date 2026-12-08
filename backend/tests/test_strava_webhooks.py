@@ -41,6 +41,9 @@ class _Db:
     def commit(self):
         self.committed = True
 
+    def rollback(self):
+        return None
+
 
 def test_webhook_challenge_rejects_bad_token(monkeypatch):
     monkeypatch.setattr(webhooks.settings, "STRAVA_WEBHOOK_VERIFY_TOKEN", "secret")
@@ -137,3 +140,25 @@ def test_athlete_revoke_disconnects(monkeypatch):
     process_event(db, event)
     assert db.deleted == [account]
     assert event.status == "processed"
+
+
+def test_process_event_on_a_real_session_marks_the_event_processed():
+    """The event is a SimpleNamespace built from the job, not a row: adding it to a real
+    session raised, so every webhook job failed after its work was done."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+    from sqlalchemy.pool import StaticPool
+
+    from app.models.connected_account import ConnectedAccount
+
+    engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    ConnectedAccount.__table__.create(engine)
+    event = SimpleNamespace(
+        provider="strava", external_user_id="no-such-athlete", object_type="activity",
+        object_id="1", aspect_type="create", payload={}, status="pending",
+        processed_at=None, error_message=None,
+    )
+    with Session(engine) as db:
+        process_event(db, event)
+    assert event.status == "processed"
+    assert event.error_message is None

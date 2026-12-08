@@ -59,19 +59,18 @@ def event_from_job(job: Job) -> SimpleNamespace:
 
 
 def process_event(db: Session, event: SimpleNamespace) -> None:
+    """Handle one event; its outcome is set on the event (the job, not a row), which the
+    worker turns into the job's result. The handlers commit their own changes."""
     try:
         _process_event_inner(db, event)
         event.status = EVENT_PROCESSED
         event.processed_at = _utcnow()
         event.error_message = None
-        db.add(event)
-        db.commit()
     except Exception as exc:
+        db.rollback()
         event.status = EVENT_FAILED
         event.processed_at = _utcnow()
         event.error_message = str(exc)[:2000]
-        db.add(event)
-        db.commit()
 
 
 def _process_event_inner(db: Session, event: SimpleNamespace) -> None:
