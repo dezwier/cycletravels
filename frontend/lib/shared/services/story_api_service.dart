@@ -29,7 +29,7 @@ class StoryApiService extends BaseApiService {
       if (routeColor != null) body['route_color'] = routeColor;
       body['kind'] = kind;
 
-      final response = await BaseApiService.api.send('POST', url, skipAuth: true, body: jsonEncode(body));
+      final response = await BaseApiService.api.send('POST', url, body: jsonEncode(body));
 
       if (response.statusCode == 201) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -142,7 +142,7 @@ class StoryApiService extends BaseApiService {
       if (routeId != null) body['route_id'] = routeId;
       if (routeColor != null) body['route_color'] = routeColor;
 
-      final response = await BaseApiService.api.send('PUT', url, skipAuth: true, body: jsonEncode(body));
+      final response = await BaseApiService.api.send('PUT', url, body: jsonEncode(body));
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -159,7 +159,7 @@ class StoryApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/stories/$storyId';
 
-      final response = await BaseApiService.api.send('DELETE', url, skipAuth: true);
+      final response = await BaseApiService.api.send('DELETE', url);
 
       if (response.statusCode != 204) {
         try {

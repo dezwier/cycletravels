@@ -12,7 +12,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from lfd_analytics import Analytics
-from sqlalchemy import create_engine
+from lfd_jobs.runlog import SqlRunLog, runs_table
+from lfd_jobs.settings import SqlCronSettings, cron_settings_table
+from sqlalchemy import MetaData, create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -20,6 +22,7 @@ from app.api.v1 import admin_lfd, analytics_events
 from app.core import analytics as app_analytics
 from app.core.config import settings
 from app.core.dependencies import get_db
+from app.crons import scheduler as crons
 from app.models.profile import Profile
 
 KEY = "gateway-test-key-0123456789"
@@ -47,6 +50,10 @@ def client(monkeypatch, jobs):  # jobs: tests/conftest.py, swaps app.services.jo
     events = Analytics(engine)
     events.create()
     monkeypatch.setattr(app_analytics, "analytics", events)
+    runs_table(MetaData()).create(engine)
+    cron_settings_table(MetaData()).create(engine)
+    monkeypatch.setattr(crons, "runs", SqlRunLog(engine))
+    monkeypatch.setattr(crons, "cron_settings", SqlCronSettings(engine))
     # The routers hold the queue and analytics they were built with: build them again on the test ones.
     router = importlib.reload(admin_lfd).router
     app = FastAPI()
@@ -71,10 +78,11 @@ def test_riders_newest_first_without_admin_flag(client: TestClient):
     assert over["before"] == 1 and over["buckets"][-1]["count"] == 1
 
 
-def test_ops_shows_the_queue_and_no_scheduled_jobs(client: TestClient, jobs):
+def test_ops_shows_the_queue_and_the_scheduled_jobs(client: TestClient, jobs):
     jobs.enqueue("sync", {}, subject="profile:1:strava")
     body = client.get(f"{BASE}/ops").json()
-    assert body["queue"] == {"sync": {"pending": 1}} and body["scheduled"] is None and body["editable"] is False
+    assert body["queue"] == {"sync": {"pending": 1}} and body["editable"] is True
+    assert [j["id"] for j in body["scheduled"]] == ["analytics_prune"]
 
 
 def test_analytics_events_reach_the_admin(client: TestClient):

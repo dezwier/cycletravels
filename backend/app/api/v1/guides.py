@@ -4,7 +4,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_db
+from app.core.dependencies import get_current_profile, get_db
+from app.core.ownership import require_owner
+from app.models.profile import Profile
 from app.schemas.guide import AuthorInfo, Guide, GuideCreate, GuideUpdate, GuideWithAuthor
 from app.schemas.guide_profile import GuideProfileCreate
 from app.services.guide import (
@@ -22,9 +24,10 @@ router = APIRouter()
 @router.post("/guides", response_model=Guide, status_code=201)
 def create_guide_endpoint(
     guide: GuideCreate,
-    profile_id: UUID,
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db)
 ):
+    profile_id = profile.id  # the signed-in rider; an old app's `profile_id` is ignored
     """Create a new guide and associate it with a profile"""
     # Create the guide
     created_guide = create_guide(db=db, guide=guide)
@@ -108,9 +111,11 @@ def get_guide_endpoint(
 def update_guide_endpoint(
     guide_id: UUID,
     guide_update: GuideUpdate,
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db)
 ):
     """Update a guide by ID"""
+    require_owner(db, "guide", guide_id, profile)
     updated_guide = update_guide(db=db, guide_id=guide_id, guide_update=guide_update)
     if not updated_guide:
         raise HTTPException(status_code=404, detail="Guide not found")
@@ -120,9 +125,11 @@ def update_guide_endpoint(
 @router.delete("/guides/{guide_id}", status_code=204)
 def delete_guide_endpoint(
     guide_id: UUID,
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db)
 ):
     """Delete a guide by ID"""
+    require_owner(db, "guide", guide_id, profile)
     deleted = delete_guide(db=db, guide_id=guide_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Guide not found")

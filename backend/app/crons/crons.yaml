@@ -1,0 +1,12 @@
+# Cycle Travels' scheduled jobs (UTC), on the shared lfd-jobs scheduler (learnfromdata
+# shared/jobs/SPEC.md). There is no cron service: the activity-sync worker checks every 15
+# minutes which jobs are due (app/crons/scheduler.py). A job runs when its latest scheduled time
+# is after its last start and less than a day ago, so a worker restart never skips or doubles
+# a run. Runs are kept in lfd_job_runs; the admin's Ops page lists the jobs and can change them.
+
+jobs:
+  - id: analytics_prune
+    enabled: true
+    schedule: "30 3 * * 0"
+    params:
+      keep_days: 400

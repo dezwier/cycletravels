@@ -4,7 +4,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_db
+from app.core.dependencies import get_current_profile, get_db
+from app.models.profile import Profile
 from app.schemas.forum import Forum
 from app.schemas.message import Message, MessageCreate, MessageCreateRequest, MessageUpdateRequest
 from app.schemas.topic import Topic, TopicCreate, TopicCreateWithMessage
@@ -59,10 +60,11 @@ def get_topics_by_forum_endpoint(
 @router.post("/topics", response_model=Topic, status_code=201)
 def create_topic_with_message_endpoint(
     topic_data: TopicCreateWithMessage,
-    profile_id: UUID,
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db)
 ):
     """Create a new topic with its first message"""
+    profile_id = profile.id  # the signed-in rider; an old app's `profile_id` is ignored
     # Verify forum exists
     forum = get_forum(db=db, forum_id=topic_data.forum_id)
     if not forum:
@@ -125,10 +127,11 @@ def get_messages_by_topic_endpoint(
 def create_message_endpoint(
     topic_id: UUID,
     message_data: MessageCreateRequest,
-    profile_id: UUID,
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db)
 ):
     """Create a new message in a topic"""
+    profile_id = profile.id  # the signed-in rider; an old app's `profile_id` is ignored
     # Verify topic exists
     topic = get_topic(db=db, topic_id=topic_id)
     if not topic:
@@ -150,10 +153,11 @@ def update_message_endpoint(
     topic_id: UUID,
     message_id: UUID,
     message_data: MessageUpdateRequest,
-    profile_id: UUID,
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db)
 ):
     """Update a message in a topic (only by the message owner)"""
+    profile_id = profile.id  # the signed-in rider; an old app's `profile_id` is ignored
     # Verify message exists
     message = get_message(db=db, message_id=message_id)
     if not message:
@@ -181,10 +185,11 @@ def update_message_endpoint(
 def delete_message_endpoint(
     topic_id: UUID,
     message_id: UUID,
-    profile_id: UUID,
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db)
 ):
     """Delete a message from a topic (only by the message owner)"""
+    profile_id = profile.id  # the signed-in rider; an old app's `profile_id` is ignored
     # Verify message exists
     message = get_message(db=db, message_id=message_id)
     if not message:

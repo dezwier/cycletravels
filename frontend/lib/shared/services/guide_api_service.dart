@@ -12,7 +12,7 @@ class GuideApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/guides?profile_id=$profileId';
       
-      final response = await BaseApiService.api.send('POST', url, skipAuth: true, body: jsonEncode({
+      final response = await BaseApiService.api.send('POST', url, body: jsonEncode({
           'title': title,
           'summary': summary,
           'text': text,
@@ -91,7 +91,7 @@ class GuideApiService extends BaseApiService {
       if (text != null) body['text'] = text;
       if (imageUrl != null) body['image_url'] = imageUrl;
       
-      final response = await BaseApiService.api.send('PUT', url, skipAuth: true, body: jsonEncode(body));
+      final response = await BaseApiService.api.send('PUT', url, body: jsonEncode(body));
       
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -108,7 +108,7 @@ class GuideApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/guides/$guideId';
       
-      final response = await BaseApiService.api.send('DELETE', url, skipAuth: true);
+      final response = await BaseApiService.api.send('DELETE', url);
       
       if (response.statusCode != 204) {
         try {

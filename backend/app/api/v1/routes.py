@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.analytics import analytics
 from app.core.config import settings
 from app.core.dependencies import get_current_profile, get_db
+from app.core.ownership import require_owner
 from app.models.profile import Profile
 from app.schemas.activity import UploadResult
 from app.schemas.route import (
@@ -113,9 +114,10 @@ async def upload_route_gpx(
 @router.post("/routes", response_model=Route, status_code=201)
 def create_route_endpoint(
     route: RouteCreate,
-    profile_id: UUID,
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db)
 ):
+    profile_id = profile.id  # the signed-in rider; an old app's `profile_id` is ignored
     """Create a new route and associate it with a profile"""
     created_route = create_route(db=db, route=route)
     route_profile_create = RouteProfileCreate(
@@ -223,9 +225,11 @@ def get_route_endpoint(
 def update_route_endpoint(
     route_id: UUID,
     route_update: RouteUpdate,
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db)
 ):
     """Update a route by ID"""
+    require_owner(db, "route", route_id, profile)
     updated_route = update_route(db=db, route_id=route_id, route_update=route_update)
     if not updated_route:
         raise HTTPException(status_code=404, detail="Route not found")
@@ -235,9 +239,11 @@ def update_route_endpoint(
 @router.delete("/routes/{route_id}", status_code=204)
 def delete_route_endpoint(
     route_id: UUID,
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db)
 ):
     """Delete a route by ID"""
+    require_owner(db, "route", route_id, profile)
     deleted = delete_route(db=db, route_id=route_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Route not found")

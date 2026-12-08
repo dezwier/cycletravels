@@ -40,7 +40,7 @@ class RouteApiService extends BaseApiService {
       if (longitude != null) body['longitude'] = longitude;
       if (category != null) body['category'] = category;
 
-      final response = await BaseApiService.api.send('POST', url, skipAuth: true, body: jsonEncode(body));
+      final response = await BaseApiService.api.send('POST', url, body: jsonEncode(body));
 
       if (response.statusCode == 201) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -163,7 +163,7 @@ class RouteApiService extends BaseApiService {
       if (longitude != null) body['longitude'] = longitude;
       if (category != null) body['category'] = category;
 
-      final response = await BaseApiService.api.send('PUT', url, skipAuth: true, body: jsonEncode(body));
+      final response = await BaseApiService.api.send('PUT', url, body: jsonEncode(body));
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -180,7 +180,7 @@ class RouteApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/routes/$routeId';
 
-      final response = await BaseApiService.api.send('DELETE', url, skipAuth: true);
+      final response = await BaseApiService.api.send('DELETE', url);
 
       if (response.statusCode != 204) {
         try {

@@ -27,7 +27,15 @@ Firebase App Check (`lfd_app_check`, `lfd-app-check`; learnfromdata `shared/app_
 
 ## Analytics
 
-Usage events in the app's own Postgres (`lfd_events`; `lfd_analytics`, `lfd-analytics`; learnfromdata `shared/analytics/SPEC.md`), shown on the shared admin's Analytics page. The app sends `app_open` (`frontend/lib/shared/services/app_analytics.dart`, off in debug builds) to `POST /api/v1/analytics/events`; the API records the steps that land there with `analytics.track` (`backend/app/core/analytics.py`): `signed_up`, `rides_uploaded`, `route_planned`, `route_uploaded`, `account_connected`, `story_created`. Props are small values only, never names or typed text. Deleted with the account; the activity-sync worker prunes events older than 400 days weekly.
+Usage events in the app's own Postgres (`lfd_events`; `lfd_analytics`, `lfd-analytics`; learnfromdata `shared/analytics/SPEC.md`), shown on the shared admin's Analytics page. The app sends `app_open` (`frontend/lib/shared/services/app_analytics.dart`, off in debug builds) to `POST /api/v1/analytics/events`; the API records the steps that land there with `analytics.track` (`backend/app/core/analytics.py`): `signed_up`, `rides_uploaded`, `route_planned`, `route_uploaded`, `account_connected`, `story_created`. Props are small values only, never names or typed text. Deleted with the account; events older than 400 days go weekly (`analytics_prune`).
+
+## Scheduled jobs
+
+`backend/app/crons/crons.yaml` on the shared lfd-jobs scheduler (learnfromdata `shared/jobs/SPEC.md`). No cron service: the activity-sync worker runs the due jobs every 15 minutes (`app/crons/scheduler.py`), recorded in `lfd_job_runs`, listed and editable on the admin's Ops page. One job now: `python -m app.crons.scheduler --job analytics_prune`.
+
+## Writes need the rider
+
+Every write endpoint takes the rider from the token (`get_current_profile`), never from a `profile_id` parameter, and only an item's owner may change or delete it (`app/core/ownership.py`). `tests/test_write_access.py` fails on a new write without it.
 
 ## Release
 

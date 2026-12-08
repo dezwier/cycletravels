@@ -2,10 +2,12 @@ import uuid
 from pathlib import Path
 
 import httpx
-from fastapi import APIRouter, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 
 from app.core.config import settings
+from app.core.dependencies import get_current_profile
+from app.models.profile import Profile
 from app.services.media import get_media, media_response, upload_key
 
 router = APIRouter()
@@ -50,7 +52,7 @@ async def proxy_image(
 
 
 @router.post("/images/upload")
-async def upload_image(file: UploadFile = File(...)):
+async def upload_image(file: UploadFile = File(...), _profile: Profile = Depends(get_current_profile)):
     """
     Upload an image file and return the URL to access it.
     The image will be stored in the configured storage path.

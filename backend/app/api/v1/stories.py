@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.analytics import analytics
 from app.core.dependencies import get_current_profile, get_db
+from app.core.ownership import require_owner
 from app.models.profile import Profile
 from app.schemas.activity import ActivityListResponse, RidePeriodStats
 from app.schemas.story import (
@@ -46,10 +47,11 @@ router = APIRouter()
 @router.post("/stories", response_model=Story, status_code=201)
 def create_story_endpoint(
     story: StoryCreate,
-    profile_id: UUID,
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db)
 ):
-    """Create a new story and associate it with a profile"""
+    """Create a new story for the signed-in rider (an old app's `profile_id` is ignored)."""
+    profile_id = profile.id
     created_story = create_story(db=db, story=story)
 
     story_profile_create = StoryProfileCreate(
@@ -214,9 +216,11 @@ def assign_story_routes_endpoint(
 def update_story_endpoint(
     story_id: UUID,
     story_update: StoryUpdate,
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db)
 ):
-    """Update a story"""
+    """Update a story (its owner only)"""
+    require_owner(db, "story", story_id, profile)
     try:
         return update_story(db=db, story_id=story_id, story_update=story_update)
     except ValueError as e:
@@ -226,9 +230,11 @@ def update_story_endpoint(
 @router.delete("/stories/{story_id}", status_code=204)
 def delete_story_endpoint(
     story_id: UUID,
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db)
 ):
-    """Delete a story"""
+    """Delete a story (its owner only)"""
+    require_owner(db, "story", story_id, profile)
     if not delete_story(db=db, story_id=story_id):
         raise HTTPException(status_code=404, detail="Story not found")
     return None

@@ -66,7 +66,7 @@ class ForumApiService extends BaseApiService {
         body['description'] = description;
       }
       
-      final response = await BaseApiService.api.send('POST', url, skipAuth: true, body: jsonEncode(body));
+      final response = await BaseApiService.api.send('POST', url, body: jsonEncode(body));
       
       if (response.statusCode == 201) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -160,7 +160,7 @@ class ForumApiService extends BaseApiService {
         'message': message,
       };
       
-      final response = await BaseApiService.api.send('POST', url, skipAuth: true, body: jsonEncode(body));
+      final response = await BaseApiService.api.send('POST', url, body: jsonEncode(body));
       
       if (response.statusCode == 201) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -186,7 +186,7 @@ class ForumApiService extends BaseApiService {
         'message': message,
       };
       
-      final response = await BaseApiService.api.send('PUT', url, skipAuth: true, body: jsonEncode(body));
+      final response = await BaseApiService.api.send('PUT', url, body: jsonEncode(body));
       
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -207,7 +207,7 @@ class ForumApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/topics/$topicId/messages/$messageId?profile_id=$profileId';
       
-      final response = await BaseApiService.api.send('DELETE', url, skipAuth: true);
+      final response = await BaseApiService.api.send('DELETE', url);
       
       if (response.statusCode != 204) {
         throw handleError(response, 'delete message');

@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
-import 'package:lfd_app_check/lfd_app_check.dart';
 import 'base_api_service.dart';
 
 class ImageApiService extends BaseApiService {
@@ -14,7 +13,7 @@ class ImageApiService extends BaseApiService {
       
       // Create multipart request
       final request = http.MultipartRequest('POST', Uri.parse(url));
-      request.headers.addAll(appCheckHeaders());
+      request.headers.addAll(BaseApiService.authHeaders());
       
       // Add the image file
       final fileStream = imageFile.openRead();
