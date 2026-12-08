@@ -1,4 +1,4 @@
-"""Scheduled jobs (app/crons/crons.yaml), run by the activity-sync worker."""
+"""Scheduled jobs (app/crons/crons.yaml), run by the worker."""
 import os
 
 os.environ.setdefault("SQLALCHEMY_DATABASE_URI", "postgresql://test:test@localhost/test")

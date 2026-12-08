@@ -1,6 +1,6 @@
 """Cycle Travels' scheduled jobs (`crons.yaml`) on the shared lfd-jobs scheduler.
 
-Run from the activity-sync worker every 15 minutes (`run_due`); runs are recorded in
+Run from the worker every 15 minutes (`run_due`); runs are recorded in
 `lfd_job_runs`, and the admin's settings for a job (Ops page) in `lfd_cron_settings`. A Postgres
 advisory lock keeps two workers from running the same pass. One job now:
 `python -m app.crons.scheduler --job analytics_prune`.

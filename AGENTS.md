@@ -31,7 +31,7 @@ Usage events in the app's own Postgres (`lfd_events`; `lfd_analytics`, `lfd-anal
 
 ## Scheduled jobs
 
-`backend/app/crons/crons.yaml` on the shared lfd-jobs scheduler (learnfromdata `shared/jobs/SPEC.md`). No cron service: the activity-sync worker runs the due jobs every 15 minutes (`app/crons/scheduler.py`), recorded in `lfd_job_runs`, listed and editable on the admin's Ops page. One job now: `python -m app.crons.scheduler --job analytics_prune`.
+`backend/app/crons/crons.yaml` on the shared lfd-jobs scheduler (learnfromdata `shared/jobs/SPEC.md`). No cron service: the worker runs the due jobs every 15 minutes (`app/crons/scheduler.py`), recorded in `lfd_job_runs`, listed and editable on the admin's Ops page. One job now: `python -m app.crons.scheduler --job analytics_prune`.
 
 ## Writes need the rider
 

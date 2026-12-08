@@ -3,7 +3,7 @@
 Mounted at /api/v1/admin/lfd. Only the admin gateway (private.learnfromdata.ai) gets in, with
 ADMIN_GATEWAY_KEY. Riders are profiles: UUID ids, joined on `joined_since`, and no admin flag, so
 Users has no Admin column. Ops shows the activity job queue and the scheduled jobs of
-app/crons/crons.yaml (run by the activity-sync worker), editable there.
+app/crons/crons.yaml (run by the worker), editable there.
 """
 
 from uuid import UUID

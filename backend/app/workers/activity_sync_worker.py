@@ -1,6 +1,6 @@
 """Activity sync worker: imports, webhook events and account syncs, one at a time.
 
-Runs as the Railway `activity-sync` service. The jobs are rows of the shared lfd-jobs queue
+Runs as the Railway `worker` service. The jobs are rows of the shared lfd-jobs queue
 (`lfd_jobs`, see learnfromdata shared/jobs/SPEC.md); the loop is its worker: steps in
 priority order (uploaded workouts, then webhook events, then account syncs), housekeeping
 sweeps (jobs of a vanished worker go back to the queue, old finished jobs are purged, the

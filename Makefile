@@ -43,10 +43,10 @@ rollback:
 	$(abspath $(DEPLOY)) rollback $(SHA)
 
 # Staging gets a scrubbed copy of production: database (backend/scripts/staging_scrub.sql runs on it), media
-# bucket, then cycletravels redeploys so its migrations run on the copy (learnfromdata shared/deploy/README.md).
+# bucket, then api redeploys so its migrations run on the copy (learnfromdata shared/deploy/README.md).
 staging-refresh:
-	RAILWAY_PROJECT=e6aae756-95ae-41c3-a72c-5f282b1c41b9 STAGING_SCRUB=backend/scripts/staging_scrub.sql STAGING_REDEPLOY="cycletravels" \
-	STAGING_MEDIA_SERVICE="cycletravels" $(abspath $(DEPLOY)) staging-refresh
+	RAILWAY_PROJECT=e6aae756-95ae-41c3-a72c-5f282b1c41b9 STAGING_SCRUB=backend/scripts/staging_scrub.sql STAGING_REDEPLOY="api" \
+	STAGING_MEDIA_SERVICE="api" $(abspath $(DEPLOY)) staging-refresh
 
 status:
 	@:

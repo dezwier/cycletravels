@@ -1,4 +1,4 @@
-# Railway activity-sync worker service.
+# Railway worker service.
 # Declared in /railway.toml. Share DATABASE_URL, SECRET_KEY, S3_*, STRAVA_*,
 # KOMOOT_*, and STRAVA_WEBHOOK_VERIFY_TOKEN with the web service.
 # Schema migrations run on the web service pre-deploy, not here.
