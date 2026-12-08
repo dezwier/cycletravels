@@ -1,7 +1,12 @@
-.PHONY: release patch minor major beta secrets shared status promote rollback run-app phone ios android
+.PHONY: release patch minor major beta secrets shared status promote rollback run-app run-app-prod phone ios android
 
-# Debug, keys from frontend/.dart_defines.json.
+# Debug against the staging API (Railway environment staging, deploys main), keys from
+# frontend/.dart_defines.json; run-app-prod: against production.
+STAGING_API ?= https://cycletravels-staging.up.railway.app
 run-app:
+	cd frontend && flutter run --dart-define-from-file=.dart_defines.json --dart-define=API_BASE_URL=$(STAGING_API)
+
+run-app-prod:
 	cd frontend && flutter run --dart-define-from-file=.dart_defines.json
 
 # Your phone and the stores: learnfromdata/shared/deploy, next to this repo.

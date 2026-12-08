@@ -23,7 +23,7 @@ abstract class BaseApiService {
 
   static String get baseUrl {
     // Use the configured base URL from AppConfig
-    // This will automatically use Railway URL if useRailway is true
+    // AppConfig.baseUrl: production, or the API_BASE_URL the build passes
     return AppConfig.baseUrl;
   }
 

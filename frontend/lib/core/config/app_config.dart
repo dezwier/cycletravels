@@ -1,23 +1,11 @@
 class AppConfig {
-  // Set to true to use Railway backend, false for local development
-  static const bool useRailway = true;
-  
-  // Railway backend URL - replace with your actual Railway URL
-  // You can find this in your Railway dashboard under your service
-  static const String railwayBaseUrl = 'https://cycletravels-production.up.railway.app';
-  
-  // Local development URL
-  static const String localBaseUrl = 'http://localhost:8000';
-  
-  // Get the appropriate base URL based on configuration
-  static String get baseUrl {
-    if (useRailway) {
-      return '$railwayBaseUrl/api/v1';
-    } else {
-      return '$localBaseUrl/api/v1';
-    }
-  }
-  
-  // Add other app-wide configuration here
-}
+  /// The API this build talks to: production unless the build passes another
+  /// (`make run-app` passes staging, `--dart-define=API_BASE_URL=http://localhost:8000`
+  /// a local backend; learnfromdata shared/deploy/README.md, "Backend").
+  static const String railwayBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://cycletravels-production.up.railway.app',
+  );
 
+  static String get baseUrl => '$railwayBaseUrl/api/v1';
+}
