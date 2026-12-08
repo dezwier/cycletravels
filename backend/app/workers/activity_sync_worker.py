@@ -2,7 +2,7 @@
 
 Runs as the Railway `worker` service. The jobs are rows of the shared lfd-jobs queue
 (`lfd_jobs`, see learnfromdata shared/jobs/SPEC.md); the loop is its worker: steps in
-priority order (uploaded workouts, then webhook events, then account syncs), housekeeping
+priority order (uploaded workouts, then webhook events, then ride videos to compress, then account syncs), housekeeping
 sweeps (jobs of a vanished worker go back to the queue, old finished jobs are purged), errors
 logged, a clean stop on deploys. The scheduled jobs (app/crons/crons.yaml) run on the cron service.
 """
@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 from contextlib import contextmanager
 from typing import Callable, Iterator
+from uuid import UUID
 
 from lfd_jobs import Sweep, run_worker
 from lfd_jobs.queue import Cancelled, Job, JobFailed, Retry, queue_step
@@ -20,7 +21,9 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.services.ingest_queue import process_batch
-from app.services.job_queue import KIND_INGEST, KIND_SYNC, KIND_WEBHOOK, SyncJob, aware_utc, queue
+from app.services.activity_media import compress_stored_media
+from app.services.job_queue import KIND_INGEST, KIND_MEDIA, KIND_SYNC, KIND_WEBHOOK, SyncJob, aware_utc, queue
+from app.services.media import get_media
 from app.services.sync_queue import enqueue_stale_checks
 from app.services.sync_runner import process_job
 from app.services.webhook_inbox import EVENT_FAILED, event_from_job, process_event
@@ -84,7 +87,22 @@ def handle_sync(job: Job) -> dict:
     return {"imported": view.imported_count}
 
 
-HANDLERS = {KIND_INGEST: handle_ingest, KIND_WEBHOOK: handle_webhook, KIND_SYNC: handle_sync}
+def handle_media(job: Job) -> dict:
+    """Swap a stored ride video (or old photo) for its compressed version."""
+    media_id = UUID(str((job.payload or {})["media_id"]))
+    logger.info("media job=%s media=%s", job.id, media_id)
+    with _db() as db:
+        result = compress_stored_media(db, media_id, get_media())
+    logger.info("media job=%s %s", job.id, result)
+    return result
+
+
+HANDLERS = {
+    KIND_INGEST: handle_ingest,
+    KIND_WEBHOOK: handle_webhook,
+    KIND_MEDIA: handle_media,
+    KIND_SYNC: handle_sync,
+}
 
 
 def stale_checks(db: Session) -> None:
@@ -94,7 +112,7 @@ def stale_checks(db: Session) -> None:
 
 
 def steps() -> list[Callable[[], bool]]:
-    return [queue_step(queue, {kind: HANDLERS[kind]}) for kind in (KIND_INGEST, KIND_WEBHOOK, KIND_SYNC)]
+    return [queue_step(queue, {kind: HANDLERS[kind]}) for kind in (KIND_INGEST, KIND_WEBHOOK, KIND_MEDIA, KIND_SYNC)]
 
 
 def run_forever() -> None:

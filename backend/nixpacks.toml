@@ -1,0 +1,3 @@
+# ffmpeg compresses ride videos on the worker (app/services/media_compress.py).
+[phases.setup]
+aptPkgs = ["...", "ffmpeg"]

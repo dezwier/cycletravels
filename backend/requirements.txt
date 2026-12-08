@@ -21,3 +21,5 @@ lfd-config @ https://github.com/dezwier/learnfromdata/archive/e7eba0b9a5fcd2fa09
 lfd-analytics @ https://github.com/dezwier/learnfromdata/archive/e7eba0b9a5fcd2fa09fd1cfeb4d34cd5709be550.tar.gz#subdirectory=shared/analytics/python
 lfd-admin @ https://github.com/dezwier/learnfromdata/archive/e7eba0b9a5fcd2fa09fd1cfeb4d34cd5709be550.tar.gz#subdirectory=shared/admin/python
 lfd-app-check @ https://github.com/dezwier/learnfromdata/archive/e7eba0b9a5fcd2fa09fd1cfeb4d34cd5709be550.tar.gz#subdirectory=shared/app_check/python
+pillow
+pillow-heif

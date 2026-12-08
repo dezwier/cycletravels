@@ -4,11 +4,13 @@ from pathlib import Path
 import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import Response
+from lfd_media import content_type_for
 
 from app.core.config import settings
 from app.core.dependencies import get_current_profile
 from app.models.profile import Profile
 from app.services.media import get_media, media_response, upload_key
+from app.services.media_compress import compressed_image_name
 
 router = APIRouter()
 
@@ -75,7 +77,7 @@ async def upload_image(file: UploadFile = File(...), _profile: Profile = Depends
         )
 
     file_id = str(uuid.uuid4())
-    filename = f"{file_id}{file_ext}"
+    filename, content = compressed_image_name(f"{file_id}{file_ext}", content)
     try:
         get_media().put(upload_key(filename), content)
     except Exception as e:
@@ -92,4 +94,8 @@ async def get_uploaded_image(filename: str):
     """An uploaded image: a redirect to a signed link, or the bytes locally."""
     if not filename or "/" in filename or filename.startswith("."):
         raise HTTPException(status_code=403, detail="Access denied")
-    return media_response(upload_key(filename), "image/jpeg", private=False)
+    key = upload_key(filename)
+    if Path(filename).suffix.lower() not in (".webp", ".gif") and not get_media().exists(key):
+        # Compressed images keep their UUID and become .webp: an old link finds them too.
+        key = upload_key(f"{Path(filename).stem}.webp")
+    return media_response(key, content_type_for(key), private=False)

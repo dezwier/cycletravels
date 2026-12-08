@@ -17,6 +17,12 @@ from app.models.profile import Profile
 from app.models.user_activity import UserActivity
 from app.schemas.activity_media import ActivityMediaOut
 from app.services.media import upload_key
+from app.services.media_compress import (
+    compress_image,
+    compress_video,
+    compressed_image_name,
+    compressed_name,
+)
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif"}
 VIDEO_EXTENSIONS = {".mp4", ".mov"}
@@ -156,8 +162,39 @@ def store_media_upload(
             )
     if not out:
         raise MediaRejected(400, "Empty file")
-    store.put(upload_key(filename), bytes(out))
+    data = bytes(out)
+    if kind == "image":
+        filename, data = compressed_image_name(filename, data)
+    store.put(upload_key(filename), data)
     return filename, kind
+
+
+def needs_compression(row) -> bool:
+    """A photo or video stored before compression (an .mp4 counts as done)."""
+    return compressed_name(row.filename, row.kind) not in (None, row.filename)
+
+
+def compress_stored_media(db: Session, media_id: UUID, store: MediaStore) -> dict:
+    """The `media` job: swap a stored photo or video for its compressed version."""
+    row = db.query(ActivityMedia).filter(ActivityMedia.id == media_id).one_or_none()
+    if row is None:
+        return {"skipped": "deleted"}
+    old = row.filename
+    new = compressed_name(old, row.kind)
+    if new is None:
+        return {"skipped": "compressed"}
+    data = store.get(upload_key(old))
+    if data is None:
+        return {"skipped": "missing"}
+    small = compress_video(data) if row.kind == "video" else compress_image(data)
+    if new == old and len(small) >= len(data):
+        return {"skipped": "already small", "bytes": len(data)}
+    store.put(upload_key(new), small)
+    row.filename = new
+    db.commit()
+    if new != old:
+        store.delete(upload_key(old))
+    return {"filename": new, "before": len(data), "after": len(small)}
 
 
 def add_activity_media(
@@ -262,14 +299,16 @@ def resolve_media_file(
     """(store key, content type) of the owner's media file, or None."""
     if not _FILENAME.match(filename or ""):
         raise MediaRejected(400, "Invalid filename")
+    # A compressed file keeps the UUID and changes extension: an old link finds it too.
+    stem = Path(filename).stem
     row = (
         db.query(ActivityMedia)
         .filter(
-            ActivityMedia.filename == filename,
+            ActivityMedia.filename.like(f"{stem}.%"),
             ActivityMedia.profile_id == profile.id,
         )
         .one_or_none()
     )
     if row is None:
         return None
-    return upload_key(filename), content_type_for(filename)
+    return upload_key(row.filename), content_type_for(row.filename)

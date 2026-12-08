@@ -6,6 +6,7 @@ run again) lives only on its `lfd_jobs` row. Three kinds:
 - `ingest`: one workout uploaded by the app (Apple Health, Health Connect). Subject
   `profile:<id>:<provider>`.
 - `webhook`: one Strava webhook event. Subject `strava:<athlete id>`.
+- `media`: one ride photo or video to compress (see media_compress). Subject `media:<id>`.
 - `sync`: a provider account sync. Subject `profile:<id>:<provider>`; the payload holds the
   mode and the resumable cursor, the progress holds the counts and the message.
 
@@ -26,6 +27,7 @@ from app.db.session import Base, engine
 KIND_INGEST = "ingest"
 KIND_WEBHOOK = "webhook"
 KIND_SYNC = "sync"
+KIND_MEDIA = "media"
 
 queue = JobQueue(
     engine,
@@ -124,3 +126,8 @@ class SyncJob:
 
 def sync_view(job: Optional[Job]) -> Optional[SyncJob]:
     return SyncJob(job) if job is not None else None
+
+
+def enqueue_media_compression(media_id: UUID | str) -> None:
+    """Queue the `media` job that swaps a stored ride video (or old photo) for a small one."""
+    queue.enqueue(KIND_MEDIA, {"media_id": str(media_id)}, subject=f"media:{media_id}", max_attempts=2)

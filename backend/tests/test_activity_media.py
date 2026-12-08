@@ -277,3 +277,78 @@ def test_media_routes_hide_missing_rides_and_reject_bad_timestamps():
             db,
         )
     assert bad_time.value.status_code == 400
+
+
+def _photo(fmt: str, size=(3000, 2000)) -> bytes:
+    import pillow_heif
+    from PIL import Image
+
+    pillow_heif.register_heif_opener()
+    out = io.BytesIO()
+    Image.new("RGB", size, (200, 80, 40)).save(out, fmt)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize(("name", "fmt"), [("shot.HEIC", "HEIF"), ("shot.jpg", "JPEG"), ("shot.png", "PNG")])
+def test_photos_are_stored_as_small_webp(tmp_path, name, fmt):
+    from PIL import Image
+
+    filename, kind = store_media_upload(
+        _upload(name, _photo(fmt)), _store(tmp_path), max_image_bytes=10**8, max_video_bytes=10**8
+    )
+    assert kind == "image" and filename.endswith(".webp")
+    with Image.open(tmp_path / "uploads" / filename) as stored:
+        assert stored.format == "WEBP" and max(stored.size) == 2048
+    assert content_type_for(filename) == "image/webp"
+
+
+def test_unreadable_photo_and_gif_kept_as_sent(tmp_path):
+    from app.services.media_compress import compressed_image_name
+
+    assert compressed_image_name("a.jpg", b"not a photo") == ("a.jpg", b"not a photo")
+    assert compressed_image_name("a.gif", b"GIF89a") == ("a.gif", b"GIF89a")
+
+
+def test_media_job_swaps_old_photo_for_webp(tmp_path):
+    from app.services.activity_media import compress_stored_media, needs_compression
+
+    store = _store(tmp_path)
+    name = f"{uuid4()}.heic"
+    store.put(f"uploads/{name}", _photo("HEIF"))
+    row = SimpleNamespace(id=uuid4(), kind="image", filename=name)
+    assert needs_compression(row)
+    result = compress_stored_media(_db(None, [row]), row.id, store)
+    assert row.filename == name.replace(".heic", ".webp")
+    assert result["filename"] == row.filename
+    assert [p.name for p in _files(tmp_path)] == [row.filename]
+    assert not needs_compression(row)
+    assert compress_stored_media(_db(None, [row]), row.id, store) == {"skipped": "compressed"}
+
+
+def test_old_link_finds_compressed_file():
+    profile = _profile()
+    stem = str(uuid4())
+    row = SimpleNamespace(filename=f"{stem}.mp4", profile_id=profile.id)
+    assert resolve_media_file(_db(None, [row]), profile, f"{stem}.mov") == (f"uploads/{stem}.mp4", "video/mp4")
+
+
+@pytest.mark.skipif(__import__("shutil").which("ffmpeg") is None, reason="needs ffmpeg")
+def test_video_transcoded_to_720p_mp4(tmp_path):
+    import subprocess
+
+    from app.services.media_compress import compress_video
+
+    src = tmp_path / "in.mov"
+    subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=1080x1920:rate=60:duration=1",
+         "-f", "lavfi", "-i", "sine=duration=1", "-shortest", "-c:v", "libx264", str(src)],
+        check=True,
+    )
+    out = tmp_path / "out.mp4"
+    out.write_bytes(compress_video(src.read_bytes()))
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,codec_name",
+         "-of", "csv=p=0", str(out)],
+        capture_output=True, text=True, check=True,
+    )
+    assert probe.stdout.strip() == "h264,720,1280"

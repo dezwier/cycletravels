@@ -45,6 +45,7 @@ from app.services.activity_merge import delete_provider_activities
 from app.services.activity_stats import get_activity_stats
 from app.services.gpx_parse import extract_gpx_files_from_zip
 from app.services.ingest_queue import IngestTooLarge, enqueue_ingest_batches
+from app.services.job_queue import enqueue_media_compression
 from app.services.media import get_media, media_response
 from app.services.providers import ALL_IMPORT_PROVIDERS
 from app.services.sync_queue import job_to_dict, latest_jobs_by_provider
@@ -289,6 +290,8 @@ def post_activity_media(
         raise _reject(exc) from exc
     if created is None:
         raise HTTPException(status_code=404, detail="Ride not found")
+    if created.kind == "video":
+        enqueue_media_compression(created.id)
     return created
 
 
