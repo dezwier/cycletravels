@@ -1,8 +1,9 @@
 """Cycle Travels' scheduled jobs (`crons.yaml`) on the shared lfd-jobs scheduler.
 
-Run from the worker every 15 minutes (`run_due`); runs are recorded in
+Run by the Railway `cron` service every 15 minutes (`python -m app.crons.scheduler`, like the
+other apps' cron services); runs are recorded in
 `lfd_job_runs`, and the admin's settings for a job (Ops page) in `lfd_cron_settings`. A Postgres
-advisory lock keeps two workers from running the same pass. One job now:
+advisory lock keeps two runs from overlapping. One job now:
 `python -m app.crons.scheduler --job analytics_prune`.
 """
 
@@ -54,7 +55,7 @@ scheduler = Scheduler(jobs, HANDLERS, runs, lock=lambda: advisory_lock(engine, "
 
 
 def run_due() -> None:
-    """One scheduled pass (a worker sweep)."""
+    """One scheduled pass."""
     scheduler.run_due()
 
 

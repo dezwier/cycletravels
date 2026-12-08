@@ -3,8 +3,8 @@
 Runs as the Railway `worker` service. The jobs are rows of the shared lfd-jobs queue
 (`lfd_jobs`, see learnfromdata shared/jobs/SPEC.md); the loop is its worker: steps in
 priority order (uploaded workouts, then webhook events, then account syncs), housekeeping
-sweeps (jobs of a vanished worker go back to the queue, old finished jobs are purged, the
-scheduled jobs of app/crons/crons.yaml when they are due), errors logged, a clean stop on deploys.
+sweeps (jobs of a vanished worker go back to the queue, old finished jobs are purged), errors
+logged, a clean stop on deploys. The scheduled jobs (app/crons/crons.yaml) run on the cron service.
 """
 
 from __future__ import annotations
@@ -18,7 +18,6 @@ from lfd_jobs.queue import Cancelled, Job, JobFailed, Retry, queue_step
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.crons.scheduler import run_due as scheduled_jobs
 from app.db.session import SessionLocal
 from app.services.ingest_queue import process_batch
 from app.services.job_queue import KIND_INGEST, KIND_SYNC, KIND_WEBHOOK, SyncJob, aware_utc, queue
@@ -105,7 +104,6 @@ def run_forever() -> None:
             Sweep(60, queue.requeue_stale, "stale jobs"),
             Sweep(3600, queue.purge, "purge"),
             Sweep(60, _with_db(stale_checks), "stale checks"),
-            Sweep(900, scheduled_jobs, "scheduled jobs"),  # crons.yaml, e.g. analytics_prune
         ],
         idle_seconds=settings.ACTIVITY_SYNC_POLL_INTERVAL_S,
         name="activity_sync_worker",

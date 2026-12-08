@@ -11,3 +11,12 @@ root = "backend"
 
 [services.deploy]
 startCommand = "python -m app.workers.activity_sync_worker"
+
+[[services]]
+name = "cron"
+root = "backend"
+
+[services.deploy]
+startCommand = "python -m app.crons.scheduler"
+cronSchedule = "*/15 * * * *"
+restartPolicyType = "NEVER"

@@ -1,0 +1,11 @@
+# Railway cron service: the scheduled jobs of app/crons/crons.yaml (lfd-jobs scheduler).
+# Every 15 minutes, so a schedule changed on the admin's Ops page runs on time; each job still
+# runs once per scheduled time. Declared in /railway.toml.
+
+[build]
+builder = "NIXPACKS"
+
+[deploy]
+startCommand = "python -m app.crons.scheduler"
+cronSchedule = "*/15 * * * *"
+restartPolicyType = "NEVER"
