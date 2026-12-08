@@ -28,6 +28,9 @@ VIDEO_SHORT_SIDE = 720
 VIDEO_MAX_FPS = 30
 VIDEO_CRF = 26
 VIDEO_TIMEOUT_S = 15 * 60
+# The host shows ffmpeg all its cores (48); a thread per core decoding 4K HDR iPhone video
+# needs more than the worker's 1 GB. Two threads stay well under it.
+FFMPEG_THREADS = 2
 
 COMPRESSIBLE_IMAGES = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
 VIDEOS = {".mov", ".mp4"}
@@ -75,10 +78,11 @@ def compress_video(data: bytes) -> bytes:
         src.write_bytes(data)
         command = [
             "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-            "-i", str(src),
+            "-threads", str(FFMPEG_THREADS), "-i", str(src),
             "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1",
-            "-vf", _SCALE, "-fpsmax", str(VIDEO_MAX_FPS),
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", str(VIDEO_CRF),
+            "-vf", _SCALE, "-filter_threads", "1", "-fpsmax", str(VIDEO_MAX_FPS),
+            "-c:v", "libx264", "-threads", str(FFMPEG_THREADS),
+            "-preset", "veryfast", "-crf", str(VIDEO_CRF),
             "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "128k",
             "-movflags", "+faststart",
@@ -86,7 +90,8 @@ def compress_video(data: bytes) -> bytes:
         ]  # fmt: skip
         done = subprocess.run(command, capture_output=True, timeout=VIDEO_TIMEOUT_S)
         if done.returncode != 0:
-            raise RuntimeError(f"ffmpeg failed: {done.stderr.decode(errors='replace')[-500:]}")
+            detail = done.stderr.decode(errors="replace")[-500:] or "no output (killed?)"
+            raise RuntimeError(f"ffmpeg exited {done.returncode}: {detail}")
         return dst.read_bytes()
 
 
