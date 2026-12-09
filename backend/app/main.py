@@ -14,7 +14,6 @@ from app.api.v1 import (
     analytics_events,
     app_config,
     auth,
-    forums,
     guides,
     images,
     integrations,
@@ -106,7 +105,6 @@ app.include_router(routes.router, prefix=settings.API_V1_STR, tags=["routes"])
 app.include_router(guides.router, prefix=settings.API_V1_STR, tags=["guides"])
 app.include_router(stories.router, prefix=settings.API_V1_STR, tags=["stories"])
 app.include_router(images.router, prefix=settings.API_V1_STR, tags=["images"])
-app.include_router(forums.router, prefix=settings.API_V1_STR, tags=["forums"])
 app.include_router(integrations.router, prefix=settings.API_V1_STR, tags=["integrations"])
 app.include_router(activities.router, prefix=settings.API_V1_STR, tags=["activities"])
 app.include_router(webhooks.router, prefix=settings.API_V1_STR, tags=["webhooks"])

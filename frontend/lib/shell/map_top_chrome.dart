@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../shell/map_chrome_insets.dart';
-import '../widgets/chrome_fab.dart';
 import 'map_user_hud.dart';
 
 /// Status bar over the main map. The top fade is dark even in light theme,
@@ -64,18 +63,16 @@ class MapTopFade extends StatelessWidget {
   }
 }
 
-/// Floating top controls: profile HUD + community button.
+/// Floating top controls: the profile HUD.
 class MapTopChrome extends StatelessWidget {
   const MapTopChrome({
     super.key,
     required this.onOpenProfile,
-    required this.onOpenCommunity,
     this.profile,
     this.visible = true,
   });
 
   final VoidCallback onOpenProfile;
-  final VoidCallback onOpenCommunity;
   final Map<String, dynamic>? profile;
 
   /// When false, stay in the tree (so the HUD avatar is not remounted) but
@@ -108,13 +105,6 @@ class MapTopChrome extends StatelessWidget {
                           profile: profile,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    ChromeFab(
-                      tooltip: 'Community',
-                      heroTag: 'map_community',
-                      onPressed: onOpenCommunity,
-                      child: const Icon(Icons.people),
                     ),
                   ],
                 ),

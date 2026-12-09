@@ -4,7 +4,6 @@ import 'guide_api_service.dart';
 import 'route_api_service.dart';
 import 'story_api_service.dart';
 import 'image_api_service.dart';
-import 'forum_api_service.dart';
 
 /// Main API service that acts as a facade for all domain-specific services
 /// This maintains backward compatibility with existing code
@@ -14,7 +13,6 @@ class ApiService {
   final RouteApiService _routeService = RouteApiService();
   final StoryApiService _storyService = StoryApiService();
   final ImageApiService _imageService = ImageApiService();
-  final ForumApiService _forumService = ForumApiService();
 
   // Profile methods
   Future<Map<String, dynamic>> getProfile(String profileId) {
@@ -291,78 +289,4 @@ class ApiService {
     return _imageService.uploadImage(imageFile);
   }
 
-  // Forum methods
-  Future<List<Map<String, dynamic>>> getAllForums() {
-    return _forumService.getAllForums();
-  }
-
-  Future<Map<String, dynamic>> getForum(String forumId) {
-    return _forumService.getForum(forumId);
-  }
-
-  Future<List<Map<String, dynamic>>> getTopicsByForum(String forumId) {
-    return _forumService.getTopicsByForum(forumId);
-  }
-
-  Future<List<Map<String, dynamic>>> getMessagesByTopic(String topicId) {
-    return _forumService.getMessagesByTopic(topicId);
-  }
-
-  Future<Map<String, dynamic>> createTopicWithMessage({
-    required String forumId,
-    required String title,
-    String? description,
-    required String firstMessage,
-    required String profileId,
-  }) {
-    return _forumService.createTopicWithMessage(
-      forumId: forumId,
-      title: title,
-      description: description,
-      firstMessage: firstMessage,
-      profileId: profileId,
-    );
-  }
-
-  Future<List<Map<String, dynamic>>> getRecentTopics({int limit = 10}) {
-    return _forumService.getRecentTopics(limit: limit);
-  }
-
-  Future<Map<String, dynamic>> createMessage({
-    required String topicId,
-    required String message,
-    required String profileId,
-  }) {
-    return _forumService.createMessage(
-      topicId: topicId,
-      message: message,
-      profileId: profileId,
-    );
-  }
-
-  Future<Map<String, dynamic>> updateMessage({
-    required String topicId,
-    required String messageId,
-    required String message,
-    required String profileId,
-  }) {
-    return _forumService.updateMessage(
-      topicId: topicId,
-      messageId: messageId,
-      message: message,
-      profileId: profileId,
-    );
-  }
-
-  Future<void> deleteMessage({
-    required String topicId,
-    required String messageId,
-    required String profileId,
-  }) {
-    return _forumService.deleteMessage(
-      topicId: topicId,
-      messageId: messageId,
-      profileId: profileId,
-    );
-  }
 }

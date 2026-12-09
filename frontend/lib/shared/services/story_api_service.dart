@@ -58,7 +58,7 @@ class StoryApiService extends BaseApiService {
       final uri = Uri.parse(
         '${BaseApiService.baseUrl}/stories',
       ).replace(queryParameters: params);
-      final response = await BaseApiService.api.send('GET', '$uri', skipAuth: true);
+      final response = await BaseApiService.api.send('GET', '$uri');
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
@@ -96,7 +96,7 @@ class StoryApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/stories/$storyId';
 
-      final response = await BaseApiService.api.send('GET', url, skipAuth: true);
+      final response = await BaseApiService.api.send('GET', url);
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -234,7 +234,7 @@ class StoryApiService extends BaseApiService {
       final uri = Uri.parse(
         '${BaseApiService.baseUrl}/stories/$storyId/activities',
       ).replace(queryParameters: params);
-      final response = await BaseApiService.api.send('GET', '$uri', skipAuth: true);
+      final response = await BaseApiService.api.send('GET', '$uri');
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
@@ -247,7 +247,7 @@ class StoryApiService extends BaseApiService {
 
   Future<Map<String, dynamic>> storyStats(String storyId) async {
     try {
-      final response = await BaseApiService.api.send('GET', '${BaseApiService.baseUrl}/stories/$storyId/stats', skipAuth: true);
+      final response = await BaseApiService.api.send('GET', '${BaseApiService.baseUrl}/stories/$storyId/stats');
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
@@ -260,7 +260,7 @@ class StoryApiService extends BaseApiService {
 
   Future<Map<String, dynamic>> storyMapGeoJson(String storyId) async {
     try {
-      final response = await BaseApiService.api.send('GET', '${BaseApiService.baseUrl}/stories/$storyId/map', skipAuth: true);
+      final response = await BaseApiService.api.send('GET', '${BaseApiService.baseUrl}/stories/$storyId/map');
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }

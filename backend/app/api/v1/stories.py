@@ -68,17 +68,17 @@ def create_story_endpoint(
 def get_all_stories_endpoint(
     limit: int = Query(DEFAULT_STORY_LIMIT, ge=1, le=MAX_STORY_LIMIT),
     cursor: str | None = Query(None),
-    profile_id: UUID | None = Query(None),
     kind: str = Query("travel"),
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db),
 ):
-    """Get stories with their authors (no authentication required)"""
+    """The signed-in rider's own stories: nobody sees another rider's."""
     try:
         return list_stories_with_authors(
             db,
             limit=limit,
             cursor=cursor,
-            profile_id=profile_id,
+            profile_id=profile.id,
             kind=kind,
         )
     except ValueError as exc:
@@ -88,9 +88,11 @@ def get_all_stories_endpoint(
 @router.put("/stories/order", status_code=204)
 def reorder_stories_endpoint(
     payload: StoryOrderUpdate,
-    _profile: Profile = Depends(get_current_profile),
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db),
 ):
+    for story_id in payload.ids:
+        require_owner(db, "story", story_id, profile)
     try:
         reorder_stories(db, payload.ids)
     except ValueError as exc:
@@ -101,9 +103,11 @@ def reorder_stories_endpoint(
 @router.get("/stories/{story_id}", response_model=StoryWithAuthor)
 def get_story_endpoint(
     story_id: UUID,
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db)
 ):
-    """Get a story by ID with author information"""
+    """One of the signed-in rider's own stories, with author information"""
+    require_owner(db, "story", story_id, profile)
     story = get_story_with_author(db=db, story_id=story_id)
     if not story:
         raise HTTPException(status_code=404, detail="Story not found")
@@ -119,8 +123,10 @@ def get_story_endpoint(
 @router.get("/stories/{story_id}/map")
 def get_story_map_endpoint(
     story_id: UUID,
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db),
 ):
+    require_owner(db, "story", story_id, profile)
     story = get_story_with_author(db=db, story_id=story_id)
     if not story:
         raise HTTPException(status_code=404, detail="Story not found")
@@ -132,8 +138,10 @@ def get_story_map_endpoint(
 @router.get("/stories/{story_id}/stats", response_model=RidePeriodStats)
 def get_story_stats_endpoint(
     story_id: UUID,
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db),
 ):
+    require_owner(db, "story", story_id, profile)
     story = get_story_with_author(db=db, story_id=story_id)
     if not story:
         raise HTTPException(status_code=404, detail="Story not found")
@@ -147,8 +155,10 @@ def get_story_activities_endpoint(
     story_id: UUID,
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
     cursor: str | None = Query(None),
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db),
 ):
+    require_owner(db, "story", story_id, profile)
     story = get_story_with_author(db=db, story_id=story_id)
     if not story:
         raise HTTPException(status_code=404, detail="Story not found")

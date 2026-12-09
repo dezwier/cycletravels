@@ -107,7 +107,7 @@ class RouteApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/routes/$routeId';
 
-      final response = await BaseApiService.api.send('GET', url, skipAuth: true);
+      final response = await BaseApiService.api.send('GET', url);
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;

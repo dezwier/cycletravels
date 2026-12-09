@@ -184,9 +184,11 @@ def update_planned_route_endpoint(
 @router.get("/routes/{route_id}", response_model=RouteWithAuthor)
 def get_route_endpoint(
     route_id: UUID,
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db)
 ):
-    """Get a route by ID with author information"""
+    """One of the signed-in rider's own routes, with author information"""
+    require_owner(db, "route", route_id, profile)
     route = get_route_with_author(db=db, route_id=route_id)
     if not route:
         raise HTTPException(status_code=404, detail="Route not found")

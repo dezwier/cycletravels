@@ -44,10 +44,14 @@ def create_guide_endpoint(
 
 @router.get("/guides", response_model=List[GuideWithAuthor])
 def get_all_guides_endpoint(
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db)
 ):
-    """Get all guides with their authors (no authentication required)"""
-    guides = get_all_guides_with_authors(db=db)
+    """The signed-in rider's own guides: nobody sees another rider's."""
+    guides = [
+        guide for guide in get_all_guides_with_authors(db=db)
+        if any(link.profile_id == profile.id for link in guide.profiles)
+    ]
 
     # Transform to GuideWithAuthor format
     result = []
@@ -79,9 +83,11 @@ def get_all_guides_endpoint(
 @router.get("/guides/{guide_id}", response_model=GuideWithAuthor)
 def get_guide_endpoint(
     guide_id: UUID,
+    profile: Profile = Depends(get_current_profile),
     db: Session = Depends(get_db)
 ):
-    """Get a guide by ID with author information"""
+    """One of the signed-in rider's own guides, with author information"""
+    require_owner(db, "guide", guide_id, profile)
     guide = get_guide_with_author(db=db, guide_id=guide_id)
     if not guide:
         raise HTTPException(status_code=404, detail="Guide not found")

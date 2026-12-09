@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../features/connect/connect_page.dart';
 import '../features/guides/guides_page.dart';
 import '../features/map/map_screen.dart';
 import '../features/profiles/profile_page.dart';
@@ -44,8 +43,6 @@ class _AppShellState extends State<AppShell> {
   bool _builderActive = false;
   bool _restoreRoutesAfterBuilder = false;
   bool _profileOpen = false;
-  bool _communityOpen = false;
-  bool _communityMounted = false;
   bool _routesOpen = false;
   bool _routesMounted = false;
   bool _storiesOpen = false;
@@ -76,7 +73,6 @@ class _AppShellState extends State<AppShell> {
   Map<String, dynamic>? _hudProfile = AuthService.profile;
   bool _profileMounted = AuthService.isLoggedIn;
   bool _returnToProfile = false;
-  final GlobalKey<ConnectPageState> _connectKey = GlobalKey<ConnectPageState>();
   final GlobalKey<RoutesPageState> _routesKey = GlobalKey<RoutesPageState>();
   final GlobalKey<StoriesPageState> _storiesKey = GlobalKey<StoriesPageState>();
   final GlobalKey<StoriesPageState> _plannedStoriesKey =
@@ -87,7 +83,6 @@ class _AppShellState extends State<AppShell> {
 
   bool get _pageOverlayOpen =>
       _profileOpen ||
-      _communityOpen ||
       _routesOpen ||
       _storiesOpen ||
       _guidesOpen ||
@@ -263,7 +258,6 @@ class _AppShellState extends State<AppShell> {
 
   void _hideLists() {
     _profileOpen = false;
-    _communityOpen = false;
     _routesOpen = false;
     _storiesOpen = false;
     _guidesOpen = false;
@@ -324,7 +318,6 @@ class _AppShellState extends State<AppShell> {
   void _closeOverlays() {
     setState(() {
       _profileOpen = false;
-      _communityOpen = false;
       _routesOpen = false;
       _storiesOpen = false;
       _guidesOpen = false;
@@ -350,7 +343,6 @@ class _AppShellState extends State<AppShell> {
 
   void _openOnly({
     bool profile = false,
-    bool community = false,
     bool routes = false,
     bool stories = false,
     String? storiesKind,
@@ -361,8 +353,6 @@ class _AppShellState extends State<AppShell> {
       if (storiesKind != null) _storiesKind = storiesKind;
       _profileOpen = profile;
       if (profile) _profileMounted = true;
-      _communityOpen = community;
-      if (community) _communityMounted = true;
       _routesOpen = routes;
       if (routes) _routesMounted = true;
       _storiesOpen = stories;
@@ -496,18 +486,6 @@ class _AppShellState extends State<AppShell> {
                     ),
                   ),
                 ),
-              if (_communityMounted)
-                Offstage(
-                  offstage: !_communityOpen,
-                  child: TickerMode(
-                    enabled: _communityOpen,
-                    child: ShellOverlayPanel(
-                      onClose: _closeOverlays,
-                      onCreate: () => _connectKey.currentState?.createTopic(),
-                      child: ConnectPage(key: _connectKey),
-                    ),
-                  ),
-                ),
               if (_routesMounted)
                 Offstage(
                   offstage: !_routesOpen,
@@ -626,7 +604,6 @@ class _AppShellState extends State<AppShell> {
                 visible: !_anyOverlayOpen && !_builderActive,
                 profile: _hudProfile,
                 onOpenProfile: () => _openOnly(profile: true),
-                onOpenCommunity: () => _openOnly(community: true),
               ),
             ],
           ),

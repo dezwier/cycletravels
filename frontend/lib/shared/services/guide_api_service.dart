@@ -34,7 +34,7 @@ class GuideApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/guides';
       
-      final response = await BaseApiService.api.send('GET', url, skipAuth: true);
+      final response = await BaseApiService.api.send('GET', url);
       
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
@@ -57,7 +57,7 @@ class GuideApiService extends BaseApiService {
     try {
       final url = '${BaseApiService.baseUrl}/guides/$guideId';
       
-      final response = await BaseApiService.api.send('GET', url, skipAuth: true);
+      final response = await BaseApiService.api.send('GET', url);
       
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;

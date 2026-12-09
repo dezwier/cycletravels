@@ -6,7 +6,7 @@ import 'shell_overlay_scope.dart';
 
 export 'shell_overlay_scope.dart';
 
-/// Fullscreen panel that hosts Profile, Community, Routes, Travels, Guides,
+/// Fullscreen panel that hosts Profile, Routes, Travels, Guides,
 /// or Rides over the map.
 class ShellOverlayPanel extends StatefulWidget {
   const ShellOverlayPanel({
