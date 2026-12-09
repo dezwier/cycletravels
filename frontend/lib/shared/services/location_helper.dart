@@ -57,7 +57,7 @@ class LocationHelper {
     try {
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.medium,
+          accuracy: LocationAccuracy.low, // Android only grants coarse location: it centres the map.
           timeLimit: Duration(seconds: 5),
         ),
       );
