@@ -118,9 +118,9 @@ def test_cannot_read_someone_elses(call):
 def test_the_guide_list_holds_only_your_own(monkeypatch):
     me = uuid4()
     mine = SimpleNamespace(id=uuid4(), title="Mine", summary=None, text=None, time_updated=datetime(2026, 1, 1), image_url=None,
-                           profiles=[SimpleNamespace(profile_id=me, profile=SimpleNamespace(id=me, user="me", image_url=None))])
+                           profiles=[SimpleNamespace(profile_id=me, profile=SimpleNamespace(id=me, user="me", avatar=None))])
     theirs = SimpleNamespace(id=uuid4(), title="Theirs", summary=None, text=None, time_updated=datetime(2026, 1, 1), image_url=None,
-                             profiles=[SimpleNamespace(profile_id=uuid4(), profile=SimpleNamespace(id=uuid4(), user="x", image_url=None))])
+                             profiles=[SimpleNamespace(profile_id=uuid4(), profile=SimpleNamespace(id=uuid4(), user="x", avatar=None))])
     monkeypatch.setattr(guides, "get_all_guides_with_authors", lambda db: [mine, theirs])
     listed = guides.get_all_guides_endpoint(profile=SimpleNamespace(id=me), db=MagicMock())
     assert [g.title for g in listed] == ["Mine"]

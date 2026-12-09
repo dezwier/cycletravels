@@ -1,7 +1,7 @@
 """Bring stored files to the lfd-media standard formats (one-off backfill, idempotent).
 
 Ride media: queues a `media` job for every photo or video not in the standard format yet;
-the worker works them one at a time. Story, route, guide and profile images
+the worker works them one at a time. Story, route and guide images
 (`/images/files/<name>`): converted here, their links moved to the .webp. GPX tracks:
 stored again gzipped (MediaStore gzips text files; reading them unpacks).
 
@@ -19,7 +19,6 @@ from lfd_media.optimize import image_webp
 from app.db.session import SessionLocal
 from app.models.activity_media import ActivityMedia
 from app.models.guide import Guide
-from app.models.profile import Profile
 from app.models.route import Route
 from app.models.story import Story
 from app.services.activity_media import compressed_name, needs_compression
@@ -39,7 +38,7 @@ def ride_media(db, dry_run: bool) -> int:
 
 def linked_images(db, dry_run: bool) -> int:
     store, done = get_media(), 0
-    for model in (Story, Route, Guide, Profile):
+    for model in (Story, Route, Guide):
         for row in db.query(model).filter(model.image_url.like("%/images/files/%")).all():
             match = _IMAGE_LINK.search(row.image_url or "")
             new = compressed_name(match.group(1), "image") if match else None
@@ -59,7 +58,7 @@ def linked_images(db, dry_run: bool) -> int:
             db.commit()
             still_used = any(
                 db.query(m).filter(m.image_url.like(f"%/images/files/{old}")).first()
-                for m in (Story, Route, Guide, Profile)
+                for m in (Story, Route, Guide)
             )
             if not still_used:
                 store.delete(upload_key(old))

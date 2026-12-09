@@ -1,6 +1,6 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:lfd_account/lfd_account.dart' show LfdAvatar;
 
 import '../../core/themes/app_theme.dart';
 import '../../theme/map_chrome_theme.dart';
@@ -124,10 +124,18 @@ class MediaCardShell extends StatelessWidget {
 }
 
 class MediaCardAuthorFooter extends StatelessWidget {
-  const MediaCardAuthorFooter({super.key, required this.name, this.imageUrl});
+  const MediaCardAuthorFooter({
+    super.key,
+    required this.name,
+    this.avatar,
+    this.avatarSeed = '',
+  });
 
   final String name;
-  final String? imageUrl;
+
+  /// The author's avatar id and user id ([LfdAvatar]).
+  final String? avatar;
+  final Object avatarSeed;
 
   @override
   Widget build(BuildContext context) {
@@ -135,21 +143,7 @@ class MediaCardAuthorFooter extends StatelessWidget {
     final muted = isDark ? Colors.white70 : Colors.black54;
     return Row(
       children: [
-        if (imageUrl != null)
-          CircleAvatar(
-            radius: 10,
-            backgroundImage: CachedNetworkImageProvider(
-              imageUrl!,
-              cacheManager: AppCache.instance.images,
-            ),
-            onBackgroundImageError: (_, __) {},
-          )
-        else
-          CircleAvatar(
-            radius: 10,
-            backgroundColor: isDark ? Colors.grey[700] : Colors.grey[300],
-            child: Icon(Icons.person, size: 12, color: muted),
-          ),
+        LfdAvatar(id: avatar, seed: avatarSeed, size: 20),
         const SizedBox(width: 6),
         Expanded(
           child: Text(

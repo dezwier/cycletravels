@@ -2,6 +2,7 @@ from typing import List
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
+from lfd_account import resolve_avatar
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_profile, get_db
@@ -63,7 +64,7 @@ def get_all_guides_endpoint(
             author = AuthorInfo(
                 id=profile.id,
                 name=profile.user,
-                image_url=profile.image_url
+                avatar=resolve_avatar(profile.avatar, profile.id),
             )
 
         guide_with_author = GuideWithAuthor(
@@ -99,7 +100,7 @@ def get_guide_endpoint(
         author = AuthorInfo(
             id=profile.id,
             name=profile.user,
-            image_url=profile.image_url
+            avatar=resolve_avatar(profile.avatar, profile.id),
         )
 
     return GuideWithAuthor(

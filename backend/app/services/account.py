@@ -126,7 +126,6 @@ def delete_account(db: Session, profile: Profile) -> None:
     A failing row deletion deletes nothing and keeps the sign-in, so the rider can retry.
     """
     uid, profile_id = profile.firebase_uid, profile.id
-    photo = _image_file(profile.image_url)
     delete_profile_data(db, profile)
     db.query(ConnectedAccount).filter(ConnectedAccount.profile_id == profile.id).delete(
         synchronize_session=False
@@ -134,7 +133,6 @@ def delete_account(db: Session, profile: Profile) -> None:
     db.delete(profile)
     db.commit()
     analytics.forget(profile_id)  # its usage events (lfd-analytics)
-    _remove_files([photo], [])
     delete_user_after_rows(uid)
 
 

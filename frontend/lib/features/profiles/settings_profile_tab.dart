@@ -2,10 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lfd_account/lfd_account.dart';
 import 'package:lfd_settings/lfd_settings.dart';
 
-import '../../core/themes/app_theme.dart';
 import '../../shared/services/auth_service.dart';
-import '../../shared/services/profile_avatar_cache.dart';
-import '../../widgets/brand_logo.dart';
 
 /// Profile settings on the shared [ProfileTab]: the avatar, username and
 /// full name, then location and bio. The sheet owns the controllers and Save.
@@ -17,8 +14,8 @@ class SettingsProfileTab extends StatelessWidget {
     required this.fullNameController,
     required this.locationController,
     required this.bioController,
-    required this.isUploadingImage,
-    required this.onPickImage,
+    required this.avatar,
+    required this.onAvatarChanged,
     this.usernameError,
     this.onUsernameChanged,
   });
@@ -28,51 +25,18 @@ class SettingsProfileTab extends StatelessWidget {
   final TextEditingController fullNameController;
   final TextEditingController locationController;
   final TextEditingController bioController;
-  final bool isUploadingImage;
-  final VoidCallback onPickImage;
+
+  /// The picked avatar id (null: the rider's fallback); saved with the profile.
+  final String? avatar;
+  final ValueChanged<String> onAvatarChanged;
   final String? usernameError;
   final ValueChanged<String>? onUsernameChanged;
-
-  Widget _avatar(String? imageUrl) {
-    return GestureDetector(
-      onTap: isUploadingImage ? null : onPickImage,
-      child: Container(
-        width: 92,
-        height: 92,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: AppTheme.darkGreen.withValues(alpha: 0.12),
-          border: Border.all(color: AppTheme.darkGreen, width: 2),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: isUploadingImage
-            ? const Padding(
-                padding: EdgeInsets.all(24),
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppTheme.darkGreen,
-                ),
-              )
-            : imageUrl != null && imageUrl.isNotEmpty
-            ? Image(
-                image: ProfileAvatarCache.providerFor(imageUrl),
-                width: 92,
-                height: 92,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                errorBuilder: (_, _, _) =>
-                    const Center(child: BrandLogo(size: 52)),
-              )
-            : const Center(child: BrandLogo(size: 52)),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     if (!AuthService.isLoggedIn) {
       return const _SignInHint(
-        message: 'Sign in to edit your name, username, and profile photo.',
+        message: 'Sign in to edit your name, username, and avatar.',
       );
     }
     if (profile == null) {
@@ -84,7 +48,9 @@ class SettingsProfileTab extends StatelessWidget {
       behavior: HitTestBehavior.translucent,
       onTap: () => FocusScope.of(context).unfocus(),
       child: ProfileTab(
-        avatar: _avatar(profile!['image_url'] as String?),
+        avatar: avatar,
+        avatarSeed: profile!['id'] ?? '',
+        onAvatarChanged: onAvatarChanged,
         usernameController: usernameController,
         fullNameController: fullNameController,
         usernameError: usernameError,

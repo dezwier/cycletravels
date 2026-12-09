@@ -21,7 +21,7 @@ void main() {
         'id': 'user-1',
         'user': 'rider',
         'full_name': 'Alex Rider',
-        'image_url': 'https://example.com/a.png',
+        'avatar': 'a07',
         'location': 'Ghent',
       }),
     });
@@ -31,7 +31,7 @@ void main() {
     expect(AuthService.isLoggedIn, isTrue);
     expect(AuthService.userId, 'user-1');
     expect(AuthService.profile?['full_name'], 'Alex Rider');
-    expect(AuthService.profile?['image_url'], 'https://example.com/a.png');
+    expect(AuthService.profile?['avatar'], 'a07');
   });
 
   test('init ignores a snapshot that belongs to someone else', () async {

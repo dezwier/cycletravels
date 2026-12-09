@@ -17,7 +17,7 @@ from app.services import account
 
 def test_a_failing_row_deletion_keeps_the_firebase_user():
     """The rider can sign in and try again: nothing was deleted."""
-    profile = SimpleNamespace(id=uuid4(), firebase_uid="u1", image_url=None)
+    profile = SimpleNamespace(id=uuid4(), firebase_uid="u1")
     db = MagicMock()
     with patch.object(account, "delete_user_after_rows") as firebase, patch.object(
         account, "delete_profile_data", side_effect=RuntimeError("database down")
@@ -31,18 +31,17 @@ def test_a_failing_row_deletion_keeps_the_firebase_user():
 
 def test_account_delete_order():
     calls = []
-    profile = SimpleNamespace(id=uuid4(), firebase_uid="u1", image_url="/api/v1/images/files/me.jpg")
+    profile = SimpleNamespace(id=uuid4(), firebase_uid="u1")
     db = MagicMock()
     db.delete.side_effect = lambda row: calls.append("profile")
     db.commit.side_effect = lambda: calls.append("commit")
     with patch.object(
         account, "delete_user_after_rows", side_effect=lambda uid: calls.append(f"firebase:{uid}")
     ), patch.object(account, "delete_profile_data", side_effect=lambda *_: calls.append("data")), patch.object(
-        account, "_remove_files"
-    ) as remove, patch.object(account.analytics, "forget", side_effect=lambda who: calls.append(f"analytics:{who}")):
+        account.analytics, "forget", side_effect=lambda who: calls.append(f"analytics:{who}")
+    ):
         account.delete_account(db, profile)
     assert calls == ["data", "profile", "commit", f"analytics:{profile.id}", "firebase:u1"]
-    assert remove.call_args.args[0][0] == "uploads/me.jpg"
 
 
 def test_only_our_upload_urls_map_to_files():

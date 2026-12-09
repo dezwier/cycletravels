@@ -8,7 +8,12 @@ class ProfileApiService extends BaseApiService {
   /// belongs to another account.
   Future<Map<String, dynamic>> signInWithFirebase(String idToken) async {
     try {
-      final response = await BaseApiService.api.send('POST', '${BaseApiService.baseUrl}/auth/firebase', skipAuth: true, body: jsonEncode({'id_token': idToken}));
+      final response = await BaseApiService.api.send(
+        'POST',
+        '${BaseApiService.baseUrl}/auth/firebase',
+        skipAuth: true,
+        body: jsonEncode({'id_token': idToken}),
+      );
       if (response.statusCode == 200) {
         return _unwrapAuth(jsonDecode(response.body) as Map<String, dynamic>);
       }
@@ -30,7 +35,10 @@ class ProfileApiService extends BaseApiService {
 
   Future<void> _delete(String path, String operation) async {
     try {
-      final response = await BaseApiService.api.send('DELETE', '${BaseApiService.baseUrl}$path');
+      final response = await BaseApiService.api.send(
+        'DELETE',
+        '${BaseApiService.baseUrl}$path',
+      );
       if (response.statusCode != 204) throw handleError(response, operation);
     } catch (e) {
       if (e is Exception) rethrow;
@@ -67,7 +75,7 @@ class ProfileApiService extends BaseApiService {
     String? user,
     String? fullName,
     String? bio,
-    String? imageUrl,
+    String? avatar,
     String? location,
   }) async {
     try {
@@ -77,10 +85,14 @@ class ProfileApiService extends BaseApiService {
       if (user != null) body['user'] = user;
       if (fullName != null) body['full_name'] = fullName;
       if (bio != null) body['bio'] = bio;
-      if (imageUrl != null) body['image_url'] = imageUrl;
+      if (avatar != null) body['avatar'] = avatar;
       if (location != null) body['location'] = location;
 
-      final response = await BaseApiService.api.send('PUT', url, body: jsonEncode(body));
+      final response = await BaseApiService.api.send(
+        'PUT',
+        url,
+        body: jsonEncode(body),
+      );
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;

@@ -21,7 +21,6 @@ def _new_profile(db, claims: Claims, body) -> Profile:
         email=claims.email or f"{claims.uid}@users.cycletravels.invalid",
         user=(claims.email or "rider").split("@")[0],
         full_name=claims.name,
-        image_url=claims.picture,
         joined_since=date.today(),
     )
 

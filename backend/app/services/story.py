@@ -1,6 +1,7 @@
 from typing import Any, Optional
 from uuid import UUID
 
+from lfd_account import resolve_avatar
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload, subqueryload
 
@@ -265,7 +266,7 @@ def story_to_with_author(
         author = AuthorInfo(
             id=profile.id,
             name=profile.user,
-            image_url=profile.image_url,
+            avatar=resolve_avatar(profile.avatar, profile.id),
         )
     return StoryWithAuthor(
         id=story.id,

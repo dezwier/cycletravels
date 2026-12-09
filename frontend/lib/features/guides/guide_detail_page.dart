@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:intl/intl.dart';
+import 'package:lfd_account/lfd_account.dart' show LfdAvatar;
 import '../../core/themes/app_theme.dart';
 import '../../shared/cache/app_cache.dart';
 import '../../shared/services/api_service.dart';
@@ -594,23 +595,15 @@ class _GuideDetailPageState extends State<GuideDetailPage> {
 
   Widget _buildAuthorInfoCompact(Map<String, dynamic> author) {
     final authorName = author['name'] ?? 'Unknown Author';
-    final authorImageUrl = author['image_url'] as String?;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (authorImageUrl != null)
-          CircleAvatar(
-            radius: 16,
-            backgroundImage: NetworkImage(authorImageUrl),
-            onBackgroundImageError: (_, __) {},
-          )
-        else
-          CircleAvatar(
-            radius: 16,
-            backgroundColor: AppTheme.darkGreen.withValues(alpha: 0.2),
-            child: Icon(Icons.person, color: AppTheme.darkGreen, size: 16),
-          ),
+        LfdAvatar(
+          id: author['avatar'] as String?,
+          seed: author['id'] ?? '',
+          size: 32,
+        ),
         const SizedBox(width: 8),
         Text(
           authorName,

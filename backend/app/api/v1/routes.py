@@ -3,6 +3,7 @@ from typing import List
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from lfd_account import resolve_avatar
 from sqlalchemy.orm import Session
 
 from app.core.analytics import analytics
@@ -199,7 +200,7 @@ def get_route_endpoint(
         author = AuthorInfo(
             id=profile.id,
             name=profile.user,
-            image_url=profile.image_url
+            avatar=resolve_avatar(profile.avatar, profile.id),
         )
 
     return RouteWithAuthor(

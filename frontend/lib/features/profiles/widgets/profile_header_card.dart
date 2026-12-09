@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:lfd_account/lfd_account.dart' show LfdAvatar;
 import '../../../core/themes/app_theme.dart';
-import '../../../shared/services/profile_avatar_cache.dart';
 import '../../../shared/widgets/app_card.dart';
-import '../../../widgets/brand_logo.dart';
 
 class ProfileHeaderCard extends StatelessWidget {
   final Map<String, dynamic> profile;
@@ -43,7 +42,6 @@ class ProfileHeaderCard extends StatelessWidget {
     final username = profile['user'] as String?;
     final bio = profile['bio'] as String?;
     final location = profile['location'] as String?;
-    final imageUrl = profile['image_url'] as String?;
     final joinedSince = profile['joined_since'] as String?;
 
     return AppCard(
@@ -57,30 +55,14 @@ class ProfileHeaderCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  width: 90,
-                  height: 90,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppTheme.darkGreen.withValues(alpha: 0.1),
-                    border: Border.all(
-                      color: AppTheme.darkGreen,
-                      width: 2,
-                    ),
+                    border: Border.all(color: AppTheme.darkGreen, width: 2),
                   ),
-                  child: ClipOval(
-                    child: imageUrl != null && imageUrl.isNotEmpty
-                        ? Image(
-                            image: ProfileAvatarCache.providerFor(
-                              imageUrl,
-                            ),
-                            fit: BoxFit.cover,
-                            width: 90,
-                            height: 90,
-                            gaplessPlayback: true,
-                            errorBuilder: (context, _, _) =>
-                                const Center(child: BrandLogo(size: 56)),
-                          )
-                        : const Center(child: BrandLogo(size: 56)),
+                  child: LfdAvatar(
+                    id: profile['avatar'] as String?,
+                    seed: profile['id'] ?? '',
+                    size: 86,
                   ),
                 ),
                 const SizedBox(width: 12),

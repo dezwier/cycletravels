@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:lfd_account/lfd_account.dart' show LfdAvatar;
 
-import '../shared/services/profile_avatar_cache.dart';
 import '../theme/map_chrome_decorations.dart';
 import '../theme/map_chrome_theme.dart';
 import '../widgets/brand_logo.dart';
@@ -17,7 +17,6 @@ class MapUserHud extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final imageUrl = (profile?['image_url'] as String?) ?? '';
     final name = _displayName(profile);
     final subtitle = _subtitle(profile);
     final kmLabel = _kmLabel(profile);
@@ -29,7 +28,7 @@ class MapUserHud extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          _Avatar(imageUrl: imageUrl),
+          _Avatar(profile: profile),
           const SizedBox(width: 10),
           Flexible(
             child: Column(
@@ -150,9 +149,10 @@ class MapUserHud extends StatelessWidget {
 }
 
 class _Avatar extends StatelessWidget {
-  const _Avatar({required this.imageUrl});
+  const _Avatar({required this.profile});
 
-  final String imageUrl;
+  /// Null when signed out: the brand logo instead of an avatar.
+  final Map<String, dynamic>? profile;
 
   static const double _size = 58;
 
@@ -184,14 +184,11 @@ class _Avatar extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(4.0),
             child: ClipOval(
-              child: imageUrl.isNotEmpty
-                  ? Image(
-                      image: ProfileAvatarCache.providerFor(imageUrl),
-                      fit: BoxFit.cover,
-                      width: _size,
-                      height: _size,
-                      gaplessPlayback: true,
-                      errorBuilder: (context, _, _) => _fallback(),
+              child: profile != null
+                  ? LfdAvatar(
+                      id: profile!['avatar'] as String?,
+                      seed: profile!['id'] ?? '',
+                      size: _size - 8,
                     )
                   : _fallback(),
             ),

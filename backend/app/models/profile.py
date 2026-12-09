@@ -17,7 +17,8 @@ class Profile(Base):
     user = Column(String(255), nullable=False)
     full_name = Column(String(255), nullable=True)
     bio = Column(Text, nullable=True)
-    image_url = Column(String(500), nullable=True)
+    # One of the shared avatars (lfd_account AVATAR_IDS); null until the rider picks one.
+    avatar = Column(String(8), nullable=True)
     joined_since = Column(Date, nullable=False)
     trips_done = Column(Integer, default=0, nullable=False)
     km_ridden = Column(Float, default=0.0, nullable=False)

@@ -4,7 +4,7 @@ Bucket ``cycletravels-media`` (Cloudflare R2), private: ride photos, videos and
 GPX are the user's own, so the API checks access and redirects to a signed link.
 Without ``MEDIA_*`` variables (local runs, tests) files go to ``MEDIA_LOCAL_DIR``.
 
-Keys: ``uploads/<file>`` (route/story/guide/profile images and ride media),
+Keys: ``uploads/<file>`` (route/story/guide images and ride media),
 ``gpx/<profile>/<activity>.gpx`` and ``routes/...`` (GPX, see route_gpx).
 """
 from __future__ import annotations

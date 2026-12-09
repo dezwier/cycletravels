@@ -30,8 +30,8 @@ def update_profile(db: Session, profile_id: UUID, profile_update: ProfileUpdate)
     if profile_update.bio is not None:
         profile.bio = profile_update.bio
 
-    if profile_update.image_url is not None:
-        profile.image_url = profile_update.image_url
+    if profile_update.avatar is not None:
+        profile.avatar = profile_update.avatar
 
     if profile_update.location is not None:
         profile.location = profile_update.location

@@ -74,7 +74,7 @@ class Story(StoryBase):
 class AuthorInfo(BaseModel):
     id: UUID
     name: str  # This will display the user field from Profile
-    image_url: Optional[str] = None
+    avatar: Optional[str] = None  # lfd_account resolve_avatar: never null in a response
 
     class Config:
         from_attributes = True

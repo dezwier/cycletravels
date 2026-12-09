@@ -20,6 +20,7 @@ Sign-in, the Account tab and `DELETE /account*` follow the shared spec in `learn
 
 - `POST /api/v1/auth/firebase`, `DELETE /api/v1/account/data`, `DELETE /api/v1/account` (`backend/app/api/v1/auth.py`, `account.py`, `app/services/account.py`).
 - The backend needs `FIREBASE_SERVICE_ACCOUNT_JSON` (a service account key of `cycletravels-lfd`).
+- No profile photos: a rider's picture is one of the shared avatars (SPEC "Avatars"). `profiles.avatar` holds the id, `PUT /api/v1/profiles/{id}` `{avatar}` takes only a known one (422 otherwise), and every profile and author payload returns `resolve_avatar(...)`. The app draws it with `LfdAvatar`.
 
 ## App Check
 

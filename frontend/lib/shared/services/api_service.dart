@@ -24,7 +24,7 @@ class ApiService {
     String? user,
     String? fullName,
     String? bio,
-    String? imageUrl,
+    String? avatar,
     String? location,
   }) {
     return _profileService.updateProfile(
@@ -32,7 +32,7 @@ class ApiService {
       user: user,
       fullName: fullName,
       bio: bio,
-      imageUrl: imageUrl,
+      avatar: avatar,
       location: location,
     );
   }
@@ -288,5 +288,4 @@ class ApiService {
   Future<String> uploadImage(File imageFile) {
     return _imageService.uploadImage(imageFile);
   }
-
 }

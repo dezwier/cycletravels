@@ -49,7 +49,8 @@ class GuideCard extends StatelessWidget {
       footer: showAuthor
           ? MediaCardAuthorFooter(
               name: author?['name'] as String? ?? 'Unknown Author',
-              imageUrl: author?['image_url'] as String?,
+              avatar: author?['avatar'] as String?,
+              avatarSeed: author?['id'] ?? '',
             )
           : null,
     );

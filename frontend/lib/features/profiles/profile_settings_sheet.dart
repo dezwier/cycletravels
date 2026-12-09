@@ -1,14 +1,10 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:lfd_account/lfd_account.dart' hide accountErrorMessage;
 
 import '../../core/themes/app_theme.dart';
 import '../../shared/services/account_service.dart';
 import '../../shared/services/api_service.dart';
 import '../../shared/services/auth_service.dart';
-import '../../shared/services/profile_avatar_cache.dart';
 import 'package:lfd_settings/lfd_settings.dart';
 import 'package:lfd_ui/lfd_ui.dart';
 import '../../shared/widgets/app_banner.dart';
@@ -63,7 +59,6 @@ class ProfileSettingsSheet extends StatefulWidget {
 class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
     with TickerProviderStateMixin {
   final _api = ApiService();
-  final _imagePicker = ImagePicker();
   TabController? _tabController;
   int _selectedTabIndex = 0;
 
@@ -74,7 +69,9 @@ class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
 
   Map<String, dynamic>? _profile;
   bool _isSaving = false;
-  bool _isUploadingImage = false;
+
+  /// The avatar picked in the Profile tab; saved with the profile.
+  String? _avatar;
   String? _saveError;
   String? _usernameError;
 
@@ -84,6 +81,7 @@ class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
     _profile = widget.profile == null
         ? null
         : Map<String, dynamic>.from(widget.profile!);
+    _avatar = _profile?['avatar'] as String?;
     _tabController = TabController(length: 4, vsync: this);
     _tabController!.addListener(() {
       if (_tabController!.indexIsChanging) return;
@@ -133,6 +131,7 @@ class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
         fullName: _fullNameController.text.trim(),
         location: _locationController.text.trim(),
         bio: _bioController.text.trim(),
+        avatar: _avatar != _profile?['avatar'] ? _avatar : null,
       );
       if (!mounted) return;
       setState(() {
@@ -148,42 +147,6 @@ class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
         _isSaving = false;
         _saveError = e.toString();
       });
-    }
-  }
-
-  Future<void> _pickProfileImage() async {
-    if (!AuthService.isLoggedIn ||
-        AuthService.userId == null ||
-        _isUploadingImage) {
-      return;
-    }
-    try {
-      final image = await _imagePicker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 85,
-        maxWidth: 1024,
-        maxHeight: 1024,
-      );
-      if (image == null) return;
-      if (!mounted) return;
-      setState(() => _isUploadingImage = true);
-      final url = await _api.uploadImage(File(image.path));
-      final updated = await _api.updateProfile(
-        profileId: AuthService.userId!,
-        imageUrl: url,
-      );
-      if (!mounted) return;
-      ProfileAvatarCache.retain(url);
-      setState(() {
-        _profile = updated;
-        _isUploadingImage = false;
-      });
-      widget.onProfileUpdated?.call(updated);
-      AppBanner.show(context, 'Profile photo updated');
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isUploadingImage = false);
-      AppBanner.show(context, 'Failed to upload photo: $e');
     }
   }
 
@@ -307,8 +270,8 @@ class _ProfileSettingsSheetState extends State<ProfileSettingsSheet>
                           fullNameController: _fullNameController,
                           locationController: _locationController,
                           bioController: _bioController,
-                          isUploadingImage: _isUploadingImage,
-                          onPickImage: _pickProfileImage,
+                          avatar: _avatar,
+                          onAvatarChanged: (id) => setState(() => _avatar = id),
                           usernameError: _usernameError,
                           onUsernameChanged: (_) {
                             if (_usernameError != null) {
