@@ -12,12 +12,12 @@ python-multipart
 cryptography
 gpxpy
 reverse-geocode
-lfd-account[fastapi] @ https://github.com/dezwier/learnfromdata/archive/3246f482bf1760e579fb213f3bba9ffd0dba68ae.tar.gz#subdirectory=shared/account/python
-lfd-errors @ https://github.com/dezwier/learnfromdata/archive/3246f482bf1760e579fb213f3bba9ffd0dba68ae.tar.gz#subdirectory=shared/errors/python
-lfd-api @ https://github.com/dezwier/learnfromdata/archive/3246f482bf1760e579fb213f3bba9ffd0dba68ae.tar.gz#subdirectory=shared/api/python
-lfd-media[fastapi,images] @ https://github.com/dezwier/learnfromdata/archive/3246f482bf1760e579fb213f3bba9ffd0dba68ae.tar.gz#subdirectory=shared/media/python
-lfd-jobs @ https://github.com/dezwier/learnfromdata/archive/3246f482bf1760e579fb213f3bba9ffd0dba68ae.tar.gz#subdirectory=shared/jobs/python
-lfd-config @ https://github.com/dezwier/learnfromdata/archive/3246f482bf1760e579fb213f3bba9ffd0dba68ae.tar.gz#subdirectory=shared/config/python
-lfd-analytics @ https://github.com/dezwier/learnfromdata/archive/3246f482bf1760e579fb213f3bba9ffd0dba68ae.tar.gz#subdirectory=shared/analytics/python
-lfd-admin @ https://github.com/dezwier/learnfromdata/archive/3246f482bf1760e579fb213f3bba9ffd0dba68ae.tar.gz#subdirectory=shared/admin/python
-lfd-app-check @ https://github.com/dezwier/learnfromdata/archive/3246f482bf1760e579fb213f3bba9ffd0dba68ae.tar.gz#subdirectory=shared/app_check/python
+lfd-account[fastapi] @ https://github.com/dezwier/learnfromdata/archive/c6db1bffcc0d41d8871240a54c42643d2f591e44.tar.gz#subdirectory=shared/account/python
+lfd-errors @ https://github.com/dezwier/learnfromdata/archive/c6db1bffcc0d41d8871240a54c42643d2f591e44.tar.gz#subdirectory=shared/errors/python
+lfd-api @ https://github.com/dezwier/learnfromdata/archive/c6db1bffcc0d41d8871240a54c42643d2f591e44.tar.gz#subdirectory=shared/api/python
+lfd-media[fastapi,images] @ https://github.com/dezwier/learnfromdata/archive/c6db1bffcc0d41d8871240a54c42643d2f591e44.tar.gz#subdirectory=shared/media/python
+lfd-jobs @ https://github.com/dezwier/learnfromdata/archive/c6db1bffcc0d41d8871240a54c42643d2f591e44.tar.gz#subdirectory=shared/jobs/python
+lfd-config @ https://github.com/dezwier/learnfromdata/archive/c6db1bffcc0d41d8871240a54c42643d2f591e44.tar.gz#subdirectory=shared/config/python
+lfd-analytics @ https://github.com/dezwier/learnfromdata/archive/c6db1bffcc0d41d8871240a54c42643d2f591e44.tar.gz#subdirectory=shared/analytics/python
+lfd-admin @ https://github.com/dezwier/learnfromdata/archive/c6db1bffcc0d41d8871240a54c42643d2f591e44.tar.gz#subdirectory=shared/admin/python
+lfd-app-check @ https://github.com/dezwier/learnfromdata/archive/c6db1bffcc0d41d8871240a54c42643d2f591e44.tar.gz#subdirectory=shared/app_check/python
