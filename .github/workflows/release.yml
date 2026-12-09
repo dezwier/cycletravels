@@ -12,7 +12,7 @@ jobs:
     with:
       directory: frontend
       bundle-id: com.desiredewaele.cycletravels
-      package-name: com.cycletravels.cycle_travels
+      package-name: com.desiredewaele.cycletravels
       # The iOS Mapbox token, from the same key in DART_DEFINES.
       setup: printf 'MAPBOX_ACCESS_TOKEN=%s\n' "$(printf '%s' "$DART_DEFINES" | jq -r '.MAPBOX_ACCESS_TOKEN // empty')" > ios/Flutter/MapboxSecrets.xcconfig
     secrets: inherit

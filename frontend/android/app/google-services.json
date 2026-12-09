@@ -48,6 +48,50 @@
           ]
         }
       }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1018478941985:android:6634f946fbd2c6ab601060",
+        "android_client_info": {
+          "package_name": "com.desiredewaele.cycletravels"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1018478941985-ci6k9voq4f1f0621mfd5ievrq6u05ht9.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.desiredewaele.cycletravels",
+            "certificate_hash": "80ec50e452fd6783c453131f03e8e9103d4c6f7f"
+          }
+        },
+        {
+          "client_id": "1018478941985-nr193tjdhrhe9554tis60l24n65ni1j3.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBgQsdhgDRxOJ4ERSKz2rG47qYXiqD_jVg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1018478941985-nr193tjdhrhe9554tis60l24n65ni1j3.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1018478941985-dl6158gbtkbsou1fghdjkc1vb3jcv6ue.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.desiredewaele.cycletravels"
+              }
+            }
+          ]
+        }
+      }
     }
   ],
   "configuration_version": "1"
