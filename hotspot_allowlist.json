@@ -2,8 +2,6 @@
   "_comment": "Files past the size budget (learnfromdata shared/ci/check_hotspots.py), at their current line count. Growing fails CI; after a split, rerun `make hotspot-baseline`.",
   "files": {
     "backend/app/services/activity_stats.py": 686,
-    "frontend/lib/features/connect/connect_page.dart": 814,
-    "frontend/lib/features/connect/topic_messages_page.dart": 922,
     "frontend/lib/features/map/map_screen.dart": 1639,
     "frontend/lib/features/rides/ride_route_preview.dart": 897,
     "frontend/lib/features/routes/elevation_profile_chart.dart": 868,
