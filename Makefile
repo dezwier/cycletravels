@@ -1,4 +1,4 @@
-.PHONY: release patch minor major beta secrets shared status promote rollback staging-refresh run-app run-app-prod phone ios android hotspot-check hotspot-baseline
+.PHONY: release patch minor major beta secrets shared status promote rollback staging-refresh run-app run-app-prod phone phone-prod ios android hotspot-check hotspot-baseline
 
 # Debug against the staging API (Railway environment staging, deploys main), keys from
 # frontend/.dart_defines.json; run-app-prod: against production.
@@ -13,8 +13,12 @@ run-app-prod:
 DEPLOY ?= ../learnfromdata/shared/deploy/deploy
 
 # In `make release ios|android` those words pick the store; they don't build.
+# make phone: a release build against staging (main); make phone-prod against production.
 phone ios android:
-	$(if $(filter release,$(MAKECMDGOALS)),@:,cd frontend && $(abspath $(DEPLOY)) $@)
+	$(if $(filter release,$(MAKECMDGOALS)),@:,cd frontend && $(if $(filter phone,$@),API_BASE_URL=$(STAGING_API) )$(abspath $(DEPLOY)) $@)
+
+phone-prod:
+	cd frontend && $(abspath $(DEPLOY)) phone
 
 # make release [patch|minor|major] [ios|android] [beta]: bump, tag and push; GitHub Actions then releases it
 # (to both stores, or only the one named).
