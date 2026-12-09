@@ -33,7 +33,7 @@ class RideMediaPickerPage extends StatefulWidget {
 
 class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
   late final RideMediaLibrary _library =
-      widget.library ?? PhotoRideMediaLibrary();
+      widget.library ?? RideMediaLibrary.device();
   final Map<String, Future<Uint8List?>> _thumbs = {};
   List<RideLibraryAsset> _assets = const [];
   final Set<String> _selected = {};
@@ -51,6 +51,7 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
   }
 
   Future<void> _load() async {
+    if (!_loading) setState(() => _loading = true);
     final access = await _library.requestAccess();
     if (!mounted) return;
     if (access != RideLibraryAccess.granted) {
@@ -79,6 +80,12 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
       _order
         ..clear()
         ..addAll(orderedLibraryIds(records, attached));
+      if (_library.userPicked) {
+        // The rider just chose these in the system picker.
+        for (final asset in assets) {
+          if (_selected.add(asset.id)) _order.add(asset.id);
+        }
+      }
       _loading = false;
     });
   }
@@ -291,12 +298,26 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
       );
     }
     if (_assets.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'No pictures or videos from this ride.',
-            textAlign: TextAlign.center,
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _library.userPicked
+                    ? 'No pictures or videos picked.'
+                    : 'No pictures or videos from this ride.',
+                textAlign: TextAlign.center,
+              ),
+              if (_library.userPicked) ...[
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: _load,
+                  child: const Text('Pick pictures or videos'),
+                ),
+              ],
+            ],
           ),
         ),
       );
@@ -410,7 +431,12 @@ class _RideMediaPickerPageState extends State<RideMediaPickerPage> {
                         poster: bytes,
                       );
                     }
-                    if (bytes == null) return const PulsePlaceholder.image();
+                    if (bytes == null) {
+                      if (snapshot.connectionState != ConnectionState.done) {
+                        return const PulsePlaceholder.image();
+                      }
+                      return _NoPreview(isVideo: asset.isVideo);
+                    }
                     return Image.memory(bytes, fit: BoxFit.contain);
                   },
                 ),
@@ -539,6 +565,27 @@ class _LibraryVideoPreviewState extends State<_LibraryVideoPreview> {
   }
 }
 
+/// A picked video has no thumbnail: a dark tile with its icon.
+class _NoPreview extends StatelessWidget {
+  const _NoPreview({required this.isVideo});
+
+  final bool isVideo;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: Colors.black,
+      child: Center(
+        child: Icon(
+          isVideo ? Icons.play_circle_outline : Icons.image_outlined,
+          color: Colors.white70,
+          size: 32,
+        ),
+      ),
+    );
+  }
+}
+
 class _SelectMark extends StatelessWidget {
   const _SelectMark({required this.selected});
 
@@ -587,7 +634,12 @@ class _SelectedThumb extends StatelessWidget {
                 future: preview,
                 builder: (context, snapshot) {
                   final bytes = snapshot.data;
-                  if (bytes == null) return const PulsePlaceholder.image();
+                  if (bytes == null) {
+                    if (snapshot.connectionState != ConnectionState.done) {
+                      return const PulsePlaceholder.image();
+                    }
+                    return _NoPreview(isVideo: asset.isVideo);
+                  }
                   return Image.memory(bytes, fit: BoxFit.cover);
                 },
               ),

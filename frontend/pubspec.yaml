@@ -40,6 +40,9 @@ dependencies:
   flutter_markdown: ^0.6.18
   intl: ^0.19.0
   image_picker: ^1.1.2
+  # The Android photo picker (no media permission): main.dart turns it on.
+  image_picker_android: ^0.8.13
+  image_picker_platform_interface: ^2.11.1
   flutter_slidable: ^3.1.1
   file_picker: ^8.1.4
   flutter_web_auth_2: ^4.1.0

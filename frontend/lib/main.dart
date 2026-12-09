@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker_android/image_picker_android.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:lfd_app_check/lfd_app_check.dart';
 import 'package:lfd_app_update/lfd_app_update.dart';
 import 'package:lfd_errors/lfd_errors.dart';
@@ -27,6 +29,9 @@ const _sentryDsn =
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Android's photo picker needs no READ_MEDIA_* permission (Play policy).
+  final imagePicker = ImagePickerPlatform.instance;
+  if (imagePicker is ImagePickerAndroid) imagePicker.useAndroidPhotoPicker = true;
   appleHealthCollectorFactory = () => HealthKitAppleHealthCollector();
   await AuthService.init();
   await AccountService.init();

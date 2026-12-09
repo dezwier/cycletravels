@@ -1,7 +1,8 @@
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import 'ride_media_window.dart';
@@ -57,12 +58,26 @@ enum RideLibraryAccess { granted, denied }
 
 /// Reads pictures and videos that fall inside a ride window.
 abstract class RideMediaLibrary {
+  /// The device's library: the whole gallery on iOS; on Android the system
+  /// photo picker, so the app needs no READ_MEDIA_* permission (Play policy).
+  factory RideMediaLibrary.device() =>
+      defaultTargetPlatform == TargetPlatform.android
+          ? PickerRideMediaLibrary()
+          : PhotoRideMediaLibrary();
+
   Future<RideLibraryAccess> requestAccess();
   Future<List<RideLibraryAsset>> inWindow(RideMediaWindow window);
   Future<void> openSettings();
+
+  /// True when the rider chose the items themselves (the system picker):
+  /// they come back selected, and nothing is filtered by time.
+  bool get userPicked => false;
 }
 
 class PhotoRideMediaLibrary implements RideMediaLibrary {
+  @override
+  bool get userPicked => false;
+
   @override
   Future<RideLibraryAccess> requestAccess() async {
     final permission = await PhotoManager.requestPermissionExtend();
@@ -133,4 +148,54 @@ class PhotoRideMediaLibrary implements RideMediaLibrary {
         : ThumbnailOption(size: size, quality: 90);
     return asset.thumbnailDataWithOption(option);
   }
+}
+
+/// Android: the rider picks photos and videos in the system photo picker,
+/// which needs no permission. The picker gives no capture time, so items are
+/// dated from the ride's start, one second apart, in the order picked.
+class PickerRideMediaLibrary implements RideMediaLibrary {
+  PickerRideMediaLibrary({Future<List<XFile>> Function()? pick})
+    : _pick = pick ?? (() => ImagePicker().pickMultipleMedia());
+
+  final Future<List<XFile>> Function() _pick;
+
+  @override
+  bool get userPicked => true;
+
+  @override
+  Future<RideLibraryAccess> requestAccess() async => RideLibraryAccess.granted;
+
+  @override
+  Future<void> openSettings() async {}
+
+  @override
+  Future<List<RideLibraryAsset>> inWindow(RideMediaWindow window) async {
+    final picked = await _pick();
+    return [
+      for (var i = 0; i < picked.length; i++)
+        pickedRideAsset(picked[i], window.start.add(Duration(seconds: i))),
+    ];
+  }
+}
+
+const _videoExtensions = {'mp4', 'mov', 'm4v', '3gp', 'webm', 'mkv'};
+
+/// A picked file as a library item captured at [capturedAt].
+RideLibraryAsset pickedRideAsset(XFile file, DateTime capturedAt) {
+  final name = file.name.isNotEmpty ? file.name : file.path;
+  final dot = name.lastIndexOf('.');
+  final extension = dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
+  final isVideo =
+      (file.mimeType?.startsWith('video/') ?? false) ||
+      _videoExtensions.contains(extension);
+  return RideLibraryAsset(
+    id: 'picked:${file.path}',
+    isVideo: isVideo,
+    capturedAt: capturedAt,
+    duration: Duration.zero,
+    width: 0,
+    height: 0,
+    loadThumbnail: () async => isVideo ? null : await file.readAsBytes(),
+    loadFile: () async => File(file.path),
+  );
 }
