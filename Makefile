@@ -1,6 +1,6 @@
 .PHONY: release patch minor major beta secrets shared status promote rollback staging-refresh run-app run-app-prod phone phone-prod ios android hotspot-check hotspot-baseline
 
-# Debug against the staging API (Railway environment staging, deploys main), keys from
+# Debug against the staging API (Railway environment staging, deploys development), keys from
 # frontend/.dart_defines.json; run-app-prod: against production.
 STAGING_API ?= https://cycletravels-staging.up.railway.app
 run-app:
@@ -13,7 +13,7 @@ run-app-prod:
 DEPLOY ?= ../learnfromdata/shared/deploy/deploy
 
 # In `make release ios|android` those words pick the store; they don't build.
-# make phone: this checkout (main) against staging; make phone-prod: the production branch against production.
+# make phone: this checkout (development) against staging; make phone-prod: main against production.
 phone ios android:
 	$(if $(filter release,$(MAKECMDGOALS)),@:,cd frontend && $(if $(filter phone,$@),API_BASE_URL=$(STAGING_API) )$(abspath $(DEPLOY)) $@)
 
@@ -37,9 +37,9 @@ secrets:
 shared:
 	$(abspath $(DEPLOY)) shared $(filter status,$(MAKECMDGOALS))
 
-# Backend to production: Railway's production environment deploys the production branch, not main
-# (learnfromdata shared/deploy/README.md). make promote: main, once its checks passed;
-# make promote status: what main has that production lacks; make rollback SHA=<commit>.
+# Backend to production: Railway's production environment deploys main, not development
+# (learnfromdata shared/deploy/README.md). make promote: development, once its checks passed;
+# make promote status: what development has that main lacks; make rollback SHA=<commit>.
 promote:
 	$(abspath $(DEPLOY)) promote $(filter status,$(MAKECMDGOALS))
 
