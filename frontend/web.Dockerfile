@@ -1,5 +1,5 @@
 # The web app (lib/main_web.dart) on Railway's `web` service: Flutter builds it, Caddy serves it.
-# Build args come from the service's variables: API_BASE_URL (the environment's API),
+# Railway service settings: root /frontend, this Dockerfile, PORT 8080. Build args come from the service's variables: API_BASE_URL (the environment's API),
 # MAPBOX_ACCESS_TOKEN, and FIREBASE_WEB_API_KEY / FIREBASE_WEB_APP_ID (sign-in; without them only
 # the example map).
 FROM ghcr.io/cirruslabs/flutter:3.38.5 AS build
