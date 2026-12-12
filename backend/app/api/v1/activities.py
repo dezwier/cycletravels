@@ -19,7 +19,7 @@ from app.schemas.activity import (
     IngestResult,
     UploadResult,
 )
-from app.schemas.activity_media import ActivityMediaOrderUpdate, ActivityMediaOut
+from app.schemas.activity_media import ActivityMediaOrderUpdate, ActivityMediaOut, RidePhoto
 from app.schemas.track_detail import TrackDetail
 from app.services.activity_import import import_gpx
 from app.services.activity_list import (
@@ -47,6 +47,7 @@ from app.services.gpx_parse import extract_gpx_files_from_zip
 from app.services.ingest_queue import IngestTooLarge, enqueue_ingest_batches
 from app.services.job_queue import enqueue_media_compression
 from app.services.media import get_media, media_response
+from app.services.ride_photos import ride_photos
 from app.services.providers import ALL_IMPORT_PROVIDERS
 from app.services.sync_queue import job_to_dict, latest_jobs_by_provider
 from app.services.track_detail import activity_detail
@@ -258,6 +259,19 @@ def get_activity_media(
     if rows is None:
         raise HTTPException(status_code=404, detail="Ride not found")
     return rows
+
+
+@router.get("/activities/{activity_id}/photos", response_model=list[RidePhoto])
+def get_ride_photos(
+    activity_id: UUID,
+    profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
+):
+    """The ride's photos and videos with links a browser can open (the web's Ride Map)."""
+    photos = ride_photos(db, profile.id, activity_id, get_media())
+    if photos is None:
+        raise HTTPException(status_code=404, detail="Ride not found")
+    return photos
 
 
 @router.post("/activities/{activity_id}/media", response_model=ActivityMediaOut)

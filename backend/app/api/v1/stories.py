@@ -41,6 +41,10 @@ from app.services.story import (
     update_story,
 )
 
+from app.schemas.activity_media import RidePhoto
+from app.services.media import get_media
+from app.services.ride_photos import travel_photos
+
 router = APIRouter()
 
 
@@ -133,6 +137,17 @@ def get_story_map_endpoint(
     if getattr(story, "kind", "travel") == "planned":
         return story_route_features(db, story_id)
     return feature_collection(story_map_rows(db, story_id))
+
+
+@router.get("/stories/{story_id}/photos", response_model=list[RidePhoto])
+def get_story_photos_endpoint(
+    story_id: UUID,
+    profile: Profile = Depends(get_current_profile),
+    db: Session = Depends(get_db),
+):
+    """The photos of the rider's rides in the travel, oldest first (the web's Ride Map)."""
+    require_owner(db, "story", story_id, profile)
+    return travel_photos(db, profile.id, story_id, get_media())
 
 
 @router.get("/stories/{story_id}/stats", response_model=RidePeriodStats)

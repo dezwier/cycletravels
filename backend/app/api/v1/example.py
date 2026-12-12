@@ -1,7 +1,7 @@
 """The web app's example map for visitors who are not signed in: read-only, no token.
 
-The same shapes as /activities/map, /stories and /activities/{id}/detail, for the rider in
-EXAMPLE_PROFILE_ID, limited to their travels (app/services/example_map.py). 404 when unset.
+The same shapes as /activities/map, /stories, /activities/{id}/detail and the photos, for the
+rider in EXAMPLE_PROFILE_ID, limited to their travels (app/services/example_map.py). 404 when unset.
 """
 from uuid import UUID
 
@@ -10,15 +10,19 @@ from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db
 from app.schemas.activity import ActivityListResponse, RidePeriodStats
+from app.schemas.activity_media import RidePhoto
 from app.schemas.story import StoryListResponse, StoryWithAuthor
 from app.schemas.track_detail import TrackDetail
 from app.services.activity_list import DEFAULT_LIMIT, MAX_LIMIT
+from app.services.media import get_media
 from app.services.example_map import (
     example_map,
     example_profile_id,
     example_ride_detail,
+    example_ride_photos,
     example_travel,
     example_travel_out,
+    example_travel_photos,
     example_travel_rides,
     example_travel_stats,
     example_travels,
@@ -59,6 +63,28 @@ def get_example_ride(
     if detail is None:
         raise HTTPException(status_code=404, detail="Ride not found")
     return TrackDetail(**detail)
+
+
+@router.get("/activities/{activity_id}/photos", response_model=list[RidePhoto])
+def get_example_ride_photos(
+    activity_id: UUID,
+    profile_id: UUID = Depends(_example_rider),
+    db: Session = Depends(get_db),
+):
+    photos = example_ride_photos(db, profile_id, activity_id, get_media())
+    if photos is None:
+        raise HTTPException(status_code=404, detail="Ride not found")
+    return photos
+
+
+@router.get("/stories/{story_id}/photos", response_model=list[RidePhoto])
+def get_example_travel_photos(
+    story_id: UUID,
+    profile_id: UUID = Depends(_example_rider),
+    db: Session = Depends(get_db),
+):
+    _travel(db, profile_id, story_id)
+    return example_travel_photos(db, profile_id, story_id, get_media())
 
 
 @router.get("/stories", response_model=StoryListResponse)

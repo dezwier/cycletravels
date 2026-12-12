@@ -1,4 +1,4 @@
-"""The web app's example map: read-only, only the example rider's travels, never photos."""
+"""The web app's example map: read-only, only the example rider's travels and their photos."""
 import os
 
 os.environ.setdefault("SQLALCHEMY_DATABASE_URI", "postgresql://test:test@localhost/test")
@@ -89,3 +89,17 @@ def test_travel_rides_lose_their_photos(monkeypatch):
     )
     out = example_map.example_travel_rides(MagicMock(), uuid4())
     assert out["items"][0]["media"] is None
+
+
+def test_a_ride_outside_a_travel_has_no_photos(monkeypatch):
+    called = MagicMock()
+    monkeypatch.setattr(example_map, "ride_photos", called)
+    assert example_map.example_ride_photos(_db_finding(None), uuid4(), uuid4(), MagicMock()) is None
+    called.assert_not_called()
+
+
+def test_a_ride_in_a_travel_shows_its_photos(monkeypatch):
+    monkeypatch.setattr(example_map, "ride_photos", lambda db, rider, ride, store: ["photo"])
+    assert example_map.example_ride_photos(_db_finding(object()), uuid4(), uuid4(), MagicMock()) == [
+        "photo"
+    ]
