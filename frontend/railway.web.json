@@ -1,0 +1,11 @@
+{
+  "$schema": "https://railway.app/railway.schema.json",
+  "build": {
+    "builder": "DOCKERFILE",
+    "dockerfilePath": "web.Dockerfile",
+    "watchPatterns": ["/frontend/lib/**", "/frontend/web/**", "/frontend/assets/**", "/frontend/pubspec.*", "/frontend/web.Dockerfile"]
+  },
+  "deploy": {
+    "restartPolicyType": "ON_FAILURE"
+  }
+}
