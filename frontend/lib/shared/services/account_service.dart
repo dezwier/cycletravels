@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:lfd_account/lfd_account.dart';
 import 'package:lfd_app_check/lfd_app_check.dart';
 
-import '../../core/config/web_firebase_config.dart';
 import 'auth_service.dart';
 import 'profile_api_service.dart';
 
@@ -23,27 +22,17 @@ class AccountService {
   /// The account controller. Only valid after [init] returned true.
   static AccountController get controller => _controller!;
 
-  /// Whether Firebase sign-in works on this platform (iOS, Android, and the
-  /// web app when its build has the Firebase web config).
+  /// Whether Firebase sign-in works on this platform (iOS and Android).
   static bool get available => _controller != null;
 
   /// Starts Firebase and renews the app session from the Firebase user
   /// (SPEC.md Session): signed out without one, a fresh 7-day session with one.
   static Future<bool> init() async {
-    if (kIsWeb) {
-      if (WebFirebaseConfig.options == null) return false;
-    } else if (!(Platform.isIOS || Platform.isAndroid)) {
-      return false;
-    }
+    if (kIsWeb || !(Platform.isIOS || Platform.isAndroid)) return false;
     try {
-      if (kIsWeb) {
-        // No App Check on the web: it sends no token (report mode only).
-        await Firebase.initializeApp(options: WebFirebaseConfig.options);
-      } else {
-        await Firebase.initializeApp();
-        // App Check (learnfromdata shared/app_check/SPEC.md); never throws.
-        await LfdAppCheck.activate();
-      }
+      await Firebase.initializeApp();
+      // App Check (learnfromdata shared/app_check/SPEC.md); never throws.
+      await LfdAppCheck.activate();
     } catch (error) {
       debugPrint('Firebase init failed: $error');
       return false;
@@ -53,7 +42,7 @@ class AccountService {
       methods: {
         SignInMethod.password,
         SignInMethod.google,
-        if (!kIsWeb && Platform.isIOS) SignInMethod.apple,
+        if (Platform.isIOS) SignInMethod.apple,
       },
       googleServerClientId: _googleWebClientId,
     );

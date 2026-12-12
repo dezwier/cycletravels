@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     # The web app's example map for visitors who are not signed in (GET /example/*): this
     # rider's travels and the rides in them, read-only, without photos. Empty: no example.
     EXAMPLE_PROFILE_ID: Optional[str] = None
+    # learnfromdata.ai's Ride Map signs riders in with the site's Google login: its nginx sends this
+    # key and the signed-in email to POST /site/session. Empty refuses every site sign-in.
+    SITE_GATEWAY_KEY: str = ""
 
     # Strava OAuth
     STRAVA_CLIENT_ID: Optional[str] = None

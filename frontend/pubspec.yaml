@@ -117,7 +117,6 @@ dependencies:
       path: shared/ui/flutter
       ref: 33c9fbf308569107eff41b0634e922440f42522c
   url_launcher: ^6.3.2
-  web: ^1.1.1
 
 dev_dependencies:
   flutter_test:

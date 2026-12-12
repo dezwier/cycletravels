@@ -21,6 +21,7 @@ from app.api.v1 import (
     profiles,
     route_builder,
     routes,
+    site,
     stories,
     webhooks,
 )
@@ -109,6 +110,7 @@ app.include_router(images.router, prefix=settings.API_V1_STR, tags=["images"])
 app.include_router(integrations.router, prefix=settings.API_V1_STR, tags=["integrations"])
 app.include_router(activities.router, prefix=settings.API_V1_STR, tags=["activities"])
 app.include_router(example.router, prefix=settings.API_V1_STR)
+app.include_router(site.router, prefix=settings.API_V1_STR)
 app.include_router(webhooks.router, prefix=settings.API_V1_STR, tags=["webhooks"])
 app.include_router(analytics_events.router, prefix=settings.API_V1_STR)
 app.include_router(admin_lfd.router, prefix=f"{settings.API_V1_STR}/admin/lfd", tags=["admin"])

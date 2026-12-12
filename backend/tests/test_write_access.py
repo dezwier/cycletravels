@@ -18,9 +18,9 @@ from app.core.dependencies import get_current_profile
 from app.core.ownership import require_owner
 from app.main import app
 
-# Writes that are not a rider's: Strava's webhook, sign-in, the admin gateway, and the phone's
-# usage events (welcome before sign-in).
-_OPEN = ("/api/v1/webhooks", "/api/v1/auth/", "/api/v1/admin/lfd", "/api/v1/analytics/events")
+# Writes that are not a rider's: Strava's webhook, sign-in (the app's and learnfromdata.ai's, by
+# its gateway key), the admin gateway, and the phone's usage events (welcome before sign-in).
+_OPEN = ("/api/v1/webhooks", "/api/v1/auth/", "/api/v1/site/session", "/api/v1/admin/lfd", "/api/v1/analytics/events")
 
 
 def _calls(dependant: Dependant) -> set:

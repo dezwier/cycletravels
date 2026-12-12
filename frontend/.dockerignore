@@ -1,9 +1,0 @@
-build/
-.dart_tool/
-android/
-ios/
-macos/
-linux/
-windows/
-test/
-.dart_defines.json

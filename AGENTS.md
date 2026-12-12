@@ -20,6 +20,7 @@ Sign-in, the Account tab and `DELETE /account*` follow the shared spec in `learn
 
 - `POST /api/v1/auth/firebase`, `DELETE /api/v1/account/data`, `DELETE /api/v1/account` (`backend/app/api/v1/auth.py`, `account.py`, `app/services/account.py`).
 - The backend needs `FIREBASE_SERVICE_ACCOUNT_JSON` (a service account key of `cycletravels-lfd`).
+- The web app is the Ride Map in learnfromdata (`private/rides`, at `private.learnfromdata.ai/rides/`), signed in with the site's Google login: its nginx calls `POST /api/v1/site/session` with `SITE_GATEWAY_KEY` and the signed-in email and gets an app session for the profile with that email (a new one without a Firebase uid, which the phone app claims on sign-in with that email). Signed out it reads `GET /api/v1/example/*`: the travels of `EXAMPLE_PROFILE_ID`, read-only, no photos (`app/services/example_map.py`).
 - No profile photos: a rider's picture is one of the shared avatars (SPEC "Avatars"). `profiles.avatar` holds the id, `PUT /api/v1/profiles/{id}` `{avatar}` takes only a known one (422 otherwise), and every profile and author payload returns `resolve_avatar(...)`. The app draws it with `LfdAvatar`.
 
 ## App Check
