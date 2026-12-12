@@ -14,7 +14,6 @@ from app.schemas.activity_media import RidePhoto
 from app.schemas.story import StoryListResponse, StoryWithAuthor
 from app.schemas.track_detail import TrackDetail
 from app.services.activity_list import DEFAULT_LIMIT, MAX_LIMIT
-from app.services.media import get_media
 from app.services.example_map import (
     example_map,
     example_profile_id,
@@ -27,6 +26,7 @@ from app.services.example_map import (
     example_travel_stats,
     example_travels,
 )
+from app.services.media import get_media
 
 router = APIRouter(prefix="/example", tags=["example"])
 

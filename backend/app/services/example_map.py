@@ -21,6 +21,7 @@ from app.schemas.activity_media import RidePhoto
 from app.services.activity_list import MAX_LIMIT, list_story_activities
 from app.services.activity_map import feature_collection
 from app.services.activity_stats import get_story_stats
+from app.services.ride_photos import ride_photos, travel_photos
 from app.services.story import (
     MAX_STORY_LIMIT,
     get_story_with_author,
@@ -28,7 +29,6 @@ from app.services.story import (
     story_member_aggregates,
     story_to_with_author,
 )
-from app.services.ride_photos import ride_photos, travel_photos
 from app.services.track_detail import activity_detail
 
 _MEDIA_PROPERTIES = ("media_kind", "media_url")

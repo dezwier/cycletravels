@@ -19,7 +19,11 @@ from app.schemas.activity import (
     IngestResult,
     UploadResult,
 )
-from app.schemas.activity_media import ActivityMediaOrderUpdate, ActivityMediaOut, RidePhoto
+from app.schemas.activity_media import (
+    ActivityMediaOrderUpdate,
+    ActivityMediaOut,
+    RidePhoto,
+)
 from app.schemas.track_detail import TrackDetail
 from app.services.activity_import import import_gpx
 from app.services.activity_list import (
@@ -47,8 +51,8 @@ from app.services.gpx_parse import extract_gpx_files_from_zip
 from app.services.ingest_queue import IngestTooLarge, enqueue_ingest_batches
 from app.services.job_queue import enqueue_media_compression
 from app.services.media import get_media, media_response
-from app.services.ride_photos import ride_photos
 from app.services.providers import ALL_IMPORT_PROVIDERS
+from app.services.ride_photos import ride_photos
 from app.services.sync_queue import job_to_dict, latest_jobs_by_provider
 from app.services.track_detail import activity_detail
 

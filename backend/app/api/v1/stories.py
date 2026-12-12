@@ -8,6 +8,7 @@ from app.core.dependencies import get_current_profile, get_db
 from app.core.ownership import require_owner
 from app.models.profile import Profile
 from app.schemas.activity import ActivityListResponse, RidePeriodStats
+from app.schemas.activity_media import RidePhoto
 from app.schemas.story import (
     Story,
     StoryActivitiesAssign,
@@ -23,6 +24,8 @@ from app.schemas.story_profile import StoryProfileCreate
 from app.services.activity_list import DEFAULT_LIMIT, MAX_LIMIT, list_story_activities
 from app.services.activity_map import feature_collection
 from app.services.activity_stats import get_planned_story_stats, get_story_stats
+from app.services.media import get_media
+from app.services.ride_photos import travel_photos
 from app.services.route_gpx import list_story_routes, story_route_features
 from app.services.story import (
     DEFAULT_STORY_LIMIT,
@@ -40,10 +43,6 @@ from app.services.story import (
     story_to_with_author,
     update_story,
 )
-
-from app.schemas.activity_media import RidePhoto
-from app.services.media import get_media
-from app.services.ride_photos import travel_photos
 
 router = APIRouter()
 
