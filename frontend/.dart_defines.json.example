@@ -1,3 +1,5 @@
 {
-  "MAPBOX_ACCESS_TOKEN": "pk.your_public_token"
+  "MAPBOX_ACCESS_TOKEN": "pk.your_public_token",
+  "FIREBASE_WEB_API_KEY": "the cycletravels-lfd web app's apiKey (web app only)",
+  "FIREBASE_WEB_APP_ID": "1:1018478941985:web:... (web app only)"
 }

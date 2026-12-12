@@ -56,6 +56,10 @@ class Settings(BaseSettings):
     PUBLIC_BASE_URL: Optional[str] = None
     APP_DEEP_LINK_SCHEME: str = "cycletravels"
 
+    # The web app's example map for visitors who are not signed in (GET /example/*): this
+    # rider's travels and the rides in them, read-only, without photos. Empty: no example.
+    EXAMPLE_PROFILE_ID: Optional[str] = None
+
     # Strava OAuth
     STRAVA_CLIENT_ID: Optional[str] = None
     STRAVA_CLIENT_SECRET: Optional[str] = None
