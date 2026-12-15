@@ -1,4 +1,4 @@
-.PHONY: release patch minor major beta secrets shared status promote rollback staging-refresh run-app run-app-prod phone phone-prod ios android hotspot-check hotspot-baseline
+.PHONY: release patch minor major beta secrets shared status promote rollback staging-refresh run-app run-app-prod phone phone-prod ios android hotspot-check hotspot-baseline prepush lint-fix hooks
 
 # Debug against the staging API (Railway environment staging, deploys development), keys from
 # frontend/.dart_defines.json; run-app-prod: against production.
@@ -56,10 +56,22 @@ status:
 	@:
 
 # File-size budget (learnfromdata shared/ci/check_hotspots.py; CI runs it too): no file past its cap,
-# known big ones in hotspot_allowlist.json may only shrink. After a split: make hotspot-baseline.
+# known big ones in hotspot_allowlist.json may not grow. After a split: make hotspot-baseline.
 HOTSPOTS ?= ../learnfromdata/shared/ci/check_hotspots.py
 hotspot-check:
 	python3 $(HOTSPOTS)
 
 hotspot-baseline:
 	python3 $(HOTSPOTS) --baseline
+
+# The fast part of CI before a push (learnfromdata shared/ci/prepush): file sizes and lint on what is
+# committed. make hooks runs it on every git push; make lint-fix sorts imports in the working tree.
+PREPUSH ?= ../learnfromdata/shared/ci/prepush
+prepush:
+	$(PREPUSH)
+
+lint-fix:
+	$(PREPUSH) fix
+
+hooks:
+	$(PREPUSH) install
