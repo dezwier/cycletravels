@@ -1347,7 +1347,7 @@ class MapScreenState extends State<MapScreen> {
     if (!mounted) return;
     final pass = ++_stylePass;
     await _applyBasemapConfig(Theme.of(context).brightness);
-    if (!mounted || pass != _stylePass) return;
+    if (!mounted || pass != _stylePass || _map == null) return; // map rebuilt mid-await
     await _rides.attach(_map!);
     if (!mounted || pass != _stylePass) return;
     if (_builderActive) {
