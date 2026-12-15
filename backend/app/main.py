@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Start background work. The schema is Alembic's (railway.json preDeployCommand)."""
+    """Start background work. The schema is Alembic's (the api's preDeploy in .railway/railway.ts)."""
     logger.info("Starting Cycle Travels Backend...")
     from app.services.media import start_background_sync
 

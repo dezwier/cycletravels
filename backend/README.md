@@ -27,7 +27,7 @@ Railway automatically provides:
 - `PORT` - Port for the web service
 
 The app will automatically:
-- Bring the schema up to date before each deploy (`alembic upgrade head`, the pre-deploy command in `railway.json`)
+- Bring the schema up to date before each deploy (`alembic upgrade head`, the api's pre-deploy command in `.railway/railway.ts`)
 - Connect to Railway's PostgreSQL database
 - Start on the correct port
 

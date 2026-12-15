@@ -8,3 +8,6 @@ __pycache__/
 **/.ruff_cache
 **/.mypy_cache
 .DS_Store
+
+# Railway: the cutover snapshot (railway config migrate undo reads it)
+.railway/.cac-migration.json
