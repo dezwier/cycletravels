@@ -11,3 +11,4 @@ __pycache__/
 
 # Railway: the cutover snapshot (railway config migrate undo reads it)
 .railway/.cac-migration.json
+.railway/node_modules/
