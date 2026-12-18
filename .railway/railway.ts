@@ -42,19 +42,10 @@ export default defineRailway((ctx) => {
     deploy: { limitOverride: { containers: { cpu: 24, memoryBytes: 1000000000 } } },
     networking: { privateNetworkEndpoint: "activity-sync" },
   });
-  // The shared lfd-jobs scheduler (backend/app/crons/crons.yaml) runs the due jobs.
-  const cron = service("cron", {
-    source: cycletravels,
-    build: railpack,
-    start: "python -m app.crons.scheduler",
-    replicas: { [region]: 1 },
-    deploy: { cronSchedule: "*/15 * * * *", restartPolicyType: "NEVER" },
-  });
-
   // The project id pins the file to this project (deploy promote reads it too).
   return project("cycletravels", {
     id: "e6aae756-95ae-41c3-a72c-5f282b1c41b9",
     variables: { managed: false },
-    resources: [api, worker, cron],
+    resources: [api, worker],
   });
 });

@@ -4,7 +4,7 @@ Runs as the Railway `worker` service. The jobs are rows of the shared lfd-jobs q
 (`lfd_jobs`, see learnfromdata shared/jobs/SPEC.md); the loop is its worker: steps in
 priority order (uploaded workouts, then webhook events, then ride videos to compress, then account syncs), housekeeping
 sweeps (jobs of a vanished worker go back to the queue, old finished jobs are purged), errors
-logged, a clean stop on deploys. The scheduled jobs (app/crons/crons.yaml) run on the cron service.
+logged, a clean stop on deploys.
 """
 
 from __future__ import annotations

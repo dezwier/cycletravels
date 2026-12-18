@@ -33,7 +33,7 @@ Usage events in the app's own Postgres (`lfd_events`; `lfd_analytics`, `lfd-anal
 
 ## Scheduled jobs
 
-`backend/app/crons/crons.yaml` on the shared lfd-jobs scheduler (learnfromdata `shared/jobs/SPEC.md`). The Railway `cron` service runs the due jobs every 15 minutes (`python -m app.crons.scheduler`), recorded in `lfd_job_runs`, listed and editable on the admin's Ops page. No jobs now.
+None, and no cron service. A job that needs a schedule would bring back the shared lfd-jobs scheduler (learnfromdata `shared/jobs/SPEC.md`): a `crons.yaml`, a Railway `cron` service, and its `lfd_job_runs` and `lfd_cron_settings` tables (dropped in `20261218_120000`).
 
 ## Writes need the rider
 

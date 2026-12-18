@@ -2,8 +2,7 @@
 
 Mounted at /api/v1/admin/lfd. Only the admin gateway (private.learnfromdata.ai) gets in, with
 ADMIN_GATEWAY_KEY. Riders are profiles: UUID ids, joined on `joined_since`, and no admin flag, so
-Users has no Admin column. Ops shows the activity job queue and the scheduled jobs of
-app/crons/crons.yaml (run by the cron service), editable there.
+Users has no Admin column. Ops shows the activity job queue (there are no scheduled jobs).
 """
 
 from uuid import UUID
@@ -15,7 +14,6 @@ from app.core.admin_config import config
 from app.core.analytics import analytics
 from app.core.config import settings
 from app.core.dependencies import get_db
-from app.crons.scheduler import cron_settings, jobs, runs, yaml_jobs
 from app.models.profile import Profile
 from app.services import job_queue
 from app.services.account import delete_account
@@ -47,10 +45,6 @@ router = admin_router(
         admin_field=None,
         user_columns=_columns,
         jobs=job_queue.queue,
-        scheduled=jobs,
-        runs=runs,
-        cron_defaults=yaml_jobs,
-        cron_settings=cron_settings,
         config=config,
         analytics=analytics,
     )
