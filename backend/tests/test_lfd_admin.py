@@ -82,7 +82,7 @@ def test_ops_shows_the_queue_and_the_scheduled_jobs(client: TestClient, jobs):
     jobs.enqueue("sync", {}, subject="profile:1:strava")
     body = client.get(f"{BASE}/ops").json()
     assert body["queue"] == {"sync": {"pending": 1}} and body["editable"] is True
-    assert [j["id"] for j in body["scheduled"]] == ["analytics_prune"]
+    assert body["scheduled"] == []
 
 
 def test_analytics_events_reach_the_admin(client: TestClient):

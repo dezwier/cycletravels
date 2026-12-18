@@ -3,36 +3,9 @@ import os
 
 os.environ.setdefault("SQLALCHEMY_DATABASE_URI", "postgresql://test:test@localhost/test")
 
-from datetime import datetime, timezone
-
-from lfd_jobs import Scheduler
-
 from app.crons import scheduler as crons
 
 
 def test_every_job_has_a_handler():
-    assert [j.id for j in crons.yaml_jobs()] == ["analytics_prune"]
+    assert [j.id for j in crons.yaml_jobs()] == []
     assert all(j.id in crons.HANDLERS for j in crons.yaml_jobs())
-
-
-def test_analytics_prune_keeps_400_days(monkeypatch):
-    kept = []
-    monkeypatch.setattr(crons.analytics, "prune", lambda keep_days: kept.append(keep_days) or 3)
-    (job,) = crons.yaml_jobs()
-    assert crons.HANDLERS[job.id](job.params) == 0 and kept == [400]
-
-
-def test_due_on_sunday_after_0330_once():
-    (job,) = crons.yaml_jobs()
-
-    class Log:
-        def __init__(self, last):
-            self.last = last
-
-        def last_started(self, _job_id):
-            return self.last
-
-    sunday = datetime(2026, 12, 13, 4, 0, tzinfo=timezone.utc)
-    assert Scheduler([job], crons.HANDLERS, Log(None)).due(sunday) == [job]
-    assert Scheduler([job], crons.HANDLERS, Log(sunday)).due(sunday) == []
-

@@ -29,11 +29,11 @@ Firebase App Check (`lfd_app_check`, `lfd-app-check`; learnfromdata `shared/app_
 
 ## Analytics
 
-Usage events in the app's own Postgres (`lfd_events`; `lfd_analytics`, `lfd-analytics`; learnfromdata `shared/analytics/SPEC.md`), shown on the shared admin's Analytics page. The app sends `app_open` (`frontend/lib/shared/services/app_analytics.dart`, off in debug builds) to `POST /api/v1/analytics/events`; the API records the steps that land there with `analytics.track` (`backend/app/core/analytics.py`): `signed_up`, `rides_uploaded`, `route_planned`, `route_uploaded`, `account_connected`, `story_created`. Props are small values only, never names or typed text. Deleted with the account; events older than 400 days go weekly (`analytics_prune`).
+Usage events in the app's own Postgres (`lfd_events`; `lfd_analytics`, `lfd-analytics`; learnfromdata `shared/analytics/SPEC.md`), shown on the shared admin's Analytics page. The app sends `app_open` (`frontend/lib/shared/services/app_analytics.dart`, off in debug builds) to `POST /api/v1/analytics/events`; the API records the steps that land there with `analytics.track` (`backend/app/core/analytics.py`): `signed_up`, `rides_uploaded`, `route_planned`, `route_uploaded`, `account_connected`, `story_created`. Props are small values only, never names or typed text. Deleted with the account.
 
 ## Scheduled jobs
 
-`backend/app/crons/crons.yaml` on the shared lfd-jobs scheduler (learnfromdata `shared/jobs/SPEC.md`). The Railway `cron` service runs the due jobs every 15 minutes (`python -m app.crons.scheduler`), recorded in `lfd_job_runs`, listed and editable on the admin's Ops page. One job now: `python -m app.crons.scheduler --job analytics_prune`.
+`backend/app/crons/crons.yaml` on the shared lfd-jobs scheduler (learnfromdata `shared/jobs/SPEC.md`). The Railway `cron` service runs the due jobs every 15 minutes (`python -m app.crons.scheduler`), recorded in `lfd_job_runs`, listed and editable on the admin's Ops page. No jobs now.
 
 ## Writes need the rider
 
